@@ -14,6 +14,8 @@ NRI Platform — системно-независимый виртуальный 
 
 ## Реализовано
 
+- В ветке Character Studio V0.3 подготовлен базовый модуль контрактов и два встроенных демонстрационных пакета. Пользовательские сценарии Character Studio остаются запланированными. [Результат PR 01](docs/releases/V0.3_PR_01_RESULT.md)
+
 - Повтор возвращает доступную копию токена после удаления источника. Очистка REST записей проверена на изолированной БД. Загрузка изображений ограничена двумя задачами обработки. Canary-тест охватывает логи API и изолированного PostgreSQL. [RT-RETRY](docs/architecture/COMMAND_RETRY_POLICY.md) · [SEC-OPS](docs/security/LOGGING_AND_REDACTION.md) · [Матрица жестов](docs/testing/PLAY_GESTURES_MATRIX.md)
 - [Player Tabletop](docs/design/PLAYER_TABLETOP.md), [Character Studio](docs/design/CHARACTER_STUDIO.md) и [социальные отношения NPC](docs/architecture/SOCIAL_RELATIONS.md) описаны как `PLANNED`. [Коммерческая стратегия](docs/product/COMMERCIAL_STRATEGY_DRAFT.md) остаётся черновиком для обсуждения.
 

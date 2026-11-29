@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — V0.3 Character Core
+
+- Add isolated character contracts, validation of built-in package pins, and bounded deterministic calculations for two original demonstration packages. [PR 01 result](docs/releases/V0.3_PR_01_RESULT.md)
+
 ## Unreleased — V0.2 server-authoritative movement
 
 - Add a versioned GM scene setting that enables anchor-path collision checks for single and group moves. Preserve existing movement by default.
