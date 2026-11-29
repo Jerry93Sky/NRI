@@ -28,8 +28,63 @@ describe('built-in character packages', () => {
     const survey = catalog.get(tideSurvey.packageId, tideSurvey.version)!;
     expect(unwrap(guild.evaluate(emberGuildExample)).derived).toEqual({ ward: 7 });
     expect(unwrap(survey.evaluate(tideSurveyExample)).derived).toEqual({ balance: 3, margin: 2 });
-    expect(survey.pin.digest).toBe('ffb46f6c9441c16984b2a5bf9f4974ebaae0d90b2758fef44f2c1360775dc284');
     expect(catalog.get(tideSurvey.packageId, '2.0.0')).toBeUndefined();
+  });
+
+  it('resolves both released packages by independently pinned digests', () => {
+    const catalog = unwrap(loadBuiltInCharacterPackages());
+    const releases = [
+      ['everdoor.ember-guild', '9cca33646b4c38c9c55d0e3ed505bef4e707fdeca2046af84e866d365e07ffcc'],
+      ['everdoor.tide-survey', 'ffb46f6c9441c16984b2a5bf9f4974ebaae0d90b2758fef44f2c1360775dc284'],
+    ] as const;
+    for (const [packageId, digest] of releases) {
+      const pin = { packageId, version: '1.0.0', formatVersion: 1, semanticsVersion: 1, digest };
+      expect(unwrap(catalog.resolvePin(pin)).pin).toEqual(pin);
+    }
+  });
+
+  it.each([
+    [{ packageId: 'everdoor.unknown' }, 'UNKNOWN_REFERENCE', ['pin']],
+    [{ version: '2.0.0' }, 'UNKNOWN_REFERENCE', ['pin']],
+    [{ formatVersion: 2 }, 'INVALID_SHAPE', ['pin', 'formatVersion']],
+    [{ semanticsVersion: 2 }, 'INVALID_SHAPE', ['pin', 'semanticsVersion']],
+    [{ digest: '0'.repeat(64) }, 'DIGEST_MISMATCH', ['pin', 'digest']],
+    [{ digest: undefined }, 'INVALID_SHAPE', ['pin', 'digest']],
+  ])('rejects a changed pin without falling back (%j)', (change, code, path) => {
+    const catalog = unwrap(loadBuiltInCharacterPackages());
+    const { pin } = catalog.get(emberGuild.packageId, emberGuild.version)!;
+    expect(catalog.resolvePin({ ...pin, ...change })).toEqual({ ok: false, diagnostics: [{ code, path }] });
+  });
+
+  it('isolates nested definition reads from evaluation, subsequent reads and the pin', () => {
+    const catalog = unwrap(loadBuiltInCharacterPackages());
+    const entry = catalog.get(emberGuild.packageId, emberGuild.version)!;
+    const pin = { ...entry.pin };
+    const expected = entry.getDefinition();
+    const definition = entry.getDefinition();
+    const form = entry.getForm('guild-member')!;
+    expect(form).toEqual(expected.forms[0]);
+    expect(entry.getForm('missing')).toBeUndefined();
+    definition.forms[0]!.equipmentSlots[0]!.label = 'Changed';
+    const choice = form.fields.find((field) => 'options' in field)!;
+    choice.options[0]!.id = 'changed';
+    const derived = form.fields.find((field) => field.kind === 'derived')!;
+    derived.formula.args[0] = { literal: 0 };
+    expect(entry.getDefinition()).toEqual(expected);
+    expect(entry.getForm('guild-member')).toEqual(expected.forms[0]);
+    expect(unwrap(entry.evaluate(emberGuildExample)).derived).toEqual({ ward: 7 });
+    expect(unwrap(catalog.resolvePin(pin)).pin).toEqual(pin);
+  });
+
+  it('caps diagnostics for a state with many invalid values', () => {
+    const entry = unwrap(compileCharacterPackage(emberGuild));
+    const values = Object.fromEntries(Array.from({ length: 256 }, (_, index) => ['field-' + index, null]));
+    const result = entry.evaluate({ formId: 'guild-member', values });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('Invalid state was accepted');
+    expect(result.diagnostics).toHaveLength(16);
+    expect(result.diagnostics[0]).toEqual({ code: 'INVALID_SHAPE', path: ['values', 'field-0'] });
+    expect(result.diagnostics.every((item) => characterDiagnosticSchema.safeParse(item).success)).toBe(true);
   });
 
   it('checks state values against resource ranges and rejects attempted derived writes', () => {

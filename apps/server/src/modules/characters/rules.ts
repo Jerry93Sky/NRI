@@ -12,6 +12,7 @@ type Derived = Extract<CharacterField, { kind: 'derived' }>;
 type Pin = Readonly<CharacterPackagePin>;
 type Sheet = { pin: Pin; state: CharacterState; derived: Record<string, number> };
 type CompiledForm = { definition: CharacterForm; order: Derived[] };
+const diagnosticLimit = 16;
 
 const success = <T>(value: T): Result<T> => ({ ok: true, value });
 const failure = (code: CharacterDiagnostic['code'], path: Path): Failure => ({
@@ -21,7 +22,7 @@ const failure = (code: CharacterDiagnostic['code'], path: Path): Failure => ({
 function invalidShape(issues: readonly { path: readonly PropertyKey[] }[], prefix: Path = []): Failure {
   return {
     ok: false,
-    diagnostics: issues.map(({ path }) => ({
+    diagnostics: issues.slice(0, diagnosticLimit).map(({ path }) => ({
       code: 'INVALID_SHAPE', path: [...prefix, ...path.map((segment) => typeof segment === 'number' ? segment : String(segment))],
     })),
   };
@@ -118,6 +119,13 @@ function packagePin(definition: CharacterPackage): Pin {
   return Object.freeze({ packageId, version, formatVersion, semanticsVersion, digest });
 }
 
+function checkPin(actual: Pin, expected: Pin): Failure | undefined {
+  for (const key of ['packageId', 'version', 'formatVersion', 'semanticsVersion'] as const) {
+    if (actual[key] !== expected[key]) return failure('INVALID_VALUE', ['pin', key]);
+  }
+  if (actual.digest !== expected.digest) return failure('DIGEST_MISMATCH', ['pin', 'digest']);
+}
+
 function inRange(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 }
@@ -188,13 +196,18 @@ export function compileCharacterPackage(input: unknown, expectedPin?: unknown) {
   if (expectedPin !== undefined) {
     const expected = characterPackagePinSchema.safeParse(expectedPin);
     if (!expected.success) return invalidShape(expected.error.issues, ['pin']);
-    for (const key of ['packageId', 'version', 'formatVersion', 'semanticsVersion'] as const) {
-      if (pin[key] !== expected.data[key]) return failure('INVALID_VALUE', ['pin', key]);
-    }
-    if (pin.digest !== expected.data.digest) return failure('DIGEST_MISMATCH', ['pin', 'digest']);
+    const error = checkPin(pin, expected.data);
+    if (error) return error;
   }
-  // The parsed definitions are owned by the closure and never exposed for mutation.
-  return success(Object.freeze({ pin, evaluate: (state: unknown) => evaluate(forms, pin, state) }));
+  return success(Object.freeze({
+    pin,
+    evaluate: (state: unknown) => evaluate(forms, pin, state),
+    getDefinition: () => structuredClone(parsed.data),
+    getForm: (formId: string) => {
+      const form = forms.get(formId);
+      return form ? structuredClone(form.definition) : undefined;
+    },
+  }));
 }
 
 export function compileCharacterCatalog(entries: readonly { definition: unknown; pin: unknown }[]) {
@@ -213,5 +226,15 @@ export function compileCharacterCatalog(entries: readonly { definition: unknown;
     if (previous) return failure(previous.pin.digest === result.value.pin.digest ? 'DUPLICATE_ID' : 'VERSION_COLLISION', [index, 'pin']);
     catalog.set(key, result.value);
   }
-  return success({ get: (packageId: string, version: string) => catalog.get(packageId + '@' + version) });
+  const get = (packageId: string, version: string) => catalog.get(packageId + '@' + version);
+  return success(Object.freeze({
+    get,
+    resolvePin: (pin: unknown) => {
+      const parsed = characterPackagePinSchema.safeParse(pin);
+      if (!parsed.success) return invalidShape(parsed.error.issues, ['pin']);
+      const entry = get(parsed.data.packageId, parsed.data.version);
+      if (!entry) return failure('UNKNOWN_REFERENCE', ['pin']);
+      return checkPin(entry.pin, parsed.data) ?? success(entry);
+    },
+  }));
 }
