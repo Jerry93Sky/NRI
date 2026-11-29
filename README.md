@@ -40,7 +40,7 @@ React, TypeScript, Vite, PixiJS, Zustand, i18next; Node.js 24.13, Fastify, Socke
 
 ## Запуск и проверки
 
-См. [инструкцию локального запуска](docs/development/LOCAL_SETUP.md). Основные команды:
+См. [инструкцию локального запуска](docs/development/LOCAL_SETUP.md) и [порядок подготовки миграций Drizzle](docs/development/LOCAL_SETUP.md#drizzle-migration-baseline). Основные команды:
 
 ```powershell
 corepack pnpm@12.23.0 install --frozen-lockfile
