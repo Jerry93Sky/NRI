@@ -84,7 +84,6 @@ test('membership removal revokes every open Player socket and stops campaign eve
   let secondPlayerSocket: Socket | undefined;
   let holdRemovalReconciliation = false;
   let releaseRemovalReconciliation = () => {};
-  let notifyRemovalReconciliation: () => void = () => {};
   const blockedRemovalReconciliations = new Set<Page>();
   const removalReconciliationRelease = new Promise<void>((resolve) => { releaseRemovalReconciliation = resolve; });
   try {
