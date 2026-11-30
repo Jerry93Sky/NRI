@@ -42,7 +42,7 @@ React, TypeScript, Vite, PixiJS, Zustand, i18next; Node.js 24.13, Fastify, Socke
 
 ## Run and check
 
-See [local setup](docs/development/LOCAL_SETUP.md). Main commands:
+See [local setup](docs/development/LOCAL_SETUP.md) and the [Drizzle migration baseline](docs/development/LOCAL_SETUP.md#drizzle-migration-baseline). Main commands:
 
 ```powershell
 corepack pnpm@12.23.0 install --frozen-lockfile

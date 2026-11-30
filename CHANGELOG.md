@@ -10,6 +10,10 @@
 - Apply current door state in the movement transaction, reject blocked groups atomically, and keep obstacle details out of Player denials.
 - Add practice tokens to the local vault, plus collision boundary tests, PostgreSQL race coverage, a two-session Chromium scenario and a reproducible profile. [PR 2 result](docs/releases/V0.2_PR_02_RESULT.md)
 
+## Unreleased — platform integration
+
+The integration hardening update makes membership-revocation browser failures easier to locate, preserves failed Playwright artifacts, and restores the Drizzle snapshot baseline after `0022_scene_geometry`. [Migration policy](docs/development/LOCAL_SETUP.md#drizzle-migration-baseline)
+
 ## Unreleased — V0.2 scene geometry
 
 - Add versioned scene obstacles, closed-segment geometry operations, transactional GM authorization and current-audience invalidation. Scene and campaign copies get independent obstacle IDs.
