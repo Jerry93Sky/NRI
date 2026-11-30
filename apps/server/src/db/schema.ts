@@ -1,5 +1,6 @@
-import { boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type { CharacterState } from '@nri/contracts/characters';
 import type { ObstacleFields } from '@nri/contracts/geometry';
 
 export const users = pgTable('users', {
@@ -119,3 +120,100 @@ export const auditEvents = pgTable('audit_events', {
   id: uuid('id').defaultRandom().primaryKey(), campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }), actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
   action: varchar('action', { length: 64 }).notNull(), targetId: uuid('target_id'), detail: varchar('detail', { length: 500 }).notNull().default(''), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('audit_campaign_time_idx').on(t.campaignId, t.createdAt)]);
+
+const characterPinColumns = () => ({
+  packageId: varchar('package_id', { length: 97 }).notNull(),
+  version: varchar('package_version', { length: 32 }).notNull(),
+  formatVersion: integer('format_version').notNull(),
+  semanticsVersion: integer('semantics_version').notNull(),
+  digest: varchar('digest', { length: 64 }).notNull(),
+});
+
+const characterRevisionColumns = () => ({
+  revision: integer('revision').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+const characterSheetColumns = () => ({
+  name: varchar('name', { length: 80 }).notNull(),
+  formId: varchar('form_id', { length: 48 }).notNull(),
+  values: jsonb('values').$type<CharacterState['values']>().notNull(),
+});
+
+export const characterTemplates = pgTable('character_templates', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ownerUserId: uuid('owner_user_id').notNull().references(() => users.id),
+  ...characterPinColumns(),
+  ...characterSheetColumns(),
+  ...characterRevisionColumns(),
+}, (t) => [
+  index('character_templates_owner_idx').on(t.ownerUserId, t.id),
+  check('character_templates_pin_check', sql`${t.formatVersion} > 0 AND ${t.semanticsVersion} > 0 AND ${t.digest} ~ '^[0-9a-f]{64}$'`),
+  check('character_templates_state_check', sql`${t.revision} > 0 AND length(btrim(${t.name})) > 0 AND jsonb_typeof(${t.values}) = 'object'`),
+]);
+
+export const campaignRulesLocks = pgTable('campaign_rules_locks', {
+  campaignId: uuid('campaign_id').primaryKey().references(() => campaigns.id, { onDelete: 'cascade' }),
+  ...characterPinColumns(),
+  setByUserId: uuid('set_by_user_id').notNull().references(() => users.id),
+  ...characterRevisionColumns(),
+}, (t) => [
+  unique('campaign_rules_locks_exact_key').on(t.campaignId, t.packageId, t.version, t.formatVersion, t.semanticsVersion, t.digest),
+  check('campaign_rules_locks_pin_check', sql`${t.revision} > 0 AND ${t.formatVersion} > 0 AND ${t.semanticsVersion} > 0 AND ${t.digest} ~ '^[0-9a-f]{64}$'`),
+]);
+
+export const characterAdmissions = pgTable('character_admissions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  applicantUserId: uuid('applicant_user_id').notNull().references(() => users.id),
+  originTemplateId: uuid('origin_template_id').notNull().references(() => characterTemplates.id),
+  originTemplateRevision: integer('origin_template_revision').notNull(),
+  name: varchar('snapshot_name', { length: 80 }).notNull(),
+  formId: varchar('form_id', { length: 48 }).notNull(),
+  values: jsonb('snapshot_values').$type<CharacterState['values']>().notNull(),
+  ...characterPinColumns(),
+  ...characterRevisionColumns(),
+  status: varchar('status', { length: 16, enum: ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] }).notNull().default('PENDING'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  decidedByUserId: uuid('decided_by_user_id').references(() => users.id),
+  decisionReason: varchar('decision_reason', { length: 32, enum: ['APPROVED', 'REJECTED', 'APPLICANT_CANCELLED', 'MEMBERSHIP_REVOKED'] }),
+}, (t) => [
+  unique('character_admissions_campaign_id_key').on(t.campaignId, t.id),
+  uniqueIndex('character_admissions_pending_idx').on(t.campaignId, t.applicantUserId, t.originTemplateId).where(sql`${t.status} = 'PENDING'`),
+  index('character_admissions_campaign_status_idx').on(t.campaignId, t.status, t.id),
+  index('character_admissions_applicant_idx').on(t.campaignId, t.applicantUserId, t.id),
+  check('character_admissions_pin_check', sql`${t.formatVersion} > 0 AND ${t.semanticsVersion} > 0 AND ${t.digest} ~ '^[0-9a-f]{64}$'`),
+  check('character_admissions_state_check', sql`${t.revision} > 0 AND ${t.originTemplateRevision} > 0 AND length(btrim(${t.name})) > 0 AND jsonb_typeof(${t.values}) = 'object'`),
+  check('character_admissions_decision_check', sql`
+    (${t.status} = 'PENDING' AND ${t.decidedAt} IS NULL AND ${t.decidedByUserId} IS NULL AND ${t.decisionReason} IS NULL)
+    OR (${t.decidedAt} IS NOT NULL AND ${t.decidedByUserId} IS NOT NULL AND ${t.decisionReason} IS NOT NULL AND
+      ((${t.status} = 'APPROVED' AND ${t.decisionReason} = 'APPROVED') OR
+       (${t.status} = 'REJECTED' AND ${t.decisionReason} = 'REJECTED') OR
+       (${t.status} = 'CANCELLED' AND ${t.decisionReason} IN ('APPLICANT_CANCELLED', 'MEMBERSHIP_REVOKED'))))`),
+]);
+
+export const characters = pgTable('characters', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  originTemplateId: uuid('origin_template_id').references(() => characterTemplates.id),
+  admissionId: uuid('admission_id').unique(),
+  kind: varchar('kind', { length: 3, enum: ['PC', 'NPC'] }).notNull(),
+  ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
+  ...characterPinColumns(),
+  ...characterSheetColumns(),
+  ...characterRevisionColumns(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+}, (t) => [
+  foreignKey({ name: 'characters_campaign_admission_fk', columns: [t.campaignId, t.admissionId],
+    foreignColumns: [characterAdmissions.campaignId, characterAdmissions.id] }),
+  foreignKey({ name: 'characters_campaign_exact_pin_fk',
+    columns: [t.campaignId, t.packageId, t.version, t.formatVersion, t.semanticsVersion, t.digest],
+    foreignColumns: [campaignRulesLocks.campaignId, campaignRulesLocks.packageId, campaignRulesLocks.version,
+      campaignRulesLocks.formatVersion, campaignRulesLocks.semanticsVersion, campaignRulesLocks.digest] }),
+  index('characters_campaign_idx').on(t.campaignId, t.id),
+  index('characters_owner_idx').on(t.campaignId, t.ownerUserId, t.id),
+  check('characters_state_check', sql`${t.revision} > 0 AND length(btrim(${t.name})) > 0 AND jsonb_typeof(${t.values}) = 'object'`),
+  check('characters_kind_check', sql`(${t.kind} = 'PC' AND ${t.admissionId} IS NOT NULL AND ${t.originTemplateId} IS NOT NULL)
+    OR (${t.kind} = 'NPC' AND ${t.admissionId} IS NULL AND ${t.originTemplateId} IS NULL AND ${t.ownerUserId} IS NULL)`),
+]);

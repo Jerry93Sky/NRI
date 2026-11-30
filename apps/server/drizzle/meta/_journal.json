@@ -162,6 +162,13 @@
       "when": 1795860000000,
       "tag": "0022_scene_geometry",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796015929656,
+      "tag": "0023_character_persistence",
+      "breakpoints": true
     }
   ]
 }

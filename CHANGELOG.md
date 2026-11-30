@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — V0.3 Character Persistence
+
+- Persist personal templates, exact campaign package locks, admission snapshots and independent campaign characters. Make approvals, receipts and membership revocation transactional. [PR 02 result](docs/releases/V0.3_PR_02_RESULT.md)
+
 ## Unreleased — V0.3 Character Core
 
 - Add isolated character contracts, validation of built-in package pins, and bounded deterministic calculations for two original demonstration packages. [PR 01 result](docs/releases/V0.3_PR_01_RESULT.md)

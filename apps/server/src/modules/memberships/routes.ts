@@ -10,6 +10,7 @@ import { cookieName } from '../../config/runtime.js';
 import { digest, parseBody } from '../../security/access.js';
 import { commandSessionIsActive, lockCampaign, lockCampaignActor, lockCampaignRoles, lockCommandSession } from '../../security/commandAccess.js';
 import { campaignMemberRoom } from '../../realtime/campaignRooms.js';
+import { revokeCampaignCharacterAccess } from '../characters/persistence.js';
 
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, INVALID: 404 } as const;
 
@@ -148,6 +149,7 @@ export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
       if (campaign.ownerId !== actor.userId || actor.role !== 'OWNER' || memberId === campaign.ownerId) return { error: 'FORBIDDEN' } as const;
       const [membership] = await tx.delete(memberships).where(and(eq(memberships.campaignId, campaignId), eq(memberships.userId, memberId))).returning();
       if (!membership) return { error: 'NOT_FOUND' } as const;
+      await revokeCampaignCharacterAccess(tx, { campaignId, memberId, removedByUserId: actor.userId });
       await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action: 'membership.removed', targetId: memberId });
       return { ok: true } as const;
     });

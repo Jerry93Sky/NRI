@@ -18,6 +18,7 @@
     "test:realtime": "node scripts/secure-realtime.mjs",
     "test:private-channels": "node scripts/private-channels.mjs",
     "test:command-authorization": "node scripts/command-authorization.mjs",
+    "test:character-persistence": "node scripts/character-persistence.mjs",
     "test:geometry": "node scripts/scene-geometry.mjs",
     "test:movement-collision": "node scripts/movement-collision.mjs",
     "test:retry": "node scripts/retry-recovery.mjs",

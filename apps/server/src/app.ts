@@ -10,6 +10,7 @@ import { pool } from './db/index.js';
 import { registerRealtime } from './realtime/register.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
 import { registerCampaignRoutes } from './modules/campaigns/routes.js';
+import { registerCharacterRoutes } from './modules/characters/routes.js';
 import { registerMembershipRoutes } from './modules/memberships/routes.js';
 import { registerChatRoutes } from './modules/chat/routes.js';
 import { registerInitiativeRoutes } from './modules/initiative/routes.js';
@@ -87,6 +88,7 @@ export async function createApp() {
   registerAuthRoutes(app, io);
   registerCampaignRoutes(app, io);
   registerMembershipRoutes(app, io);
+  await app.register(registerCharacterRoutes);
   registerChatRoutes(app);
   registerInitiativeRoutes(app, io);
   registerSceneRoutes(app, io);

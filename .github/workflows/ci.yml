@@ -220,6 +220,12 @@ jobs:
         env:
           NODE_ENV: test
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_retry_upgrade_test
+      - name: Verify Character Studio persistence on isolated PostgreSQL
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_character_test
+          pnpm --filter @nri/server test:character-persistence
+        env:
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_character_test
       - name: Check isolated operational logs for synthetic sensitive data
         run: |
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U nri -d postgres \

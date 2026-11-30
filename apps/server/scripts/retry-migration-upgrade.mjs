@@ -74,7 +74,11 @@ try {
     [campaign.id, scene.id, asset.id])).rows[0];
   const before = await legacy();
   assert.ok(Object.values(before).every(Boolean));
-  await migrate(db, { migrationsFolder: source });
+  const geometryEntries = journal.entries.slice(0, 23);
+  assert.equal(geometryEntries.at(-1)?.tag, '0022_scene_geometry');
+  await copyFile(join(source, '0022_scene_geometry.sql'), join(tempRoot, '0022_scene_geometry.sql'));
+  await writeFile(join(tempRoot, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries: geometryEntries }, null, 2));
+  await migrate(db, { migrationsFolder: tempRoot });
   assert.deepEqual(await legacy(), before);
   const { rows: [geometry] } = await pool.query(`SELECT
     (SELECT count(*)::int FROM scene_geometry WHERE scene_id = $1) AS state,

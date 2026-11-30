@@ -4,7 +4,7 @@
 
 [Character Studio](../design/CHARACTER_STUDIO.md) records the owner-approved workflow. A reusable personal character template can create independent campaign instances. The rules package, campaign compatibility and admission approval govern the instance.
 
-The V0.3 Character Core branch implements the built-in definitions and bounded calculation subset described in the [PR 01 report](../releases/V0.3_PR_01_RESULT.md). Campaign entity persistence and user workflows remain planned.
+V0.3 Character Core implements the built-in definitions and bounded calculation subset described in the [PR 01 report](../releases/V0.3_PR_01_RESULT.md). The [PR 02 report](../releases/V0.3_PR_02_RESULT.md) describes persistence, admissions and campaign membership revocation. Campaign sheet editing remains planned.
 
 Campaign character instances consume the planned inventory and equipment model. Item templates, individual items, equipment slots and shared storage have distinct responsibilities. [Inventory & Equipment](../design/INVENTORY_EQUIPMENT.md) · [Loot](../design/LOOT.md)
 

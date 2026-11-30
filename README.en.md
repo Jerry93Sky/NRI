@@ -14,6 +14,8 @@ The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоят�
 
 ## Implemented
 
+- Character Studio V0.3 adds a server-side lifecycle for personal templates, admissions, campaign characters, NPCs and ownership revocation when a member is removed. [PR 02 report](docs/releases/V0.3_PR_02_RESULT.md)
+
 - The Character Studio V0.3 branch adds core contracts and two built-in demonstration packages. Character Studio user workflows remain planned. [PR 01 report](docs/releases/V0.3_PR_01_RESULT.md)
 
 - Replaying a token copy can recover an authorized result after source deletion. Receipt cleanup was tested in an isolated database. Image processing is limited to two active jobs. The log canary covers API and isolated PostgreSQL logs. [RT-RETRY](docs/architecture/COMMAND_RETRY_POLICY.md) · [SEC-OPS](docs/security/LOGGING_AND_REDACTION.md) · [Gesture matrix](docs/testing/PLAY_GESTURES_MATRIX.md)
