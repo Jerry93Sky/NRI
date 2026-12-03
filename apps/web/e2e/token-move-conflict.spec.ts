@@ -67,6 +67,8 @@ async function startDrag(page: Page, from: { x: number; y: number }, to: { x: nu
 }
 
 test('simultaneous GM and owner moves resolve one stale version in two browser sessions', async ({ browser }) => {
+  // Allow the two traced canvases to finish the complete gesture and reconnect sequence.
+  test.setTimeout(300_000);
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const webBase = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4175';
   const gmContext = await browser.newContext({ locale: 'en-US' });

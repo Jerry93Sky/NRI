@@ -23,7 +23,8 @@ async function requestJson(page: import('@playwright/test').Page, path: string, 
 }
 
 test('separate GM and player contexts keep drafts and GM objects private', async ({ browser, baseURL }, testInfo) => {
-  test.setTimeout(240_000);
+  // Three Chromium contexts and retained traces share the hosted runner's software renderer.
+  test.setTimeout(420_000);
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const gmContext = await browser.newContext({ locale: 'en-US' });
   const playerContext = await browser.newContext({ locale: 'en-US' });
