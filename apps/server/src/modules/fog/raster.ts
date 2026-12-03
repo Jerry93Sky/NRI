@@ -1,5 +1,6 @@
 import { fogCellBounds, fogCellIsSet, type FogLayout } from './mask.js';
 import type { ScenePoint } from '@nri/contracts/geometry';
+import type { FogProfile } from './profiling.js';
 
 const maxInputPixels = 16_777_216;
 const maxOutputAxis = 1280;
@@ -26,41 +27,47 @@ export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: B
   const scale = Math.min(1, maxOutputAxis / Math.max(layout.width, layout.height));
   const width = Math.max(1, Math.round(layout.width * scale));
   const height = Math.max(1, Math.round(layout.height * scale));
-  const pixels = Buffer.allocUnsafe(width * height * channels);
+  const pixels = Buffer.alloc(width * height * channels, Buffer.from(fogColor));
   const columns = axisSamples(width, layout.width, layout.cellSize, source?.width ?? width);
   const rows = axisSamples(height, layout.height, layout.cellSize, source?.height ?? height);
-  const shades = new Map<number, ReturnType<LightShading>>();
-  if (shade) {
-    for (let row = 0; row < layout.rows; row++) {
-      for (let column = 0; column < layout.columns; column++) {
-        const index = row * layout.columns + column;
-        if (!fogCellIsSet(visible, index)) continue;
-        const { x, y, right, bottom } = fogCellBounds(layout, column, row);
-        shades.set(index, shade({ x: (x + right) / 2, y: (y + bottom) / 2 }));
-      }
-    }
-  }
-  let destination = 0;
-  for (const row of rows) {
-    for (const column of columns) {
-      const index = row.cell * layout.columns + column.cell;
+  // Bucket the same centre samples as the original raster, without iterating over private pixels.
+  const group = (samples: ReturnType<typeof axisSamples>, count: number) => {
+    const groups = Array.from({ length: count }, () => [] as { output: number; sample: number }[]);
+    samples.forEach(({ cell, inside, sample }, output) => {
+      if (!source || inside) groups[cell]!.push({ output, sample });
+    });
+    return groups;
+  };
+  const columnsByCell = group(columns, layout.columns);
+  const rowsByCell = group(rows, layout.rows);
+  for (let row = 0; row < layout.rows; row++) {
+    for (let column = 0; column < layout.columns; column++) {
+      const index = row * layout.columns + column;
       const isVisible = fogCellIsSet(visible, index);
-      const isExplored = isVisible || fogCellIsSet(explored, index);
-      const canSample = isExplored && (!source || (row.inside && column.inside));
-      const strength = !isExplored ? 0 : isVisible ? 1 : 0.4;
-      const sample = source ? (row.sample * source.width + column.sample) * channels : 0;
-      for (let channel = 0; channel < channels; channel++) {
-        const base = fogColor[channel]!;
-        const unlit = source ? source.pixels[sample + channel]! : openColor[channel]!;
-        const color = !canSample ? base : Math.min(255, unlit * (shades.get(index)?.[channel] ?? 1));
-        pixels[destination++] = Math.round(base + (color - base) * strength);
+      if (!isVisible && !fogCellIsSet(explored, index)) continue;
+      const { x, y, right, bottom } = fogCellBounds(layout, column, row);
+      const factors = isVisible && shade ? shade({ x: (x + right) / 2, y: (y + bottom) / 2 }) : undefined;
+      const strength = isVisible ? 1 : 0.4;
+      for (const scanline of rowsByCell[row]!) {
+        const outputRow = scanline.output * width * channels;
+        const sourceRow = source ? scanline.sample * source.width * channels : 0;
+        for (const point of columnsByCell[column]!) {
+          const output = outputRow + point.output * channels;
+          const sample = sourceRow + point.sample * channels;
+          for (let channel = 0; channel < channels; channel++) {
+            const base = fogColor[channel]!;
+            const unlit = source ? source.pixels[sample + channel]! : openColor[channel]!;
+            const color = Math.min(255, unlit * (factors?.[channel] ?? 1));
+            pixels[output + channel] = Math.round(base + (color - base) * strength);
+          }
+        }
       }
     }
   }
   return { width, height, pixels };
 }
 
-export async function renderFogRaster(layout: FogLayout, visible: Buffer, explored: Buffer, storagePath: string | null, shade?: LightShading) {
+export async function renderFogRaster(layout: FogLayout, visible: Buffer, explored: Buffer, storagePath: string | null, shade?: LightShading, profile?: FogProfile) {
   const { default: sharp } = await import('sharp');
   let source: Raster | undefined;
   const knownPixels = visible.some(Boolean) || explored.some(Boolean);
@@ -71,7 +78,11 @@ export async function renderFogRaster(layout: FogLayout, visible: Buffer, explor
     if (info.channels !== channels) throw new Error('Unsupported map raster');
     source = { width: info.width, height: info.height, pixels };
   }
+  profile?.mark('decodeMap');
   const composed = composeFogPixels(layout, visible, explored, source, shade);
-  return sharp(composed.pixels, { raw: { width: composed.width, height: composed.height, channels } })
+  profile?.mark('composePixels');
+  const encoded = await sharp(composed.pixels, { raw: { width: composed.width, height: composed.height, channels } })
     .webp({ lossless: true, effort: 2 }).toBuffer();
+  profile?.mark('encodeWebp');
+  return encoded;
 }

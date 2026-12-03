@@ -135,6 +135,38 @@ try {
       await request(owner, assetUrl + variant);
     }
   });
+  await check('GM player view matches each real participant and leaves exploration unchanged', async () => {
+    const history = () => pool.query('SELECT user_id, layout_key, explored FROM scene_exploration WHERE scene_id=$1 ORDER BY user_id', [scene.id]).then(result => result.rows);
+    const before = await history();
+    for (const player of [a, b]) {
+      const preview = scenePath + '/player-view/' + player.id;
+      const snapshot = await json(owner, preview);
+      assert.equal(snapshot.scene.backgroundAssetId, null);
+      const byId = rows => [...rows].sort((left, right) => left.id.localeCompare(right.id));
+      for (const resource of ['tokens', 'objects', 'layers']) {
+        assert.deepEqual(byId(snapshot[resource]), byId(await json(player, scenePath + '/' + resource)));
+      }
+      await pixels(owner, preview + '/fog');
+      await request(owner, preview + '/assets/' + map.id, 'GET', undefined, 404);
+    }
+    assert.deepEqual(await history(), before);
+    await request(a, scenePath + '/player-view/' + b.id, 'GET', undefined, 404);
+    await request(owner, scenePath + '/player-view/' + stranger.id, 'GET', undefined, 404);
+  });
+  await check('GM preview renders each target’s current projection without recording a visit', async () => {
+    const preview = (sceneId, playerId) => `/api/scenes/${sceneId}/player-view/${playerId}/fog`;
+    const visited = () => pool.query('SELECT 1 FROM scene_exploration WHERE scene_id=$1', [scene.id]);
+    assert.equal((await visited()).rowCount, 0);
+    for (const [member, expected] of [[a, [leftColor, wallColor]], [b, [wallColor, rightColor]]]) {
+      const image = await pixels(owner, preview(scene.id, member.id));
+      assert.deepEqual([image(48, 48), image(208, 48)], expected);
+    }
+    assert.equal((await visited()).rowCount, 0);
+    for (const [actor, targetScene, target] of [[a, scene, b], [stranger, scene, a], [owner, inactive, a], [owner, scene, stranger], [owner, scene, owner]]) {
+      await request(actor, preview(targetScene.id, target.id), 'GET', undefined, 404);
+    }
+    await request(null, preview(scene.id, a.id), 'GET', undefined, 401);
+  });
   await check('two independent recipients receive different safe, opaque images', async () => {
     const [imageA, imageB] = await Promise.all([
       pixels(a, fogPath + '?viewerUserId=' + b.id, { range: 'bytes=0-8', 'if-none-match': '*' }),
@@ -186,13 +218,19 @@ try {
   await check('revocation removes persisted exploration and denies direct or previously authorized requests', async () => {
     const cookieToken = a.cookie.slice(a.cookie.indexOf('=') + 1);
     const revokedDuringRender = await readFogRaster(digest(cookieToken), scene.id, async () => {
-      await request(owner, `${campaigns}/members/${a.id}`, 'DELETE', undefined, 204);
+      const ownerSession = owner.cookie.slice(owner.cookie.indexOf('=') + 1);
+      const preview = await readFogRaster(digest(ownerSession), scene.id, async () => {
+        await request(owner, `${campaigns}/members/${a.id}`, 'DELETE', undefined, 204);
+        return Buffer.from('expired preview');
+      }, { previewPlayerId: a.id });
+      assert.deepEqual(preview, { error: 'NOT_FOUND' });
       return Buffer.from('expired fog output');
     });
     assert.deepEqual(revokedDuringRender, { error: 'NOT_FOUND' });
     const forbidden = await request(a, fogPath, 'GET', undefined, 404);
     assert.equal(forbidden.headers.get('cache-control'), 'private, no-store');
     assert.deepEqual(await forbidden.json(), { error: 'NOT_FOUND' });
+    await request(owner, scenePath + '/player-view/' + a.id + '/fog', 'GET', undefined, 404);
     const stored = await pool.query('SELECT 1 FROM scene_exploration WHERE scene_id=$1 AND user_id=$2', [scene.id, a.id]);
     assert.equal(stored.rowCount, 0);
     assert.deepEqual((await pixels(b, fogPath))(208, 48), rightColor);

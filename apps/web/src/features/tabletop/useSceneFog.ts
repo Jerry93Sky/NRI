@@ -10,6 +10,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
     let version = 0;
     let pending: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let invalidationTimer: ReturnType<typeof setTimeout> | undefined;
     let url: string | undefined;
     const clearImage = () => {
       if (url) URL.revokeObjectURL(url);
@@ -44,7 +45,16 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
       }
     }
     function invalidate(event: { sceneId: string; refreshSceneMetadata?: boolean }) {
-      if (event.sceneId === sceneId) void refresh(Boolean(event.refreshSceneMetadata));
+      if (event.sceneId !== sceneId) return;
+      ++version;
+      pending?.abort();
+      clearTimeout(timer);
+      if (event.refreshSceneMetadata) clearImage();
+      if (invalidationTimer !== undefined) return;
+      invalidationTimer = setTimeout(() => {
+        invalidationTimer = undefined;
+        void refresh(false);
+      }, 50);
     }
     socket.on('scene:visibility:invalidated', invalidate);
     void refresh(true);
@@ -52,6 +62,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
       active = false;
       pending?.abort();
       clearTimeout(timer);
+      clearTimeout(invalidationTimer);
       clearImage();
       socket.off('scene:visibility:invalidated', invalidate);
     };
