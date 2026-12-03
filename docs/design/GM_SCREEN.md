@@ -2,7 +2,7 @@
 
 [Master Studio](MASTER_STUDIO.md) supplies reusable material for the live session. [Adventure Builder](ADVENTURE_BUILDER.md) permits creating locations or scenes in play and saving them back to the library.
 
-**Status: IN_PROGRESS.** The [Private Alpha GM Screen](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) groups existing preparation actions around the campaign map. The configurable multi-window workspace and Player View remain planned.
+**Status: IN_PROGRESS.** The GM Screen groups preparation around the scene strip, instrument controls, layers and the canvas palette. A GM can inspect a read-only server projection for a chosen player on the active scene. Configurable multiple windows remain planned. [Session spaces](SESSION_SPACES_PRODUCTION.md)
 
 Planned preparation includes the GM item library, Merchant Builder and editable procedural loot. In play, the GM roleplays merchants and decides when to reveal item properties and available loot. [Inventory & Equipment](INVENTORY_EQUIPMENT.md) · [Trading](TRADING.md) · [Loot](LOOT.md)
 

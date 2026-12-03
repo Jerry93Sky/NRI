@@ -1,3 +1,4 @@
+import { InstrumentIcon } from '../features/experience/InstrumentIcon';
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { FederatedPointerEvent, Texture } from 'pixi.js';
@@ -11,6 +12,8 @@ type Props = {
   geometry: GeometryCanvasControls | null;
   interactionScope: string; connected: boolean;
   tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: Props['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
+  previewOnly?: boolean;
+  assetBase?: string;
   backgroundUrl?: string | undefined; sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
   onMove: (token: PublicToken, x: number, y: number) => void; onMoveGroup: (tokenIds: string[], deltaX: number, deltaY: number) => void; selectedTokenIds: string[]; canEdit: (token: PublicToken) => boolean; onDropTokenAsset: (assetId: string, x: number, y: number) => void; fitLabel: string; rulerActive: boolean; rulerLabel: string; selectionMode: boolean; selectionLabel: string; onSelectTokens: (ids: string[]) => void; pointerActive: boolean; pointerLabel: string; onSharePointer: (x: number, y: number) => void; drawMode: boolean; onCreateDrawing: (points: Array<{ x: number; y: number }>) => void;
   calibrationActive: boolean; gridPreviewSize: number | null; gridPreviewOffsetX: number | null; gridPreviewOffsetY: number | null; onCalibrationComplete: (start: { x: number; y: number }, end: { x: number; y: number }) => void;
@@ -42,7 +45,7 @@ export function TableCanvas(props: Props) {
     const obstacleHandles = new Graphics();
     const obstaclePreview = new Graphics();
     const tokenTextures = new Map<string, Texture>();
-    const tokenNodes = new Map<string, { node: Container; key: string; texture: Texture | undefined }>();
+    const tokenNodes = new Map<string, { node: Container; halo: Graphics; key: string; texture: Texture | undefined }>();
     const pendingTokenTextures = new Set<string>();
     const objectTextures = new Map<string, Texture>();
     const pendingObjectTextures = new Set<string>();
@@ -114,13 +117,13 @@ export function TableCanvas(props: Props) {
       const usedUrls = new Set<string>();
       if (!cancelled && latest.current.backgroundUrl) usedUrls.add(latest.current.backgroundUrl);
       if (!cancelled) {
-        for (const token of latest.current.tokens) if (token.imageAssetId) usedUrls.add(`/api/assets/${token.imageAssetId}`);
+        for (const token of latest.current.tokens) if (token.imageAssetId) usedUrls.add(`${latest.current.assetBase ?? '/api/assets'}/${token.imageAssetId}`);
         for (const object of latest.current.objects) {
-          if (object.assetId && (object.visible || latest.current.canManage)) usedUrls.add(`/api/assets/${object.assetId}`);
+          if (object.assetId && (object.visible || latest.current.canManage)) usedUrls.add(`${latest.current.assetBase ?? '/api/assets'}/${object.assetId}`);
         }
       }
-      for (const assetId of tokenTextures.keys()) if (!usedUrls.has(`/api/assets/${assetId}`)) tokenTextures.delete(assetId);
-      for (const assetId of objectTextures.keys()) if (!usedUrls.has(`/api/assets/${assetId}`)) objectTextures.delete(assetId);
+      for (const assetId of tokenTextures.keys()) if (!usedUrls.has(`${latest.current.assetBase ?? '/api/assets'}/${assetId}`)) tokenTextures.delete(assetId);
+      for (const assetId of objectTextures.keys()) if (!usedUrls.has(`${latest.current.assetBase ?? '/api/assets'}/${assetId}`)) objectTextures.delete(assetId);
       for (const url of trackedAssetUrls) {
         if (usedUrls.has(url) || pendingAssetLoads.has(url)) continue;
         trackedAssetUrls.delete(url);
@@ -201,7 +204,7 @@ export function TableCanvas(props: Props) {
             if (!pendingObjectTextures.has(item.assetId)) {
               pendingObjectTextures.add(item.assetId);
               const assetId = item.assetId;
-              void loadTexture(`/api/assets/${assetId}`).then((texture) => {
+              void loadTexture(`${latest.current.assetBase ?? '/api/assets'}/${assetId}`).then((texture) => {
                 if (cancelled || !latest.current.objects.some((current) => current.id === item.id && current.assetId === assetId && (current.visible || latest.current.canManage))) {
                   pendingObjectTextures.delete(assetId);
                   releaseUnusedAssetTextures();
@@ -288,6 +291,7 @@ export function TableCanvas(props: Props) {
         const entry = tokenNodes.get(tokenId);
         if (entry?.key === key && entry.texture === currentTexture) {
           const { node } = entry;
+          entry.halo.visible = latest.current.selectedTokenIds.includes(tokenId);
           if (node.cursor !== 'grabbing') node.position.set(token.x * size, token.y * size);
           node.rotation = token.rotation * Math.PI / 180;
           node.alpha = token.opacity;
@@ -298,10 +302,15 @@ export function TableCanvas(props: Props) {
         entry?.node.destroy({ children: true });
         const node = new Container(); node.position.set(token.x * size, token.y * size); node.rotation = token.rotation * Math.PI / 180; node.alpha = token.opacity;
         const width = size * token.width; const height = size * token.height;
+        const halo = new Graphics().ellipse(0, 0, width * .50, height * .50)
+          .stroke({ color: 0x23170e, alpha: .9, width: Math.max(3, size * .08) })
+          .ellipse(0, 0, width * .50, height * .50).stroke({ color: 0xffdd94, width: Math.max(1.5, size * .035) });
+        halo.visible = latest.current.selectedTokenIds.includes(tokenId);
+        node.addChild(halo);
         const disc = new Graphics().ellipse(0, 0, width * 0.42, height * 0.42).fill(token.color).stroke({ color: Number.parseInt(token.borderColor.slice(1), 16), alpha: 0.9, width: Math.max(1, size * 0.04) });
         node.addChild(disc);
         if (token.imageAssetId) {
-          const imageUrl = `/api/assets/${token.imageAssetId}`;
+          const imageUrl = `${latest.current.assetBase ?? '/api/assets'}/${token.imageAssetId}`;
           const texture = tokenTextures.get(token.imageAssetId);
           if (texture) {
             const mask = new Graphics().ellipse(0, 0, width * 0.42, height * 0.42).fill({ color: 0xffffff });
@@ -322,9 +331,9 @@ export function TableCanvas(props: Props) {
           }
         }
         const border = new Graphics().ellipse(0, 0, width * 0.42, height * 0.42).stroke({ color: Number.parseInt(token.borderColor.slice(1), 16), alpha: 0.9, width: Math.max(1, size * 0.04) }); node.addChild(border);
-        if (token.showName) { const label = new Text({ text: token.name, style: { fontFamily: 'Arial', fontSize: Math.max(10, size * 0.25), fill: 0xf5eadc, align: 'center' } }); label.anchor.set(0.5, -2); label.y = height * 0.45; node.addChild(label); }
+        if (token.showName) { const label = new Text({ text: token.name, style: { fontFamily: 'Arial', fontSize: Math.max(10, size * 0.25), fill: 0xfff3d9, stroke: { color: 0x211c18, width: 3 }, align: 'center' } }); label.anchor.set(0.5, 0); label.y = height * 0.45; node.addChild(label); }
         const resourceText = token.resources.filter((resource) => resource !== null).map((resource) => `${resource.label} ${resource.current}/${resource.maximum}`).join(' · ');
-        if (resourceText) { const resourceLabel = new Text({ text: resourceText, style: { fontFamily: 'Arial', fontSize: Math.max(8, size * 0.16), fill: 0xd8c6a9, align: 'center' } }); resourceLabel.anchor.set(0.5, 0); resourceLabel.y = height * 0.45 + Math.max(10, size * 0.24); node.addChild(resourceLabel); }
+        if (resourceText) { const resourceLabel = new Text({ text: resourceText, style: { fontFamily: 'Arial', fontSize: Math.max(8, size * 0.16), fill: 0xffe6bc, stroke: { color: 0x211c18, width: 2 }, align: 'center' } }); resourceLabel.anchor.set(0.5, 0); resourceLabel.y = height * 0.45 + Math.max(10, size * 0.24); node.addChild(resourceLabel); }
         node.eventMode = 'static'; node.cursor = latest.current.canEdit(token) && !token.locked ? 'grab' : 'default';
         node.on('pointerdown', (event) => {
           if (latest.current.geometry) return;
@@ -348,6 +357,7 @@ export function TableCanvas(props: Props) {
             const nextX = snap ? Math.round(x) : Number(x.toFixed(2)); const nextY = snap ? Math.round(y) : Number(y.toFixed(2));
             if (groupTokens.length > 1) { const deltaX = (snap ? Math.round(nextX - token.x) : Number((nextX - token.x).toFixed(2))); const deltaY = (snap ? Math.round(nextY - token.y) : Number((nextY - token.y).toFixed(2))); if (deltaX || deltaY) latest.current.onMoveGroup(groupTokens.map((item) => item.id), deltaX, deltaY); }
             else if (nextX !== token.x || nextY !== token.y) latest.current.onMove(token, nextX, nextY);
+            else if (groupTokens.length < 2) latest.current.onSelectTokens([token.id]);
           };
           startGesture(event, 'token', movable, move, up, () => {
             node.cursor = 'grab'; node.position.copyFrom(origin);
@@ -356,7 +366,7 @@ export function TableCanvas(props: Props) {
         });
         node.label = token.id;
         pieces.addChildAt(node, index);
-        tokenNodes.set(tokenId, { node, key, texture: currentTexture });
+        tokenNodes.set(tokenId, { node, halo, key, texture: currentTexture });
       });
     };
     const rulerPoints: Array<{ x: number; y: number }> = [];
@@ -437,7 +447,7 @@ export function TableCanvas(props: Props) {
         redrawObjects();
       }
       if (props.tokens !== prior?.tokens || props.canManage !== prior?.canManage || props.canEdit !== prior?.canEdit
-        || props.gridSize !== prior?.gridSize || tokenTexturesChanged || sceneChanged) {
+        || props.selectedTokenIds !== prior?.selectedTokenIds || props.gridSize !== prior?.gridSize || tokenTexturesChanged || sceneChanged) {
         if (gesture?.kind === 'token' && (props.tokens !== prior?.tokens || tokenTexturesChanged)) cancelGesture();
         redrawTokens();
       }
@@ -567,9 +577,12 @@ export function TableCanvas(props: Props) {
       window.addEventListener('pointerup', onPointerReleasedOutside, true);
       window.addEventListener('keydown', onGestureKey);
       window.addEventListener('blur', cancelGesture);
-      window.addEventListener('nri-shared-pointer', receiveSharedPointer);
-      window.addEventListener('nri-drop-token-asset', onDropTokenAsset);
-      window.addEventListener('nri-fit-scene', fit);
+      app.canvas.addEventListener('nri-fit-preview', fit);
+      if (!latest.current.previewOnly) {
+        window.addEventListener('nri-shared-pointer', receiveSharedPointer);
+        window.addEventListener('nri-drop-token-asset', onDropTokenAsset);
+        window.addEventListener('nri-fit-scene', fit);
+      }
       app.canvas.addEventListener('wheel', (event) => {
         event.preventDefault(); const bounds = app.canvas.getBoundingClientRect();
         const px = event.clientX - bounds.left; const py = event.clientY - bounds.top;
@@ -606,7 +619,7 @@ export function TableCanvas(props: Props) {
   useEffect(() => {
     const canvas = host.current?.querySelector('canvas');
     if (canvas) canvas.dispatchEvent(new Event('nri-refresh'));
-  }, [tokens, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.interactionScope, props.drawMode, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
+  }, [tokens, props.selectedTokenIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.interactionScope, props.drawMode, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
 
-  return <div className={`table-canvas ${props.pointerActive ? 'pointer-active' : ''}`} ref={host}><div className="canvas-controls">{props.canManage && <button aria-label={props.selectionLabel} aria-pressed={props.selectionMode} onClick={() => window.dispatchEvent(new Event('nri-toggle-selection'))}>{props.selectionLabel}</button>}<button aria-label={props.pointerLabel} aria-pressed={props.pointerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-pointer'))}>{props.pointerLabel}</button><button aria-label={props.rulerLabel} aria-pressed={props.rulerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-ruler'))}>{props.rulerLabel}</button><button aria-label={props.fitLabel} title={props.fitLabel} onClick={() => window.dispatchEvent(new Event('nri-fit-scene'))}>{props.fitLabel}</button></div>{(props.rulerActive || props.selectionMode || props.pointerActive) && <span className="ruler-hint">{props.pointerActive ? props.pointerLabel : props.selectionMode ? props.selectionLabel : props.rulerLabel}</span>}</div>;
+  return <div className={`table-canvas ${props.pointerActive ? 'pointer-active' : ''}`} ref={host}><div className="canvas-controls">{!props.previewOnly && <>{props.canManage && <button title={props.selectionLabel} aria-label={props.selectionLabel} aria-pressed={props.selectionMode} onClick={() => window.dispatchEvent(new Event('nri-toggle-selection'))}><InstrumentIcon name="layout" /></button>}<button title={props.pointerLabel} aria-label={props.pointerLabel} aria-pressed={props.pointerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-pointer'))}><InstrumentIcon name="hand" /></button><button title={props.rulerLabel} aria-label={props.rulerLabel} aria-pressed={props.rulerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-ruler'))}><InstrumentIcon name="map" /></button></>}<button aria-label={props.fitLabel} title={props.fitLabel} onClick={() => props.previewOnly ? host.current?.querySelector('canvas')?.dispatchEvent(new Event('nri-fit-preview')) : window.dispatchEvent(new Event('nri-fit-scene'))}><InstrumentIcon name="expand" /></button></div>{(props.rulerActive || props.selectionMode || props.pointerActive) && <span className="ruler-hint">{props.pointerActive ? props.pointerLabel : props.selectionMode ? props.selectionLabel : props.rulerLabel}</span>}</div>;
 }

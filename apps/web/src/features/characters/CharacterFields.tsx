@@ -9,7 +9,7 @@ export function SheetField({ field, value, copy }: { field: CharacterSheetField;
   if (!field.editable) {
     const text = typeof value === 'boolean' ? (value ? copy.yes : copy.no) : value;
     const choice = 'options' in field ? field.options.find(({ id }) => id === value)?.label : undefined;
-    return <label>{field.label}<output>{choice ?? text}</output></label>;
+    return <label>{field.label}<small>{copy.protected}</small><output>{choice ?? text}</output></label>;
   }
   if ('options' in field) return <label>{field.label}
     <select name={field.id} defaultValue={String(value)}>{field.options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select>

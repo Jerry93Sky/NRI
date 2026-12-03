@@ -12,7 +12,7 @@ type Intent = { method: 'PATCH' | 'POST'; path: string; body: BindTokenCharacter
 
 export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, onOpenSheet }: {
   campaignId: string; tokens: PublicToken[]; socket: Socket; connected: boolean; canManage: boolean;
-  onOpenSheet: (characterId: string) => void;
+  onOpenSheet: (characterId: string, tokenId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
@@ -128,7 +128,7 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
     {sheet && <div>
       <strong>{sheet.character.name}</strong>
       <button type="button" className="quiet-button" disabled={!connected}
-        onClick={() => onOpenSheet(sheet.character.id)}>{t('tokenCharacterOpenSheet')}</button>
+        onClick={() => onOpenSheet(sheet.character.id, tokenId)}>{t('tokenCharacterOpenSheet')}</button>
       {sheet.form.fields.filter((field) => field.kind === 'resource').map((field) => {
         const value = Number(sheet.character.values[field.id]);
         const adjust = (delta: -1 | 1) => void send({ method: 'POST', path: path + '/resources/adjust',

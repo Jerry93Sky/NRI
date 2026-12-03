@@ -1,4 +1,6 @@
 export const english = {
+  characteristics: 'Characteristics', resources: 'Resources', calculated: 'Calculated values', protected: 'Read only',
+  compact: 'Compact sheet', expanded: 'Expanded sheet',
   title: 'Character Studio', close: 'Close', back: 'Campaign characters', more: 'More characters',
   empty: 'This campaign has no characters available to you.', archived: 'Archived', name: 'Character name',
   save: 'Save sheet', saved: 'Character sheet saved.', retry: 'Retry save', reload: 'Reload',
@@ -23,6 +25,8 @@ export const english = {
 export type CharacterCopy = typeof english;
 
 export const russian: CharacterCopy = {
+  characteristics: 'Характеристики', resources: 'Ресурсы', calculated: 'Вычисляемые значения', protected: 'Только чтение',
+  compact: 'Компактный лист', expanded: 'Развёрнутый лист',
   title: 'Студия персонажей', close: 'Закрыть', back: 'Персонажи кампании', more: 'Ещё персонажи',
   empty: 'В этой кампании пока нет доступных вам персонажей.', archived: 'В архиве', name: 'Имя персонажа',
   save: 'Сохранить лист', saved: 'Лист персонажа сохранён.', retry: 'Повторить сохранение', reload: 'Обновить',

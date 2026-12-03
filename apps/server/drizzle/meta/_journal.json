@@ -204,6 +204,13 @@
       "when": 1796317619942,
       "tag": "0028_token_character_links",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796326940050,
+      "tag": "0029_lobby_table",
+      "breakpoints": true
     }
   ]
 }

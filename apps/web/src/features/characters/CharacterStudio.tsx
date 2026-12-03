@@ -10,6 +10,7 @@ import type { Member } from '../tabletop/models';
 import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetField } from './CharacterFields';
 import { characterMessage, english, russian, type CharacterCopy as Copy } from './characterCopy';
+import { InstrumentIcon } from '../experience/InstrumentIcon';
 import './characterStudio.css';
 
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
@@ -26,8 +27,9 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
   return patch.name !== undefined || patch.values ? patch : null;
 }
 
-function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers }: {
+function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers, portraitAssetId }: {
   path: string; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
+  portraitAssetId: string | null;
 }) {
   const [sheet, setSheet] = useState<CharacterSheetView | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -131,9 +133,11 @@ function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers }: 
     {loading && !sheet && <p className="muted" role="status">{copy.loadingSheet}</p>}
     {sheet && <form key={sheet.character.revision} className="character-studio-sheet" onSubmit={submit}
       onChange={() => { dirty.current = true; setChanged(true); setSaved(false); }}>
-      <div className="character-studio-caption">
-        <h3>{sheet.character.name}</h3>
-        <span>{sheet.form.label} · {copy[sheet.character.kind]}{sheet.character.archivedAt ? ' · ' + copy.archived : ''}</span>
+      <div className="character-studio-caption" data-package={sheet.character.pin.packageId}>
+        {portraitAssetId && <img className="sheet-portrait" src={'/api/assets/' + portraitAssetId + '?variant=thumbnail'} alt="" />}
+        <div><h3>{sheet.character.name}</h3>
+          <span>{sheet.form.label} · {copy[sheet.character.kind]}{sheet.character.archivedAt ? ' · ' + copy.archived : ''}</span>
+        </div>
       </div>
       <fieldset disabled={loading || saving || Boolean(pending)}>
         {sheet.canEditName
@@ -141,8 +145,19 @@ function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers }: 
             <input name="_characterName" defaultValue={sheet.character.name} maxLength={80} required />
           </label>
           : null}
-        {sheet.form.fields.map((field) => <SheetField key={field.id} field={field} copy={copy}
-          value={field.kind === 'derived' ? sheet.character.derived[field.id] : sheet.character.values[field.id]} />)}
+        {(['characteristics', 'resources', 'calculated'] as const).map((group) => {
+          const fields = sheet.form.fields.filter((field) =>
+            (field.kind === 'derived' ? 'calculated' : field.kind === 'resource' ? 'resources' : 'characteristics') === group);
+          if (!fields.length) return null;
+          return <fieldset className="sheet-field-group" key={group}><legend>{copy[group]}</legend>
+            {fields.map((field) => <div key={field.id} className={'sheet-field sheet-' + field.kind}>
+              <SheetField field={field} copy={copy}
+                value={field.kind === 'derived' ? sheet.character.derived[field.id] : sheet.character.values[field.id]} />
+              {field.kind === 'resource' && <meter aria-label={field.label} min={field.min} max={field.max}
+                value={Number(sheet.character.values[field.id])} />}
+            </div>)}
+          </fieldset>;
+        })}
       </fieldset>
       {pending
         ? <button type="button" className="button primary" disabled={saving} onClick={() => void save(pending.patch, pending.endpoint)}>{copy.retry}</button>
@@ -171,15 +186,17 @@ function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers }: 
   </>;
 }
 
-export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, onClose }: {
+export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose }: {
   campaignId: string; connected: boolean; canManage?: boolean; socket?: Socket; initialCharacterId: string | null;
   members: Member[]; onClose: () => void;
+  compact: boolean; initialSection: 'characters' | 'admissions'; portraitAssetId: string | null;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.resolvedLanguage?.startsWith('ru') ? russian : english;
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [section, setSection] = useState<'characters' | 'library' | 'admissions'>('characters');
+  const [section, setSection] = useState<'characters' | 'library' | 'admissions'>(initialSection);
+  const [compactMode, setCompactMode] = useState(compact);
   const [selected, setSelected] = useState(initialCharacterId);
   const [page, setPage] = useState<Cards | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -230,10 +247,12 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
     setPage(null);
   }, [connected]);
 
-  return <dialog ref={dialog} className="character-studio-dialog" aria-labelledby={titleId}
+  return <dialog ref={dialog} className="character-studio-dialog" data-compact={compactMode} aria-labelledby={titleId}
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <header>
-      <h2 id={titleId}>{copy.title}</h2>
+      <h2 id={titleId}><InstrumentIcon name="sheet" /> {copy.title}</h2>
+      <button type="button" className="quiet-button studio-density" aria-pressed={compactMode}
+        onClick={() => setCompactMode((value) => !value)}>{compactMode ? copy.expanded : copy.compact}</button>
       <button type="button" className="quiet-button" aria-label={copy.close} onClick={onClose}>×</button>
     </header>
     {connected && <nav className="character-studio-navigation" aria-label={copy.title}>
@@ -251,6 +270,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
         ? <CampaignSheet key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
+          portraitAssetId={selected === initialCharacterId ? portraitAssetId : null}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>
           {error && <div className="character-studio-navigation">
@@ -262,6 +282,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
           {page && page.items.length > 0 && <ul className="character-studio-list">
             {page.items.map((character) => <li key={character.id}>
               <button type="button" className="button secondary" onClick={() => setSelected(character.id)}>
+                <i className="studio-monogram" aria-hidden="true">{Array.from(character.name)[0]}</i>
                 <strong>{character.name}</strong><span>{copy[character.kind]}{character.archivedAt ? ' · ' + copy.archived : ''}</span>
               </button>
             </li>)}

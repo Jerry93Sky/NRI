@@ -2,7 +2,7 @@
 
 [Master Studio](MASTER_STUDIO.md) supplies prepared materials. [Adventure Builder](ADVENTURE_BUILDER.md) governs campaign setup, the optional player questionnaire and access after archival.
 
-**Status: IN_PROGRESS.** The [Private Alpha lobby](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) provides participants, invitation, chat, Character Studio and entry to the tabletop. Custom materials, readiness, lobby layout templates and session sequencing below remain planned.
+**Status: IN_PROGRESS.** The lobby places scene and character materials on an illustrated table. Members can signal readiness, and a GM can start or end the shared session and save the order of the two materials. The participant sidebar, invitations, chat, Character Studio and tabletop entry are available. Custom materials and multiple saved layout templates remain planned. [Implementation and asset record](SESSION_SPACES_PRODUCTION.md)
 
 ## Owner-approved product requirements
 

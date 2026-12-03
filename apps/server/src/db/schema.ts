@@ -16,11 +16,15 @@ export const campaigns = pgTable('campaigns', {
   id: uuid('id').defaultRandom().primaryKey(), ownerId: uuid('owner_id').notNull().references(() => users.id),
   title: varchar('title', { length: 80 }).notNull(), description: varchar('description', { length: 500 }).notNull().default(''),
   playersCanDraw: boolean('players_can_draw').notNull().default(false),
+  lobbyVersion: integer('lobby_version').notNull().default(1),
+  lobbyPlaying: boolean('lobby_playing').notNull().default(false),
+  lobbySceneFirst: boolean('lobby_scene_first').notNull().default(true),
   archivedAt: timestamp('archived_at', { withTimezone: true }), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('campaigns_owner_idx').on(t.ownerId)]);
 export const memberships = pgTable('campaign_memberships', {
   campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }), userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   role: varchar('role', { length: 16 }).notNull(), joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  lobbyReady: boolean('lobby_ready').notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.campaignId, t.userId] }), index('membership_user_idx').on(t.userId)]);
 export const invitations = pgTable('campaign_invitations', {
   id: uuid('id').defaultRandom().primaryKey(), campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),

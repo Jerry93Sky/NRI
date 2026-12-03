@@ -2,7 +2,7 @@
 
 [Master Studio](MASTER_STUDIO.md) and [Adventure Builder](ADVENTURE_BUILDER.md) prepare the materials behind the session. The player workspace receives content after an authorized reveal.
 
-**Status: IN_PROGRESS.** The [Private Alpha player workspace](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) presents the authorized map, resources, relevant controls and communication. Advanced layout, inventory and atmosphere features below remain planned.
+**Status: IN_PROGRESS.** The player workspace presents the authorized map, nearby actions and a compact action dock for sheets, chat, rolls and initiative. The sidebar can be resized or collapsed. Additional saved layouts, inventory and atmosphere features remain planned. [Session spaces](SESSION_SPACES_PRODUCTION.md)
 
 [Character Studio](CHARACTER_STUDIO.md) supplies the authoritatively saved character sheet and ability references used by the player workspace.
 

@@ -12,6 +12,7 @@ import { commandSessionIsActive, lockCampaign, lockCampaignActor, lockCampaignRo
 import { campaignMemberRoom } from '../../realtime/campaignRooms.js';
 import { withCampaignAudience } from '../../realtime/campaignAudience.js';
 import { revokeCampaignCharacterAccess } from '../characters/persistence.js';
+import { registerLobbyRoutes } from './lobby.js';
 
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, INVALID: 404 } as const;
 
@@ -24,6 +25,7 @@ function notifyRosterChange(io: Server, campaignId: string) {
 }
 
 export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
+  registerLobbyRoutes(app, io);
   app.post('/api/invitations', async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
