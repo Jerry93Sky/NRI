@@ -157,7 +157,9 @@ test('GM and Player sessions recover persisted campaign state after API restart'
         const liveness = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) }).then((response) => response.status, () => 'unreachable');
         diagnostic('child-readiness-failed', { childPid: restartedApi.pid, liveness, moduleLoadTail });
       }
-      throw new Error(`Restarted API failed readiness:\n${startupLog}`, { cause: error });
+      const loaderTail = process.env.NRI_RESTART_TRACE === '1' && moduleLoadTail.length
+        ? `\nLast ESM loader messages:\n${moduleLoadTail.join('\n')}` : '';
+      throw new Error(`Restarted API failed readiness:\n${startupLog}${loaderTail}`, { cause: error });
     }
     diagnostic('child-ready', { childPid: restartedApi.pid, startupLog });
     await expect(gmPage.locator('.live-status')).toHaveText('Live', { timeout: 60_000 });

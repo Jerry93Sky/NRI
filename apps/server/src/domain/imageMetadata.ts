@@ -1,5 +1,3 @@
-import sharp from 'sharp';
-
 export type ImageMetadata = { mediaType: 'image/png' | 'image/jpeg' | 'image/webp'; width: number; height: number };
 
 const MAX_AXIS = 8192;
@@ -70,6 +68,7 @@ export function inspectImage(buffer: Buffer): ImageMetadata {
 /** Header checks establish the accepted format and dimensions; decoding verifies the compressed pixel stream. */
 export async function decodeImage(buffer: Buffer, expected: ImageMetadata): Promise<void> {
   try {
+    const { default: sharp } = await import('sharp');
     const image = sharp(buffer, { failOn: 'warning', limitInputPixels: MAX_DECODED_BYTES / 4, animated: true });
     const metadata = await image.metadata();
     if (metadata.format !== expected.mediaType.slice('image/'.length) || metadata.width !== expected.width || metadata.height !== expected.height) throw new Error('INVALID_IMAGE');

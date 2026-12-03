@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Windows recovery startup
+
+- Load Sharp only when image inspection or thumbnail generation is requested.
+
 ## Unreleased — dependency security
 
 - Override transitive `cross-spawn` and `ws` to patched releases after CI audit advisories; workspace audit is clean.

@@ -18,7 +18,7 @@ The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоят�
 
 - The integration branch includes Character Core contracts, two built-in demonstration packages, persistent personal templates, campaign admissions and characters. Character Studio user workflows and tabletop links remain planned. [PR 01 report](docs/releases/V0.3_PR_01_RESULT.md) · [PR 02 report](docs/releases/V0.3_PR_02_RESULT.md)
 
-- Replaying a token copy can recover an authorized result after source deletion. Receipt cleanup was tested in an isolated database. Image processing is limited to two active jobs. The log canary covers API and isolated PostgreSQL logs. [RT-RETRY](docs/architecture/COMMAND_RETRY_POLICY.md) · [SEC-OPS](docs/security/LOGGING_AND_REDACTION.md) · [Gesture matrix](docs/testing/PLAY_GESTURES_MATRIX.md)
+- Replaying a token copy can recover an authorized result after source deletion. Receipt cleanup was tested in an isolated database. Image processing is limited to two active jobs, and Sharp loads on demand for image inspection and thumbnail generation. The log canary covers API and isolated PostgreSQL logs. [RT-RETRY](docs/architecture/COMMAND_RETRY_POLICY.md) · [SEC-OPS](docs/security/LOGGING_AND_REDACTION.md) · [Gesture matrix](docs/testing/PLAY_GESTURES_MATRIX.md)
 - [Player Tabletop](docs/design/PLAYER_TABLETOP.md), [Character Studio](docs/design/CHARACTER_STUDIO.md) and [NPC social relations](docs/architecture/SOCIAL_RELATIONS.md) are `PLANNED`. [Commercial strategy](docs/product/COMMERCIAL_STRATEGY_DRAFT.md) is a discussion draft.
 
 - Campaign roles, invitations, active scenes and GM drafts. PostgreSQL and Socket.IO back multiplayer commands.

@@ -1,10 +1,9 @@
-import sharp from 'sharp';
-
 const MAX_PIXELS = 16_777_216;
 const THUMBNAIL_WIDTH = 320;
 const THUMBNAIL_HEIGHT = 240;
 
 export async function makeAssetThumbnail(buffer: Buffer): Promise<Buffer> {
+  const { default: sharp } = await import('sharp');
   return sharp(buffer, { failOn: 'warning', limitInputPixels: MAX_PIXELS })
     .rotate()
     .resize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, { fit: 'inside', withoutEnlargement: true })

@@ -18,7 +18,7 @@ NRI Platform — системно-независимый виртуальный 
 
 - В интеграционную ветку входят контракты Character Core, два встроенных демонстрационных пакета, личные шаблоны, заявки и кампанийные персонажи. Пользовательские сценарии Character Studio и связь с игровым столом остаются запланированными. [Результат PR 01](docs/releases/V0.3_PR_01_RESULT.md) · [Результат PR 02](docs/releases/V0.3_PR_02_RESULT.md)
 
-- Повтор возвращает доступную копию токена после удаления источника. Очистка REST записей проверена на изолированной БД. Загрузка изображений ограничена двумя задачами обработки. Canary-тест охватывает логи API и изолированного PostgreSQL. [RT-RETRY](docs/architecture/COMMAND_RETRY_POLICY.md) · [SEC-OPS](docs/security/LOGGING_AND_REDACTION.md) · [Матрица жестов](docs/testing/PLAY_GESTURES_MATRIX.md)
+- Повтор возвращает доступную копию токена после удаления источника. Очистка REST записей проверена на изолированной БД. Загрузка изображений ограничена двумя задачами обработки; Sharp загружается по требованию при проверке изображения и создании миниатюр. Canary-тест охватывает логи API и изолированного PostgreSQL. [RT-RETRY](docs/architecture/COMMAND_RETRY_POLICY.md) · [SEC-OPS](docs/security/LOGGING_AND_REDACTION.md) · [Матрица жестов](docs/testing/PLAY_GESTURES_MATRIX.md)
 - [Player Tabletop](docs/design/PLAYER_TABLETOP.md), [Character Studio](docs/design/CHARACTER_STUDIO.md) и [социальные отношения NPC](docs/architecture/SOCIAL_RELATIONS.md) описаны как `PLANNED`. [Коммерческая стратегия](docs/product/COMMERCIAL_STRATEGY_DRAFT.md) остаётся черновиком для обсуждения.
 
 - Кампании и роли Owner/GM/Player, приглашения, активная сцена и черновики ведущего. Многопользовательские команды работают с PostgreSQL и Socket.IO.
