@@ -38,6 +38,19 @@ async function waitForReady(port: number, ready: boolean, timeoutMs = 45_000) {
   throw new Error(`API readiness did not become ${ready ? 'ready' : 'unavailable'} within ${timeoutMs}ms`);
 }
 
+async function waitForProcessExit(pid: number, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try { process.kill(pid, 0); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ESRCH') return;
+      throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Original API process ${pid} remained alive after ${timeoutMs}ms`);
+}
+
 test('GM and Player sessions recover persisted campaign state after API restart', async ({ browser }) => {
   test.skip(!process.env.NRI_BROWSER_API_PID, 'Requires the isolated CI API process handle');
   test.setTimeout(180_000);
@@ -97,6 +110,8 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     process.kill(apiPid, 'SIGTERM');
     await waitForReady(port, false);
     diagnostic('original-unready', { apiPid, port });
+    await waitForProcessExit(apiPid);
+    diagnostic('original-exited', { apiPid, port });
     await expect(gmPage.locator('.live-status')).toHaveText(/Reconnecting|Offline/, { timeout: 15_000 });
     await expect(playerPage.locator('.live-status')).toHaveText(/Reconnecting|Offline/, { timeout: 15_000 });
 
@@ -117,7 +132,8 @@ test('GM and Player sessions recover persisted campaign state after API restart'
         ...(process.env.LOG_LEVEL ? { LOG_LEVEL: process.env.LOG_LEVEL } : {}),
         ...(process.env.TRUST_PROXY === '1' ? { TRUST_PROXY: '1' } : {}),
         ...(process.env.NRI_ENABLE_TEST_FAULTS === '1' ? { NRI_ENABLE_TEST_FAULTS: '1' } : {}),
-        ...(process.env.NRI_RESTART_TRACE === '1' ? { NRI_RESTART_TRACE: '1', NODE_DEBUG: 'esm' } : {}),
+        ...(process.env.NRI_RESTART_TRACE === '1' ? { NRI_RESTART_TRACE: '1' } : {}),
+        ...(process.env.NRI_RESTART_ESM_TRACE === '1' ? { NODE_DEBUG: 'esm' } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -142,7 +158,7 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     restartedApi.stderr?.on('data', capture);
     diagnostic('child-spawned', { childPid: restartedApi.pid, node: process.version, execPath: process.execPath,
       runnerNodeOptionsFlags: (process.env.NODE_OPTIONS ?? '').match(/(?:^|\s)(--[\w-]+)/g)?.map((flag) => flag.trim()).slice(0, 20) ?? [],
-      runnerNodeDebug: process.env.NODE_DEBUG ?? null, childNodeDebug: process.env.NRI_RESTART_TRACE === '1' ? 'esm' : null,
+      runnerNodeDebug: process.env.NODE_DEBUG ?? null, childNodeDebug: process.env.NRI_RESTART_ESM_TRACE === '1' ? 'esm' : null,
       entry: 'dist/index.js', cwd: fileURLToPath(new URL('../../server', import.meta.url)) });
     const startupError = new Promise<never>((_resolve, reject) => {
       restartedApi!.once('error', reject);
