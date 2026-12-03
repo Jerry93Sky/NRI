@@ -10,9 +10,10 @@ Current objective is EVERDOOR Product Experience and Private Alpha. The integrat
 
 - Branch: `codex/v0-1-foundation-vtt`.
 - Private Alpha cycle base and prior main local HTTPS build: `b202d9ae5f50f17f39cc1eee79c229ae77ed3b62`. CI [#245](https://github.com/Jerry93Sky/NRI/actions/runs/47164543077) passed on this exact base. The local update preserved the 19 pre-upgrade tables and both volumes, with migration count 23 → 29.
+- Current main local HTTPS build: `24178ae68347f5301b439a6cd3e649272e103162`. [CI #247](https://github.com/Jerry93Sky/NRI/actions/runs/47179673371) passed on this exact source with 43 successful steps. Verified backup and isolated restore, all 24 pre-update table fingerprints, both volumes, readiness and WSS. The original alpha adventure is loaded. [Product and deployment evidence](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md#p12-локальная-демо-кампания-и-эксплуатация)
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
-- Latest code HEAD with full CI: `fcac3d3` (`fix(e2e): wait for API process exit on restart`). CI #242 passed all 73 recorded steps on this exact HEAD, including audit, build, typecheck, unit, PostgreSQL, operations, browser scenarios, geometry editor, movement collision and fresh-process recovery. Local Windows child startup remains intermittent; Linux CI does not close OPS-RECOVERY or target-host acceptance. CI #237 also passed all recorded steps on exact head `a8829ae`; CI #236's first-run membership-revocation timeout did not recur on its failed-job rerun. Documentation-only head `d89f431` passed CI #238.
+- Historical Windows recovery baseline: `fcac3d3` (`fix(e2e): wait for API process exit on restart`). CI #242 passed all 73 recorded steps on that head, including fresh-process recovery. Local Windows child startup remains intermittent. CI #236's first-run membership-revocation timeout passed on rerun. Full historical evidence remains in the integrated development report.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - Continuation base: `693c65c8e5b074b924a8f83b9d32566c4ad33462` includes the upstream process-exit wait and CI #242 evidence after the requested `eaf9b00`. Integrated P0 and P1 ancestry was verified.
 - PR #1: open, draft, unmerged.
