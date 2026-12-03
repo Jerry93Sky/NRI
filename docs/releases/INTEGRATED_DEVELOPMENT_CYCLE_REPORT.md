@@ -7,7 +7,7 @@ Status: **IN_PROGRESS**. This report is the current evidence snapshot for the in
 - Repository: `https://github.com/Jerry93Sky/NRI`
 - Audit date: 2026-12-03
 - Integration branch: `codex/v0-1-foundation-vtt`
-- Verified source SHA: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92` (LOS geometry kernel). The accompanying status/report edit is a subsequent documentation commit; exact-head CI must be checked after push.
+- Verified source SHAs: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92` (LOS geometry kernel) and `4d868696a3a63866dfee32f98cffcc754ee5aaa8` (dependency remediation). The accompanying status/report edit is a subsequent documentation commit; exact-head CI must be checked after push.
 - `main` remains `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - PR #1 remains open, draft and unmerged; the development cycle does not merge it into `main`.
 
@@ -28,6 +28,7 @@ Status: **IN_PROGRESS**. This report is the current evidence snapshot for the in
 - V0.2 PR 1 and PR 2 remain in the integration ancestry with their own result reports and migration/test evidence.
 - Pixi asset tracking releases images unused in the active scene; focused browser coverage observed a second image request after switching away and back.
 - Commit `c00192b` adds pure LOS geometry: deterministic endpoint-angle sweep, radius/scene clipping, open-door handling, independent `blocksVision`, blocker-order stability, and visibility union helpers. It is not connected to Player routes, events, initiative or assets and does not change current visibility behavior.
+- CI #229 on documentation head `78807c6` found critical Windows command-injection advisory GHSA-ghv9-86vm-4v8m in `cross-spawn@7.0.6` through `argon2 > cross-env`, and high memory-exhaustion advisory GHSA-37g9-w4hg-h9qr in `ws@8.21.3` through Socket.IO. Commit `4d86869` overrides these to `cross-spawn@7.1.0` and `ws@8.23.1`; local workspace audit reports no known vulnerabilities.
 
 ## Architecture and migrations
 
@@ -54,7 +55,8 @@ PR #1 is not merged. The separate feature integration in this cycle did not chan
 - PR #4's report records **90 unit tests** (contracts/server/web), clean install and update through 24 migrations, transaction/idempotency/revocation integration coverage, plus the existing CI browser and operational checks. These are distinct from CI step counts and PostgreSQL scenario counts; no grand total is calculated here.
 - **CI #188** passed for texture lifecycle commit `0186064`. Local typecheck/build/Vitest and focused Chromium were also recorded for that change; all 34 Vitest tests passed (19 contracts, 10 server, 5 web).
 - Character Persistence report records local HTTP/DB checks and 90 unit tests; its proposal CI #226 is the exact integrated head verification in this snapshot.
-- This cycle turn reran workspace Vitest, typecheck and production build on `c00192b`: **97 unit tests passed** (29 contracts, 59 server, 9 web); all workspace typechecks and builds passed. No PostgreSQL integration, Playwright, Windows recovery, security scan or hardware performance run was repeated for this LOS primitive. The post-documentation exact-head CI is pending.
+- This cycle turn reran workspace Vitest, typecheck and production build on `c00192b`: **97 unit tests passed** (29 contracts, 59 server, 9 web); all workspace typechecks and builds passed. No PostgreSQL integration, Playwright, Windows recovery, independent security review or hardware performance run was repeated for this LOS primitive. The post-documentation exact-head CI is pending.
+- The same 97 unit tests, workspace typecheck, production build and dependency audit were rerun successfully after `4d86869`. CI #229 failed before substantive checks at `pnpm audit`; all subsequent CI steps were skipped. A fresh exact-head CI after the dependency remediation remains pending.
 
 ## Security review
 

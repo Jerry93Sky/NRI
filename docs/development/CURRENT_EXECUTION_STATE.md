@@ -10,6 +10,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 
 - Branch: `codex/v0-1-foundation-vtt`.
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
+- Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
 - This status document is updated in the following documentation commit; exact-head CI remains pending until that commit is pushed.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - PR #1: open, draft, unmerged.
@@ -25,6 +26,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - V0.2 geometry/editor and transactional movement are implemented on the integration base. Their limitations and reports are linked in `docs/audits/2026-12-03/`.
 - Texture release/reload code and focused browser test are part of the current ancestor history.
 - Added a server-side deterministic LOS geometry kernel with radius and scene-bound clipping, angular endpoint tie-breakers, opaque door handling, independent `blocksVision`, stable obstacle ordering, and polygon-union helpers. This is a geometry primitive only; no Player endpoint or event uses it yet.
+- CI #229 exposed vulnerable transitive `cross-spawn@7.0.6` and `ws@8.21.3`. Workspace overrides now resolve `cross-spawn@7.1.0` and `ws@8.23.1`; a fresh local `pnpm audit` reports no known vulnerabilities.
 
 ## Current statuses
 
@@ -41,6 +43,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Backup retention, hosting choices and two-player owner acceptance require target/user decisions.
 - Heavy-scene frame-tail, memory and lower-powered-client evaluation remain open.
 - No independent security clearance is claimed.
+- CI #229 stopped at the dependency audit, so it did not run build, migrations, tests, PostgreSQL, or browser scenarios. The dependency remediation has local audit/build/typecheck/unit evidence; a new exact-head CI run is required.
 
 ## Next concrete actions
 
@@ -56,4 +59,5 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - CI #226 passed on the Character Persistence candidate `ba6ec45`, including 90 unit tests per PR report, fresh/upgrade migration coverage, multiple PostgreSQL suites, HTTPS/database outage recovery, built Pixi, and Chromium integration/geometry/movement/restart flows.
 - CI #188 passed on exact prior texture lifecycle commit `0186064`; local focused Chromium texture request lifecycle passed on `nri_test`.
 - Local checks on the LOS kernel source commit `c00192b`: workspace Vitest passed (97 tests: 29 contracts, 59 server, 9 web), workspace typecheck passed, and workspace production build passed. These checks do not include PostgreSQL integration, Playwright, Windows recovery, or LOS authorization.
-- Exact-head remote CI for the forthcoming documentation commit is pending. Historical CI evidence above is unchanged.
+- After the dependency override on `4d86869`, workspace `pnpm audit` reported no known vulnerabilities; the same 97 unit tests, workspace typecheck and production build passed again.
+- CI #229 for the earlier documentation head `78807c6` failed at `pnpm audit` on the two findings above; all later steps were skipped. Exact-head CI after remediation is pending.

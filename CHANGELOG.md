@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — dependency security
+
+- Override transitive `cross-spawn` and `ws` to patched releases after CI audit advisories; workspace audit is clean.
+
 ## Unreleased — V0.2 line-of-sight foundation
 
 - Add deterministic server geometry for radial visibility, scene bounds, blocker endpoints, door states and union of authorized polygons. Player authorization, vision sources, fog and media delivery are not implemented yet.
