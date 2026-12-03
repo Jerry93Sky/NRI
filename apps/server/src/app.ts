@@ -17,6 +17,7 @@ import { registerInitiativeRoutes } from './modules/initiative/routes.js';
 import { registerSceneRoutes } from './modules/scenes/routes.js';
 import { registerGeometryRoutes } from './modules/geometry/routes.js';
 import { registerLightingRoutes } from './modules/geometry/lightingRoutes.js';
+import { registerPlayerView } from './modules/visibility/preview.js';
 import { registerFogRoutes } from './modules/fog/routes.js';
 import { registerSceneContentRoutes } from './modules/scene-content/routes.js';
 import { registerAssetRoutes } from './modules/assets/routes.js';
@@ -97,6 +98,7 @@ export async function createApp() {
   registerGeometryRoutes(app, io);
   registerLightingRoutes(app, io);
   registerFogRoutes(app, io);
+  registerPlayerView(app);
   registerSceneContentRoutes(app, io);
   const assetProcessing = registerAssetRoutes(app, io);
   registerTokenRoutes(app, io);

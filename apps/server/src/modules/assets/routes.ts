@@ -1,3 +1,4 @@
+import { lockPreviewActor } from '../visibility/previewAccess.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
@@ -346,16 +347,29 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
     return { scene: result.scene };
   });
 
-  const authorizeAsset = async (tokenHash: string, assetId: string, variant: 'original' | 'thumbnail', openFile: boolean, readBytes = false) => db.transaction(async (tx) => {
+  const authorizeAsset = async (tokenHash: string, assetId: string, variant: 'original' | 'thumbnail', openFile: boolean, readBytes = false,
+    preview?: { sceneId: string; playerId: string }) => db.transaction(async (tx) => {
     const session = await lockCommandSession(tx, tokenHash);
     if (!session) return { error: 'UNAUTHENTICATED' } as const;
     const [location] = await tx.select({ campaignId: assets.campaignId }).from(assets).where(eq(assets.id, assetId)).limit(1);
-    if (!location || !await lockCampaign(tx, location.campaignId)) return { error: 'NOT_FOUND' } as const;
-    const role = (await lockCampaignRoles(tx, location.campaignId, [session.userId])).get(session.userId);
-    if (!role) return { error: 'NOT_FOUND' } as const;
-    const activeScenes = requireManager(role) ? [] : await tx.select().from(scenes)
-      .where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt)))
-      .orderBy(asc(scenes.id)).for('share');
+    if (!location) return { error: 'NOT_FOUND' } as const;
+    let role: string | undefined;
+    let viewerUserId = session.userId;
+    let activeScenes: (typeof scenes.$inferSelect)[] = [];
+    if (preview) {
+      const actor = await lockPreviewActor(tx, tokenHash, preview.sceneId, preview.playerId);
+      if ('error' in actor || actor.scene.campaignId !== location.campaignId) return { error: 'NOT_FOUND' } as const;
+      role = 'PLAYER';
+      viewerUserId = actor.viewerId;
+      activeScenes = [actor.scene];
+    } else {
+      if (!await lockCampaign(tx, location.campaignId)) return { error: 'NOT_FOUND' } as const;
+      role = (await lockCampaignRoles(tx, location.campaignId, [session.userId])).get(session.userId);
+      if (!role) return { error: 'NOT_FOUND' } as const;
+      if (!requireManager(role)) activeScenes = await tx.select().from(scenes)
+        .where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt)))
+        .orderBy(asc(scenes.id)).for('share');
+    }
     let permitted = false;
     for (const scene of activeScenes) {
       if (scene.backgroundAssetId !== assetId) continue;
@@ -368,7 +382,7 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
     if (!requireManager(role)) {
       for (const scene of activeScenes) {
         if (permitted) break;
-        const visibility = await readPlayerSceneProjection(tx, scene, session.userId);
+        const visibility = await readPlayerSceneProjection(tx, scene, viewerUserId);
         if (visibility) {
           permitted = visibility.objects.some((object) => object.assetId === asset.id) ||
             visibility.tokens.some((token) => token.imageAssetId === asset.id);
@@ -396,6 +410,16 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
       finally { await handle.close(); }
     }
     return { asset, role, stream: handle.createReadStream({ autoClose: true }) } as const;
+  });
+
+  app.get('/api/scenes/:sceneId/player-view/:playerId/assets/:assetId', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const cookie = request.cookies[cookieName];
+    if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
+    const { sceneId, playerId, assetId } = parseBody(z.object({ sceneId: idSchema, playerId: idSchema, assetId: idSchema }), request.params);
+    const current = await authorizeAsset(digest(cookie), assetId, 'original', true, false, { sceneId, playerId });
+    if ('error' in current) return reply.code(current.error === 'UNAUTHENTICATED' ? 401 : 404).send({ error: current.error });
+    return reply.type(current.asset.mediaType).header('x-content-type-options', 'nosniff').header('accept-ranges', 'none').send(current.stream);
   });
 
   app.get('/api/assets/:assetId', async (request, reply) => {
