@@ -5,7 +5,7 @@ async function register(page: import('@playwright/test').Page, name: string, ema
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Display name').fill(name);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-test-password-24');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
   await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
 }
@@ -65,9 +65,10 @@ test('separate GM and player contexts keep drafts and GM objects private', async
   try {
     await register(gmPage, 'E2E Guide', `guide-${suffix}@example.test`);
     const campaignTitle = `E2E Campaign ${suffix}`;
+    await gmPage.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
     await gmPage.getByLabel('Campaign name').fill(campaignTitle);
     await gmPage.getByLabel('A short description').fill('Isolated browser acceptance data');
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(gmPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
 
@@ -222,7 +223,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await playerPage.getByRole('button', { name: 'Create account' }).click();
     await playerPage.getByLabel('Display name').fill('E2E Player');
     await playerPage.getByLabel('Email').fill(`player-${suffix}@example.test`);
-    await playerPage.getByLabel('Password').fill('e2e-test-password-24');
+    await playerPage.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
     const acceptInvitationPromise = playerPage.waitForResponse((response) => /\/api\/invitations\/[^/]+\/accept$/.test(new URL(response.url()).pathname) && response.request().method() === 'POST');
     await playerPage.getByRole('button', { name: 'Create account', exact: true }).first().click();
     const acceptInvitationResponse = await acceptInvitationPromise;
@@ -234,7 +235,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await observerPage.getByRole('button', { name: 'Create account' }).click();
     await observerPage.getByLabel('Display name').fill('E2E Observer');
     await observerPage.getByLabel('Email').fill(`observer-${suffix}@example.test`);
-    await observerPage.getByLabel('Password').fill('e2e-test-password-24');
+    await observerPage.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
     const observerInvitePromise = observerPage.waitForResponse((response) => /\/api\/invitations\/[^/]+\/accept$/.test(new URL(response.url()).pathname) && response.request().method() === 'POST');
     await observerPage.getByRole('button', { name: 'Create account', exact: true }).first().click();
     expect((await observerInvitePromise).status()).toBe(200);
@@ -549,9 +550,10 @@ test('campaign switches discard stale chat and dice state', async ({ browser }) 
   try {
     await register(page, 'Switch Guide', `switch-guide-${suffix}@example.test`);
     const firstTitle = `First campaign ${suffix}`;
+    await page.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
     await page.getByLabel('Campaign name').fill(firstTitle);
     await page.getByLabel('A short description').fill('Delayed campaign history regression');
-    await page.getByRole('button', { name: /^Create/ }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: firstTitle })).toBeVisible();
     await page.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect.poll(() => firstCampaignHistoryId).not.toBeNull();
@@ -572,9 +574,10 @@ test('campaign switches discard stale chat and dice state', async ({ browser }) 
     await page.getByRole('button', { name: 'EVERDOOR' }).click();
     await expect(page.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
     const secondTitle = `Second campaign ${suffix}`;
+    await page.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
     await page.getByLabel('Campaign name').fill(secondTitle);
     await page.getByLabel('A short description').fill('Campaign-local chat and dice state');
-    await page.getByRole('button', { name: /^Create/ }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: secondTitle })).toBeVisible();
     await page.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(page.locator('.chat-messages')).toBeEmpty();
@@ -616,9 +619,10 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
   try {
     await register(gmPage, 'Clipboard Guide', `clipboard-guide-${suffix}@example.test`);
     const campaignTitle = `Clipboard Campaign ${suffix}`;
+    await gmPage.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
     await gmPage.getByLabel('Campaign name').fill(campaignTitle);
     await gmPage.getByLabel('A short description').fill('Atomic scene object clipboard');
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(gmPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
 
@@ -645,7 +649,7 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await playerPage.getByRole('button', { name: 'Create account' }).click();
     await playerPage.getByLabel('Display name').fill('Clipboard Player');
     await playerPage.getByLabel('Email').fill(`clipboard-player-${suffix}@example.test`);
-    await playerPage.getByLabel('Password').fill('e2e-test-password-24');
+    await playerPage.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
     const acceptPromise = playerPage.waitForResponse((response) => /\/api\/invitations\/[^/]+\/accept$/.test(new URL(response.url()).pathname));
     await playerPage.getByRole('button', { name: 'Create account', exact: true }).first().click();
     expect((await acceptPromise).status()).toBe(200);
@@ -813,8 +817,9 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await expect(undo).toBeEnabled();
     await gmPage.getByRole('button', { name: 'EVERDOOR' }).click();
     const secondTitle = `History campaign ${suffix}`;
+    await gmPage.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
     await gmPage.getByLabel('Campaign name').fill(secondTitle);
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(gmPage.getByRole('heading', { name: secondTitle })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(undo).toBeDisabled();
@@ -848,9 +853,10 @@ test('GM can drag image files into the campaign asset library', async ({ browser
   try {
     await register(page, 'Asset Guide', `assets-${suffix}@example.test`);
     const campaignTitle = `Asset Drop ${suffix}`;
+    await page.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
     await page.getByLabel('Campaign name').fill(campaignTitle);
     await page.getByLabel('A short description').fill('Isolated asset drop acceptance data');
-    await page.getByRole('button', { name: /^Create/ }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await page.getByRole('button', { name: 'Open table', exact: false }).click();
     await page.getByRole('button', { name: 'Add scene' }).first().click();

@@ -1,0 +1,204 @@
+/* Hearth entrance, gallery and shared motion language. All effects are finite. */
+:root {
+  --motion-panel: 180ms;
+  --motion-door: 245ms;
+  --motion-veil: 145ms;
+  --motion-curve: cubic-bezier(.22,.74,.24,1);
+}
+.portal-mark {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 31px;
+  height: 36px;
+  background: var(--accent, #eab17c);
+  mask: url('/everdoor/brand/mono.svg') center / contain no-repeat;
+}
+.wordmark { font-family: Georgia, serif; font-weight: 500; letter-spacing: .14em; }
+.hearth-preferences { display: inline-flex; gap: 7px; align-items: center; }
+.motion-choice, .password-eye {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: 5px;
+}
+.motion-choice { border: 1px solid var(--line,#655344); border-radius: 6px; width: 33px; height: 33px; }
+.motion-choice svg, .password-eye svg { width: 19px; height: 19px; }
+.motion-choice:disabled { opacity: .65; }
+.hearth-auth {
+  grid-template-columns: minmax(0, 1.17fr) minmax(400px, .83fr);
+  background: radial-gradient(ellipse at 100% 32%,#382a23,transparent 58%),#211c19;
+}
+.hearth-auth-art { isolation: isolate; overflow: hidden; }
+.hearth-auth-art::after {
+  background: linear-gradient(0deg,#160f0cde,transparent 33%),linear-gradient(90deg,transparent 80%,#24191036);
+}
+.hearth-inscription {
+  position: absolute;
+  z-index: 1;
+  bottom: clamp(24px, 5vh, 60px);
+  inset-inline: clamp(24px, 4vw, 82px);
+  color: #fff1d7;
+  text-shadow: 0 2px 8px #170f0d;
+}
+.hearth-inscription span { display: block; width: 44px; height: 2px; background: #e8ad73; }
+.hearth-inscription p { margin: .55em 0 0; max-width: 24ch; font: italic clamp(1.7rem,3vw,3rem)/1.08 Georgia,serif; }
+.hearth-auth-header { padding: clamp(18px,2.4vw,44px); border-bottom: 1px solid #d5ac7f21; }
+.hearth-auth-form { margin-block: 34px clamp(35px,8vh,95px); width: min(100% - 64px, 390px); }
+.hearth-auth-form h1 { font-size: clamp(2.6rem,4vw,3.8rem); letter-spacing: -.045em; }
+.hearth-auth-form label { font-size: .85rem; gap: 7px; }
+.hearth-auth-form .form-stack { gap: 15px; }
+.hearth-auth-form input { padding: 12px 14px; background: #1d1917; border-color: #6b5648; border-radius: 6px; }
+.hearth-auth-form :is(.muted,small),.auth-switch { color: #cebaaa; }
+.password-field { position: relative; }
+.password-field input { padding-inline-end: 45px; }
+.password-eye { position: absolute; right: 4px; bottom: 3px; width: 38px; height: 38px; color: #ddc3a9; }
+.hearth-auth-form small { margin-top: -8px; }
+.hearth-submit { display: flex; justify-content: space-between; align-items: center; min-height: 46px; }
+.hearth-submit span { font-size: 1.3rem; line-height: 1; }
+.auth-switch { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: .83rem; }
+.hearth-auth-form .link-button { font-size: inherit; }
+.app-shell:has(.campaign-doors) {
+  background: radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 42%),var(--bg);
+}
+.campaign-doors { width: min(calc(100% - clamp(32px,8vw,168px)),1660px); padding-top: clamp(24px,4vh,64px); }
+.catalogue-heading { display: flex; align-items: flex-end; gap: 32px; }
+.catalogue-heading h1 { font-size: clamp(2.5rem,4.6vw,4.7rem); letter-spacing: -.045em; }
+.catalogue-heading p { max-width: 72ch; font-size: .92rem; margin-bottom: 0; }
+.catalogue-rule { flex: 1; height: 1px; margin-bottom: 10px; background: linear-gradient(to right,transparent,var(--line)); }
+.catalogue-rule i { float: right; width: 7px; height: 7px; transform: translateY(-3px) rotate(45deg); background: var(--accent); }
+.catalogue-navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-block: 1px solid var(--line); margin: 22px 0 20px; }
+.catalogue-navigation .hearth-filters { gap: clamp(6px,1.8vw,33px); margin: 0; }
+.catalogue-navigation .quiet-button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 11px 3px;
+  color: var(--muted);
+}
+.catalogue-navigation .quiet-button[aria-pressed='true'] { border-bottom-color: var(--accent); color: var(--cream); background: transparent; }
+.catalogue-count { display: flex; gap: 8px; align-items: baseline; color: var(--muted); font-size: .79rem; white-space: nowrap; }
+.catalogue-count b { font-weight: 500; color: var(--cream); font-variant-numeric: tabular-nums; }
+.catalogue-empty { margin: 6px 0 16px; color: var(--muted); }
+.doors-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,225px),1fr)); gap: 26px clamp(14px,1.6vw,29px); }
+.door-card { border: 0; border-radius: 0; background: none; overflow: visible; }
+.door-open, .create-adventure .new-door {
+  display: block;
+  width: 100%;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  border-radius: 9px;
+}
+.door-painting {
+  --shape: polygon(30.2% 15.6%, 68.7% 15.6%, 68.7% 90.1%, 30.2% 90.1%);
+  --hinge: 30.2%;
+  --beam: #ffc87e;
+  display: block;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  perspective: 700px;
+  background: #31251e;
+  box-shadow: 0 4px 11px #160e0a40,0 0 0 1px var(--line);
+}
+.door-painting[data-painting='gothic'] { --shape: polygon(30.5% 17.4%,68.1% 17.4%,68.1% 87.5%,30.5% 87.5%); --hinge: 30.5%; --beam: #ca98f8; }
+.door-painting[data-painting='victorian'] { --shape: polygon(32.4% 19.8%,68.7% 19.8%,68.7% 90.9%,32.4% 90.9%); --hinge: 32.4%; --beam: #f9d99d; }
+.door-painting[data-painting='orbital'] { --shape: polygon(30% 15.5%,69.8% 15.5%,72.2% 18%,72.2% 84.9%,70% 87.3%,30.4% 87.3%,28% 85.1%,28% 18%); --hinge: 28%; --beam: #a7edf2; }
+.door-painting[data-painting='neon'] { --shape: polygon(29.6% 18.1%,69.4% 18.1%,69.4% 86.9%,29.6% 86.9%); --hinge: 29.6%; --beam: #fa9ac6; }
+.door-painting[data-painting='salvage'] { --shape: polygon(30.7% 20.3%,68.2% 20.3%,68.2% 87.7%,30.7% 87.7%); --hinge: 30.7%; --beam: #ffd794; }
+.door-painting[data-painting='new'] { --shape: polygon(29% 16.3%,68% 18.9%,66.6% 87.2%,28.4% 87.2%); --hinge: 28.5%; }
+.door-painting :is(img,.door-inside) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.door-inside,.door-leaf { clip-path: var(--shape); }
+.door-inside {
+  background: linear-gradient(120deg,#30261f 12%,color-mix(in srgb,var(--beam) 65%,#62513b) 47%,var(--beam) 73%,#fff7dd);
+}
+.door-leaf { transform-origin: var(--hinge) 50%; transition: transform var(--motion-door) var(--motion-curve), filter var(--motion-door); }
+.door-card[data-phase='HOVER'] .door-leaf, .create-adventure button:is(:hover,:focus-visible) .door-leaf { transform: rotateY(-27deg); filter: brightness(.94); }
+.door-card:is([data-phase='OPENING'],[data-phase='TRANSITION']) .door-leaf { transform: rotateY(-78deg); filter: brightness(.62); }
+.door-seal {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  color: #f9e6d0;
+  background: #211a17c9;
+  border: 1px solid #e4c49e92;
+}
+.door-card-detail { padding: 9px 1px 4px; }
+.door-card-actions { justify-content: space-between; min-height: 24px; }
+.door-card-actions .quiet-button { padding: 4px 0 4px 8px; color: var(--muted); border: 0; background: none; font-size: .72rem; }
+.door-card-actions .quiet-button:hover { color: var(--accent); text-decoration: underline; }
+.hearth-role { display: inline-flex; gap: 7px; align-items: center; }
+.hearth-role::before { content: ''; width: 5px; height: 5px; background: var(--accent); transform: rotate(45deg); }
+.door-title { margin-top: 3px; font-size: clamp(1.22rem,1.65vw,1.7rem); line-height: 1.15; overflow-wrap: anywhere; }
+.door-card-detail p { min-height: 0; margin: 5px 0; overflow-wrap: anywhere; }
+.door-status { display: block; margin-top: 6px; color: var(--accent); font-size: .84rem; }
+.create-caption { display: flex; align-items: center; gap: 8px; padding: 12px 0; font: 1.25rem/1.2 var(--hearth-heading); }
+.create-caption span { display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; width: 24px; height: 24px; color: var(--accent); }
+.create-adventure .door-painting { filter: saturate(.77); outline: 1px dashed #e2c29a9c; outline-offset: -6px; }
+.campaign-doors .door-open:focus-visible { outline-offset: 3px; }
+.hearth-dialog { width: min(450px, calc(100vw - 32px)); padding: clamp(21px,3vw,32px); }
+.hearth-dialog form.hearth-create { border: 0; padding: 0; border-radius: 0; }
+.door-veil { opacity: 0; pointer-events: none; position: fixed; inset: 0; z-index: 9; background: #1c1513; transition: opacity var(--motion-veil) ease-out; }
+.campaign-doors[data-transition='TRANSITION'] .door-veil { opacity: .72; }
+@keyframes hearth-arrive { from { opacity: .1; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='on'] :is(.hearth-auth-form,.campaign-lobby,.table-layout,.hearth-dialog[open],.toast-notice,.toast-error,.modal-backdrop>.dialog-card) {
+    animation: hearth-arrive var(--motion-panel) var(--motion-curve) 1 both;
+  }
+}
+html[data-motion='off'] { --motion-panel: 0ms; --motion-door: 0ms; --motion-veil: 0ms; }
+html[data-motion='off'] .door-painting .door-leaf { transform: none; filter: none; }
+html[data-motion='off'] .door-veil { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-panel: 0ms; --motion-door: 0ms; --motion-veil: 0ms; }
+  .door-painting .door-leaf { transform: none !important; filter: none !important; }
+  .door-veil { display: none; }
+}
+@media (max-width: 700px) {
+  .hearth-auth { grid-template-columns: 1fr; }
+  .hearth-auth-art { height: min(32vh,260px); min-height: 0; }
+  .hearth-inscription { bottom: 14px; }
+  .hearth-inscription p { font-size: 1.45rem; }
+  .hearth-auth-header { padding-block: 12px; }
+  .hearth-auth-form { width: min(100% - 38px,430px); margin-block: 19px 32px; }
+  .catalogue-navigation { align-items: start; }
+  .catalogue-count { display: none; }
+  .catalogue-rule { display: none; }
+  .doors-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,155px),1fr)); gap: 22px 14px; }
+  .door-card-actions { flex-wrap: wrap; gap: 1px; }
+}
+
+.campaign-doors h1[tabindex='-1']:focus { outline: none; }
+.hearth-auth:lang(ru) h1 { font-size: clamp(2.15rem, 3.55vw, 3.05rem); text-wrap: balance; }
+.door-title-wrap { position: relative; }
+.door-story {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 0;
+  z-index: 3;
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid #977454;
+  border-radius: 6px;
+  padding: 8px 11px;
+  background: #281f1b;
+  color: #ffe6c9;
+  box-shadow: 0 4px 14px #21150c55;
+  font: italic .87rem/1.35 Georgia,serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.door-title:is(:hover,:focus-visible) + .door-story { display: block; }

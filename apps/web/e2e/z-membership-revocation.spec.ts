@@ -22,7 +22,7 @@ async function register(page: Page, name: string, email: string, invite?: string
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Display name').fill(name);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-test-password-24');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
   await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
 }
 

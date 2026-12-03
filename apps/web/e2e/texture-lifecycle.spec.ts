@@ -5,7 +5,7 @@ async function register(page: import('@playwright/test').Page, name: string, ema
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Display name').fill(name);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-test-password-24');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
   await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
 }
@@ -25,9 +25,10 @@ test('scene changes release textures and the visible table survives WebGL contex
 
   await register(page, 'Texture GM', `texture-${suffix}@example.test`);
   const campaignTitle = `Texture lifecycle ${suffix}`;
+  await page.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
   await page.getByLabel('Campaign name').fill(campaignTitle);
   await page.getByLabel('A short description').fill('Texture cache lifecycle verification');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: campaignTitle })).toBeVisible();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
 
@@ -101,7 +102,7 @@ test('scene changes release textures and the visible table survives WebGL contex
     await player.getByRole('button', { name: 'Create account' }).click();
     await player.getByLabel('Display name').fill('Context player');
     await player.getByLabel('Email').fill(`texture-player-${suffix}@example.test`);
-    await player.getByLabel('Password').fill('e2e-test-password-24');
+    await player.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
     await player.getByRole('button', { name: 'Create account', exact: true }).first().click();
     await player.getByRole('button', { name: 'Open table', exact: false }).click();
     await loadedTexture;

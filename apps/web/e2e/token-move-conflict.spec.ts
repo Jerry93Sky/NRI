@@ -18,7 +18,7 @@ async function register(page: import('@playwright/test').Page, name: string, ema
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Display name').fill(name);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-test-password-24');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
   await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
 }
@@ -100,7 +100,7 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
     await playerPage.getByRole('button', { name: 'Create account' }).click();
     await playerPage.getByLabel('Display name').fill('Move Tester');
     await playerPage.getByLabel('Email').fill(`move-conflict-player-${suffix}@example.test`);
-    await playerPage.getByLabel('Password').fill('e2e-test-password-24');
+    await playerPage.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
     await playerPage.getByRole('button', { name: 'Create account', exact: true }).first().click();
     await expect(playerPage.getByRole('heading', { name: `Move conflict ${suffix}` })).toBeVisible();
     await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();

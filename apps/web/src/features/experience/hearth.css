@@ -32,26 +32,6 @@
   padding: clamp(18px, 3vw, 42px);
 }
 .wordmark { display: inline-flex; gap: .75rem; align-items: center; font-weight: 750; letter-spacing: .15em; color: inherit; }
-.door-mark {
-  position: relative;
-  width: 1.8rem;
-  height: 2rem;
-  flex: 0 0 auto;
-  display: inline-block;
-  color: var(--hearth-copper);
-}
-.door-mark::before,
-.door-mark::after {
-  content: '';
-  position: absolute;
-  left: 3px;
-  bottom: 3px;
-  height: 1.45rem;
-  width: 1.18rem;
-  border: 1.5px solid currentColor;
-  border-radius: .65rem .65rem 0 0;
-}
-.door-mark::after { left: 6px; width: .72rem; height: 1.24rem; transform: skewY(-12deg); background: currentColor; }
 .hearth-auth-form { align-self: center; width: min(100% - 48px, 420px); margin: 0 auto clamp(34px, 7vh, 105px); }
 .hearth-tagline { color: var(--hearth-copper); font-family: var(--hearth-heading); font-size: clamp(1.05rem, 1.5vw, 1.35rem); }
 .hearth-auth-form h1, .hearth-page h1, .hearth-page h2 {
@@ -90,7 +70,6 @@
   --accent: var(--hearth-copper);
   background: var(--bg);
 }
-.app-shell[data-theme='light'] .door-mark { color: #9c502b; }
 .hearth-page { width: min(100% - 48px, 1380px); margin-inline: auto; padding: 32px 0 60px; }
 .hearth-page-heading h1 { margin: 0; font-size: clamp(2.45rem, 5vw, 4.65rem); line-height: 1.12; }
 .hearth-page-heading p { max-width: 60ch; margin: 10px 0 24px; }
@@ -105,42 +84,6 @@
   min-width: 0;
 }
 .door-card { overflow: hidden; }
-.hearth-cover {
-  --glow: #e99864;
-  --planks: #674333;
-  --ambient: #452b28;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 187px;
-  padding: 23px;
-  color: var(--glow);
-  background: radial-gradient(ellipse at 50% 92%, var(--ambient) 1%, #211c21 75%);
-}
-.hearth-cover[data-tone='moss'] { --glow: #b6d38b; --planks: #4a5441; --ambient: #3a4731; }
-.hearth-cover[data-tone='tide'] { --glow: #91d6db; --planks: #31525b; --ambient: #233d4d; }
-.hearth-cover[data-tone='plum'] { --glow: #e5a5bf; --planks: #5c4058; --ambient: #47334d; }
-.cover-door {
-  position: relative;
-  width: 76px;
-  height: 126px;
-  border: 2px solid currentColor;
-  border-radius: 38px 38px 2px 2px;
-  background: #2c201a;
-  box-shadow: 0 0 27px color-mix(in srgb, currentColor 28%, transparent), 0 0 0 6px #16131685;
-  perspective: 320px;
-}
-.cover-door::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border: 1px solid currentColor;
-  border-radius: 34px 34px 2px 2px;
-  background: radial-gradient(circle at 85% 58%, currentColor 0 3px, transparent 4px),
-    repeating-linear-gradient(90deg, transparent 0 11px, #100e115e 12px 13px), var(--planks);
-  transform-origin: left center;
-  transition: transform 230ms ease;
-}
 .door-open {
   position: relative;
   display: block;
@@ -150,8 +93,6 @@
   border-radius: 0;
   background: transparent;
 }
-.door-open:hover .cover-door, .door-open:focus-visible .cover-door { background: var(--glow); }
-.door-open:hover .cover-door::before, .door-open:focus-visible .cover-door::before { transform: rotateY(-27deg); }
 .door-open:focus-visible { outline-offset: -5px; }
 .door-arrow { position: absolute; right: 12px; bottom: 12px; color: #f8ede0; font-size: 1.2rem; }
 .door-card-detail, .hearth-create, .hearth-empty { padding: 16px; }
@@ -184,7 +125,6 @@
   font: inherit;
 }
 .new-door { display: flex; width: fit-content; align-items: center; padding: 5px 12px; border: 1px dashed var(--line); background: var(--panel2); color: inherit; }
-.new-door .door-mark { transform: rotate(-7deg); }
 .hearth-dialog { color: inherit; background: var(--panel); border: 1px solid var(--line); max-width: min(450px, calc(100vw - 32px)); }
 .hearth-dialog::backdrop { background: #120e0ddb; }
 .hearth-dialog p { overflow-wrap: anywhere; }
@@ -212,7 +152,6 @@
   color: #f8ede0;
   background: #2b2223;
 }
-.lobby-hero .hearth-cover { min-height: 100%; }
 .lobby-heading { padding: clamp(14px, 3vw, 44px); align-self: center; }
 .lobby-heading h1 { margin: .12em 0; font-size: clamp(2rem, 4vw, 3.8rem); line-height: 1.07; }
 .lobby-heading p { color: #ddc9b9; line-height: 1.55; overflow-wrap: anywhere; }
@@ -275,7 +214,4 @@
   .lobby-table { grid-template-columns: minmax(0, 1fr); }
   .topbar { flex-wrap: wrap; }
   .topbar-right { flex-wrap: wrap; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cover-door::before { transition: none; }
 }

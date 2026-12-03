@@ -5,7 +5,7 @@ async function register(page: import('@playwright/test').Page, email: string) {
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Display name').fill('Copy Test GM');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-test-password-24');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
   await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
 }
@@ -26,9 +26,10 @@ test('GM can copy a campaign with independent maps, scenes, tokens and objects',
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const title = `Copy source ${suffix}`;
   await register(page, `copy-${suffix}@example.test`);
+  await page.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
   await page.getByLabel('Campaign name').fill(title);
   await page.getByLabel('A short description').fill('Copy workflow verification');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
   const campaignResponse = await requestJson(page, '/api/campaigns');
@@ -78,7 +79,7 @@ test('GM can copy a campaign with independent maps, scenes, tokens and objects',
   await playerPage.getByRole('button', { name: 'Create account' }).click();
   await playerPage.getByLabel('Display name').fill('Copy Test Player');
   await playerPage.getByLabel('Email').fill(`copy-player-${suffix}@example.test`);
-  await playerPage.getByLabel('Password').fill('e2e-test-password-24');
+  await playerPage.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
   await playerPage.getByRole('button', { name: 'Create account', exact: true }).first().click();
   await expect(playerPage.getByRole('heading', { name: title })).toBeVisible();
   expect((await requestJson(playerPage, `/api/campaigns/${sourceCampaign.id}/duplicate`, 'POST', {})).status).toBe(403);

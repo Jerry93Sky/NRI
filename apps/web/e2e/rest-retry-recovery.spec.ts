@@ -5,7 +5,7 @@ async function register(page: Page, email: string) {
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Display name').fill('REST Retry GM');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-test-password-24');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-test-password-24');
   await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
 }
@@ -47,12 +47,13 @@ test('REST create, copy and upload recover committed results after lost response
   await register(page, `rest-retry-${suffix}@example.test`);
 
   const campaignAttempt = await loseFirstResponse(page, '/api/campaigns');
+  await page.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
   await page.getByLabel('Campaign name').fill(title);
   await page.getByLabel('A short description').fill('lost response recovery');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByText(/response was lost|ответ не получен/i)).toBeVisible();
   const campaignReplay = page.waitForResponse((response) => response.url().endsWith('/api/campaigns') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expectReplay(campaignAttempt, await campaignReplay, 'campaign');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
@@ -214,8 +215,9 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
     });
   });
   await register(page, `ack-retry-${crypto.randomUUID()}@example.test`);
+  await page.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
   await page.getByLabel('Campaign name').fill('Retry ACK campaign');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
 
