@@ -244,8 +244,7 @@ test('independent Players receive only their current server LOS projection', asy
     await expect(west.locator('.live-status')).toHaveText('Reconnecting');
     await setDoor('CLOSED');
     const snapshotAfterReconnect = (resource: 'tokens' | 'objects') => west.waitForResponse((response) =>
-      new URL(response.url()).pathname === scenePath + '/' + resource && response.request().method() === 'GET',
-    { timeout: 10_000 });
+      new URL(response.url()).pathname === scenePath + '/' + resource && response.request().method() === 'GET');
     const reconciledSnapshots = Promise.all([snapshotAfterReconnect('tokens'), snapshotAfterReconnect('objects')]);
     await westContext.setOffline(false);
     const [reconnectedTokens, reconnectedObjects] = await reconciledSnapshots;

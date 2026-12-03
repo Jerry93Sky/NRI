@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — private tabletop scenes and Character Studio
+
+- Align server LOS with the rendered token anchor and check the whole entity footprint. Reconcile current token and object snapshots after reconnect.
+- Persist explored cells per player, authorize private map pixels server-side, add day/night lighting and let players operate reachable standard doors.
+- Edit campaign sheets with revision and field permissions, submit personal templates and approve them through Character Studio. Link tabletop tokens to an authoritative shared character resource.
+
 ## Unreleased — Windows recovery startup
 
 - Load Sharp only when image inspection or thumbnail generation is requested.

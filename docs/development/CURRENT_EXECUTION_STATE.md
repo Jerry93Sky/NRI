@@ -4,7 +4,7 @@ Updated: 2026-12-03
 
 ## Objective
 
-Continue the integrated EVERDOOR development cycle. Current technical slice: V0.2 PR 3 server-authoritative LOS projection, following the existing geometry/visibility architecture. Preserve V0.1.1 owner and operational gates; do not claim a release accepted.
+Continue the integrated EVERDOOR development cycle. Current slices are V0.2 server-authoritative LOS and fog, and V0.3 campaign-sheet editing. Owner and target-host acceptance are tracked in the respective release gates.
 
 ## Git
 
@@ -13,6 +13,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
 - Latest code HEAD with full CI: `fcac3d3` (`fix(e2e): wait for API process exit on restart`). CI #242 passed all 73 recorded steps on this exact HEAD, including audit, build, typecheck, unit, PostgreSQL, operations, browser scenarios, geometry editor, movement collision and fresh-process recovery. Local Windows child startup remains intermittent; Linux CI does not close OPS-RECOVERY or target-host acceptance. CI #237 also passed all recorded steps on exact head `a8829ae`; CI #236's first-run membership-revocation timeout did not recur on its failed-job rerun. Documentation-only head `d89f431` passed CI #238.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
+- Continuation base: `693c65c8e5b074b924a8f83b9d32566c4ad33462` includes the upstream process-exit wait and CI #242 evidence after the requested `eaf9b00`. Integrated P0 and P1 ancestry was verified.
 - PR #1: open, draft, unmerged.
 - PR #2 and #3: merged to integration.
 - PR #4: merged to integration as `ba6ec45`; PR proposal CI #226 passed.
@@ -31,15 +32,16 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 ## Current statuses
 
 - V0.1.1: `IN_PROGRESS`; see `docs/releases/V0.1.1_FINAL_READINESS.md`.
-- V0.2: `IN_PROGRESS`; LOS, exploration, lighting, Player door interaction and full acceptance remain.
-- V0.3: `IN_PROGRESS`; persistence APIs exist, Character Studio UI/editing and tabletop links remain.
+- V0.2: `IN_PROGRESS`. LOS, explored fog, private raster, lighting and reachable Player doors have focused automated coverage. Target profiles and owner acceptance remain.
+- V0.3: `IN_PROGRESS`. Character Studio, rules-backed edits, template intake and approval, token links and shared resources are implemented. The linked write and audience were verified with PostgreSQL and Socket.IO.
 - EVERDOOR Product Experience: designs exist; application experience is partial.
 
 ## Open risks / gates
 
+- The bounded December 3 Windows follow-up reproduced the 45-second child-start failure on exact `eaf9b00` in 3/3 two-session Chromium runs. The initial API reached readiness in 2.38–3.49 seconds and both sessions went live. A minimized worker also reproduced the failure on a fresh port without a prior API, a live database target or game requests. Direct Node controls passed in 1.31–3.69 seconds. Pipe, file and ESM tracing variants included successful runs, and the inspector variant passed. The defect remains open. This comparison does not retest the later `fcac3d3` process-exit guard, and the harness timeout was unchanged.
+
 - P2.1 Windows Playwright child API startup: eight focused attempts on Node 24.13.0 with static Sharp import timed out after 45 seconds; the trace showed ESM dependency-graph work but did not prove Sharp was the cause. Sharp now loads on demand in image inspection/thumbnail functions. Across five valid isolated-PostgreSQL recovery runs after that change, two passed and three timed out; one valid run included a temporary lazy-Argon2 diagnostic experiment that was reverted. The latest run waited for the original API process to exit and then passed, with child readiness at 39.4 seconds. A direct Node supervisor with the same environment/cwd/stdio reached readiness in 1.8 seconds; a Playwright-worker control with two campaign-list pages reached readiness in 1.5 seconds. Process sampling during a failed live-table run showed CPU/memory/file-read growth until the 45-second test timeout killed the child. The delay is localized to slow Node ESM graph startup under active GM/Player tabletop pages; the underlying resource contention is not yet proven. One unmigrated-DB run did not reach restart and is excluded. Keep OPS-RECOVERY open and isolate canvas/realtime load before changing the readiness budget.
-- LOS is partially integrated. Persistent exploration/fog, partial map delivery, lights and Player door commands remain open.
-- Background map bytes stay full-resolution: enabling LOS on a scene with a background image is rejected until the GM explicitly marks the whole map public. This does not support partially secret maps.
+- Private map delivery uses a low-resolution server composition from authorized cells, with no interpolation of unknown pixels. The P5 review reproduced a hidden-wall brightness difference between disconnected rooms. The final implementation uses only rays through currently visible cells for the visual effect and tests that the hidden wall cannot affect light across the gap.
 - Backup retention, hosting choices and two-player owner acceptance require target/user decisions.
 - Heavy-scene frame-tail, memory and lower-powered-client evaluation remain open.
 - No independent security clearance is claimed.
@@ -48,10 +50,10 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 ## Next concrete actions
 
 1. Compare Windows child API startup with active tabletop pages against renderer-paused and realtime-paused controls; retain the process-exit wait and separate ESM trace flag. Keep target-host network/outage checks open.
-2. Add independent Player Chromium coverage for LOS settings, snapshots, reconnect and permission changes.
-3. Implement persistent explored area and safe partial map delivery after the authorization contract is accepted.
-4. Continue light rendering, Player door commands, Character Studio UI/tabletop links and product UX in the dependency order from the integrated cycle prompt.
-5. Continue heavy-profile frame tails and target operations without weakening manual acceptance gates.
+2. Verify the integrated branch and release fixtures, then continue representative heavy-scene frame tails and target-host operations.
+3. Use the existing owner session criteria for the V0.1.1 and tactical gates. Current implementation evidence is tracked in the tactical and Character Studio reports.
+
+[LOS](../releases/V0.2_PR_03_RESULT.md) · [Fog, lighting and doors](../releases/V0.2_PR_04_06_RESULT.md) · [Character Studio and token links](../releases/V0.3_PR_03_RESULT.md)
 
 ## Last known verification
 

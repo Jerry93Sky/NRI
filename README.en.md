@@ -37,7 +37,8 @@ The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоят�
 - Large scenes remain slow in the software renderer. Hardware runs, long-duration memory checks and detailed profiling remain open.
 - V0.2 PR 1 adds a GM obstacle editor, versioned wall/door/window geometry and a local **Geometry Workshop** demo. [Implementation and verification](docs/releases/V0.2_PR_01_RESULT.md) · [Map & Scene Editor design](docs/design/MAP_SCENE_EDITOR.md)
 - V0.2 PR 2 adds **Restrict movement** per scene. The server checks the full token movement segment and rejects the entire group action if any path is blocked. [Contract, tests and demo](docs/releases/V0.2_PR_02_RESULT.md)
-- V0.2 PR 3 is in development: server LOS projection now filters token/object REST snapshots, initiative, realtime invalidation, pointers and direct media delivery. GMs configure token vision radius and explicitly opt into sharing a full background image; migrations and 10 isolated PostgreSQL geometry/LOS scenarios passed locally. Persistent fog, partial map delivery, lighting, Player door actions, full Chromium coverage and manual acceptance remain open.
+- V0.2 projects each player's line of sight, keeps explored areas and serves only authorized pixels from private maps. GMs configure day, night and light sources. Players can operate accessible standard doors with an owned token. [LOS](docs/releases/V0.2_PR_03_RESULT.md) · [Fog, lighting and doors](docs/releases/V0.2_PR_04_06_RESULT.md)
+- V0.3 adds **Character Studio**, personal templates, applications and campaign sheet editing. Linked tokens use the same character resource. [Contract and verification](docs/releases/V0.3_PR_03_RESULT.md)
 
 ## Stack
 

@@ -4,6 +4,8 @@ V0.2 PR 1 geometry routes require current OWNER/GM access to the campaign and a 
 
 PR 2 reserves `PATCH /api/scenes/:sceneId/geometry/movement-policy` for current OWNER/GM. The route checks the expected scene geometry revision and writes the setting under the same scene update lock. Movement holds a shared scene lock, checks all existing permissions and returns only `MOVE_BLOCKED` for a blocked path. Players cannot supply the manager's optional `expectedGeometryRevision` precondition. [Movement contract](../releases/V0.2_PR_02_RESULT.md)
 
+The tactical routes recheck current scene and audience. Private fog renders only authorized cells and validates the mask again before sending bytes. A Player door command requires an owned source, a reachable standard door and its exact version. Character resources pass both token access and character field policy before mutating the authoritative sheet. [Tactical APIs](../releases/V0.2_PR_04_06_RESULT.md) · [Character APIs](../releases/V0.3_PR_03_RESULT.md)
+
 **Status:** `AUTOMATED_TESTS_PASSED`; the implementation tree at `93f48fa8746bbdb4634b60bd6d3683a607fcf8ca` passed Ubuntu 24.04 CI #196, including Playwright 9/9. A later documentation-only commit records this status. This evidence does not replace V0.1.1 manual acceptance or operational gates.
 **Scope:** 40 registered routes in the token, scene, campaign, membership/invitation, and asset route modules, including dynamic token delete/restore registrations; command authorization, coupled audit writes, and protected resource reads. This matrix does not reopen the completed RT-ACL event-delivery design.
 

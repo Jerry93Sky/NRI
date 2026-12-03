@@ -3,6 +3,8 @@
 | Geometry event | Audience and contract |
 | --- | --- |
 | `geometry:changed` | Current OWNER/GM sessions in the campaign room after a geometry or movement-policy commit, with the scene checked against archive state. Carries only `campaignId` and `sceneId`. The editor loads its authorized REST snapshot on entry, reconnect or invalidation. Player sessions receive no geometry event. |
+| `scene:visibility:invalidated` | Current eligible Player sessions on the active scene. Invalidation carries scene ID and optional metadata refresh, and protected state is read over authorized REST. |
+| `character:changed` | Current campaign OWNER/GM and affected authorized owners after commit. Carries only `campaignId`. Replayed commands emit no duplicate invalidation. |
 
 A denied path returns a `MOVE_BLOCKED` acknowledgment with no obstacle or revision fields. Only a committed move publishes the existing audience-scoped token event. The denial itself reveals that the attempted movement was blocked. [PR 2](../releases/V0.2_PR_02_RESULT.md)
 

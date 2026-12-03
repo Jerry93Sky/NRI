@@ -22,6 +22,8 @@ Status: **IN_PROGRESS**. This report is the current evidence snapshot for the in
 
 ## Integrated changes
 
+- December 3 continuation adds a verified two-Player LOS flow, persistent explored areas and a server-composed private map, day/night lights and versioned Player door commands. V0.3 adds the usable Character Studio workflow and shared character resources linked from tokens. Migrations 0026–0028 are additive. [Tactical](V0.2_PR_04_06_RESULT.md) · [Character Studio](V0.3_PR_03_RESULT.md)
+
 - PR #2 Character Core was merged to the integration branch: Zod contracts, validated pinned packages and bounded deterministic evaluation for Ember Guild and Tide Survey.
 - PR #3 platform hardening was merged: migration baseline, bounded socket test diagnostics and failure artifact preservation.
 - PR #4 Character Persistence passed CI #226 and was fast-forwarded onto the integration branch as `ba6ec45`. Migration `0023_character_persistence` adds four tables for campaign package locks, immutable admissions, personal templates and campaign characters. Approval is atomic, mutation receipts are idempotent, and membership revocation cancels pending applications and removes character ownership in the same transaction.
