@@ -34,3 +34,5 @@ The shared prompt was followed by the subject in each row.
 | `new.webp` | A modest slightly crooked little plank door in a low plaster wall of a carpenter workshop. A tilted natural wood jamb, iron strap hinges and no ornament, scattered pale wood shavings. Warm, approachable, quiet. |
 
 The horizontal, compact, monochrome, app and favicon variants under `apps/web/public/everdoor/brand` use project-authored SVG paths. The 180 px touch icon is rasterized from the app variant. The light-surface horizontal and compact editions use dark bronze. The working horizontal wordmark references system Georgia. The owner chooses the final identity. [Compare the five formats on both surfaces](docs/releases/visual-production/brand-studies.webp)
+
+The cartographer’s table and both character journal covers were generated for this release. The product uses original tool icons. [Session artwork inventory, prompts and provenance](docs/design/SESSION_SPACES_PRODUCTION.md)

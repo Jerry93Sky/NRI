@@ -1,5 +1,7 @@
 # NRI Platform
 
+The visual production cycle adds six illustrated campaign doors, a pre-session table with persisted readiness, character journals and a read-only GM preview of each player’s map. [Screen comparisons and release report](docs/releases/VISUAL_PRODUCTION_REPORT.md)
+
 NRI Platform is a system-neutral virtual tabletop. Game masters manage campaigns, scenes, tokens and player access. The long-term goal is a platform for creating custom rules, automating play and simulating worlds.
 
 **EVERDOOR** is the product name. **Every door, a new adventure.** The integration branch includes Hearth sign-in, Campaign Doors, campaign lobbies and separate GM and Player workspaces. [Product Experience & Private Alpha report](docs/releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md)

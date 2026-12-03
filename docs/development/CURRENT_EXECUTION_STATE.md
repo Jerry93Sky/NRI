@@ -4,13 +4,13 @@ Updated: 2026-12-03
 
 ## Objective
 
-Current objective is EVERDOOR Product Experience and Private Alpha. The integration branch includes the V0.2 tactical projection and V0.3 character workflow. Current product, verification and deployment evidence is tracked in the [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md).
+The current cycle is Visual Production & Experience Overhaul. See the [visual production report](../releases/VISUAL_PRODUCTION_REPORT.md) for the visual revisions, three-role verification and release evidence. The integration branch includes the V0.2 tactical projection and V0.3 character workflow. Current product, verification and deployment evidence is tracked in the [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md).
 
 ## Git
 
 - Branch: `codex/v0-1-foundation-vtt`.
 - Private Alpha cycle base and prior main local HTTPS build: `b202d9ae5f50f17f39cc1eee79c229ae77ed3b62`. CI [#245](https://github.com/Jerry93Sky/NRI/actions/runs/47164543077) passed on this exact base. The local update preserved the 19 pre-upgrade tables and both volumes, with migration count 23 → 29.
-- Current main local HTTPS build: `24178ae68347f5301b439a6cd3e649272e103162`. [CI #247](https://github.com/Jerry93Sky/NRI/actions/runs/47179673371) passed on this exact source with 43 successful steps. Verified backup and isolated restore, all 24 pre-update table fingerprints, both volumes, readiness and WSS. The original alpha adventure is loaded. [Product and deployment evidence](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md#p12-локальная-демо-кампания-и-эксплуатация)
+- Previous private-alpha HTTPS build: `24178ae68347f5301b439a6cd3e649272e103162`. [CI #247](https://github.com/Jerry93Sky/NRI/actions/runs/47179673371) passed on this exact source with 43 successful steps. Verified backup and isolated restore, all 24 pre-update table fingerprints, both volumes, readiness and WSS. The original alpha adventure is loaded. [Product and deployment evidence](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md#p12-локальная-демо-кампания-и-эксплуатация)
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
 - Historical Windows recovery baseline: `fcac3d3` (`fix(e2e): wait for API process exit on restart`). CI #242 passed all 73 recorded steps on that head, including fresh-process recovery. Local Windows child startup remains intermittent. CI #236's first-run membership-revocation timeout passed on rerun. Full historical evidence remains in the integrated development report.

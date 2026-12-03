@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Visual production
+
+- Ship the illustrated door gallery and motion controls, a persistent campaign lobby, role-specific tabletop controls and two schema-driven character journal designs.
+- Add a read-only GM preview using the selected player’s server projection and optimize personalized fog rendering. [Evidence and acceptance](docs/releases/VISUAL_PRODUCTION_REPORT.md)
+
 ## Unreleased — EVERDOOR Product Experience
 
 - Add Hearth sign-in, illustrated Campaign Doors, archive/restore and a role-aware lobby with chat, invitations and Character Studio.
