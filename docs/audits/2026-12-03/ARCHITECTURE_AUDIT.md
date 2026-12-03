@@ -4,7 +4,7 @@
 
 - **Backend:** strict TypeScript modular monolith. `apps/server/src/app.ts` composes Fastify and Socket.IO with PostgreSQL-backed modules for campaigns, memberships, scenes, tokens, assets, scene content, geometry, chat, initiative, characters and operations. Shared domain/service paths are used for sensitive actions such as movement and character persistence.
 - **Contracts:** Zod schemas and public types live in `packages/contracts`; geometry and Character Studio have additive entry points. REST and realtime trust boundaries validate input in server modules.
-- **Persistence:** At audit time, Drizzle/PostgreSQL had 24 additive migrations through `0023_character_persistence`. The current uncommitted LOS slice adds `0024_scene_visibility` and `0025_scene_vision_bounds`. The exact rules package pin and immutable admission snapshots are persisted. SQL-managed operation receipts remain a separate table policy.
+- **Persistence:** At audit time, Drizzle/PostgreSQL had 24 additive migrations through `0023_character_persistence`. Commit `3671b53` adds `0024_scene_visibility` and `0025_scene_vision_bounds`. The exact rules package pin and immutable admission snapshots are persisted. SQL-managed operation receipts remain a separate table policy.
 - **Frontend:** React and PixiJS. Tabletop canvas creation is lazy-loaded; scene geometry has a separate editor and reusable client hook. Server-authorized projections are the source for multiplayer state.
 - **Operations:** local development/acceptance, production Compose, migration and backup tools have dedicated scripts and documents. V0.1.1 readiness still lists Windows process recovery and target/manual gates.
 

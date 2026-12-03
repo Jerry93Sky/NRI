@@ -11,7 +11,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Branch: `codex/v0-1-foundation-vtt`.
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
-- Last committed PR head: `316261167ecf18c8883846eb5503434e407454fe`; CI #232 passed on that exact head before current LOS changes. Current LOS source and documentation are uncommitted; exact-head CI remains pending.
+- Current HEAD: `3671b53` (`feat(visibility): connect server LOS projection`); this commit is local and exact-head CI is pending. CI #232 passed on its parent `3162611`.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - PR #1: open, draft, unmerged.
 - PR #2 and #3: merged to integration.
@@ -47,7 +47,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 
 ## Next concrete actions
 
-1. Review and commit the current LOS vertical slice, then require exact-head CI including the two-Player PostgreSQL geometry scenario.
+1. Push `3671b53` and require exact-head CI including the two-Player PostgreSQL geometry scenario.
 2. Add independent Player Chromium coverage for LOS settings, snapshots, reconnect and permission changes.
 3. Implement persistent explored area and safe partial map delivery after the authorization contract is accepted.
 4. Continue light rendering, Player door commands, Character Studio UI/tabletop links and product UX in the dependency order from the integrated cycle prompt.
@@ -59,6 +59,6 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - CI #226 passed on the Character Persistence candidate `ba6ec45`, including 90 unit tests per PR report, fresh/upgrade migration coverage, multiple PostgreSQL suites, HTTPS/database outage recovery, built Pixi, and Chromium integration/geometry/movement/restart flows.
 - CI #188 passed on exact prior texture lifecycle commit `0186064`; local focused Chromium texture request lifecycle passed on `nri_test`.
 - Current LOS working tree: workspace Vitest passed **103 tests** (30 contracts, 64 server, 9 web); workspace typecheck and production build passed. On isolated local PostgreSQL `nri_geometry_test`, all migrations applied and 10 `test:geometry` scenarios passed, including distinct Player projections, closed/open door behavior, direct full-map asset access and explicit map-sharing policy. The temporary database was dropped. These results do not include browser LOS scenarios, Windows recovery, independent security review or hardware performance.
-- CI #232 passed on committed PR head `3162611`; it does not cover the current uncommitted LOS work. Exact-head CI is still required.
+- CI #232 passed on parent head `3162611`; it does not cover `3671b53`. Exact-head CI is still required.
 - After the dependency override on `4d86869`, workspace `pnpm audit` reported no known vulnerabilities; the same 97 unit tests, workspace typecheck and production build passed again.
 - CI #229 on earlier head `78807c6` failed at `pnpm audit` on the two findings above; all later steps were skipped. CI #231 on head `30aeb2d` passed all 73 recorded job steps, including audit, build, typecheck, migration, unit suite, PostgreSQL authorization/retry, operations and Chromium scenarios; the failure artifact step was skipped because checks passed.

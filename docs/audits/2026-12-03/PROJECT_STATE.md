@@ -9,7 +9,7 @@
 - PR #2 (V0.3 Character Core), PR #3 (integration hardening), and PR #4 (V0.3 Character Persistence) are closed as merged into the integration branch. PR #4 integration is commit `ba6ec45`; it was fast-forwarded from a direct child of base `552783d` after CI #226 passed.
 - CI #225 passed on `552783d`; CI #226 passed on the proposed `ba6ec45` integration (73 recorded job steps, with failure-diagnostics preservation skipped because the run succeeded).
 - The prior local texture lifecycle commit `0186064` is an ancestor of the current head; CI #188 passed for that exact commit.
-- At audit time the worktree was clean after the PR #4 fast-forward, with 24 tracked SQL migrations through `0023_character_persistence`. The current LOS working tree adds migrations `0024_scene_visibility` and `0025_scene_vision_bounds`; they are not yet committed.
+- At audit time the worktree was clean after the PR #4 fast-forward, with 24 tracked SQL migrations through `0023_character_persistence`. Commit `3671b53` adds migrations `0024_scene_visibility` and `0025_scene_vision_bounds`; exact-head CI is pending.
 
 ## Release status
 
