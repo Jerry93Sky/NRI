@@ -84,7 +84,7 @@ test('GM can copy a campaign with independent maps, scenes, tokens and objects',
   expect((await requestJson(playerPage, `/api/campaigns/${sourceCampaign.id}/duplicate`, 'POST', {})).status).toBe(403);
 
   await page.locator('.back-link').click();
-  const sourceEntry = page.locator('.campaign-entry').filter({ hasText: title });
+  const sourceEntry = page.locator('.door-card').filter({ hasText: title });
   const duplicateResponsePromise = page.waitForResponse((response) => response.url().endsWith(`/api/campaigns/${sourceCampaign.id}/duplicate`) && response.request().method() === 'POST');
   await sourceEntry.getByRole('button', { name: 'Make a copy' }).click();
   const duplicateResponse = await duplicateResponsePromise;

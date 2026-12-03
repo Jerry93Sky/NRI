@@ -29,6 +29,7 @@ test('scene changes release textures and the visible table survives WebGL contex
   await page.getByLabel('A short description').fill('Texture cache lifecycle verification');
   await page.getByRole('button', { name: /^Create/ }).click();
   await expect(page.getByRole('heading', { name: campaignTitle })).toBeVisible();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
 
   await page.getByRole('button', { name: /Add scene/ }).first().click();
   await page.getByLabel('Scene name').fill(`Asset scene ${suffix}`);
@@ -102,6 +103,7 @@ test('scene changes release textures and the visible table survives WebGL contex
     await player.getByLabel('Email').fill(`texture-player-${suffix}@example.test`);
     await player.getByLabel('Password').fill('e2e-test-password-24');
     await player.getByRole('button', { name: 'Create account', exact: true }).first().click();
+    await player.getByRole('button', { name: 'Open table', exact: false }).click();
     await loadedTexture;
     const canvas = player.locator('.table-canvas canvas');
     await expect(canvas).toBeVisible();

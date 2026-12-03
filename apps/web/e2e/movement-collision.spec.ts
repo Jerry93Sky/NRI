@@ -75,6 +75,7 @@ test('GM and Player use server-authoritative collision in Vault of Four Doors', 
     const open = async (view: Page) => {
       await view.goto('/');
       await view.getByRole('button', { name: new RegExp(title) }).click();
+      await view.getByRole('button', { name: 'Open table', exact: false }).click();
       await expect(view.locator('.live-status')).toHaveText('Live');
     };
     await open(page);

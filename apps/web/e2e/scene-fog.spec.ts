@@ -1,4 +1,7 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
+import { writeFile } from 'node:fs/promises';
+import { performance } from 'node:perf_hooks';
+import { inspectImage } from '../../server/src/domain/imageMetadata';
 
 async function json<T>(pending: Promise<APIResponse>, status: number): Promise<T> {
   const response = await pending;
@@ -63,6 +66,7 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     async function open(page: Page) {
       await page.goto('/');
       await page.getByRole('button', { name: title, exact: false }).click();
+      await page.getByRole('button', { name: 'Open table', exact: false }).click();
       await expect(page.locator('.live-status')).toHaveText('Live');
       await page.getByRole('button', { name: 'Fit scene', exact: true }).click();
     }
@@ -91,10 +95,23 @@ test('private fog keeps explored pixels and applies night lighting only to curre
       return [sample(482), sample(1442), sample(1000)];
     }, fogPath);
     const unseen = [22, 24, 26];
+    async function alphaScreenshots(label: string) {
+      if (process.env.NRI_ALPHA_SCREENSHOTS !== '1') return;
+      const original = player.viewportSize();
+      for (const [width, height] of [[1366, 768], [1920, 1080], [2560, 1440]] as const) {
+        await player.setViewportSize({ width, height });
+        await player.getByRole('button', { name: 'Fit scene', exact: true }).click();
+        await expect(player.locator('.table-canvas canvas')).toBeVisible();
+        expect(await player.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await player.screenshot({ path: testInfo.outputPath(`${label}-${width}x${height}.png`), animations: 'disabled' });
+      }
+      if (original) await player.setViewportSize(original);
+    }
     const day = await colors();
     expect(day?.[0]).not.toEqual(unseen);
     expect(day?.[1]).toEqual(unseen);
     expect(day?.[2]).toEqual(unseen);
+    await alphaScreenshots('fog');
 
     await json(gm.request.patch(`${scenePath}/tokens/group`, { data: { updates: [
       { tokenId: token.id, expectedVersion: assigned.token.version, patch: { x: 30 } },
@@ -126,6 +143,39 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     expect(lantern?.[1]?.[0]).toBeGreaterThan(night![1]![0]!);
     expect(lantern?.[0]).toEqual(night?.[0]);
     expect(lantern?.[2]).toEqual(unseen);
+    await alphaScreenshots('night');
+    if (process.env.NRI_ALPHA_SCREENSHOTS === '1') {
+      const requests = [];
+      for (let batch = 0; batch < 4; batch++) {
+        const samples = await Promise.all(Array.from({ length: 3 }, async () => {
+          const startedAt = performance.now();
+          const response = await player.request.get(fogPath);
+          const bytes = await response.body();
+          const durationMs = performance.now() - startedAt;
+          if (response.status() === 503) {
+            expect(await response.json()).toEqual({ error: 'FOG_BUSY' });
+            expect(response.headers()['retry-after']).toBe('1');
+            return { status: 503, durationMs };
+          }
+          expect(response.status()).toBe(200);
+          const metadata = inspectImage(bytes);
+          expect(metadata?.mediaType).toBe('image/webp');
+          expect(Math.max(metadata?.width ?? 0, metadata?.height ?? 0)).toBeLessThanOrEqual(1280);
+          return { status: 200, durationMs, bytes: bytes.length, metadata };
+        }));
+        requests.push(...samples);
+      }
+      const frameIntervals = await player.evaluate(() => new Promise<number[]>((resolve) => {
+        const frames: number[] = [];
+        function next(timestamp: number) {
+          frames.push(timestamp);
+          if (frames.length < 61) requestAnimationFrame(next);
+          else resolve(frames.slice(1).map((current, index) => current - frames[index]!));
+        }
+        requestAnimationFrame(next);
+      }));
+      await writeFile(testInfo.outputPath('fog-http-and-frame-samples.json'), JSON.stringify({ requests, frameIntervals }, null, 2));
+    }
     await player.screenshot({ path: testInfo.outputPath('player-fog-lantern.png') });
     await gm.screenshot({ path: testInfo.outputPath('gm-lighting.png') });
 

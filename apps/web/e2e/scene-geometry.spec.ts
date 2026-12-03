@@ -48,6 +48,7 @@ test('GM draws and edits geometry on the live canvas with versioned persistence 
   const geometry = async (): Promise<SceneGeometry> => (await page.request.get(route)).json();
   await page.goto('/');
   await page.getByRole('button', { name: new RegExp(title) }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
   const editor = page.getByRole('button', { name: 'Obstacles', exact: true });
   await editor.click();
@@ -101,6 +102,7 @@ test('GM draws and edits geometry on the live canvas with versioned persistence 
   await page.locator('.scene-tab').filter({ hasText: 'Walls fixture' }).click();
   await page.reload();
   await page.getByRole('button', { name: new RegExp(title) }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
   await editor.click();
   canvas = await fit(page, scene);
@@ -139,6 +141,7 @@ test('GM draws and edits geometry on the live canvas with versioned persistence 
     expect(join.status()).toBe(200);
     await player.goto('/');
     await player.getByRole('button', { name: new RegExp(title) }).click();
+    await player.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(player.locator('.live-status')).toHaveText('Live');
     await expect(player.getByRole('button', { name: 'Obstacles', exact: true })).toHaveCount(0);
     const denied = await player.request.get(route);

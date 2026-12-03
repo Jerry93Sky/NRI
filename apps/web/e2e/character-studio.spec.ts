@@ -142,6 +142,8 @@ test('Character Studio edits two pinned sheets using current server permissions'
     }
     await page.keyboard.press('Escape');
     await player.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Open table' }).click();
+    await player.getByRole('button', { name: 'Open table' }).click();
     const tokenPanel = (viewer: Page) => viewer.locator('.token-character-panel');
     const charge = (viewer: Page) => tokenPanel(viewer).locator('.token-character-resource').filter({ hasText: /^Charge/ }).locator('output');
     const expandPanel = async (viewer: Page) => {
@@ -168,6 +170,9 @@ test('Character Studio edits two pinned sheets using current server permissions'
     await expect(watching.getByRole('spinbutton', { name: 'Charge' })).toHaveValue('7');
     await pickToken(player, tokenIds[1]!);
     await expect(charge(player)).toHaveText('7 / 8');
+    await tokenPanel(player).getByRole('button', { name: 'Open character sheet' }).click();
+    await expect(player.getByRole('dialog', { name: 'Character Studio' }).getByRole('heading', { name: 'Surveyor' })).toBeVisible();
+    await player.keyboard.press('Escape');
     if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') await player.screenshot({ path: testInfo.outputPath('token-character-resource.png') });
 
     const latest = await openSheet(player, survey, 'Surveyor');

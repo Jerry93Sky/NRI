@@ -26,6 +26,9 @@
 .character-studio-navigation[aria-label] { justify-content: flex-start; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .character-studio-navigation [aria-pressed="true"] { border-bottom: 2px solid var(--accent); color: var(--cream); }
 .character-studio-navigation button { padding: 6px 0; }
+.character-owner-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.character-owner-controls label { display: grid; gap: 4px; }
+.character-studio-navigation .button.secondary { padding: 6px 10px; }
 .character-studio-list { display: grid; gap: 8px; list-style: none; padding: 0; }
 .character-studio-list button {
   display: grid;

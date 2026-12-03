@@ -125,6 +125,7 @@ try {
         waitSnapshot(profile.sceneId), page.getByRole('button', { name: new RegExp(profile.title) }).click(),
       ]);
       assert.equal(renderedTokens.length, profile.tokenCount);
+      await page.getByRole('button', { name: /Open table/ }).click();
       const canvas = page.locator('.table-canvas canvas');
       await canvas.waitFor({ state: 'visible' });
       const reactBundleType = await page.evaluate(() => globalThis.__nriReactBundleType ?? null);

@@ -103,10 +103,12 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
     await playerPage.getByLabel('Password').fill('e2e-test-password-24');
     await playerPage.getByRole('button', { name: 'Create account', exact: true }).first().click();
     await expect(playerPage.getByRole('heading', { name: `Move conflict ${suffix}` })).toBeVisible();
+    await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
 
     await gmPage.reload();
     await gmPage.getByRole('button', { name: new RegExp(`Move conflict ${suffix}`) }).click();
     await expect(gmPage.getByRole('heading', { name: `Move conflict ${suffix}` })).toBeVisible();
+    await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
     const player = (await requestJson(playerPage, '/api/auth/me')).body as { user: { id: string } };
     const tokenResponse = await requestJson(gmPage, '/api/tokens', 'POST', { sceneId, name: 'Shared hero', x: 4, y: 5, color: '#c8794a' });
     expect(tokenResponse.status).toBe(201);
@@ -172,6 +174,7 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
       const unlocked = (unfreeze.body as { token: TableToken }).token;
       await gmPage.reload();
       await gmPage.getByRole('button', { name: new RegExp(`Move conflict ${suffix}`) }).click();
+      await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
       await expect(gmPage.locator('.live-status')).toHaveText('Live');
       const gmWhere = await canvasCoordinates(gmPage, scene);
       const selection = gmPage.getByRole('button', { name: 'Select area', exact: true });
@@ -311,6 +314,7 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
       expect(draft.status).toBe(201);
       await gmPage.reload();
       await gmPage.getByRole('button', { name: new RegExp(`Move conflict ${suffix}`) }).click();
+      await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
       await expect(gmPage.locator('.live-status')).toHaveText('Live');
       const switchWhere = await canvasCoordinates(gmPage, scene);
       await startDrag(gmPage, switchWhere.point(grouped.x * scene.gridSize, grouped.y * scene.gridSize),

@@ -10,9 +10,18 @@ import { cookieName } from '../../config/runtime.js';
 import { digest, parseBody } from '../../security/access.js';
 import { commandSessionIsActive, lockCampaign, lockCampaignActor, lockCampaignRoles, lockCommandSession } from '../../security/commandAccess.js';
 import { campaignMemberRoom } from '../../realtime/campaignRooms.js';
+import { withCampaignAudience } from '../../realtime/campaignAudience.js';
 import { revokeCampaignCharacterAccess } from '../characters/persistence.js';
 
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, INVALID: 404 } as const;
+
+function notifyRosterChange(io: Server, campaignId: string) {
+  return withCampaignAudience(io, campaignId, async (_tx, audience) => {
+    for (const recipient of audience.recipients) {
+      if (audience.canSend(recipient)) recipient.socket.emit('membership:list_changed', { campaignId });
+    }
+  });
+}
 
 export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
   app.post('/api/invitations', async (request, reply) => {
@@ -55,7 +64,7 @@ export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
       if (!invite || invite.uses >= invite.maxUses) return { error: 'INVALID' } as const;
       const [existing] = await tx.select({ userId: memberships.userId }).from(memberships)
         .where(and(eq(memberships.campaignId, invite.campaignId), eq(memberships.userId, session.userId))).for('share').limit(1);
-      if (existing) return { campaignId: invite.campaignId } as const;
+      if (existing) return { campaignId: invite.campaignId, added: false } as const;
       const [claimed] = await tx.update(invitations).set({ uses: sql`${invitations.uses} + 1`, acceptedAt: invite.acceptedAt ?? sql`clock_timestamp()` })
         .where(and(eq(invitations.id, invite.id), eq(invitations.uses, invite.uses), lt(invitations.uses, invitations.maxUses), isNull(invitations.revokedAt), gt(invitations.expiresAt, sql`clock_timestamp()`)))
         .returning({ id: invitations.id });
@@ -64,9 +73,12 @@ export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
         .onConflictDoNothing().returning({ userId: memberships.userId });
       if (!membership) return { error: 'CONFLICT' } as const;
       await tx.insert(auditEvents).values({ campaignId: invite.campaignId, actorId: session.userId, action: 'invitation.accepted', targetId: invite.id });
-      return { campaignId: invite.campaignId } as const;
+      return { campaignId: invite.campaignId, added: true } as const;
     });
     if ('error' in result) return reply.code(errorStatus[result.error]).send({ error: result.error === 'INVALID' ? 'INVITATION_INVALID' : result.error });
+    if (result.added) {
+      void notifyRosterChange(io, result.campaignId).catch(() => request.log.warn('Campaign roster invalidation failed'));
+    }
     return { campaignId: result.campaignId };
   });
 
@@ -159,6 +171,7 @@ export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
     io.in(`user:${memberId}`).socketsLeave(`campaign:${campaignId}:gm`);
     const memberRoom = campaignMemberRoom(campaignId, memberId);
     io.in(memberRoom).socketsLeave(memberRoom);
+    void notifyRosterChange(io, campaignId).catch(() => request.log.warn('Campaign roster invalidation failed'));
     return reply.code(204).send();
   });
 }

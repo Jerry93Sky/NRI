@@ -99,8 +99,10 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     await gmPage.reload();
     await gmPage.getByRole('button', { name: new RegExp(`Restart recovery ${suffix}`) }).click();
     await expect(gmPage.getByRole('heading', { name: `Restart recovery ${suffix}` })).toBeVisible();
+    await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await register(playerPage, 'Restart Player', `restart-player-${suffix}@example.test`, invite);
     await expect(playerPage.getByRole('heading', { name: `Restart recovery ${suffix}` })).toBeVisible();
+    await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(gmPage.locator('.live-status')).toHaveText('Live');
     await expect(playerPage.locator('.live-status')).toHaveText('Live');
     const initialPlayerTokens = (await requestJson(playerPage, `/api/scenes/${sceneId}/tokens`)).body as Array<{ id: string; x: number; y: number }>;

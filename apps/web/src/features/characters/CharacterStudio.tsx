@@ -6,12 +6,14 @@ import {
 } from '@nri/contracts/character-persistence';
 import type { CharacterState } from '@nri/contracts/characters';
 import { api } from '../../services/api';
+import type { Member } from '../tabletop/models';
 import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetField } from './CharacterFields';
 import { characterMessage, english, russian, type CharacterCopy as Copy } from './characterCopy';
 import './characterStudio.css';
 
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
+type SheetMutation = UpdateCharacterSheet | { expectedRevision: number; ownerUserId: string | null } | { expectedRevision: number; archived: boolean };
 
 function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharacterSheet | null {
   const { character, form, canEditName } = sheet;
@@ -24,14 +26,16 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
   return patch.name !== undefined || patch.values ? patch : null;
 }
 
-function CampaignSheet({ path, copy, onBack, externalRefresh }: { path: string; copy: Copy; onBack: () => void; externalRefresh: number }) {
+function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers }: {
+  path: string; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
+}) {
   const [sheet, setSheet] = useState<CharacterSheetView | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [changed, setChanged] = useState(false);
-  const [pending, setPending] = useState<UpdateCharacterSheet | null>(null);
+  const [pending, setPending] = useState<{ endpoint: string; patch: SheetMutation } | null>(null);
   const [saving, setSaving] = useState(false);
   const request = useRef<AbortController | null>(null);
   const lastLoadAttempt = useRef(-1);
@@ -73,7 +77,7 @@ function CampaignSheet({ path, copy, onBack, externalRefresh }: { path: string; 
     setLoadAttempt((attempt) => attempt + 1);
   }
 
-  async function save(patch: UpdateCharacterSheet) {
+  async function save(patch: SheetMutation, endpoint = path) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -81,7 +85,7 @@ function CampaignSheet({ path, copy, onBack, externalRefresh }: { path: string; 
     setSaved(false);
     setError('');
     try {
-      const { character } = characterPersistenceResponses.character.parse(await api<unknown>(path, {
+      const { character } = characterPersistenceResponses.character.parse(await api<unknown>(endpoint, {
         method: 'PATCH', recoverable: true, signal: controller.signal, body: JSON.stringify(patch),
       }));
       if (controller.signal.aborted) return;
@@ -96,7 +100,7 @@ function CampaignSheet({ path, copy, onBack, externalRefresh }: { path: string; 
       if (controller.signal.aborted) return;
       const reason = (cause as Error).message;
       setError(reason);
-      setPending(reason === 'OUTCOME_UNKNOWN' ? patch : null);
+      setPending(reason === 'OUTCOME_UNKNOWN' ? { endpoint, patch } : null);
       if (reason === 'REVISION_CONFLICT') {
         dirty.current = false;
         setChanged(false);
@@ -141,22 +145,42 @@ function CampaignSheet({ path, copy, onBack, externalRefresh }: { path: string; 
           value={field.kind === 'derived' ? sheet.character.derived[field.id] : sheet.character.values[field.id]} />)}
       </fieldset>
       {pending
-        ? <button type="button" className="button primary" disabled={saving} onClick={() => void save(pending)}>{copy.retry}</button>
+        ? <button type="button" className="button primary" disabled={saving} onClick={() => void save(pending.patch, pending.endpoint)}>{copy.retry}</button>
         : (sheet.canEditName || sheet.form.fields.some(({ editable }) => editable)) &&
           <button type="submit" className="button primary" disabled={!changed || loading || saving}>{copy.save}</button>}
     </form>}
+    {sheet && managerMembers && <div className="character-studio-navigation">
+      {sheet.character.kind === 'PC' && <form key={sheet.character.revision} className="character-owner-controls" onSubmit={(event) => {
+        event.preventDefault();
+        const ownerUserId = String(new FormData(event.currentTarget).get('ownerUserId') ?? '') || null;
+        if (ownerUserId !== sheet.character.ownerUserId) {
+          void save({ expectedRevision: sheet.character.revision, ownerUserId }, path + '/owner');
+        }
+      }}>
+        <label>{copy.characterOwner}<select name="ownerUserId" defaultValue={sheet.character.ownerUserId ?? ''}>
+          <option value="">{copy.noOwner}</option>
+          {managerMembers.map((member) => <option value={member.userId} key={member.userId}>{member.displayName}</option>)}
+        </select></label>
+        <button type="submit" className="button secondary" disabled={loading || saving || changed || Boolean(pending)}>{copy.changeOwner}</button>
+      </form>}
+      <button type="button" className="button secondary" disabled={loading || saving || changed || Boolean(pending)}
+        onClick={() => void save({ expectedRevision: sheet.character.revision, archived: !sheet.character.archivedAt }, path + '/archive')}>
+        {sheet.character.archivedAt ? copy.restoreSheet : copy.archiveSheet}
+      </button>
+    </div>}
   </>;
 }
 
-export function CharacterStudio({ campaignId, connected, canManage = false, socket, onClose }: {
-  campaignId: string; connected: boolean; canManage?: boolean; socket?: Socket; onClose: () => void;
+export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, onClose }: {
+  campaignId: string; connected: boolean; canManage?: boolean; socket?: Socket; initialCharacterId: string | null;
+  members: Member[]; onClose: () => void;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.resolvedLanguage?.startsWith('ru') ? russian : english;
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<'characters' | 'library' | 'admissions'>('characters');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState(initialCharacterId);
   const [page, setPage] = useState<Cards | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(connected);
@@ -226,7 +250,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
           ? <CharacterAdmissions campaignId={campaignId} canManage={canManage} copy={copy}
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
-        ? <CampaignSheet key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh}
+        ? <CampaignSheet key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>
           {error && <div className="character-studio-navigation">

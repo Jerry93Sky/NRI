@@ -32,6 +32,7 @@ async function register(page: Page, displayName: string) {
 async function openCampaign(page: Page, campaignName: string) {
   await page.goto('/');
   await page.getByRole('button', { name: campaignName, exact: false }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.getByRole('heading', { name: campaignName, exact: true })).toBeVisible();
   await expect(page.locator('.live-status')).toHaveText('Live');
   await expect(page.locator('.table-canvas canvas')).toBeVisible();

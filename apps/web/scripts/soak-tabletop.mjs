@@ -33,6 +33,7 @@ async function openTable(account, fault = false) {
   page.on('pageerror', ({ name }) => pageErrors.push(name));
   await page.goto(web.href);
   await page.getByRole('button', { name: new RegExp(profile.title) }).click();
+  await page.getByRole('button', { name: /Open table/ }).click();
   await page.locator(canvasSelector).waitFor({ state: 'visible' });
   return { page, cutConnection: () => {
     assert.ok(interrupt, 'Expected an active WebSocket in the fault-injected context');

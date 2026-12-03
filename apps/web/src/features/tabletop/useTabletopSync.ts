@@ -146,6 +146,7 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     const canManage = role === 'OWNER' || role === 'GM';
     const report = (error: Error) => { if (current()) setError(error.message); };
     let initiativeRequest = 0;
+    let membersRequest = 0;
     let campaignReconcileRequest = 0;
     const refreshInitiative = () => {
       const revision = ++initiativeRequest;
@@ -167,9 +168,16 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
       else clearScene();
     };
 
+    const refreshMembers = () => {
+      const request = ++membersRequest;
+      void api<Member[]>(`/api/campaigns/${campaignId}/members`).then((list) => {
+        if (current() && request === membersRequest) setMembers(list);
+      }).catch(report);
+    };
+
     const refreshCampaign = (refreshContent = false) => {
       void refreshScenes(refreshContent).catch(report);
-      void api<Member[]>(`/api/campaigns/${campaignId}/members`).then((list) => { if (current()) setMembers(list); }).catch(report);
+      refreshMembers();
       void api<ChatItem[]>(`/api/campaigns/${campaignId}/messages`).then((list) => { if (current()) setMessages((prev) => mergeChat(prev, list)); }).catch(report);
       refreshInitiative();
     };
@@ -290,7 +298,10 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
           if (result.error === 'FORBIDDEN') { closeCampaign(campaignId); return; }
           if (!result.error) void reconcileCampaignAvailability();
         });
-      } else void api<Member[]>(`/api/campaigns/${campaignId}/members`).then((list) => { if (current()) setMembers(list); }).catch(report);
+      } else refreshMembers();
+    };
+    const onRosterChanged = (event: { campaignId: string }) => {
+      if (current() && event.campaignId === campaignId) refreshMembers();
     };
     const onMembershipRemoved = (event: { userId: string; campaignId: string }) => {
       if (current() && event.userId === userId && event.campaignId === campaignId) void reconcileCampaignAvailability(true);
@@ -337,7 +348,7 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     const listeners = {
       connect: onConnect, disconnect: onDisconnect,
       'campaign:archived': onArchived, 'campaign:drawing_permission': onDrawingPermission,
-      'membership:changed': onMembershipChanged, 'membership:removed': onMembershipRemoved,
+      'membership:changed': onMembershipChanged, 'membership:removed': onMembershipRemoved, 'membership:list_changed': onRosterChanged,
       'scene:updated': onSceneUpdated, 'scene:activated': onSceneActivated, 'scene:pointer': onPointer,
       'scene:layer_created': reload, 'scene:layer_updated': reload, 'scene:layer_hidden': onLayerRemoved, 'scene:layer_deleted': onLayerRemoved,
       'scene:object_created': onObject, 'scene:object_updated': onObject, 'scene:object_deleted': onObjectRemoved,

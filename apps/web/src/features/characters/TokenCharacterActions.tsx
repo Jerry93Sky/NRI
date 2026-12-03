@@ -10,8 +10,9 @@ type Link = ReturnType<typeof characterPersistenceResponses.tokenCharacter.parse
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
 type Intent = { method: 'PATCH' | 'POST'; path: string; body: BindTokenCharacter | AdjustLinkedCharacterResource };
 
-export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage }: {
+export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, onOpenSheet }: {
   campaignId: string; tokens: PublicToken[]; socket: Socket; connected: boolean; canManage: boolean;
+  onOpenSheet: (characterId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
@@ -126,6 +127,8 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
     </button>}
     {sheet && <div>
       <strong>{sheet.character.name}</strong>
+      <button type="button" className="quiet-button" disabled={!connected}
+        onClick={() => onOpenSheet(sheet.character.id)}>{t('tokenCharacterOpenSheet')}</button>
       {sheet.form.fields.filter((field) => field.kind === 'resource').map((field) => {
         const value = Number(sheet.character.values[field.id]);
         const adjust = (delta: -1 | 1) => void send({ method: 'POST', path: path + '/resources/adjust',

@@ -42,6 +42,7 @@ try {
   }
   await page.goto('/');
   await page.getByRole('button', { name: new RegExp(title) }).click();
+  await page.getByRole('button', { name: /Open table/ }).click();
   await page.locator('.live-status').filter({ hasText: /^Live$/ }).waitFor();
   const canvas = page.locator('.table-canvas canvas');
   await canvas.waitFor();

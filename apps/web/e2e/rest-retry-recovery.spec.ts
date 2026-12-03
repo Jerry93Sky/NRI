@@ -55,6 +55,7 @@ test('REST create, copy and upload recover committed results after lost response
   await page.getByRole('button', { name: /^Create/ }).click();
   await expectReplay(campaignAttempt, await campaignReplay, 'campaign');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
 
   const sceneAttempt = await loseFirstResponse(page, '/api/scenes');
   await page.getByRole('button', { name: '＋ Add scene', exact: true }).click();
@@ -167,6 +168,7 @@ test('a lost resource adjustment reloads HP and the prior version cannot apply t
 
   await page.reload();
   await page.getByRole('button', { name: /Resource recovery/ }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   const hp = page.locator('.token-resource-controls .token-resource-quick').filter({ hasText: 'HP' });
   await expect(hp).toContainText('16 / 20');
   const attempt = await loseFirstResponse(page, path);
@@ -214,6 +216,7 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
   await register(page, `ack-retry-${crypto.randomUUID()}@example.test`);
   await page.getByLabel('Campaign name').fill('Retry ACK campaign');
   await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
 
   const input = page.getByPlaceholder('Write a message…');
@@ -242,13 +245,15 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
   // Reload the campaign list before setting up the pending switch.
   await page.reload();
   await page.getByRole('button', { name: /Retry ACK campaign/ }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
   dropNext.add('chat:send');
   await input.fill('Leave this chat pending');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => chatIds.length).toBe(3);
-  await page.locator('.back-link').click();
+  await page.getByRole('button', { name: 'EVERDOOR' }).click();
   await page.getByRole('button', { name: /Other retry campaign/ }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.getByRole('heading', { name: 'Other retry campaign' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry safely' })).toHaveCount(0);
   await expect(input).toHaveValue('');
@@ -298,6 +303,7 @@ test('demotion and removal prevent recovery from revealing formerly authorized r
     await role('GM');
     await gmPage.reload();
     await gmPage.getByRole('button', { name: /Recovery permissions/ }).click();
+    await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(gmPage.locator('.live-status')).toHaveText('Live');
     await gmPage.getByRole('checkbox', { name: /Private roll/ }).check();
     await gmPage.getByRole('button', { name: /d20 Roll/ }).click();

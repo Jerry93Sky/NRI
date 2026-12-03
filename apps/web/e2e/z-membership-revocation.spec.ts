@@ -99,6 +99,7 @@ test('membership removal revokes every open Player socket and stops campaign eve
     const password = 'e2e-test-password-24';
     await register(playerPage, 'Revoked Player', playerEmail, invitation);
     await expect(playerPage.getByRole('heading', { name: `Revocation ${suffix}` })).toBeVisible();
+    await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
     const player = (await requestJson(playerPage, '/api/auth/me')).body as { user: { id: string } };
 
     await secondPlayerPage.goto(webBase);
@@ -108,6 +109,7 @@ test('membership removal revokes every open Player socket and stops campaign eve
     await expect(secondPlayerPage.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
     await secondPlayerPage.getByRole('button', { name: new RegExp(`Revocation ${suffix}`) }).click();
     await expect(secondPlayerPage.getByRole('heading', { name: `Revocation ${suffix}` })).toBeVisible();
+    await secondPlayerPage.getByRole('button', { name: 'Open table', exact: false }).click();
 
     gmSocket = await connectSocket(gmPage, webBase, 'GM');
     playerSocket = await connectSocket(playerPage, webBase, 'Player session 1');

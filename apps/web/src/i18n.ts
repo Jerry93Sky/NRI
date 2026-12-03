@@ -4,6 +4,7 @@ import { initReactI18next } from 'react-i18next';
 const geometryEn = {
   characterStudio: 'Character Studio',
   tokenCharacter: 'Character resources', tokenCharacterSelect: 'Token', tokenCharacterChoose: 'Choose a token',
+  tokenCharacterOpenSheet: 'Open character sheet',
   tokenCharacterBinding: 'Campaign character', tokenCharacterUnbound: 'No linked character',
   tokenCharacterLoadMore: 'Load more characters', tokenCharacterDetach: 'Remove character link',
   tokenCharacterDecrease: 'Decrease {{label}}', tokenCharacterIncrease: 'Increase {{label}}', tokenCharacterRetry: 'Retry the same action',
@@ -34,6 +35,7 @@ const geometryEn = {
 const geometryRu = {
   characterStudio: 'Студия персонажей',
   tokenCharacter: 'Ресурсы персонажа', tokenCharacterSelect: 'Токен', tokenCharacterChoose: 'Выбрать токен',
+  tokenCharacterOpenSheet: 'Открыть лист персонажа',
   tokenCharacterBinding: 'Персонаж кампании', tokenCharacterUnbound: 'Персонаж не привязан',
   tokenCharacterLoadMore: 'Загрузить ещё персонажей', tokenCharacterDetach: 'Снять привязку персонажа',
   tokenCharacterDecrease: 'Уменьшить {{label}}', tokenCharacterIncrease: 'Увеличить {{label}}', tokenCharacterRetry: 'Повторить запрос',
