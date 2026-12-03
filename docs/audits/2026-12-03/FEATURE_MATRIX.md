@@ -1,6 +1,6 @@
 # Feature matrix — 2026-12-03
 
-Statuses describe evidence available at code SHA `34ff814b0a82335a698eee1456f139766c72d085` and documentation HEAD `eaf9b00b7666daab6ec04dee0bd65cbfc9cc1583`; they do not imply owner acceptance. CI #240 passed all 73 recorded steps on the code SHA and CI #241 passed all 73 steps on the documentation HEAD.
+Statuses describe evidence available through code SHA `fcac3d3434ba96af718a65a69ee9ad06aaa58d76`; they do not imply owner acceptance. CI #240 passed all 73 recorded steps on code SHA `34ff814`, CI #241 passed all 73 steps on docs-only HEAD `eaf9b00`, and CI #242 passed all 73 steps on `fcac3d3`.
 
 | Version / area | Server and client state | Verification evidence | Status / limits |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Statuses describe evidence available at code SHA `34ff814b0a82335a698eee1456f139
 | V0.1.1 assets | Campaign-scoped uploads, folders, reuse and protected reads | Upload/security API and browser scenarios; texture release/reload scenario | `AUTOMATED_TESTS_PASSED` for covered flows; large-scene/memory limits remain |
 | V0.1.1 temporary play tools | Ruler, shared pointer, selection and drawing | Unit, socket smoke and browser flows | `PARTIALLY_IMPLEMENTED`; visual review and broader object editing remain |
 | V0.1.1 backup/restore | No-overwrite archive, media manifest, verification and isolated restore | Documented stopped-writer drill and row/checksum comparisons | `IMPLEMENTED`; target environment, retention policy and owner sign-off pending |
-| V0.1.1 deployment and recovery | Local closed HTTPS/WSS, readiness and database outage/recovery profile documented | CI #240/241, process restart, isolated restore; [readiness report](../../releases/V0.1.1_FINAL_READINESS.md) | `MANUAL_ACCEPTANCE_PENDING` for deployment/restore; Windows live-table child startup remains `IN_PROGRESS` after 5 valid local runs (2 pass, 3 timeout) |
+| V0.1.1 deployment and recovery | Local closed HTTPS/WSS, readiness and database outage/recovery profile documented | CI #240/241, process restart, isolated restore; [readiness report](../../releases/V0.1.1_FINAL_READINESS.md) | `MANUAL_ACCEPTANCE_PENDING` for deployment/restore; Windows live-table child startup remains `IN_PROGRESS` after 5 valid local runs (2 pass, 3 timeout); CI #242 passed fresh-process recovery on Linux |
 | V0.2 geometry editor | WALL/WINDOW/DOOR/SECRET model, versioned editor and GM-only geometry reads | PR 01 PostgreSQL, Chromium and measured editor profile; CI #225 | `AUTOMATED_TESTS_PASSED` |
 | V0.2 movement collision | Server shared transaction for socket and REST movement, direct segment vs obstacles | PR 02 PostgreSQL races, privacy/reconnect and Chromium; CI #225/#226 | `AUTOMATED_TESTS_PASSED`; only token anchor point is tested, not footprint |
 | V0.2 line of sight | Commit `3671b53` filters Player token/object snapshots, initiative, pointer, realtime invalidation and direct media; GM-configured radius and full-map consent; local PostgreSQL coverage for two Player sources and door changes | CI #240 exact code head; no explored-area fog, partial map delivery, lights, Player door commands, full browser LOS/reconnect matrix or manual acceptance | `PARTIALLY_IMPLEMENTED` |
