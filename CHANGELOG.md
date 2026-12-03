@@ -9,6 +9,7 @@
 - Add per-token vision radius and a GM visibility policy with optimistic revisions. A scene background image must be explicitly shared in full before LOS can be enabled.
 - Filter Player token/object snapshots, initiative, pointer events and direct image/thumbnail access through one server projection. During LOS, realtime sends safe invalidations and clients reload the current authorized snapshot.
 - Add two-Player PostgreSQL coverage for distinct sources, door transitions, full-map policy and disabling LOS. The feature remains in progress: persistent fog, partial map delivery, lighting, Player door actions and full browser acceptance are not included.
+- Preserve the complete scene-policy response when enabling obstacle movement so an idempotent retry returns the same settings as the original command.
 
 ## Unreleased — V0.3 Character Persistence
 

@@ -71,7 +71,7 @@ export async function setObstacleMovementPolicy(tokenHash: string, sceneId: stri
     if (receipt?.kind === 'replay') return { campaignId, settings: current, changed: false } as const;
     if (current.revision !== input.expectedRevision) return { error: 'CONFLICT' } as const;
     const changed = current.obstacleMovementEnabled !== input.enabled;
-    const settings = changed ? { revision: current.revision + 1, obstacleMovementEnabled: input.enabled } : current;
+    const settings = changed ? { ...current, revision: current.revision + 1, obstacleMovementEnabled: input.enabled } : current;
     if (changed) {
       await tx.insert(sceneGeometry).values({ sceneId, ...settings }).onConflictDoUpdate({
         target: sceneGeometry.sceneId, set: settings,

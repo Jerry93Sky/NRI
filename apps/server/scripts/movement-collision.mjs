@@ -131,7 +131,10 @@ try {
     const key = randomUUID();
     assert.deepEqual(await policy(true, revision, 403, player), { error: 'FORBIDDEN' });
     const enabled = await policy(true, revision, 200, gm, key);
-    assert.deepEqual(enabled, { revision: revision + 1, obstacleMovementEnabled: true });
+    assert.deepEqual(
+      { revision: enabled.revision, obstacleMovementEnabled: enabled.obstacleMovementEnabled },
+      { revision: revision + 1, obstacleMovementEnabled: true },
+    );
     assert.deepEqual(await policy(true, revision, 200, gm, key), enabled);
     assert.deepEqual(await policy(false, revision, 409), { error: 'CONFLICT' });
     assert.equal((await pgPool.query("SELECT 1 FROM audit_events WHERE target_id=$1 AND action='geometry.movement_policy'", [scene.id])).rowCount, 1);

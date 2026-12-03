@@ -115,7 +115,9 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     const capture = (chunk: Buffer) => { startupLog = (startupLog + chunk.toString()).slice(-8_000); };
     restartedApi.stdout?.on('data', capture);
     restartedApi.stderr?.on('data', capture);
-    diagnostic('child-spawned', { childPid: restartedApi.pid, node: process.version, entry: 'dist/index.js', cwd: fileURLToPath(new URL('../../server', import.meta.url)) });
+    diagnostic('child-spawned', { childPid: restartedApi.pid, node: process.version, execPath: process.execPath,
+      nodeOptionsFlags: (process.env.NODE_OPTIONS ?? '').match(/(?:^|\s)(--[\w-]+)/g)?.map((flag) => flag.trim()).slice(0, 20) ?? [],
+      nodeDebug: process.env.NODE_DEBUG ?? null, entry: 'dist/index.js', cwd: fileURLToPath(new URL('../../server', import.meta.url)) });
     const startupError = new Promise<never>((_resolve, reject) => {
       restartedApi!.once('error', reject);
       restartedApi!.once('exit', (code, signal) => {
