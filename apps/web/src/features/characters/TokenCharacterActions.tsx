@@ -95,7 +95,7 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
   if (!tokens.length) return null;
   const sheet = link?.sheet;
   const disabled = !connected || busy || Boolean(intent);
-  return <details className="token-property-card token-character-panel" onToggle={(event) => {
+  return <details className="token-character-panel" onToggle={(event) => {
     const shown = event.currentTarget.open;
     setOpen(shown);
     if (shown && canManage) void loadCards();

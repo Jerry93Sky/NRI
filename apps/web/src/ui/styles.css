@@ -105,6 +105,29 @@
 }
 .token-character-panel {
   margin-block: 0.6rem;
+  padding: 8px;
+  color: var(--cream);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.token-character-panel > summary {
+  cursor: pointer;
+  font-size: 11px;
+}
+.token-character-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 5px;
+}
+.token-character-panel select {
+  max-width: 70%;
+  color: var(--cream);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
 }
 .token-character-resource {
   display: grid;
