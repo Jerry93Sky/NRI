@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicSceneLayer, PublicSceneObject, PublicToken } from '@nri/contracts';
-import { TableCanvas } from '../../ui/TableCanvas';
+
 import type { Member, Scene } from './models';
 import './playerView.css';
+
+const TableCanvas = lazy(async () => ({ default: (await import('../../ui/TableCanvas')).TableCanvas }));
 
 type Snapshot = { scene: Scene; layers: PublicSceneLayer[]; objects: PublicSceneObject[]; tokens: PublicToken[] };
 const ignore = () => {};
@@ -39,7 +41,7 @@ function ProjectedMap({ endpoint, ru }: { endpoint: string; ru: boolean }) {
   if (failed) return <p role="alert">{ru ? 'Не удалось получить обзор. Обновите снимок.' : 'View unavailable. Refresh the snapshot.'}</p>;
   if (!data) return <p role="status">{ru ? 'Загрузка обзора…' : 'Loading player view…'}</p>;
   const { scene, layers, tokens, objects } = data.snapshot;
-  return <div className="preview-map"><TableCanvas previewOnly geometry={null} connected interactionScope={endpoint} sceneId={scene.id}
+  return <div className="preview-map"><Suspense fallback={<p role="status">{ru ? 'Загрузка карты…' : 'Loading map…'}</p>}><TableCanvas previewOnly geometry={null} connected interactionScope={endpoint} sceneId={scene.id}
     tokens={tokens} objects={objects} canManage={false} activeLayerId="" layerSortOrder={Object.fromEntries(layers.map(l => [l.id, l.sortOrder]))}
     assetBase={endpoint + '/assets'} sceneWidth={scene.width} sceneHeight={scene.height} gridSize={scene.gridSize}
     gridColor={scene.gridColor} gridOpacity={scene.gridOpacity} gridOffsetX={scene.gridOffsetX} gridOffsetY={scene.gridOffsetY}
@@ -49,7 +51,7 @@ function ProjectedMap({ endpoint, ru }: { endpoint: string; ru: boolean }) {
     pointerActive={false} pointerLabel="" gridPreviewSize={null} gridPreviewOffsetX={null} gridPreviewOffsetY={null} drawMode={false}
     fitLabel={ru ? 'Вписать сцену' : 'Fit scene'} canEdit={deny} canEditObject={deny} onEditObject={ignore} onMove={ignore}
     onMoveGroup={ignore} onSharePointer={ignore} onCreateDrawing={ignore} onSelectTokens={ignore} onDropTokenAsset={ignore}
-    onCalibrationComplete={ignore} onRendererError={() => setFailed(true)} /></div>;
+    onCalibrationComplete={ignore} onRendererError={() => setFailed(true)} /></Suspense></div>;
 }
 
 export function PlayerView({ sceneId, members }: { sceneId: string; members: Member[] }) {

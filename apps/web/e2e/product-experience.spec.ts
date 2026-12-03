@@ -1,3 +1,4 @@
+import { finishVisualJourney, playVisualJourney } from './support/visualJourney';
 import { expect, test, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 
 const viewports = [
@@ -37,6 +38,11 @@ async function enterTable(page: Page) {
 }
 
 test('Owner and two Players travel through EVERDOOR and share a session', async ({ browser, baseURL }, info) => {
+  const fullJourney = process.env.NRI_VISUAL_JOURNEY === '1';
+  if (fullJourney) {
+    expect(baseURL).toBe('https://127.0.0.1:35445');
+    test.setTimeout(600_000);
+  }
   const contexts = await Promise.all(['owner', 'west', 'east'].map(() => browser.newContext({
     baseURL: baseURL!, locale: 'en-US', viewport: viewports[0], reducedMotion: 'reduce',
   })));
@@ -62,6 +68,7 @@ test('Owner and two Players travel through EVERDOOR and share a session', async 
     await owner.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     const title = 'The Tide at Glass Station ' + crypto.randomUUID().slice(0, 6);
+    await owner.getByRole('button', { name: 'Create a new adventure', exact: true }).click();
     await owner.getByLabel('Campaign name').fill(title);
     await owner.getByLabel('A short description').fill('Restore the coastal beacon before the tide returns.');
     const created = owner.waitForResponse((response) => response.url().endsWith('/api/campaigns') && response.status() === 201);
@@ -146,12 +153,15 @@ test('Owner and two Players travel through EVERDOOR and share a session', async 
         data: { expectedTokenVersion: assigned.token.version, characterId: sheet.id },
       }), 200);
     }
+    // All three HTTPS test browsers share the review proxy's client IP.
+    if (fullJourney) await new Promise(resolve => setTimeout(resolve, 61_000));
     await Promise.all([enterTable(owner), enterTable(west), enterTable(east)]);
     for (const page of [owner, west, east]) await expect(page.locator('.table-canvas canvas')).toBeVisible();
     await expect(west.getByRole('button', { name: 'Asset library' })).toHaveCount(0);
     await expect(east.getByRole('button', { name: 'Obstacles' })).toHaveCount(0);
     await capture(owner, 'gm-screen', info);
     await capture(west, 'player-tabletop', info);
+    if (fullJourney) await playVisualJourney(owner, west, east, campaign.id, scene.id);
     const publicText = 'Light the beacon.';
     await owner.getByPlaceholder('Write a message…').fill(publicText);
     await owner.getByRole('button', { name: 'Send', exact: true }).click();
@@ -167,6 +177,10 @@ test('Owner and two Players travel through EVERDOOR and share a session', async 
     await westContext!.setOffline(false);
     await expect(west.locator('.live-status')).toHaveText('Live');
     await expect(west.locator('.chat-messages')).toContainText('Look behind the station.');
+    if (fullJourney) {
+      await finishVisualJourney(owner, west, east, campaign.id, scene.id);
+      return;
+    }
 
     await owner.getByRole('button', { name: 'Character Studio', exact: true }).click();
     await studio.getByRole('button', { name: /Keeper of the Steps/ }).click();
