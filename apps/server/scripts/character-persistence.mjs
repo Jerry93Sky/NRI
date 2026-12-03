@@ -152,10 +152,15 @@ try {
   await migrate(drizzle(pool), { migrationsFolder: prior });
   const legacyOwner = await account('Legacy');
   const { rows: [legacy] } = await pool.query("insert into campaigns(owner_id,title) values ($1,'Existing campaign') returning *", [legacyOwner.id]);
+  const { rows: [legacyMembership] } = await pool.query(
+    "insert into campaign_memberships(campaign_id,user_id,role) values ($1,$2,'OWNER') returning *", [legacy.id, legacyOwner.id]);
   const { rows: [legacyScene] } = await pool.query("insert into scenes(campaign_id,title) values ($1,'Existing scene') returning *", [legacy.id]);
   await migrate(drizzle(pool), { migrationsFolder: source });
   await migrate(drizzle(pool), { migrationsFolder: source });
-  assert.deepEqual((await pool.query('select * from campaigns where id=$1', [legacy.id])).rows[0], legacy);
+  assert.deepEqual((await pool.query('select * from campaigns where id=$1', [legacy.id])).rows[0],
+    { ...legacy, lobby_version: 1, lobby_playing: false, lobby_scene_first: true });
+  assert.deepEqual((await pool.query('select * from campaign_memberships where campaign_id=$1 and user_id=$2', [legacy.id, legacyOwner.id])).rows[0],
+    { ...legacyMembership, lobby_ready: false });
   assert.deepEqual((await pool.query('select * from scenes where id=$1', [legacyScene.id])).rows[0], legacyScene);
   assert.equal((await pool.query('select count(*)::int as n from drizzle.__drizzle_migrations')).rows[0].n, journal.entries.length);
   group('0022 → current migration upgrade preserves legacy rows and migration rerun is a no-op');
