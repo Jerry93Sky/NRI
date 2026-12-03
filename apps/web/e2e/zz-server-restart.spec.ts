@@ -105,6 +105,8 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(gmPage.locator('.live-status')).toHaveText('Live');
     await expect(playerPage.locator('.live-status')).toHaveText('Live');
+    await expect(gmPage.locator('.table-canvas canvas')).toBeVisible();
+    await expect(playerPage.locator('.table-canvas canvas')).toBeVisible();
     const initialPlayerTokens = (await requestJson(playerPage, `/api/scenes/${sceneId}/tokens`)).body as Array<{ id: string; x: number; y: number }>;
     expect(initialPlayerTokens).toContainEqual(expect.objectContaining({ id: tokenId, x: 7, y: 11 }));
 
@@ -182,6 +184,8 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     diagnostic('child-ready', { childPid: restartedApi.pid, startupLog });
     await expect(gmPage.locator('.live-status')).toHaveText('Live', { timeout: 60_000 });
     await expect(playerPage.locator('.live-status')).toHaveText('Live', { timeout: 60_000 });
+    await expect(gmPage.locator('.table-canvas canvas')).toBeVisible();
+    await expect(playerPage.locator('.table-canvas canvas')).toBeVisible();
 
     expect((await requestJson(gmPage, '/api/auth/me')).status).toBe(200);
     expect((await requestJson(playerPage, '/api/auth/me')).status).toBe(200);
