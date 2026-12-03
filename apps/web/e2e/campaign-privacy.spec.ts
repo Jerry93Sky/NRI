@@ -177,7 +177,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     const tokenResponse = await tokenResponsePromise;
     const { token } = await tokenResponse.json() as { token: { id: string; version: number } };
     await gmPage.getByRole('checkbox', { name: 'Select Token 1', exact: true }).check();
-    await gmPage.locator('body').click({ position: { x: 20, y: 20 } });
+    await gmPage.getByRole('button', { name: 'Add token', exact: true }).focus();
     const duplicateResponsePromise = gmPage.waitForResponse((response) => response.url().endsWith(`/api/tokens/${token.id}/duplicate`) && response.request().method() === 'POST');
     await gmPage.keyboard.press('Control+c');
     await gmPage.keyboard.press('Control+v');
@@ -193,7 +193,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await gmPage.getByRole('button', { name: 'Add token' }).click();
     await secondTokenResponsePromise;
     await gmPage.getByRole('checkbox', { name: 'Select Token 3' }).check();
-    await gmPage.locator('body').click({ position: { x: 20, y: 20 } });
+    await gmPage.getByRole('button', { name: 'Add token', exact: true }).focus();
     const duplicateGroupResponsePromise = gmPage.waitForResponse((response) => response.url().endsWith(`/api/scenes/${activeScene.id}/tokens/duplicate`) && response.request().method() === 'POST');
     await gmPage.keyboard.press('Control+c');
     await gmPage.keyboard.press('Control+v');
@@ -831,7 +831,7 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await playerPage.goto(new URL(`/?invite=${encodeURIComponent(join.invitation)}`, baseURL).toString());
     await expect(playerPage.getByRole('heading', { name: secondTitle })).toBeVisible();
     await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
-    await expect(playerPage.locator('.scene-tab').filter({ hasText: 'Next active scene' })).toBeVisible();
+    await expect(playerPage.locator('.canvas-toolbar').getByText('Next active scene', { exact: true })).toBeVisible();
     await afterPaint();
     const nextCanvas = await canvas.screenshot();
     let staleReads = 0;
