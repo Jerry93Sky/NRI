@@ -7,7 +7,7 @@ Status: **IN_PROGRESS**. This report is the current evidence snapshot for the in
 - Repository: `https://github.com/Jerry93Sky/NRI`
 - Audit date: 2026-12-03
 - Integration branch: `codex/v0-1-foundation-vtt`
-- Snapshot SHA when this report was prepared: `ba6ec457e87ebaa3482eec9425703daf886838d2`.
+- Verified source SHA: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92` (LOS geometry kernel). The accompanying status/report edit is a subsequent documentation commit; exact-head CI must be checked after push.
 - `main` remains `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - PR #1 remains open, draft and unmerged; the development cycle does not merge it into `main`.
 
@@ -16,7 +16,7 @@ Status: **IN_PROGRESS**. This report is the current evidence snapshot for the in
 | Release | Status | Implemented | Remains open |
 | --- | --- | --- | --- |
 | V0.1.1 | `IN_PROGRESS` | Multiplayer foundation, scenes, layers/objects, generic tokens, assets, chat/dice/initiative, tools, backup workflows, local closed HTTPS/restore evidence and Pixi lazy-loading/resource cleanup. | Owner GM/two-player acceptance, target hosting/retention, Windows child-process recovery, heavy-profile frame tails and additional target operational checks. |
-| V0.2 | `IN_PROGRESS` | Versioned wall/window/door/secret geometry, GM editor, server-authoritative point-anchor movement collision. | LOS projections, persistent exploration/fog, lighting, Player door commands, complete multi-user acceptance and additional collision/performance limits. |
+| V0.2 | `IN_PROGRESS` | Versioned wall/window/door/secret geometry, GM editor, server-authoritative point-anchor movement collision, deterministic LOS geometry kernel with seven focused unit cases. | Player-specific LOS projection and authorization, vision-source persistence/configuration, persistent exploration/fog, lighting, Player door commands, complete multi-user acceptance and additional collision/performance limits. |
 | V0.3 | `IN_PROGRESS` | System-neutral contracts and two pinned sample packages; personal templates, campaign rule locks, admission snapshots, campaign characters/NPCs, ownership and archive APIs. | Character Studio authoring/approval UI, campaign-sheet field edits, token link, character realtime projections and full product acceptance. |
 | Product Experience | `IN_PROGRESS` | Brand and canonical screen designs; existing interface shell and tabletop layout controls. | Cohesive Campaign Doors/Lobby, GM and Player workspaces, accessible/live validation and completed RU/EN experience. |
 
@@ -27,6 +27,7 @@ Status: **IN_PROGRESS**. This report is the current evidence snapshot for the in
 - PR #4 Character Persistence passed CI #226 and was fast-forwarded onto the integration branch as `ba6ec45`. Migration `0023_character_persistence` adds four tables for campaign package locks, immutable admissions, personal templates and campaign characters. Approval is atomic, mutation receipts are idempotent, and membership revocation cancels pending applications and removes character ownership in the same transaction.
 - V0.2 PR 1 and PR 2 remain in the integration ancestry with their own result reports and migration/test evidence.
 - Pixi asset tracking releases images unused in the active scene; focused browser coverage observed a second image request after switching away and back.
+- Commit `c00192b` adds pure LOS geometry: deterministic endpoint-angle sweep, radius/scene clipping, open-door handling, independent `blocksVision`, blocker-order stability, and visibility union helpers. It is not connected to Player routes, events, initiative or assets and does not change current visibility behavior.
 
 ## Architecture and migrations
 
@@ -53,7 +54,7 @@ PR #1 is not merged. The separate feature integration in this cycle did not chan
 - PR #4's report records **90 unit tests** (contracts/server/web), clean install and update through 24 migrations, transaction/idempotency/revocation integration coverage, plus the existing CI browser and operational checks. These are distinct from CI step counts and PostgreSQL scenario counts; no grand total is calculated here.
 - **CI #188** passed for texture lifecycle commit `0186064`. Local typecheck/build/Vitest and focused Chromium were also recorded for that change; all 34 Vitest tests passed (19 contracts, 10 server, 5 web).
 - Character Persistence report records local HTTP/DB checks and 90 unit tests; its proposal CI #226 is the exact integrated head verification in this snapshot.
-- This audit itself did not rerun the complete integration suite after the fast-forward. The next documentation/code commit must be checked on its exact SHA.
+- This cycle turn reran workspace Vitest, typecheck and production build on `c00192b`: **97 unit tests passed** (29 contracts, 59 server, 9 web); all workspace typechecks and builds passed. No PostgreSQL integration, Playwright, Windows recovery, security scan or hardware performance run was repeated for this LOS primitive. The post-documentation exact-head CI is pending.
 
 ## Security review
 
@@ -72,7 +73,7 @@ Real screenshots and 1366×768, 1920×1080 and 2560×1440 captures are under `do
 
 ## Current blockers and next stage
 
-1. Implement V0.2 PR 3 LOS as one shared server projection for REST, realtime, reconnect and media access; start with deterministic geometry cases and two Players with distinct vision sources.
+1. Implement V0.2 PR 3 LOS as one shared server projection for REST, realtime, reconnect and media access, with two Players and distinct vision sources. Address background map byte exposure before enabling it.
 2. Keep P4 exploration and P5 lighting dependent on the LOS authorization contract.
 3. Add V0.3 PR 03 campaign character edit policy and revision-safe state changes before UI and token links.
 4. Diagnose the Windows process issue without timeout-only workarounds.

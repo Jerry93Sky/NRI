@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — V0.2 line-of-sight foundation
+
+- Add deterministic server geometry for radial visibility, scene bounds, blocker endpoints, door states and union of authorized polygons. Player authorization, vision sources, fog and media delivery are not implemented yet.
+
 ## Unreleased — V0.3 Character Persistence
 
 - Persist personal templates, exact campaign package locks, admission snapshots and independent campaign characters. Make approvals, receipts and membership revocation transactional. [PR 02 result](docs/releases/V0.3_PR_02_RESULT.md)
