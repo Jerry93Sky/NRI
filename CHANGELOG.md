@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — EVERDOOR Product Experience
+
+- Add Hearth sign-in, illustrated Campaign Doors, archive/restore and a role-aware lobby with chat, invitations and Character Studio.
+- Group GM preparation controls, keep the map central in the Player Tabletop and open campaign sheets directly from linked token resources. Add character ownership and archive controls using existing permission-checked commands.
+- Add the original **На краю прилива** adventure for the closed HTTPS acceptance stand, the three-context Playwright journey and the owner playthrough. [Private Alpha report](docs/releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md)
+
 ## Unreleased — private tabletop scenes and Character Studio
 
 - Align server LOS with the rendered token anchor and check the whole entity footprint. Reconcile current token and object snapshots after reconnect.

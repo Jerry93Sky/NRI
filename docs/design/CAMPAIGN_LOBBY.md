@@ -2,7 +2,7 @@
 
 [Master Studio](MASTER_STUDIO.md) supplies prepared materials. [Adventure Builder](ADVENTURE_BUILDER.md) governs campaign setup, the optional player questionnaire and access after archival.
 
-**Status: PLANNED.** This records owner-approved product requirements and proposed architecture separately. It does not authorize implementation or change V0.1.1 acceptance.
+**Status: IN_PROGRESS.** The [Private Alpha lobby](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) provides participants, invitation, chat, Character Studio and entry to the tabletop. Custom materials, readiness, lobby layout templates and session sequencing below remain planned.
 
 ## Owner-approved product requirements
 
@@ -26,4 +26,4 @@ The lobby is not the primary world editor. NPCs, maps, scenes, plots, and other 
 - Subscription packaging for future Master Studio tools.
 - Reconnect behavior for a player previously admitted to an active scene.
 
-All items remain `PLANNED`; the last item is specifically a proposal for future owner review.
+Advanced lobby items remain `PLANNED`. Late admission and reconnect semantics still require owner review.

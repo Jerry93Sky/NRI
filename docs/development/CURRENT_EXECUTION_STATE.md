@@ -4,11 +4,12 @@ Updated: 2026-12-03
 
 ## Objective
 
-Continue the integrated EVERDOOR development cycle. Current slices are V0.2 server-authoritative LOS and fog, and V0.3 campaign-sheet editing. Owner and target-host acceptance are tracked in the respective release gates.
+Current objective is EVERDOOR Product Experience and Private Alpha. The integration branch includes the V0.2 tactical projection and V0.3 character workflow. Current product, verification and deployment evidence is tracked in the [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md).
 
 ## Git
 
 - Branch: `codex/v0-1-foundation-vtt`.
+- Private Alpha cycle base and prior main local HTTPS build: `b202d9ae5f50f17f39cc1eee79c229ae77ed3b62`. CI [#245](https://github.com/Jerry93Sky/NRI/actions/runs/47164543077) passed on this exact base. The local update preserved the 19 pre-upgrade tables and both volumes, with migration count 23 → 29.
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
 - Latest code HEAD with full CI: `fcac3d3` (`fix(e2e): wait for API process exit on restart`). CI #242 passed all 73 recorded steps on this exact HEAD, including audit, build, typecheck, unit, PostgreSQL, operations, browser scenarios, geometry editor, movement collision and fresh-process recovery. Local Windows child startup remains intermittent; Linux CI does not close OPS-RECOVERY or target-host acceptance. CI #237 also passed all recorded steps on exact head `a8829ae`; CI #236's first-run membership-revocation timeout did not recur on its failed-job rerun. Documentation-only head `d89f431` passed CI #238.
@@ -34,7 +35,7 @@ Continue the integrated EVERDOOR development cycle. Current slices are V0.2 serv
 - V0.1.1: `IN_PROGRESS`; see `docs/releases/V0.1.1_FINAL_READINESS.md`.
 - V0.2: `IN_PROGRESS`. LOS, explored fog, private raster, lighting and reachable Player doors have focused automated coverage. Target profiles and owner acceptance remain.
 - V0.3: `IN_PROGRESS`. Character Studio, rules-backed edits, template intake and approval, token links and shared resources are implemented. The linked write and audience were verified with PostgreSQL and Socket.IO.
-- EVERDOOR Product Experience: designs exist; application experience is partial.
+- EVERDOOR Product Experience: `IN_PROGRESS`. Hearth, Campaign Doors, lobbies, role-aware tabletop and the integrated Character Studio route have implemented UI. Overall alpha acceptance awaits the open technical and owner gates.
 
 ## Open risks / gates
 

@@ -1,6 +1,6 @@
 # Campaign Doors
 
-**Status: PLANNED.** The owner approved this experience direction for a later release. It is not part of V0.1.1; this document approves no artwork, final motion timing, editor catalog, or implementation.
+**Status: IN_PROGRESS.** The [Private Alpha catalogue](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) implements illustrated private campaign doors and lobby entry. Final artwork, motion, and the customization catalogue require owner review.
 
 ## Campaign collection
 
@@ -32,4 +32,4 @@ Payments, GM payouts, cancellations, refunds, fees, moderation, terms of service
 
 ## Delivery boundary
 
-Campaign Doors, Door Studio, Campaign Lobby, Adventure Keys, catalog, and marketplace remain `PLANNED`. Do not implement UI, endpoints, schemas, payment placeholders, or technical identifier renames in V0.1.1. Update product vision and roadmap only to record these future directions. Existing V0.1.1 gates do not change.
+Door Studio, Adventure Keys and marketplace remain `PLANNED`. Current browser evidence and limitations are tracked in the [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md).

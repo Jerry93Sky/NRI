@@ -2,7 +2,7 @@
 
 [Master Studio](MASTER_STUDIO.md) and [Adventure Builder](ADVENTURE_BUILDER.md) prepare the materials behind the session. The player workspace receives content after an authorized reveal.
 
-**Status: PLANNED.** Owner-approved direction for a later release. V0.1.1 keeps its existing tabletop.
+**Status: IN_PROGRESS.** The [Private Alpha player workspace](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) presents the authorized map, resources, relevant controls and communication. Advanced layout, inventory and atmosphere features below remain planned.
 
 [Character Studio](CHARACTER_STUDIO.md) supplies the authoritatively saved character sheet and ability references used by the player workspace.
 

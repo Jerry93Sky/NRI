@@ -1,6 +1,6 @@
 # Product roadmap
 
-**V0.1.1 and V0.2 — IN_PROGRESS.** The owner authorized V0.2 development on the working branch during the remaining V0.1.1 manual checks. The [V0.1.1 scope](../releases/V0.1.1_SCOPE.md) and [acceptance gates](../releases/V0.1.1_ACCEPTANCE_REPORT.md) still govern release. V0.1 is the preceding foundation. Entries after V0.2 are `PLANNED`. [Long-term implementation plan](LONG_TERM_IMPLEMENTATION_PLAN.md)
+**V0.1.1, V0.2 and V0.3 — IN_PROGRESS.** The integration branch also contains the current [Product Experience and Private Alpha](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) slice. The [V0.1.1 scope](../releases/V0.1.1_SCOPE.md) and [acceptance gates](../releases/V0.1.1_ACCEPTANCE_REPORT.md) govern that release. V0.4 and later releases remain `PLANNED`. [Long-term implementation plan](LONG_TERM_IMPLEMENTATION_PLAN.md)
 
 The planned product designs cover [Inventory & Equipment](../design/INVENTORY_EQUIPMENT.md), [Trading](../design/TRADING.md), [Loot](../design/LOOT.md), [Master Studio](../design/MASTER_STUDIO.md) and [Adventure Builder](../design/ADVENTURE_BUILDER.md). Campaign preparation starts with the tools the GM chooses to use. The release table governs technical delivery.
 
@@ -34,7 +34,7 @@ V0.3 introduces a small built-in package format and the evaluation contract need
 
 ### EVERDOOR brand and experience
 
-**PLANNED; no V0.1.1 implementation.** EVERDOOR is the approved product name and Hearth the working name for its warm, genre-neutral base theme. The planned journey is Landing → Campaign Doors → Campaign Lobby → Adventure. The owner-approved Campaign Doors direction is a responsive illustrated grid, campaign-specific appearance, a lobby transition, and server-authorized access represented visually by future keys. Public adventure discovery and a GM marketplace are late-stage ideas requiring separate financial, moderation, and legal design. See [Brand Vision](../design/EVERDOOR_BRAND_VISION.md) and [Campaign Doors](../design/CAMPAIGN_DOORS.md). Do not add these features, subscriptions, or payments in V0.1.1.
+**IN_PROGRESS for Private Alpha.** EVERDOOR uses the warm, genre-neutral Hearth theme in its Landing → Campaign Doors → Campaign Lobby → Adventure journey. The illustrated private catalogue uses existing server-authorized membership. Future keys, public adventure discovery and a GM marketplace are planned concepts. [Brand Vision](../design/EVERDOOR_BRAND_VISION.md) · [Campaign Doors](../design/CAMPAIGN_DOORS.md) · [Next releases V0.4–V0.6](PRIVATE_ALPHA_NEXT_RELEASES.md)
 
 | Concept | Proposed placement |
 | --- | --- |

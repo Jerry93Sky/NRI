@@ -2,7 +2,7 @@
 
 NRI Platform is a system-neutral virtual tabletop. Game masters manage campaigns, scenes, tokens and player access. The long-term goal is a platform for creating custom rules, automating play and simulating worlds.
 
-**EVERDOOR** is the approved product name and **Every door, a new adventure** the tagline; NRI Platform remains the temporary technical project name. The brand direction and user journey are `PLANNED` in the [EVERDOOR brand vision](docs/design/EVERDOOR_BRAND_VISION.md); the current interface is unchanged.
+**EVERDOOR** is the product name. **Every door, a new adventure.** The integration branch includes Hearth sign-in, Campaign Doors, campaign lobbies and separate GM and Player workspaces. [Product Experience & Private Alpha report](docs/releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md)
 
 ## Status
 
@@ -19,7 +19,7 @@ The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоят�
 - The integration branch includes Character Core contracts, two built-in demonstration packages, persistent personal templates, campaign admissions and characters. Character Studio user workflows and tabletop links remain planned. [PR 01 report](docs/releases/V0.3_PR_01_RESULT.md) · [PR 02 report](docs/releases/V0.3_PR_02_RESULT.md)
 
 - Replaying a token copy can recover an authorized result after source deletion. Receipt cleanup was tested in an isolated database. Image processing is limited to two active jobs, and Sharp loads on demand for image inspection and thumbnail generation. The log canary covers API and isolated PostgreSQL logs. [RT-RETRY](docs/architecture/COMMAND_RETRY_POLICY.md) · [SEC-OPS](docs/security/LOGGING_AND_REDACTION.md) · [Gesture matrix](docs/testing/PLAY_GESTURES_MATRIX.md)
-- [Player Tabletop](docs/design/PLAYER_TABLETOP.md), [Character Studio](docs/design/CHARACTER_STUDIO.md) and [NPC social relations](docs/architecture/SOCIAL_RELATIONS.md) are `PLANNED`. [Commercial strategy](docs/product/COMMERCIAL_STRATEGY_DRAFT.md) is a discussion draft.
+- [Player Tabletop](docs/design/PLAYER_TABLETOP.md) and [Character Studio](docs/design/CHARACTER_STUDIO.md) are integrated into the product journey. Tactical and character features include server-side LOS, player-specific fog, protected map delivery, lights, door actions and linked resources. [Private Alpha playthrough in Russian](docs/releases/PRIVATE_ALPHA_PLAYTHROUGH_RU.md)
 
 - Campaign roles, invitations, active scenes and GM drafts. PostgreSQL and Socket.IO back multiplayer commands.
 - Grid calibration, images, tokens and private notes, layers and objects, grouped actions, drawing, ruler, pointer and selection. Version-aware Undo/Redo covers movement, supported properties and the object lifecycle.
@@ -27,7 +27,7 @@ The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоят�
 - Scene object deletion and restoration are atomic and check current permissions, layers and versions. Restore preserves object IDs, and delivery checks current recipient access.
 - Object creation, editing and movement between layers, and layer changes use current delivery permissions. The client refreshes its authorized snapshot when content is hidden or removed. [Event inventory](docs/security/REALTIME_EVENT_MATRIX.md)
 - Pointer and active-scene metadata use current audience and version checks. Control notifications reconcile roles, scenes and drawing permission from authorized snapshots. RT-ACL is automatically verified; remaining writer authorization work is listed in the [closure plan](docs/releases/V0.1.1_CLOSURE_PLAN.md#следующий-конечный-пакет-cmd-acl).
-- Public and private chat, public and hidden rolls, initiative, reconnect and API restart recovery. Creating and copying tokens, objects, scenes and campaigns, and uploading files support an explicit retry after an unknown outcome. The server checks current access and keeps result IDs for up to 90 days. RT-RETRY is `AUTOMATED_TESTS_PASSED`. See the [retry policy](docs/architecture/COMMAND_RETRY_POLICY.md) and [acceptance report](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md). [Campaign Lobby](docs/design/CAMPAIGN_LOBBY.md) and [GM Screen](docs/design/GM_SCREEN.md) are `PLANNED`.
+- Public and private chat, public and hidden rolls, initiative, reconnect and API restart recovery. Creating and copying tokens, objects, scenes and campaigns, and uploading files support an explicit retry after an unknown outcome. The server checks current access and keeps result IDs for up to 90 days. RT-RETRY is `AUTOMATED_TESTS_PASSED`. See the [retry policy](docs/architecture/COMMAND_RETRY_POLICY.md) and [acceptance report](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md).
 - **Amber Crossing: The Lantern Vault** with original assets, campaign copy and the [owner acceptance guide](docs/releases/V0.1.1_MANUAL_ACCEPTANCE.md).
 - Isolated verification of the [HTTPS alpha stack](docs/operations/PRODUCTION_DEPLOYMENT.md), [SHA-256 backup/restore and retention](docs/operations/BACKUP_RESTORE.md), and [load profiles A/B/C](docs/performance/LOAD_TEST_REPORT.md).
 

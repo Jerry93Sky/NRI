@@ -1,8 +1,9 @@
 param(
-  [Parameter(Mandatory)][ValidateSet('up','down','status','seed','seed-geometry','logs','prune','backup','restore')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('up','down','status','seed','seed-geometry','seed-private-alpha','logs','prune','backup','restore')][string]$Action,
   [Parameter(Mandatory)][string]$EnvFile,
   [ValidatePattern('^nri-acceptance-[a-z0-9-]+$')][string]$Project = 'nri-acceptance-local',
-  [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$')][string]$BackupName
+  [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$')][string]$BackupName,
+  [ValidateLength(1,80)][string]$AdventureTitle
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,6 +53,12 @@ try {
     }
     'seed-geometry' {
       Invoke-Docker ($prefix + @('run','--rm','-e','NODE_ENV=test','-e','NRI_ACCEPTANCE_DEMO=1','api','node','dist/seedGeometryDemo.js'))
+    }
+    'seed-private-alpha' {
+      if (-not $env:NRI_ALPHA_OWNER_EMAIL) { throw 'Set NRI_ALPHA_OWNER_EMAIL to an existing account on the acceptance stand.' }
+      $command = @('run','--rm','-e','NODE_ENV=test','-e','NRI_ACCEPTANCE_DEMO=1','-e','NRI_ALPHA_OWNER_EMAIL','api','node','dist/seedAlphaAdventure.js')
+      if ($AdventureTitle) { $command += $AdventureTitle }
+      Invoke-Docker ($prefix + $command)
     }
     'logs' { Invoke-Docker ($prefix + @('logs','--tail','100','api','db','proxy')) }
     'prune' { Invoke-Docker ($prefix + @('--profile','maintenance','run','--rm','migrate','node','scripts/prune-operation-receipts.mjs')) }

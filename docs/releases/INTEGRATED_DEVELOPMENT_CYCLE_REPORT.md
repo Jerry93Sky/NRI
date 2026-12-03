@@ -16,9 +16,9 @@ Status: **IN_PROGRESS**. This report is the current evidence snapshot for the in
 | Release | Status | Implemented | Remains open |
 | --- | --- | --- | --- |
 | V0.1.1 | `IN_PROGRESS` | Multiplayer foundation, scenes, layers/objects, generic tokens, assets, chat/dice/initiative, tools, backup workflows, local closed HTTPS/restore evidence and Pixi lazy-loading/resource cleanup. | Owner GM/two-player acceptance, target hosting/retention, Windows child-process recovery, heavy-profile frame tails and additional target operational checks. |
-| V0.2 | `IN_PROGRESS` | Versioned wall/window/door/secret geometry, GM editor, server-authoritative point-anchor movement collision and deterministic LOS kernel. Commit `3671b53` adds per-Player REST projection, safe realtime invalidation, initiative/pointer/media filtering, GM source radius and full-map consent. | Exact-head CI, full Chromium LOS/reconnect matrix, persistent exploration/fog, partial map delivery, lighting, Player door commands, complete multi-user acceptance and additional collision/performance limits. |
-| V0.3 | `IN_PROGRESS` | System-neutral contracts and two pinned sample packages; personal templates, campaign rule locks, admission snapshots, campaign characters/NPCs, ownership and archive APIs. | Character Studio authoring/approval UI, campaign-sheet field edits, token link, character realtime projections and full product acceptance. |
-| Product Experience | `IN_PROGRESS` | Brand and canonical screen designs; existing interface shell and tabletop layout controls. | Cohesive Campaign Doors/Lobby, GM and Player workspaces, accessible/live validation and completed RU/EN experience. |
+| V0.2 | `IN_PROGRESS` | Geometry editor, authoritative collision, LOS, persisted exploration, private raster map delivery, lighting and reachable Player doors. | Full multi-user acceptance, target-host outage and load profiles. |
+| V0.3 | `IN_PROGRESS` | Pinned packages, templates, admissions, NPCs, Character Studio sheet editing, token links and server-authoritative shared resources. | Complete lifecycle, privacy and multi-user acceptance of the integrated journey. |
+| Product Experience | `IN_PROGRESS` | Hearth, Campaign Doors, role-aware lobby, GM and Player workspace updates, Character Studio integration. | See [Product Experience & Private Alpha](PRODUCT_EXPERIENCE_ALPHA_REPORT.md) for current evidence and gates. |
 
 ## Integrated changes
 

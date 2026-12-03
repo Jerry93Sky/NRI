@@ -2,7 +2,7 @@
 
 [Master Studio](MASTER_STUDIO.md) supplies reusable material for the live session. [Adventure Builder](ADVENTURE_BUILDER.md) permits creating locations or scenes in play and saving them back to the library.
 
-**Status: PLANNED.** The GM Screen is a future configurable digital workspace. No modules or UI are implemented by this document, and V0.1.1 acceptance remains unchanged.
+**Status: IN_PROGRESS.** The [Private Alpha GM Screen](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) groups existing preparation actions around the campaign map. The configurable multi-window workspace and Player View remain planned.
 
 Planned preparation includes the GM item library, Merchant Builder and editable procedural loot. In play, the GM roleplays merchants and decides when to reveal item properties and available loot. [Inventory & Equipment](INVENTORY_EQUIPMENT.md) · [Trading](TRADING.md) · [Loot](LOOT.md)
 
@@ -22,4 +22,4 @@ These are working names for possible boundaries, not existing modules: **Scene T
 
 Visual effects should remain separate from Rules Engine mechanics. Hidden triggers, notes, and per-player scenes require server-authoritative access control. Secret data must not be sent to unauthorized players through APIs, realtime events, media, or cached projections. These are future constraints, not a request to build these systems now.
 
-All requirements and directions remain `PLANNED`; exact panel catalog, trigger behavior and rollout order need design and release approval.
+The future panel catalogue, trigger behavior and rollout order need design and release approval.

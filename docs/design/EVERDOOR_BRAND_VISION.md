@@ -1,6 +1,6 @@
 # EVERDOOR brand vision
 
-**Status: PLANNED.** This document records the owner's approved direction and separates it from design choices that remain open. It does not authorize a frontend redesign or change V0.1.1 acceptance criteria. “NRI Platform” remains the temporary technical name of the existing project; repository, package, environment, Docker, database, and code identifiers remain unchanged.
+**Product Experience: IN_PROGRESS.** The current Hearth implementation is tracked in the [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md). This document records the approved direction and open design choices. “NRI Platform” remains the technical name of the project.
 
 ## Owner-approved direction
 
@@ -51,5 +51,5 @@ Player and GM discovery, campaign listings, friends, and social interaction are 
 
 ## Delivery boundaries
 
-All concepts in this document are `PLANNED`. The brand decision records direction, not final visual assets or implementation. Campaign Doors, Door Studio, Campaign Lobby, GM Screen, Adventure Keys, and marketplace are later concepts. Existing UI stays as-is in V0.1.1. Subscription packaging, theme store, community features, audio engine, and commercial rights remain undecided. Revisit the experience through owner-reviewed design artifacts before scheduling implementation.
+The [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) records the implemented parts of Landing, Campaign Doors, Campaign Lobby and role-aware tabletop. Door Studio, Adventure Keys, marketplace, audio and advanced workspace configurations remain `PLANNED`. Final logo artwork still requires owner review.
 
