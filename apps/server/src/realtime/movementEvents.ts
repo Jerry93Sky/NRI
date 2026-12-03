@@ -11,9 +11,15 @@ export async function publishMovement(io: Server, movement: CommittedMovement) {
     const current = await tx.select().from(tokens).where(and(eq(tokens.sceneId, sceneId), isNull(tokens.deletedAt),
       inArray(tokens.id, changes.map(({ tokenId }) => tokenId)))).orderBy(asc(tokens.id)).for('share');
     const currentById = new Map(current.map((token) => [token.id, token]));
+    if (scope.tacticalVisibilityEnabled && scope.isActive) {
+      for (const recipient of scope.recipients) {
+        if (recipient.role === 'PLAYER' && scope.canSend(recipient)) recipient.socket.emit('scene:visibility:invalidated', { sceneId });
+      }
+    }
     for (const recipient of scope.recipients) {
       if (!scope.canSend(recipient)) continue;
       const { socket, role } = recipient;
+      if (role === 'PLAYER' && scope.tacticalVisibilityEnabled) continue;
       for (const { tokenId, wasHidden, hidden } of changes) {
         const token = currentById.get(tokenId);
         if (!token) continue;

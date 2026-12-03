@@ -89,20 +89,23 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     }
   }, [clearScene]);
 
-  const reloadSceneContent = useCallback(async (sceneId: string) => {
+  const reloadSceneContent = useCallback(async (sceneId: string, refreshTokens = false) => {
     if (sceneIdRef.current !== sceneId) return;
+    if (refreshTokens) tokenSnapshot.current = null;
     const request = ++contentRequest.current;
     const currentScope = scopeRef.current;
     const active = () => scopeRef.current === currentScope && sceneIdRef.current === sceneId && contentRequest.current === request;
     try {
-      const [nextLayers, nextObjects] = await Promise.all([
+      const [nextLayers, nextObjects, nextTokens] = await Promise.all([
         api<PublicSceneLayer[]>(`/api/scenes/${sceneId}/layers`),
         api<PublicSceneObject[]>(`/api/scenes/${sceneId}/objects`),
+        refreshTokens ? api<PublicToken[]>(`/api/scenes/${sceneId}/tokens`) : Promise.resolve(null),
       ]);
       if (!active()) return;
       const readableLayers = new Set(nextLayers.map(({ id }) => id));
       setLayers(nextLayers);
       setObjects(nextObjects.filter(({ layerId }) => readableLayers.has(layerId)));
+      if (nextTokens) setTokens(nextTokens);
       setActiveLayerId((current) => nextLayers.some((layer) => layer.id === current) ? current : nextLayers.find((layer) => layer.kind === 'OBJECTS')?.id ?? nextLayers[0]?.id ?? '');
     } catch (error) { if (active()) setError((error as Error).message); }
   }, [setError]);
@@ -320,6 +323,15 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     const onInitiative = (view: InitiativeView & { campaignId?: string }) => {
       if (current() && view.campaignId === campaignId) refreshInitiative();
     };
+    const onVisibilityInvalidated = ({ sceneId, refreshSceneMetadata }: { sceneId: string; refreshSceneMetadata?: boolean }) => {
+      if (!current() || sceneIdRef.current !== sceneId) return;
+      void reloadSceneContent(sceneId, true);
+      if (refreshSceneMetadata) void refreshScenes().catch(report);
+      refreshInitiative();
+    };
+    const onInitiativeInvalidated = ({ campaignId: changedCampaignId }: { campaignId: string }) => {
+      if (current() && changedCampaignId === campaignId) refreshInitiative();
+    };
 
     const listeners = {
       connect: onConnect, disconnect: onDisconnect,
@@ -328,6 +340,7 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
       'scene:updated': onSceneUpdated, 'scene:activated': onSceneActivated, 'scene:pointer': onPointer,
       'scene:layer_created': reload, 'scene:layer_updated': reload, 'scene:layer_hidden': onLayerRemoved, 'scene:layer_deleted': onLayerRemoved,
       'scene:object_created': onObject, 'scene:object_updated': onObject, 'scene:object_deleted': onObjectRemoved,
+      'scene:visibility:invalidated': onVisibilityInvalidated, 'initiative:invalidated': onInitiativeInvalidated,
       'token:moved': onToken, 'token:updated': onToken, 'token:created': onToken, 'token:hidden': onTokenHidden, 'token:owner_note': onOwnerNote,
       'chat:message': onChat, 'chat:private': onChat, 'dice:result': onDice,
       [canManage ? 'initiative:gm_updated' : 'initiative:updated']: onInitiative,

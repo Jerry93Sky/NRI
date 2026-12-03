@@ -4,7 +4,7 @@ import type { CampaignSceneRole } from '../../domain/sceneAccess.js';
 import { lockCampaign, lockCampaignRoles, type Transaction } from '../../security/commandAccess.js';
 
 type SceneAccess =
-  | { scene: Pick<typeof scenes.$inferSelect, 'id' | 'campaignId' | 'isActive' | 'archivedAt'>; role: CampaignSceneRole }
+  | { scene: Pick<typeof scenes.$inferSelect, 'id' | 'campaignId' | 'isActive' | 'archivedAt' | 'width' | 'height' | 'gridSize'>; role: CampaignSceneRole }
   | { error: 'NOT_FOUND' | 'FORBIDDEN' };
 
 export async function lockObjectScene(tx: Transaction, sceneId: string, userId: string): Promise<SceneAccess> {
@@ -12,7 +12,8 @@ export async function lockObjectScene(tx: Transaction, sceneId: string, userId: 
   if (!location) return { error: 'NOT_FOUND' } as const;
   if (!await lockCampaign(tx, location.campaignId)) return { error: 'FORBIDDEN' } as const;
   const role = (await lockCampaignRoles(tx, location.campaignId, [userId])).get(userId);
-  const [scene] = await tx.select({ id: scenes.id, campaignId: scenes.campaignId, isActive: scenes.isActive, archivedAt: scenes.archivedAt })
+  const [scene] = await tx.select({ id: scenes.id, campaignId: scenes.campaignId, isActive: scenes.isActive, archivedAt: scenes.archivedAt,
+    width: scenes.width, height: scenes.height, gridSize: scenes.gridSize })
     .from(scenes).where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, location.campaignId))).for('share').limit(1);
   if (!scene || scene.archivedAt) return { error: 'NOT_FOUND' } as const;
   if (!role) return { error: 'FORBIDDEN' } as const;

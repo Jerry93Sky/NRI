@@ -1,11 +1,14 @@
 import { idSchema } from '@nri/contracts';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { cookieName } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
+import { scenes } from '../../db/schema.js';
 import { publishInitiative } from '../../realtime/initiativeEvents.js';
 import { digest, parseBody } from '../../security/access.js';
 import { commandSessionIsActive, lockCampaignActor } from '../../security/commandAccess.js';
+import { readPlayerSceneProjection } from '../visibility/projection.js';
 import { changeInitiative, initiativeProjection, initiativeVersionSchema, readInitiative, startInitiativeSchema } from './service.js';
 
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SCENE_NOT_ACTIVE: 409, INVALID_TOKEN: 400 };
@@ -21,7 +24,16 @@ export function registerInitiativeRoutes(app: FastifyInstance, io: Server) {
       if ('error' in actor) return { error: actor.error } as const;
       const snapshot = await readInitiative(tx, campaignId);
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
-      return { view: initiativeProjection(snapshot!, actor.role !== 'PLAYER') };
+      let visibleTokenIds: Set<string> | undefined;
+      if (actor.role === 'PLAYER' && snapshot?.tracker?.sceneId) {
+        const [scene] = await tx.select({ id: scenes.id, width: scenes.width, height: scenes.height, gridSize: scenes.gridSize })
+          .from(scenes).where(eq(scenes.id, snapshot.tracker.sceneId)).for('share').limit(1);
+        if (scene) {
+          const visibility = await readPlayerSceneProjection(tx, scene, actor.userId);
+          if (visibility) visibleTokenIds = visibility.tokenIds;
+        }
+      }
+      return { view: initiativeProjection(snapshot!, actor.role !== 'PLAYER', visibleTokenIds) };
     });
     if ('error' in result) return result.error === 'UNAUTHENTICATED'
       ? reply.code(401).send({ error: result.error }) : reply.code(404).send({ error: 'NOT_FOUND' });

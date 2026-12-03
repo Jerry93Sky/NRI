@@ -23,9 +23,10 @@ function obstacleView({ startX, startY, endX, endY, ...fields }: typeof sceneObs
 
 /** Call with the owning scene locked. All geometry writers acquire its update lock. */
 export async function readGeometrySettings(tx: Transaction, sceneId: string) {
-  const [settings] = await tx.select({ revision: sceneGeometry.revision, obstacleMovementEnabled: sceneGeometry.obstacleMovementEnabled })
+  const [settings] = await tx.select({ revision: sceneGeometry.revision, obstacleMovementEnabled: sceneGeometry.obstacleMovementEnabled,
+    tacticalVisibilityEnabled: sceneGeometry.tacticalVisibilityEnabled, backgroundMapPublic: sceneGeometry.backgroundMapPublic })
     .from(sceneGeometry).where(eq(sceneGeometry.sceneId, sceneId));
-  return settings ?? { revision: 0, obstacleMovementEnabled: false };
+  return settings ?? { revision: 0, obstacleMovementEnabled: false, tacticalVisibilityEnabled: false, backgroundMapPublic: false };
 }
 
 export async function readMovementObstacles(tx: Transaction, sceneId: string) {
@@ -77,6 +78,36 @@ export async function setObstacleMovementPolicy(tokenHash: string, sceneId: stri
       });
       await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action, targetId: sceneId,
         detail: input.enabled ? 'enabled' : 'disabled' });
+    }
+    if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [sceneId]);
+    return { campaignId, settings, changed } as const;
+  });
+}
+
+export async function setTacticalVisibilityPolicy(tokenHash: string, sceneId: string,
+  input: { enabled: boolean; backgroundMapPublic: boolean; expectedRevision: number }, requestId: string | null) {
+  return db.transaction(async (tx) => {
+    const actor = await lockCampaignSceneActor(tx, tokenHash, sceneId, { sceneStrength: 'update' });
+    if ('error' in actor) return actor;
+    if (actor.role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
+    const campaignId = actor.scene.campaignId;
+    const action = 'geometry.visibility_policy';
+    const receipt = requestId ? await lockOperationReceipt(tx,
+      { actorId: actor.userId, campaignId, operationType: action, requestId }, { sceneId, input }) : null;
+    if (receipt?.kind === 'conflict') return { error: 'CONFLICT' } as const;
+    const current = await readGeometrySettings(tx, sceneId);
+    if (receipt?.kind === 'replay') return { campaignId, settings: current, changed: false } as const;
+    if (current.revision !== input.expectedRevision) return { error: 'CONFLICT' } as const;
+    if (input.enabled && actor.scene.backgroundAssetId && !input.backgroundMapPublic) return { error: 'BACKGROUND_MAP_NOT_PUBLIC' } as const;
+    const changed = current.tacticalVisibilityEnabled !== input.enabled || current.backgroundMapPublic !== input.backgroundMapPublic;
+    const settings = changed ? { ...current, revision: current.revision + 1,
+      tacticalVisibilityEnabled: input.enabled, backgroundMapPublic: input.backgroundMapPublic } : current;
+    if (changed) {
+      await tx.insert(sceneGeometry).values({ sceneId, ...settings }).onConflictDoUpdate({
+        target: sceneGeometry.sceneId, set: settings,
+      });
+      await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action, targetId: sceneId,
+        detail: `${input.enabled ? 'enabled' : 'disabled'}; backgroundMapPublic=${input.backgroundMapPublic}` });
     }
     if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [sceneId]);
     return { campaignId, settings, changed } as const;

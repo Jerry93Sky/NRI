@@ -15,6 +15,7 @@ import { commandSessionIsActive, lockCommandSession } from '../../security/comma
 import { lockObjectLayers, lockObjectScene, lockSceneObjects } from '../objects/access.js';
 import { changeObjectLifecycle, clearOwnDrawings, deleteSceneObject } from '../objects/lifecycle.js';
 import { publishObjectLifecycle } from '../../realtime/objectLifecycleEvents.js';
+import { readPlayerSceneProjection } from '../visibility/projection.js';
 import { isPublicLayer, publishSceneLayer, publishSceneObjects } from '../../realtime/sceneContentEvents.js';
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 
@@ -37,7 +38,9 @@ async function readSceneContent(tokenHash: string, sceneId: string, resource: 'l
       .innerJoin(sceneLayers, and(eq(sceneObjects.layerId, sceneLayers.id), eq(sceneLayers.sceneId, scene.id)))
       .where(and(eq(sceneObjects.sceneId, scene.id), isNull(sceneObjects.deletedAt)))
       .orderBy(asc(sceneObjects.zIndex), asc(sceneObjects.id));
-    return { rows: rows.filter(({ object, layer }) => role !== 'PLAYER' || (object.visible && isPublicLayer(scene.isActive, layer)))
+    const visibility = role === 'PLAYER' ? await readPlayerSceneProjection(tx, scene, session.userId) : null;
+    return { rows: rows.filter(({ object, layer }) => role !== 'PLAYER' || (object.visible && isPublicLayer(scene.isActive, layer) &&
+      (!visibility || visibility.objectIds.has(object.id))))
       .map(({ object }) => sceneObjectProjection(object, role, session.userId)) };
   }, { isolationLevel: 'read committed' });
 }

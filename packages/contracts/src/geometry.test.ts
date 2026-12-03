@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createObstacleSchema, isDegenerateSegment, pointOnSegment, segmentBounds, segmentFitsScene, segmentsIntersect } from '@nri/contracts/geometry';
+import { createObstacleSchema, isDegenerateSegment, pointOnSegment, segmentBounds, segmentFitsScene, segmentsIntersect, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
 
 const line = (x1: number, y1: number, x2: number, y2: number) => ({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 } });
 const wall = { ...line(0, 1, 40, 10), kind: 'WALL', doorState: null, visibility: 'STANDARD', blocksVision: true, blocksMovement: true };
@@ -45,6 +45,14 @@ describe('scene geometry', () => {
       expect(createObstacleSchema.safeParse({ ...wall, start: { x, y: 0 } }).success).toBe(false);
       expect(segmentsIntersect(line(x, 0, 5, 5), line(1, 7, 5, 2))).toBe(false);
     }
+  });
+
+  it('requires an optimistic revision and an explicit background-map disclosure policy', () => {
+    expect(updateVisibilityPolicySchema.parse({ enabled: true, backgroundMapPublic: true, expectedRevision: 4 })).toEqual({
+      enabled: true, backgroundMapPublic: true, expectedRevision: 4,
+    });
+    expect(updateVisibilityPolicySchema.safeParse({ enabled: true, expectedRevision: 4 }).success).toBe(false);
+    expect(updateVisibilityPolicySchema.safeParse({ enabled: true, backgroundMapPublic: true, expectedRevision: -1 }).success).toBe(false);
   });
 
   it('rounds coordinates and validates door state independently of secrecy', () => {

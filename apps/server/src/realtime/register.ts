@@ -12,6 +12,8 @@ import { rollDice, sendChat } from '../modules/chat/commands.js';
 import { publishChat, publishRoll } from './chatDiceEvents.js';
 import { withSceneAudience } from './campaignAudience.js';
 import { lockCampaignActor } from '../security/commandAccess.js';
+import { readPlayerSceneProjection } from '../modules/visibility/projection.js';
+import { pointVisibleFromAny } from '../modules/geometry/lineOfSight.js';
 
 export function registerRealtime(server: FastifyInstance['server'], logger: FastifyInstance['log']) {
   const io = new Server(server, { serveClient: false, maxHttpBufferSize: 64 * 1024, cors: { origin: webOrigins, credentials: true }, allowRequest: (request, callback) => { const origin = request.headers.origin; callback(null, !origin || webOrigins.includes(origin)); } });
@@ -65,14 +67,28 @@ export function registerRealtime(server: FastifyInstance['server'], logger: Fast
         if (!socket.rooms.has(`campaign:${input.campaignId}`)) return callback?.({ error: 'FORBIDDEN' });
         const now = Date.now();
         if (now - lastPointerAt < 50) return callback?.({ error: 'RATE_LIMITED' });
-        const accepted = await withSceneAudience(io, input.campaignId, input.sceneId, async (_tx, audience) => {
+        const accepted = await withSceneAudience(io, input.campaignId, input.sceneId, async (tx, audience) => {
           const actor = audience.recipients.find((recipient) => recipient.socket === socket && recipient.userId === user.id);
           if (!actor || !audience.canSend(actor) || (actor.role === 'PLAYER' && !audience.isActive)) return false;
           if (input.x > audience.width || input.y > audience.height) return 'INVALID' as const;
+          const actorVisibility = actor.role === 'PLAYER' && audience.tacticalVisibilityEnabled
+            ? await readPlayerSceneProjection(tx, { id: input.sceneId, width: audience.width, height: audience.height, gridSize: audience.gridSize }, actor.userId)
+            : null;
+          if (actorVisibility && !pointVisibleFromAny({ x: input.x, y: input.y }, actorVisibility.polygons)) return false;
+          const playerVisibility = new Map<string, Awaited<ReturnType<typeof readPlayerSceneProjection>>>();
+          if (audience.tacticalVisibilityEnabled && audience.isActive) {
+            await Promise.all(audience.recipients.filter((recipient) => recipient.role === 'PLAYER' && audience.canSend(recipient))
+              .map(async (recipient) => playerVisibility.set(recipient.userId, await readPlayerSceneProjection(tx,
+                { id: input.sceneId, width: audience.width, height: audience.height, gridSize: audience.gridSize }, recipient.userId))));
+          }
           const payload = { sceneId: input.sceneId, pointerId: socket.id, userId: user.id, displayName: user.displayName, x: input.x, y: input.y };
           for (const recipient of audience.recipients) {
             if (!audience.canSend(recipient) || recipient.socket === socket) continue;
             if (!audience.isActive && recipient.role === 'PLAYER') continue;
+            if (audience.tacticalVisibilityEnabled && audience.isActive && recipient.role === 'PLAYER') {
+              const visibility = playerVisibility.get(recipient.userId);
+              if (!visibility || !pointVisibleFromAny({ x: input.x, y: input.y }, visibility.polygons)) continue;
+            }
             recipient.socket.emit('scene:pointer', payload);
           }
           return true;

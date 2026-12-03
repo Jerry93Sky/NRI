@@ -50,14 +50,15 @@ export async function readInitiative(tx: Transaction, campaignId: string, expect
   })) };
 }
 
-export function initiativeProjection({ tracker, entries, available }: Snapshot, manager: boolean) {
+export function initiativeProjection({ tracker, entries, available }: Snapshot, manager: boolean, visibleTokenIds?: Set<string>) {
   if (!tracker) return { tracker: null, entries: [] };
   const current = entries[tracker.activeIndex];
+  const isVisible = (entry: Entry) => !entry.hidden && (visibleTokenIds === undefined || entry.tokenId === null || visibleTokenIds.has(entry.tokenId));
   return {
     tracker: { id: tracker.id, active: available && tracker.active, round: available ? tracker.round : 1, version: tracker.version,
       ...(manager && available ? { activeIndex: tracker.activeIndex } : {}),
-      currentEntryId: current && (manager || !current.hidden) ? current.id : null },
-    entries: entries.filter((entry) => manager || !entry.hidden).map(({ hidden: _hidden, ...entry }) => entry),
+      currentEntryId: current && (manager || isVisible(current)) ? current.id : null },
+    entries: entries.filter((entry) => manager || isVisible(entry)).map(({ hidden: _hidden, ...entry }) => entry),
   };
 }
 

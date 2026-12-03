@@ -116,6 +116,11 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     void send({ path: `${base}/movement-policy`, method: 'PATCH',
       body: JSON.stringify({ enabled, expectedRevision: snapshot.value.revision }) });
   }
+  function setVisibilityPolicy(enabled: boolean, backgroundMapPublic: boolean) {
+    if (!editable || snapshot?.scope !== scope) return;
+    void send({ path: `${base}/visibility-policy`, method: 'PATCH',
+      body: JSON.stringify({ enabled, backgroundMapPublic, expectedRevision: snapshot.value.revision }) });
+  }
   const canvas: GeometryCanvasControls | null = mode ? { mode, obstacles, selectedId: selected?.id ?? '', editable, select,
     create(kind, segment) {
       if (!editable) return;
@@ -124,8 +129,11 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     },
     move: update,
   } : null;
-  return { mode, setMode: updateMode, canvas, selected, editable, update, remove, setMovementPolicy,
+  return { mode, setMode: updateMode, canvas, selected, editable, update, remove, setMovementPolicy, setVisibilityPolicy,
     movementPolicy: snapshot?.scope === scope && connected ? snapshot.value.obstacleMovementEnabled : undefined,
+    visibilityPolicy: snapshot?.scope === scope && connected ? {
+      enabled: snapshot.value.tacticalVisibilityEnabled, backgroundMapPublic: snapshot.value.backgroundMapPublic,
+    } : undefined,
     error: error.scope === scope ? error.code : '', retry: waiting && !waiting.sending ? () => void send(waiting.intent) : null,
     loading: open && connected && snapshot?.scope !== scope && error.scope !== scope,
   };

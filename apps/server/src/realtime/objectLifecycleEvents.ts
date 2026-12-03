@@ -12,6 +12,11 @@ export async function publishObjectLifecycle(io: Server, publication: ObjectLife
     const layers = await lockObjectLayers(tx, sceneId, changes.map(({ layerId }) => layerId));
     const current = await lockSceneObjects(tx, sceneId, changes.filter(({ permanent }) => !permanent).map(({ id }) => id), 'share');
     const byId = new Map(current.map((object) => [object.id, object]));
+    if (scope.tacticalVisibilityEnabled && scope.isActive) {
+      for (const recipient of scope.recipients) {
+        if (recipient.role === 'PLAYER' && scope.canSend(recipient)) recipient.socket.emit('scene:visibility:invalidated', { sceneId });
+      }
+    }
     for (const change of changes) {
       const layer = layers.get(change.layerId);
       if (!layer) continue;
@@ -25,6 +30,7 @@ export async function publishObjectLifecycle(io: Server, publication: ObjectLife
       const privateObject = object && !isPublic ? sceneObjectProjection(object, 'GM') : undefined;
       for (const recipient of scope.recipients) {
         const { socket, role, userId } = recipient;
+        if (role === 'PLAYER' && scope.tacticalVisibilityEnabled) continue;
         if (!scope.canSend(recipient) || (role === 'PLAYER' && !isPublic)) continue;
         if (action === 'delete') socket.emit('scene:object_deleted', { sceneId, objectId: change.id });
         else if (object) socket.emit('scene:object_created', {

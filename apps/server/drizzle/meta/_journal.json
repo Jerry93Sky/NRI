@@ -169,6 +169,20 @@
       "when": 1796015929656,
       "tag": "0023_character_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796304062554,
+      "tag": "0024_scene_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796304803772,
+      "tag": "0025_scene_vision_bounds",
+      "breakpoints": true
     }
   ]
 }

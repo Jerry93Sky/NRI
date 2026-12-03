@@ -3,6 +3,8 @@ import { initReactI18next } from 'react-i18next';
 
 const geometryEn = {
   geometryMovementPolicy: 'Restrict movement',
+  geometryVisibilityPolicy: 'Enable tactical visibility', geometryBackgroundMapPublic: 'Share the full background map with players',
+  visionRadius: 'Vision range (cells)',
   movementBlocked: 'Movement is blocked.',
   movementUnknown: 'Movement was not confirmed. The table is reloading its saved state.',
   geometryEditor: 'Obstacles', geometryTool_select: 'Select obstacle', geometryTool_WALL: 'Draw wall',
@@ -15,9 +17,12 @@ const geometryEn = {
   geometryError_OUTCOME_UNKNOWN: 'The action may have been saved. Retry uses the same request.',
   geometryError_RESULT_UNAVAILABLE: 'The previous result is no longer available.',
   geometryError_GEOMETRY_OUT_OF_BOUNDS: 'Both endpoints must be inside the scene.',
+  geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Mark the full background map as public before enabling visibility.',
 };
 const geometryRu = {
   geometryMovementPolicy: 'Ограничить движение',
+  geometryVisibilityPolicy: 'Включить тактическую видимость', geometryBackgroundMapPublic: 'Показывать игрокам всю карту сцены',
+  visionRadius: 'Радиус обзора (клетки)',
   movementBlocked: 'Перемещение невозможно.',
   movementUnknown: 'Перемещение не подтверждено. Стол загружает сохранённое состояние.',
   geometryEditor: 'Препятствия', geometryTool_select: 'Выбрать препятствие', geometryTool_WALL: 'Нарисовать стену',
@@ -30,6 +35,7 @@ const geometryRu = {
   geometryError_OUTCOME_UNKNOWN: 'Действие могло сохраниться. Повтор использует тот же запрос.',
   geometryError_RESULT_UNAVAILABLE: 'Результат предыдущей команды больше недоступен.',
   geometryError_GEOMETRY_OUT_OF_BOUNDS: 'Обе точки должны находиться в границах сцены.',
+  geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Перед включением видимости разрешите игрокам видеть карту сцены целиком.',
 };
 
 void i18n.use(initReactI18next).init({ lng: navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en', fallbackLng: 'en', resources: {

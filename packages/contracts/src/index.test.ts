@@ -77,6 +77,8 @@ describe('token property contracts', () => {
     expect(updateTokenSchema.safeParse({ expectedVersion: 3, gmNote: 'x'.repeat(4001) }).success).toBe(false);
     expect(updateTokenSchema.safeParse({ name: 'Goblin' }).success).toBe(false);
     expect(updateTokenSchema.parse({ expectedVersion: 3, imageAssetId: null })).toMatchObject({ expectedVersion: 3, imageAssetId: null });
+    expect(updateTokenSchema.parse({ expectedVersion: 3, visionRadius: 8 })).toMatchObject({ expectedVersion: 3, visionRadius: 8 });
+    expect(updateTokenSchema.safeParse({ expectedVersion: 3, visionRadius: 65 }).success).toBe(false);
     expect(createTokenSchema.safeParse({ sceneId: '99c025bf-4a53-4608-8caa-0bdb98ac1e90', name: 'Hero', x: 0, y: 0, imageAssetId: 'not-a-uuid' }).success).toBe(false);
     expect(duplicateTokenSchema.safeParse({ sceneId: '99c025bf-4a53-4608-8caa-0bdb98ac1e90', expectedVersion: 1, x: 30, y: 48 }).success).toBe(true);
     expect(duplicateTokenSchema.safeParse({ sceneId: '99c025bf-4a53-4608-8caa-0bdb98ac1e90', expectedVersion: 0, x: 30, y: 48 }).success).toBe(false);

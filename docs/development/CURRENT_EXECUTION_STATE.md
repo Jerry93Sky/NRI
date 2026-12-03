@@ -11,7 +11,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Branch: `codex/v0-1-foundation-vtt`.
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
-- Last full verification PR head: `30aeb2d271a42e856426c0133a67e7bfe0d82b8e` (CI #231 passed). This status update is documentation-only and follows that verified code state.
+- Last committed PR head: `316261167ecf18c8883846eb5503434e407454fe`; CI #232 passed on that exact head before current LOS changes. Current LOS source and documentation are uncommitted; exact-head CI remains pending.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - PR #1: open, draft, unmerged.
 - PR #2 and #3: merged to integration.
@@ -25,7 +25,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Reviewed Character Persistence PR #4 migration, module, route boundary and report; CI #226 passed; integrated it on the development branch without touching `main`.
 - V0.2 geometry/editor and transactional movement are implemented on the integration base. Their limitations and reports are linked in `docs/audits/2026-12-03/`.
 - Texture release/reload code and focused browser test are part of the current ancestor history.
-- Added a server-side deterministic LOS geometry kernel with radius and scene-bound clipping, angular endpoint tie-breakers, opaque door handling, independent `blocksVision`, stable obstacle ordering, and polygon-union helpers. This is a geometry primitive only; no Player endpoint or event uses it yet.
+- Added a server-side deterministic LOS geometry kernel, then connected it to Player token/object snapshots, initiative, realtime invalidation, pointers and direct image/thumbnail access. The GM can set vision radius and an explicit full-background-map policy.
 - CI #229 exposed vulnerable transitive `cross-spawn@7.0.6` and `ws@8.21.3`. Workspace overrides now resolve `cross-spawn@7.1.0` and `ws@8.23.1`; a fresh local `pnpm audit` reports no known vulnerabilities.
 
 ## Current statuses
@@ -38,8 +38,8 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 ## Open risks / gates
 
 - P2.1 Windows Playwright child API process startup issue remains unresolved.
-- LOS audience projections are not implemented. The primitive has no vision-source persistence or shared scene projector. Do not expose Player geometry or secret scene state.
-- Player background-map bytes and thumbnails remain available under the existing asset ACL; a client-side LOS mask would not protect hidden map content. Server-fragment delivery or a safe-map policy is required before LOS can be enabled for such scenes.
+- LOS is partially integrated. Persistent exploration/fog, partial map delivery, lights and Player door commands remain open.
+- Background map bytes stay full-resolution: enabling LOS on a scene with a background image is rejected until the GM explicitly marks the whole map public. This does not support partially secret maps.
 - Backup retention, hosting choices and two-player owner acceptance require target/user decisions.
 - Heavy-scene frame-tail, memory and lower-powered-client evaluation remain open.
 - No independent security clearance is claimed.
@@ -47,17 +47,18 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 
 ## Next concrete actions
 
-1. Implement a shared server projector using current membership, active scene, owned vision sources and geometry; keep the GM full projection separate.
-2. Add vision-source persistence and authorized configuration, while preserving the existing opt-in scene visibility flag.
-3. Integrate the same projection into token/object snapshots, movement acknowledgements, realtime events, initiative, reconnect and direct asset reads. Resolve full-map byte access before enabling it.
-4. Add PostgreSQL and two-Player Chromium coverage for initial snapshot, REST, realtime changes, reconnect, door/geometry mutations, ownership change and direct asset URL.
-5. Continue P2/P4–P12 only after their dependency gates; run exact-head CI after each integrated commit and update this state with evidence.
+1. Review and commit the current LOS vertical slice, then require exact-head CI including the two-Player PostgreSQL geometry scenario.
+2. Add independent Player Chromium coverage for LOS settings, snapshots, reconnect and permission changes.
+3. Implement persistent explored area and safe partial map delivery after the authorization contract is accepted.
+4. Continue light rendering, Player door commands, Character Studio UI/tabletop links and product UX in the dependency order from the integrated cycle prompt.
+5. Continue P2 Windows process recovery, heavy-profile frame tails and target operations without weakening manual acceptance gates.
 
 ## Last known verification
 
 - CI #225 passed on V0.2/Character Core integration base `552783d`.
 - CI #226 passed on the Character Persistence candidate `ba6ec45`, including 90 unit tests per PR report, fresh/upgrade migration coverage, multiple PostgreSQL suites, HTTPS/database outage recovery, built Pixi, and Chromium integration/geometry/movement/restart flows.
 - CI #188 passed on exact prior texture lifecycle commit `0186064`; local focused Chromium texture request lifecycle passed on `nri_test`.
-- Local checks on the LOS kernel source commit `c00192b`: workspace Vitest passed (97 tests: 29 contracts, 59 server, 9 web), workspace typecheck passed, and workspace production build passed. These checks do not include PostgreSQL integration, Playwright, Windows recovery, or LOS authorization.
+- Current LOS working tree: workspace Vitest passed **103 tests** (30 contracts, 64 server, 9 web); workspace typecheck and production build passed. On isolated local PostgreSQL `nri_geometry_test`, all migrations applied and 10 `test:geometry` scenarios passed, including distinct Player projections, closed/open door behavior, direct full-map asset access and explicit map-sharing policy. The temporary database was dropped. These results do not include browser LOS scenarios, Windows recovery, independent security review or hardware performance.
+- CI #232 passed on committed PR head `3162611`; it does not cover the current uncommitted LOS work. Exact-head CI is still required.
 - After the dependency override on `4d86869`, workspace `pnpm audit` reported no known vulnerabilities; the same 97 unit tests, workspace typecheck and production build passed again.
 - CI #229 on earlier head `78807c6` failed at `pnpm audit` on the two findings above; all later steps were skipped. CI #231 on head `30aeb2d` passed all 73 recorded job steps, including audit, build, typecheck, migration, unit suite, PostgreSQL authorization/retry, operations and Chromium scenarios; the failure artifact step was skipped because checks passed.

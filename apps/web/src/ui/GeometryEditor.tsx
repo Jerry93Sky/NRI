@@ -18,6 +18,10 @@ export function GeometryEditor({ editor, onOpen }: { editor: ReturnType<typeof u
       <div className="geometry-properties">
         <label><input type="checkbox" checked={editor.movementPolicy ?? false} disabled={!editable}
           onChange={(event) => editor.setMovementPolicy(event.target.checked)} />{t('geometryMovementPolicy')}</label>
+        <label><input type="checkbox" checked={editor.visibilityPolicy?.enabled ?? false} disabled={!editable}
+          onChange={(event) => editor.setVisibilityPolicy(event.target.checked, editor.visibilityPolicy?.backgroundMapPublic ?? false)} />{t('geometryVisibilityPolicy')}</label>
+        <label><input type="checkbox" checked={editor.visibilityPolicy?.backgroundMapPublic ?? false} disabled={!editable}
+          onChange={(event) => editor.setVisibilityPolicy(editor.visibilityPolicy?.enabled ?? false, event.target.checked)} />{t('geometryBackgroundMapPublic')}</label>
       </div>
       <span className="geometry-hint">{t(mode === 'select' ? 'geometrySelectHint' : 'geometryDrawHint')}</span>
       {selected && <div className="geometry-properties">

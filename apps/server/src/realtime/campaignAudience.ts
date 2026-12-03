@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { scenes } from '../db/schema.js';
+import { sceneGeometry, scenes } from '../db/schema.js';
 import { lockCampaign, lockCampaignRoles, lockCommandSessions, type Transaction } from '../security/commandAccess.js';
 import type { SocketSession } from './session.js';
 
@@ -52,11 +52,13 @@ export async function withCampaignAudience<T>(io: Server, campaignId: string,
 }
 
 export async function withSceneAudience<T>(io: Server, campaignId: string, sceneId: string,
-  deliver: (tx: Transaction, scope: CampaignAudience & { isActive: boolean; width: number; height: number }) => Promise<T>) {
+  deliver: (tx: Transaction, scope: CampaignAudience & { isActive: boolean; width: number; height: number; gridSize: number; tacticalVisibilityEnabled: boolean }) => Promise<T>) {
   return withCampaignAudience(io, campaignId, async (tx, scope) => {
-    const [scene] = await tx.select({ isActive: scenes.isActive, width: scenes.width, height: scenes.height }).from(scenes)
+    const [scene] = await tx.select({ isActive: scenes.isActive, width: scenes.width, height: scenes.height, gridSize: scenes.gridSize }).from(scenes)
       .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, campaignId), isNull(scenes.archivedAt))).for('share').limit(1);
     if (!scene) return;
-    return deliver(tx, { ...scope, ...scene });
+    const [settings] = await tx.select({ enabled: sceneGeometry.tacticalVisibilityEnabled }).from(sceneGeometry)
+      .where(eq(sceneGeometry.sceneId, sceneId)).limit(1);
+    return deliver(tx, { ...scope, ...scene, tacticalVisibilityEnabled: settings?.enabled ?? false });
   });
 }

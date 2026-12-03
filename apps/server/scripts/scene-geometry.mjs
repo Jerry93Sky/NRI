@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { io } from 'socket.io-client';
@@ -46,11 +48,15 @@ async function connect(actor, campaignId, role) {
   const socket = io(base.origin, { autoConnect: false, timeout: 5000, reconnection: false, transports: ['websocket'],
     extraHeaders: { cookie: actor.cookie } });
   const packets = [];
+  const visibilityPackets = [];
+  const tokenPackets = [];
   sockets.push(socket);
   socket.on('geometry:changed', (packet) => packets.push(packet));
+  socket.on('scene:visibility:invalidated', (packet) => visibilityPackets.push(packet));
+  for (const event of ['token:moved', 'token:updated', 'token:created', 'token:hidden']) socket.on(event, (packet) => tokenPackets.push({ event, packet }));
   await new Promise((resolve, reject) => { socket.once('connect', resolve); socket.once('connect_error', reject); socket.connect(); });
   assert.deepEqual(await socket.timeout(5000).emitWithAck('campaign:join', campaignId), { ok: true, role });
-  return { socket, packets };
+  return { socket, packets, visibilityPackets, tokenPackets };
 }
 
 async function until(condition) {
@@ -63,11 +69,12 @@ try {
   const owner = await register('Geometry Owner');
   const gm = await register('Geometry GM');
   const player = await register('Geometry Player');
+  const playerB = await register('Geometry Player B');
   const stranger = await register('Geometry Stranger');
   const { result: { campaign } } = await request(owner, '/api/campaigns', 'POST', { title: `Geometry ${marker}`, description: '' }, 201);
   const { result: { campaign: otherCampaign } } = await request(stranger, '/api/campaigns', 'POST', { title: `Other ${marker}`, description: '' }, 201);
-  await db.query('INSERT INTO campaign_memberships (campaign_id, user_id, role) VALUES ($1, $2, $3), ($1, $4, $5)',
-    [campaign.id, gm.id, 'GM', player.id, 'PLAYER']);
+  await db.query('INSERT INTO campaign_memberships (campaign_id, user_id, role) VALUES ($1, $2, $3), ($1, $4, $5), ($1, $6, $7)',
+    [campaign.id, gm.id, 'GM', player.id, 'PLAYER', playerB.id, 'PLAYER']);
   const createScene = async (actor, campaignId, title) =>
     (await request(actor, '/api/scenes', 'POST', { campaignId, title }, 201)).result.scene;
   const scene = await createScene(owner, campaign.id, 'Geometry source');
@@ -78,9 +85,11 @@ try {
   const ownerWire = await connect(owner, campaign.id, 'OWNER');
   const gmWire = await connect(gm, campaign.id, 'GM');
   const playerWire = await connect(player, campaign.id, 'PLAYER');
+  const playerBWire = await connect(playerB, campaign.id, 'PLAYER');
   let door;
   await scenario('legacy empty snapshot and GM create use stable coordinates; Player receives no geometry invalidation', async () => {
-    assert.deepEqual(await view(), { campaignId: campaign.id, sceneId: scene.id, revision: 0, obstacleMovementEnabled: false, obstacles: [] });
+    assert.deepEqual(await view(), { campaignId: campaign.id, sceneId: scene.id, revision: 0, obstacleMovementEnabled: false,
+      tacticalVisibilityEnabled: false, backgroundMapPublic: false, obstacles: [] });
     const { result, cacheControl } = await request(gm, path, 'POST', secret, 201);
     door = result.obstacle;
     assert.equal(cacheControl, 'no-store');
@@ -185,6 +194,89 @@ try {
     ownerWire.socket.disconnect();
     await connect(owner, campaign.id, 'OWNER');
     assert.deepEqual((await view()).obstacles, [door]);
+  });
+  await scenario('Player LOS snapshots are recipient-specific and door changes invalidate instead of sending token payloads', async () => {
+    const visibilityPath = `/api/scenes/${second.id}/geometry`;
+    let playerTokenCount;
+    let playerBTokenCount;
+    const mapId = randomUUID();
+    const storageKey = randomUUID();
+    const mapBytes = Buffer.from(`synthetic visibility map ${marker}`);
+    const uploadDir = process.env.UPLOAD_DIR;
+    assert.ok(uploadDir, 'isolated UPLOAD_DIR is required for the geometry integration scenario');
+    await mkdir(uploadDir, { recursive: true });
+    await writeFile(join(uploadDir, storageKey), mapBytes);
+    await db.query('INSERT INTO assets (id, campaign_id, name, category, storage_key, media_type, size, checksum, uploader_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [mapId, campaign.id, 'Synthetic visibility map', 'MAP', storageKey, 'image/png', mapBytes.length,
+        createHash('sha256').update(mapBytes).digest('hex'), owner.id]);
+    await db.query('UPDATE scenes SET background_asset_id = $1 WHERE id = $2', [mapId, second.id]);
+    const makeToken = async (name, x, visionRadius = 0) => (await request(owner, '/api/tokens', 'POST',
+      { sceneId: second.id, name, x, y: 5, visionRadius }, 201)).result.token;
+    const source = await makeToken('Owned source', 1, 10);
+    const near = await makeToken('Near', 2);
+    const far = await makeToken('Far', 8);
+    const sourceB = await makeToken('Player B source', 25, 3);
+    const nearB = await makeToken('Player B near', 27);
+    await db.query('UPDATE tokens SET owner_user_id = $2 WHERE id = $1', [source.id, player.id]);
+    await db.query('UPDATE tokens SET owner_user_id = $2 WHERE id = $1', [sourceB.id, playerB.id]);
+    await until(() => playerWire.tokenPackets.length >= 5 && playerBWire.tokenPackets.length >= 5);
+    playerTokenCount = playerWire.tokenPackets.length;
+    playerBTokenCount = playerBWire.tokenPackets.length;
+    const refusedSetting = await request(gm, `${visibilityPath}/visibility-policy`, 'PATCH',
+      { enabled: true, backgroundMapPublic: false, expectedRevision: (await view(owner, second.id)).revision }, 409);
+    assert.equal(refusedSetting.result.error, 'BACKGROUND_MAP_NOT_PUBLIC');
+    const setting = await request(gm, `${visibilityPath}/visibility-policy`, 'PATCH',
+      { enabled: true, backgroundMapPublic: true, expectedRevision: (await view(owner, second.id)).revision });
+    assert.equal(setting.result.tacticalVisibilityEnabled, true);
+    await until(() => playerWire.visibilityPackets.length === 1);
+    const publicMap = await fetch(new URL(`/api/assets/${mapId}`, base), { headers: { cookie: player.cookie } });
+    assert.equal(publicMap.status, 200);
+    assert.deepEqual(Buffer.from(await publicMap.arrayBuffer()), mapBytes);
+    await db.query('UPDATE scene_geometry SET background_map_public = false WHERE scene_id = $1', [second.id]);
+    const hiddenMapScene = await request(player, `/api/campaigns/${campaign.id}/scenes`);
+    assert.equal(hiddenMapScene.result.find(({ id }) => id === second.id).backgroundAssetId, null);
+    const deniedMap = await fetch(new URL(`/api/assets/${mapId}`, base), { headers: { cookie: player.cookie } });
+    assert.equal(deniedMap.status, 404);
+    await db.query('UPDATE scene_geometry SET background_map_public = true WHERE scene_id = $1', [second.id]);
+    const visibleBeforeWall = await request(player, `/api/scenes/${second.id}/tokens`);
+    assert.deepEqual(new Set(visibleBeforeWall.result.map(({ id }) => id)), new Set([source.id, near.id, far.id]));
+    const visibleForPlayerB = await request(playerB, `/api/scenes/${second.id}/tokens`);
+    assert.deepEqual(new Set(visibleForPlayerB.result.map(({ id }) => id)), new Set([sourceB.id, nearB.id]));
+    assert.ok(!visibleForPlayerB.result.some(({ id }) => [source.id, near.id, far.id].includes(id)));
+    assert.ok(!JSON.stringify(visibleBeforeWall.result).includes('visionRadius'));
+    assert.equal(playerWire.tokenPackets.length, playerTokenCount);
+    assert.equal(playerBWire.tokenPackets.length, playerBTokenCount);
+
+    const grid = second.gridSize;
+    const closedDoor = { kind: 'DOOR', doorState: 'CLOSED', visibility: 'STANDARD', blocksMovement: true, blocksVision: true,
+      start: { x: 5 * grid, y: 3 * grid }, end: { x: 5 * grid, y: 7 * grid } };
+    const doorResult = await request(gm, visibilityPath, 'POST', closedDoor, 201);
+    await until(() => playerWire.visibilityPackets.length === 2);
+    const behindDoor = await request(player, `/api/scenes/${second.id}/tokens`);
+    assert.ok(!behindDoor.result.some(({ id }) => id === far.id));
+    const openedDoor = await request(gm, `${visibilityPath}/${doorResult.result.obstacle.id}`, 'PATCH',
+      { ...closedDoor, doorState: 'OPEN', expectedVersion: 1 });
+    assert.equal(openedDoor.result.obstacle.version, 2);
+    await until(() => playerWire.visibilityPackets.length === 3);
+    const throughOpenDoor = await request(player, `/api/scenes/${second.id}/tokens`);
+    assert.ok(throughOpenDoor.result.some(({ id }) => id === far.id));
+
+    const hiddenFromSource = await makeToken('Unseen during LOS', 35);
+    await until(() => playerWire.visibilityPackets.length === 4);
+    assert.equal(playerWire.tokenPackets.length, playerTokenCount);
+    assert.equal(playerBWire.tokenPackets.length, playerBTokenCount);
+    assert.ok(!JSON.stringify(throughOpenDoor.result).includes(hiddenFromSource.id));
+    const disabled = await request(gm, `${visibilityPath}/visibility-policy`, 'PATCH',
+      { enabled: false, backgroundMapPublic: false, expectedRevision: (await view(owner, second.id)).revision });
+    assert.equal(disabled.result.tacticalVisibilityEnabled, false);
+    await until(() => playerWire.visibilityPackets.length === 5);
+    const legacy = await request(player, `/api/scenes/${second.id}/tokens`);
+    assert.ok(legacy.result.some(({ id }) => id === hiddenFromSource.id));
+    assert.equal(playerWire.tokenPackets.length, playerTokenCount);
+    assert.equal(playerBWire.tokenPackets.length, playerBTokenCount);
+    const legacyMap = await fetch(new URL(`/api/assets/${mapId}`, base), { headers: { cookie: player.cookie } });
+    assert.equal(legacyMap.status, 200);
+    assert.deepEqual(Buffer.from(await legacyMap.arrayBuffer()), mapBytes);
   });
   await scenario('role demotion and membership removal stop invalidations to already-open sockets', async () => {
     const gmCount = gmWire.packets.length;

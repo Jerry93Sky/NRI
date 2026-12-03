@@ -2,12 +2,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Server } from 'socket.io';
 import { z } from 'zod';
 import { idSchema } from '@nri/contracts';
-import { createObstacleSchema, deleteObstacleSchema, updateMovementPolicySchema, updateObstacleSchema } from '@nri/contracts/geometry';
+import { createObstacleSchema, deleteObstacleSchema, updateMovementPolicySchema, updateObstacleSchema, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
 import { cookieName } from '../../config/runtime.js';
 import { withSceneAudience } from '../../realtime/campaignAudience.js';
 import { digest, parseBody } from '../../security/access.js';
 import { operationRequestId } from '../../security/operationReceipts.js';
-import { applyObstacleCommand, readSceneGeometry, setObstacleMovementPolicy } from './service.js';
+import { applyObstacleCommand, readSceneGeometry, setObstacleMovementPolicy, setTacticalVisibilityPolicy } from './service.js';
 
 const base = '/api/scenes/:sceneId/geometry';
 const obstaclePath = `${base}/:obstacleId`;
@@ -16,10 +16,13 @@ const obstacleParams = sceneParams.extend({ obstacleId: idSchema });
 const statuses = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, RESULT_UNAVAILABLE: 409, GEOMETRY_OUT_OF_BOUNDS: 400 };
 
 export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
-  function publish(campaignId: string, sceneId: string, request: FastifyRequest) {
-    void withSceneAudience(io, campaignId, sceneId, async (_tx, { recipients, canSend }) => {
+  function publish(campaignId: string, sceneId: string, request: FastifyRequest, forceVisibilityRefresh = false) {
+    void withSceneAudience(io, campaignId, sceneId, async (_tx, { recipients, canSend, tacticalVisibilityEnabled, isActive }) => {
       for (const recipient of recipients) {
-        if (recipient.role !== 'PLAYER' && canSend(recipient)) recipient.socket.emit('geometry:changed', { campaignId, sceneId });
+        if (!canSend(recipient)) continue;
+        if (recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });
+        else if (isActive && (tacticalVisibilityEnabled || forceVisibilityRefresh)) recipient.socket.emit('scene:visibility:invalidated',
+          { sceneId, refreshSceneMetadata: forceVisibilityRefresh });
       }
     }).catch(() => request.log.error('Geometry change could not be published'));
   }
@@ -61,6 +64,22 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     const result = await setObstacleMovementPolicy(digest(cookie), sceneId, input, requestId);
     if ('error' in result) return reply.code(statuses[result.error]).send({ error: result.error });
     if (result.changed) publish(result.campaignId, sceneId, request);
+    return result.settings;
+  });
+  app.patch(`${base}/visibility-policy`, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const cookie = request.cookies[cookieName];
+    if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
+    const requestId = operationRequestId(request.headers['idempotency-key']);
+    if (requestId === 'invalid') return reply.code(400).send({ error: 'INVALID_REQUEST_ID' });
+    const { sceneId } = parseBody(sceneParams, request.params);
+    const input = parseBody(updateVisibilityPolicySchema, request.body);
+    const result = await setTacticalVisibilityPolicy(digest(cookie), sceneId, input, requestId);
+    if ('error' in result) {
+      if (result.error === 'BACKGROUND_MAP_NOT_PUBLIC') return reply.code(409).send({ error: result.error });
+      return reply.code(statuses[result.error]).send({ error: result.error });
+    }
+    if (result.changed) publish(result.campaignId, sceneId, request, true);
     return result.settings;
   });
   app.patch(obstaclePath, (request, reply) => {

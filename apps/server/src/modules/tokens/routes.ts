@@ -12,6 +12,7 @@ import { publicToken } from '../../domain/projections.js';
 import { publishTokenState } from '../../realtime/tokenEvents.js';
 import { publishInitiative } from '../../realtime/initiativeEvents.js';
 import { publishMovement } from '../../realtime/movementEvents.js';
+import { readPlayerSceneProjection } from '../visibility/projection.js';
 import { cookieName } from '../../config/runtime.js';
 import { commandSessionIsActive, lockCampaign, lockCampaignActor, lockCampaignRoles, lockCampaignSceneActor, lockCommandSession, type Transaction } from '../../security/commandAccess.js';
 import { updateTokenGroup } from './movement.js';
@@ -98,12 +99,15 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       const [location] = await tx.select({ campaignId: scenes.campaignId }).from(scenes).where(eq(scenes.id, sceneId)).limit(1);
       if (!location || !await lockCampaign(tx, location.campaignId)) return { error: 'NOT_FOUND' } as const;
       const role = (await lockCampaignRoles(tx, location.campaignId, [session.userId])).get(session.userId);
-      const [scene] = await tx.select({ isActive: scenes.isActive }).from(scenes)
+      const [scene] = await tx.select({ isActive: scenes.isActive, width: scenes.width, height: scenes.height, gridSize: scenes.gridSize }).from(scenes)
         .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, location.campaignId), isNull(scenes.archivedAt))).for('share').limit(1);
       if (!role || !scene || !canReadSceneTokens(role, scene.isActive, false)) return { error: 'NOT_FOUND' } as const;
       const rows = await tx.select().from(tokens).where(and(eq(tokens.sceneId, sceneId), isNull(tokens.deletedAt)));
+      const visibility = role === 'PLAYER' ? await readPlayerSceneProjection(tx, { id: sceneId, ...scene }, session.userId) : null;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
-      return { projection: rows.filter((token) => !token.hidden || role !== 'PLAYER').map((token) => publicToken(token, role !== 'PLAYER', session.userId)) };
+      return { projection: rows.filter((token) => (!token.hidden || role !== 'PLAYER') &&
+        (role !== 'PLAYER' || !visibility || visibility.tokenIds.has(token.id)))
+        .map((token) => publicToken(token, role !== 'PLAYER', session.userId)) };
     }, { isolationLevel: 'read committed' });
     if ('error' in result) return reply.code(movementErrorStatus[result.error]).send({ error: result.error });
     return result.projection;

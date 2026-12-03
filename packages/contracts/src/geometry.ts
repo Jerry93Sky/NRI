@@ -22,7 +22,8 @@ export type ScenePoint = z.infer<typeof pointSchema>;
 export type SceneSegment = { start: ScenePoint; end: ScenePoint };
 export type ObstacleFields = z.infer<z.ZodObject<typeof obstacleFields>>;
 export type SceneObstacle = ObstacleFields & { id: string; campaignId: string; sceneId: string; version: number };
-export type SceneGeometry = { campaignId: string; sceneId: string; revision: number; obstacleMovementEnabled: boolean; obstacles: SceneObstacle[] };
+export type SceneGeometry = { campaignId: string; sceneId: string; revision: number; obstacleMovementEnabled: boolean;
+  tacticalVisibilityEnabled: boolean; backgroundMapPublic: boolean; obstacles: SceneObstacle[] };
 export type GeometryInvalidation = Pick<SceneGeometry, 'campaignId' | 'sceneId'>;
 
 const ticks = ({ x, y }: ScenePoint): ScenePoint => ({ x: Math.round(x * sceneGeometryScale), y: Math.round(y * sceneGeometryScale) });
@@ -49,6 +50,11 @@ export const updateObstacleSchema = z.strictObject({ ...obstacleFields, expected
 export const deleteObstacleSchema = z.strictObject({ expectedVersion });
 export const updateMovementPolicySchema = z.strictObject({
   enabled: z.boolean(),
+  expectedRevision: z.number().int().min(0).max(2147483647),
+});
+export const updateVisibilityPolicySchema = z.strictObject({
+  enabled: z.boolean(),
+  backgroundMapPublic: z.boolean(),
   expectedRevision: z.number().int().min(0).max(2147483647),
 });
 

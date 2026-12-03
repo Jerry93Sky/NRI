@@ -4,9 +4,11 @@
 
 - Override transitive `cross-spawn` and `ws` to patched releases after CI audit advisories; workspace audit is clean.
 
-## Unreleased — V0.2 line-of-sight foundation
+## Unreleased — V0.2 server-authoritative LOS projection
 
-- Add deterministic server geometry for radial visibility, scene bounds, blocker endpoints, door states and union of authorized polygons. Player authorization, vision sources, fog and media delivery are not implemented yet.
+- Add per-token vision radius and a GM visibility policy with optimistic revisions. A scene background image must be explicitly shared in full before LOS can be enabled.
+- Filter Player token/object snapshots, initiative, pointer events and direct image/thumbnail access through one server projection. During LOS, realtime sends safe invalidations and clients reload the current authorized snapshot.
+- Add two-Player PostgreSQL coverage for distinct sources, door transitions, full-map policy and disabling LOS. The feature remains in progress: persistent fog, partial map delivery, lighting, Player door actions and full browser acceptance are not included.
 
 ## Unreleased — V0.3 Character Persistence
 

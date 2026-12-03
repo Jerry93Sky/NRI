@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { assetCategorySchema, createAssetFolderSchema, updateAssetFolderSchema, updateAssetSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
-import { assetFolders, assets, auditEvents, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assetFolders, assets, auditEvents, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { decodeImage, inspectImage } from '../../domain/imageMetadata.js';
 import { assetThumbnailKey, makeAssetThumbnail } from '../../domain/assetThumbnail.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -18,6 +18,7 @@ import { publishSceneUpdate } from '../../realtime/sceneEvents.js';
 import { childOperationRequestId, lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { errorCategory } from '../../security/logging.js';
 import { createUploadAdmission } from '../../domain/uploadAdmission.js';
+import { readPlayerSceneProjection } from '../visibility/projection.js';
 
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409 } as const;
 const assetResponse = (asset: typeof assets.$inferSelect) => ({ id: asset.id, name: asset.name, category: asset.category, folderId: asset.folderId, mediaType: asset.mediaType, size: asset.size });
@@ -342,15 +343,31 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
     const [asset] = await tx.select().from(assets).where(and(eq(assets.id, assetId), eq(assets.campaignId, location.campaignId))).for('share').limit(1);
     if (!role || !asset) return { error: 'NOT_FOUND' } as const;
     if (!requireManager(role)) {
-      const activeScenes = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).orderBy(asc(scenes.id)).for('share');
-      const activeIds = activeScenes.map(({ id }) => id);
-      if (!activeIds.length) return { error: 'NOT_FOUND' } as const;
-      const [visibleMap] = await tx.select({ id: scenes.id }).from(scenes).where(and(inArray(scenes.id, activeIds), eq(scenes.backgroundAssetId, asset.id))).limit(1);
-      const [visibleObject] = await tx.select({ id: sceneObjects.id }).from(sceneObjects).innerJoin(sceneLayers, eq(sceneObjects.layerId, sceneLayers.id))
-        .where(and(inArray(sceneObjects.sceneId, activeIds), isNull(sceneObjects.deletedAt), eq(sceneObjects.assetId, asset.id), eq(sceneObjects.visible, true), eq(sceneLayers.visibleToPlayers, true), sql`${sceneLayers.kind} <> 'GM'`))
-        .for('share', { of: [sceneObjects, sceneLayers] }).limit(1);
-      const [visibleToken] = await tx.select({ id: tokens.id }).from(tokens).where(and(inArray(tokens.sceneId, activeIds), eq(tokens.imageAssetId, asset.id), eq(tokens.hidden, false), isNull(tokens.deletedAt))).for('share').limit(1);
-      if (!visibleMap && !visibleObject && !visibleToken) return { error: 'NOT_FOUND' } as const;
+      const activeScenes = await tx.select().from(scenes).where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt)))
+        .orderBy(asc(scenes.id)).for('share');
+      let permitted = false;
+      for (const scene of activeScenes) {
+        const visibility = await readPlayerSceneProjection(tx, scene, session.userId);
+        if (scene.backgroundAssetId === asset.id) {
+          const [policy] = await tx.select({ backgroundMapPublic: sceneGeometry.backgroundMapPublic })
+            .from(sceneGeometry).where(eq(sceneGeometry.sceneId, scene.id)).limit(1);
+          if (!visibility || policy?.backgroundMapPublic) permitted = true;
+        }
+        if (!permitted) {
+          const objectsForAsset = await tx.select({ id: sceneObjects.id }).from(sceneObjects).innerJoin(sceneLayers, eq(sceneObjects.layerId, sceneLayers.id))
+            .where(and(eq(sceneObjects.sceneId, scene.id), isNull(sceneObjects.deletedAt), eq(sceneObjects.assetId, asset.id), eq(sceneObjects.visible, true),
+              eq(sceneLayers.visibleToPlayers, true), sql`${sceneLayers.kind} <> 'GM'`))
+            .for('share', { of: [sceneObjects, sceneLayers] });
+          permitted = objectsForAsset.some(({ id }) => !visibility || visibility.objectIds.has(id));
+        }
+        if (!permitted) {
+          const tokensForAsset = await tx.select({ id: tokens.id }).from(tokens).where(and(eq(tokens.sceneId, scene.id), eq(tokens.imageAssetId, asset.id),
+            eq(tokens.hidden, false), isNull(tokens.deletedAt))).for('share');
+          permitted = tokensForAsset.some(({ id }) => !visibility || visibility.tokenIds.has(id));
+        }
+        if (permitted) break;
+      }
+      if (!permitted) return { error: 'NOT_FOUND' } as const;
     }
     if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
     if (!openFile) return { asset, role } as const;

@@ -14,7 +14,7 @@ import { invalidateSceneInitiative } from '../initiative/service.js';
 import { publishInitiative } from '../../realtime/initiativeEvents.js';
 import { publishSceneActivation, publishSceneUpdate } from '../../realtime/sceneEvents.js';
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
-import { copySceneGeometry, geometryFitsDimensions } from '../geometry/service.js';
+import { copySceneGeometry, geometryFitsDimensions, readGeometrySettings } from '../geometry/service.js';
 
 export function registerSceneRoutes(app: FastifyInstance, io: Server) {
   app.get('/api/campaigns/:campaignId/scenes', async (request, reply) => {
@@ -28,7 +28,13 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       if (archived && actor.role !== 'OWNER' && actor.role !== 'GM') return { error: 'FORBIDDEN' } as const;
       const rows = await tx.select().from(scenes).where(eq(scenes.campaignId, campaignId)).orderBy(asc(scenes.sortOrder), asc(scenes.id));
       if (!await commandSessionIsActive(tx, digest(cookie))) return { error: 'UNAUTHENTICATED' } as const;
-      return { scenes: rows.filter((scene) => canListScene(actor.role, scene.isActive, scene.archivedAt !== null, archived)) } as const;
+      const visibleScenes = rows.filter((scene) => canListScene(actor.role, scene.isActive, scene.archivedAt !== null, archived));
+      const projectedScenes = actor.role === 'PLAYER' ? await Promise.all(visibleScenes.map(async (scene) => {
+        const visibility = await readGeometrySettings(tx, scene.id);
+        return visibility.tacticalVisibilityEnabled && !visibility.backgroundMapPublic
+          ? { ...scene, backgroundAssetId: null } : scene;
+      })) : visibleScenes;
+      return { scenes: projectedScenes } as const;
     });
     if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'FORBIDDEN' ? 403 : 404).send({ error: result.error });
     return result.scenes;
