@@ -11,12 +11,12 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Branch: `codex/v0-1-foundation-vtt`.
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
-- Last full verification source SHA: `75940769a2670159b8cc6a38538315bbadda96da`; this status update is a following documentation-only commit whose exact-head CI will be checked separately.
+- Last full verification PR head: `30aeb2d271a42e856426c0133a67e7bfe0d82b8e` (CI #231 passed). This status update is documentation-only and follows that verified code state.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - PR #1: open, draft, unmerged.
 - PR #2 and #3: merged to integration.
 - PR #4: merged to integration as `ba6ec45`; PR proposal CI #226 passed.
-- Latest CI evidence: #230 passed on PR head `7594076`; earlier #229 on `78807c6` failed at dependency audit and was superseded after remediation.
+- Latest CI evidence: #231 passed on PR head `30aeb2d`; #230 also passed on `7594076`. Earlier #229 on `78807c6` failed at dependency audit and was superseded after remediation.
 
 ## Completed in the current cycle
 
@@ -60,4 +60,4 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - CI #188 passed on exact prior texture lifecycle commit `0186064`; local focused Chromium texture request lifecycle passed on `nri_test`.
 - Local checks on the LOS kernel source commit `c00192b`: workspace Vitest passed (97 tests: 29 contracts, 59 server, 9 web), workspace typecheck passed, and workspace production build passed. These checks do not include PostgreSQL integration, Playwright, Windows recovery, or LOS authorization.
 - After the dependency override on `4d86869`, workspace `pnpm audit` reported no known vulnerabilities; the same 97 unit tests, workspace typecheck and production build passed again.
-- CI #229 on earlier head `78807c6` failed at `pnpm audit` on the two findings above; all later steps were skipped. CI #230 on current head `75907c6` passed 73 recorded job steps, including audit, build, typecheck, migration, unit suite, PostgreSQL authorization/retry, operations and Chromium scenarios; the failure artifact step was skipped because checks passed.
+- CI #229 on earlier head `78807c6` failed at `pnpm audit` on the two findings above; all later steps were skipped. CI #231 on head `30aeb2d` passed all 73 recorded job steps, including audit, build, typecheck, migration, unit suite, PostgreSQL authorization/retry, operations and Chromium scenarios; the failure artifact step was skipped because checks passed.
