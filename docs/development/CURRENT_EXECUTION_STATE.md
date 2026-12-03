@@ -11,12 +11,12 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Branch: `codex/v0-1-foundation-vtt`.
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
-- This status document is updated in the following documentation commit; exact-head CI remains pending until that commit is pushed.
+- Last full verification source SHA: `75940769a2670159b8cc6a38538315bbadda96da`; this status update is a following documentation-only commit whose exact-head CI will be checked separately.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - PR #1: open, draft, unmerged.
 - PR #2 and #3: merged to integration.
 - PR #4: merged to integration as `ba6ec45`; PR proposal CI #226 passed.
-- Latest CI evidence: #225 on `552783d`, #226 on `ba6ec45`; post-merge CI for a new integration-only documentation commit must be checked before its state is reported as passed.
+- Latest CI evidence: #230 passed on PR head `7594076`; earlier #229 on `78807c6` failed at dependency audit and was superseded after remediation.
 
 ## Completed in the current cycle
 
@@ -43,7 +43,7 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - Backup retention, hosting choices and two-player owner acceptance require target/user decisions.
 - Heavy-scene frame-tail, memory and lower-powered-client evaluation remain open.
 - No independent security clearance is claimed.
-- CI #229 stopped at the dependency audit, so it did not run build, migrations, tests, PostgreSQL, or browser scenarios. The dependency remediation has local audit/build/typecheck/unit evidence; a new exact-head CI run is required.
+- CI #229 stopped at the dependency audit, so it did not run build, migrations, tests, PostgreSQL, or browser scenarios. CI #230 on the remediated head passed these checks; Windows recovery evidence remains historical Linux CI and does not resolve the local Windows child-process issue.
 
 ## Next concrete actions
 
@@ -60,4 +60,4 @@ Continue the integrated EVERDOOR development cycle. Current technical slice: V0.
 - CI #188 passed on exact prior texture lifecycle commit `0186064`; local focused Chromium texture request lifecycle passed on `nri_test`.
 - Local checks on the LOS kernel source commit `c00192b`: workspace Vitest passed (97 tests: 29 contracts, 59 server, 9 web), workspace typecheck passed, and workspace production build passed. These checks do not include PostgreSQL integration, Playwright, Windows recovery, or LOS authorization.
 - After the dependency override on `4d86869`, workspace `pnpm audit` reported no known vulnerabilities; the same 97 unit tests, workspace typecheck and production build passed again.
-- CI #229 for the earlier documentation head `78807c6` failed at `pnpm audit` on the two findings above; all later steps were skipped. Exact-head CI after remediation is pending.
+- CI #229 on earlier head `78807c6` failed at `pnpm audit` on the two findings above; all later steps were skipped. CI #230 on current head `75907c6` passed 73 recorded job steps, including audit, build, typecheck, migration, unit suite, PostgreSQL authorization/retry, operations and Chromium scenarios; the failure artifact step was skipped because checks passed.
