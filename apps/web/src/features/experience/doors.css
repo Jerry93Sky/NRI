@@ -117,8 +117,12 @@
 .door-painting :is(img,.door-inside) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .door-inside,.door-leaf { clip-path: var(--shape); }
 .door-inside {
+  opacity: 0;
+  transition: opacity var(--motion-door) var(--motion-curve);
   background: linear-gradient(120deg,#30261f 12%,color-mix(in srgb,var(--beam) 65%,#62513b) 47%,var(--beam) 73%,#fff7dd);
 }
+.door-card:is([data-phase='HOVER'],[data-phase='OPENING'],[data-phase='TRANSITION']) .door-painting[data-ready='true'] .door-inside,
+.create-adventure button:is(:hover,:focus-visible) .door-painting[data-ready='true'] .door-inside { opacity: 1; }
 .door-leaf { transform-origin: var(--hinge) 50%; transition: transform var(--motion-door) var(--motion-curve), filter var(--motion-door); }
 .door-card[data-phase='HOVER'] .door-leaf, .create-adventure button:is(:hover,:focus-visible) .door-leaf { transform: rotateY(-27deg); filter: brightness(.94); }
 .door-card:is([data-phase='OPENING'],[data-phase='TRANSITION']) .door-leaf { transform: rotateY(-78deg); filter: brightness(.62); }

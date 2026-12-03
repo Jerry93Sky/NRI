@@ -93,12 +93,14 @@ export function SignIn({ mode, busy, error, onSubmit, onToggle }: {
   </main>;
 }
 
-function DoorPainting({ theme }: { theme: Painting }) {
+function DoorPainting({ theme, eager = false }: { theme: Painting; eager?: boolean }) {
+  const [loadedTheme, setLoadedTheme] = useState<Painting | null>(null);
   const source = '/everdoor/doors/' + theme + '.webp';
-  return <span className="door-painting" data-painting={theme} aria-hidden="true">
-    <img className="door-wall" src={source} alt="" decoding="async" loading="lazy" />
+  const loading = eager ? 'eager' : 'lazy';
+  return <span className="door-painting" data-painting={theme} data-ready={loadedTheme === theme} aria-hidden="true">
+    <img className="door-wall" src={source} alt="" decoding="async" loading={loading} />
     <span className="door-inside" />
-    <img className="door-leaf" src={source} alt="" decoding="async" loading="lazy" />
+    <img className="door-leaf" src={source} alt="" decoding="async" loading={loading} onLoad={() => setLoadedTheme(theme)} />
   </span>;
 }
 
@@ -159,17 +161,17 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
     {loading && <p className="muted" role="status">{copy.loadingCampaigns}</p>}
     {!loading && !visible.length && <p className="catalogue-empty">{filter === 'archive' ? copy.archiveEmpty : filter === 'all' ? t('noCampaigns') : copy.filterEmpty}</p>}
     <div className="doors-grid">
-      {visible.map((entry) => {
+      {visible.map((entry, index) => {
         const { id, title, description } = entry.campaign;
         const phase = door.transition.id === id ? door.transition.phase : 'CLOSED';
         const firstSentence = description?.split(/(?<=[.!?…])\s+/u, 1)[0]?.trim() ?? '';
         const story = firstSentence.length > 150 ? firstSentence.slice(0, 149) + '…' : firstSentence;
         return <article key={id} className="door-card" data-phase={phase}>
-          {filter === 'archive' ? <DoorPainting theme={paintingFor(id)} />
+          {filter === 'archive' ? <DoorPainting theme={paintingFor(id)} eager={index < 6} />
             : <button className="door-open" type="button" aria-label={title} aria-busy={entering && door.transition.id === id}
-              onPointerEnter={() => door.hover(id)} onPointerLeave={() => door.leave(id)}
-              onFocus={() => door.hover(id)} onBlur={() => door.leave(id)} onClick={() => void door.open(id)}>
-              <DoorPainting theme={paintingFor(id)} />
+              onPointerEnter={() => door.hover(id)} onPointerLeave={(event) => { if (!event.currentTarget.matches(':focus-visible')) door.leave(id); }}
+              onFocus={() => door.hover(id)} onBlur={(event) => { if (!event.currentTarget.matches(':hover')) door.leave(id); }} onClick={() => void door.open(id)}>
+              <DoorPainting theme={paintingFor(id)} eager={index < 6} />
               <span className="door-seal" aria-hidden="true">↗</span>
             </button>}
           <div className="door-card-detail">
@@ -190,7 +192,7 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
       })}
       {filter !== 'archive' && <article className="door-card create-adventure">
         <button type="button" className="new-door" onClick={(event) => { door.cancel(); dialogOpener.current = event.currentTarget; setCreateError(''); setCreating(true); }}>
-          <DoorPainting theme="new" /><span className="create-caption"><span aria-hidden="true">＋</span>{copy.createAdventure}</span>
+          <DoorPainting theme="new" eager={visible.length < 6} /><span className="create-caption"><span aria-hidden="true">＋</span>{copy.createAdventure}</span>
         </button>
       </article>}
     </div>

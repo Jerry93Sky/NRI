@@ -6,10 +6,18 @@ test('illustrated campaign doors cancel, recover and honor motion preferences', 
   expect((await page.request.post('/api/auth/register', { data: account })).status()).toBe(201);
   const title = 'The amber threshold';
   expect((await page.request.post('/api/campaigns', { data: { title, description: 'Follow the lanterns.' } })).status()).toBe(201);
-  await page.goto('/');
+  let releaseArt!: () => void;
+  const delayedArt = new Promise<void>((resolve) => { releaseArt = resolve; });
+  await page.route('**/everdoor/doors/*.webp', async (route) => { await delayedArt; await route.continue(); });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   const door = page.getByRole('button', { name: title, exact: true });
   const card = page.locator('.door-card').filter({ has: door });
   await expect(door).toBeVisible();
+  await door.hover();
+  await expect(door.locator('.door-painting')).toHaveAttribute('data-ready', 'false');
+  await expect(door.locator('.door-inside')).toHaveCSS('opacity', '0');
+  releaseArt();
+  await expect(door.locator('.door-painting')).toHaveAttribute('data-ready', 'true');
   const create = page.getByRole('button', { name: 'Create a new adventure', exact: true });
   await create.focus();
   await page.keyboard.press('Enter');
@@ -17,6 +25,7 @@ test('illustrated campaign doors cancel, recover and honor motion preferences', 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(create).toBeFocused();
+  await create.hover();
   await door.hover();
   await expect(card).toHaveAttribute('data-phase', 'HOVER');
   await expect.poll(() => door.locator('.door-leaf').evaluate((leaf) => getComputedStyle(leaf).transform)).not.toBe('none');
