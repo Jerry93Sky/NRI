@@ -302,16 +302,16 @@ jobs:
           docker cp "$NRI_OPS_API_CONTAINER:/app/.data/uploads/." "$stage_dir/uploads"
           export UPLOAD_DIR="$stage_dir/uploads"
           export NRI_BACKUP_DB_CONTAINER="$NRI_OPS_DB_CONTAINER"
-          backup_script="$PWD/scripts/backup.mjs"
-          (cd "$stage_dir" && node "$backup_script" create alpha-ci && node "$backup_script" verify alpha-ci)
+          node scripts/backup.mjs create alpha-ci
+          node scripts/backup.mjs verify alpha-ci
           docker exec "$NRI_OPS_DB_CONTAINER" createdb -U nri nri_alpha_ci_restore
-          docker cp "$stage_dir/.backups/alpha-ci/database.dump" "$NRI_OPS_DB_CONTAINER:/tmp/alpha-ci.dump"
-          docker exec "$NRI_OPS_DB_CONTAINER" pg_restore --no-owner --no-privileges --exit-on-error --single-transaction +            -U nri -d nri_alpha_ci_restore /tmp/alpha-ci.dump
+          docker cp ".backups/alpha-ci/database.dump" "$NRI_OPS_DB_CONTAINER:/tmp/alpha-ci.dump"
+          docker exec "$NRI_OPS_DB_CONTAINER" pg_restore --no-owner --no-privileges --exit-on-error --single-transaction -U nri -d nri_alpha_ci_restore /tmp/alpha-ci.dump
           for database in nri_alpha nri_alpha_ci_restore; do
-            docker exec "$NRI_OPS_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -At -U nri -d "$database" +              -c 'SELECT id, title FROM campaigns ORDER BY id; SELECT count(*) FROM drizzle.__drizzle_migrations;' > "$stage_dir/$database.txt"
+            docker exec "$NRI_OPS_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -At -U nri -d "$database" -c 'SELECT id, title FROM campaigns ORDER BY id; SELECT count(*) FROM drizzle.__drizzle_migrations;' > "$stage_dir/$database.txt"
           done
           cmp "$stage_dir/nri_alpha.txt" "$stage_dir/nri_alpha_ci_restore.txt"
-          cp -a "$stage_dir/.backups/alpha-ci/uploads" "$stage_dir/restored-uploads"
+          cp -a ".backups/alpha-ci/uploads" "$stage_dir/restored-uploads"
           diff -qr "$stage_dir/uploads" "$stage_dir/restored-uploads"
         env:
           WEB_ORIGIN: https://127.0.0.1:35443
