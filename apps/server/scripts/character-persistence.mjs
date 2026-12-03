@@ -123,12 +123,13 @@ async function race(campaignId, first, second) {
 try {
   const source = resolve('drizzle');
   const journal = JSON.parse(await readFile(join(source, 'meta', '_journal.json'), 'utf8'));
-  assert.equal(journal.entries.at(-1).tag, '0023_character_persistence');
+  const persistenceIndex = journal.entries.findIndex(({ tag }) => tag === '0023_character_persistence');
+  assert.equal(persistenceIndex, 23, 'Character persistence migration must follow scene geometry');
   assert.equal((await pool.query("select to_regclass('public.campaigns') as present")).rows[0].present, null, 'Database must initially be empty');
 
   const prior = join(lab, 'prior');
   await mkdir(join(prior, 'meta'), { recursive: true });
-  const history = journal.entries.slice(0, -1);
+  const history = journal.entries.slice(0, persistenceIndex);
   await Promise.all(history.map(({ tag }) => copyFile(join(source, tag + '.sql'), join(prior, tag + '.sql'))));
   await writeFile(join(prior, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries: history }));
   await migrate(drizzle(pool), { migrationsFolder: prior });
@@ -139,8 +140,8 @@ try {
   await migrate(drizzle(pool), { migrationsFolder: source });
   assert.deepEqual((await pool.query('select * from campaigns where id=$1', [legacy.id])).rows[0], legacy);
   assert.deepEqual((await pool.query('select * from scenes where id=$1', [legacyScene.id])).rows[0], legacyScene);
-  assert.equal((await pool.query('select count(*)::int as n from drizzle.__drizzle_migrations')).rows[0].n, 24);
-  group('0022 → 0023 upgrade preserves legacy rows and migration rerun is a no-op');
+  assert.equal((await pool.query('select count(*)::int as n from drizzle.__drizzle_migrations')).rows[0].n, 26);
+  group('0022 → current migration upgrade preserves legacy rows and migration rerun is a no-op');
 
   await startApi();
   const owner = await account('Owner');
