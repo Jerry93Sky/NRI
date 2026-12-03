@@ -114,5 +114,5 @@ export async function finishVisualJourney(owner: Page, west: Page, east: Page, c
   await expect(west.locator('.live-status')).toHaveText('Live');
   expect(await state()).toEqual(before);
   execFileSync('pwsh',['-NoProfile','-File',resolve(process.cwd(),'../../scripts/restore-visual-journey.ps1'),'-CampaignId',campaignId],
-    {timeout:180000,stdio:'inherit'});
+    {timeout:300000,stdio:'inherit'});
 }

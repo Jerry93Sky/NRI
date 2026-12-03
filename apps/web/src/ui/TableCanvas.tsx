@@ -136,7 +136,10 @@ export function TableCanvas(props: Props) {
     app.stage.addChild(world);
     app.stage.eventMode = 'static';
 
+    let fittedToViewport = true;
+    let viewportObserver: ResizeObserver | undefined;
     const fitScene = () => {
+      fittedToViewport = true;
       const { sceneWidth: width, sceneHeight: height } = latest.current;
       const scale = Math.max(0.1, Math.min(4, Math.min(app.screen.width / width, app.screen.height / height) * 0.9));
       world.scale.set(scale);
@@ -145,6 +148,7 @@ export function TableCanvas(props: Props) {
     const restoreCamera = () => {
       const { cameraX: x, cameraY: y, cameraZoom: zoom, sceneWidth: width, sceneHeight: height } = latest.current;
       if (x === 0 && y === 0) { fitScene(); return; }
+      fittedToViewport = false;
       const scale = Math.max(0.25, Math.min(2.2, zoom));
       world.scale.set(scale);
       world.position.set(app.screen.width / 2 - x * scale, app.screen.height / 2 - y * scale);
@@ -570,6 +574,12 @@ export function TableCanvas(props: Props) {
       app.stage.on('pointerdown', onSelectionStart);
       app.stage.on('pointerdown', onGeometryStart);
       host.current.appendChild(app.canvas); refresh();
+      viewportObserver = new ResizeObserver(() => {
+        if (cancelled || !host.current?.clientWidth || !host.current.clientHeight) return;
+        if (app.screen.width !== host.current.clientWidth || app.screen.height !== host.current.clientHeight) app.resize();
+        if (fittedToViewport) fit();
+      });
+      viewportObserver.observe(host.current);
       app.canvas.addEventListener('nri-refresh', refresh);
       app.canvas.addEventListener('pointermove', onPointerMove);
       app.canvas.addEventListener('pointercancel', onPointerInterrupted);
@@ -587,11 +597,13 @@ export function TableCanvas(props: Props) {
         event.preventDefault(); const bounds = app.canvas.getBoundingClientRect();
         const px = event.clientX - bounds.left; const py = event.clientY - bounds.top;
         const camera = zoomToPointer({ scale: world.scale.x, x: world.x, y: world.y }, { x: px, y: py }, Math.exp(-event.deltaY * 0.001));
+        fittedToViewport = false;
         world.scale.set(camera.scale); world.position.set(camera.x, camera.y);
         redrawObstacleHandles();
       }, { passive: false });
       app.canvas.addEventListener('pointerdown', (event) => {
         if (event.button !== 1 && event.button !== 2) return;
+        fittedToViewport = false;
         const ox = event.clientX - world.x; const oy = event.clientY - world.y;
         const move = (e: PointerEvent) => world.position.set(e.clientX - ox, e.clientY - oy);
         const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
@@ -602,6 +614,7 @@ export function TableCanvas(props: Props) {
     void start().catch(() => { if (!cancelled) latest.current.onRendererError(); });
     return () => {
       cancelled = true;
+      viewportObserver?.disconnect();
       cancelGesture();
       window.removeEventListener('pointerup', onPointerReleasedOutside, true);
       window.removeEventListener('keydown', onGestureKey);

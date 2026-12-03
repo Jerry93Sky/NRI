@@ -42,11 +42,12 @@ try {
     if (Compare-Object $baseline @(Read-State $target)) { throw 'Restored public rows differ' }
     docker cp "$backup/uploads" "${target}:/tmp/restored-media"
     $files = @(Get-ChildItem -LiteralPath "$backup/uploads" -File -Recurse)
-    foreach ($file in $files) {
+    $expectedMedia = foreach ($file in $files) {
       $relative = [IO.Path]::GetRelativePath("$backup/uploads", $file.FullName).Replace('\','/')
-      $actual = docker exec $target sha256sum "/tmp/restored-media/$relative"
-      if (($actual -split ' ')[0] -ne (Get-FileHash -LiteralPath $file.FullName).Hash) { throw 'Restored media differs' }
+      (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() + '  /tmp/restored-media/' + $relative
     }
+    $restoredMedia = @(docker exec $target find /tmp/restored-media -type f -exec sha256sum '{}' '+')
+    if (Compare-Object @($expectedMedia | Sort-Object) @($restoredMedia | Sort-Object)) { throw 'Restored media inventory differs' }
     Write-Output "P11.1 backup $name restored on isolated PostgreSQL: $($baseline.Count) table fingerprints and $($files.Count) media hashes matched."
   } finally { docker rm -f -v $target | Out-Null }
 } finally { Pop-Location }
