@@ -25,7 +25,7 @@ function cross(ax: number, ay: number, bx: number, by: number) {
   return ax * by - ay * bx;
 }
 
-function affectsVision(blocker: VisionBlocker) {
+export function affectsVision(blocker: VisionBlocker) {
   if (!blocker.blocksVision) return false;
   return blocker.kind !== 'DOOR' || blocker.doorState !== 'OPEN';
 }

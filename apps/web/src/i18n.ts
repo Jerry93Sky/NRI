@@ -2,6 +2,18 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 const geometryEn = {
+  characterStudio: 'Character Studio',
+  tokenCharacter: 'Character resources', tokenCharacterSelect: 'Token', tokenCharacterChoose: 'Choose a token',
+  tokenCharacterBinding: 'Campaign character', tokenCharacterUnbound: 'No linked character',
+  tokenCharacterLoadMore: 'Load more characters', tokenCharacterDetach: 'Remove character link',
+  tokenCharacterDecrease: 'Decrease {{label}}', tokenCharacterIncrease: 'Increase {{label}}', tokenCharacterRetry: 'Retry the same action',
+  fogReset: 'Reset explored map',
+  fogResetConfirm: 'Reset the explored map for all players on this scene?',
+  geometryLighting: 'Lighting', lightingAmbient: 'Ambient light', lightingDay: 'Day', lightingNight: 'Night',
+  lightingSource: 'Source', lightingNoSource: 'Select a source', lightingSourceNumber: 'Light {{number}}',
+  lightingAdd: 'Add light', lightingRemove: 'Remove light', lightingRadius: 'Radius (px)', lightingIntensity: 'Intensity',
+  lightingSave: 'Save lighting', lightingReload: 'Load current lighting',
+  lightingStatus_saved: 'Lighting saved.', lightingStatus_conflict: 'Scene settings changed. Load the current settings before editing.',
   geometryMovementPolicy: 'Restrict movement',
   geometryVisibilityPolicy: 'Enable tactical visibility', geometryBackgroundMapPublic: 'Share the full background map with players',
   visionRadius: 'Vision range (cells)',
@@ -17,9 +29,21 @@ const geometryEn = {
   geometryError_OUTCOME_UNKNOWN: 'The action may have been saved. Retry uses the same request.',
   geometryError_RESULT_UNAVAILABLE: 'The previous result is no longer available.',
   geometryError_GEOMETRY_OUT_OF_BOUNDS: 'Both endpoints must be inside the scene.',
-  geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Mark the full background map as public before enabling visibility.',
+  geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Remove the private map or explicitly make it public before disabling line of sight.',
 };
 const geometryRu = {
+  characterStudio: 'Студия персонажей',
+  tokenCharacter: 'Ресурсы персонажа', tokenCharacterSelect: 'Токен', tokenCharacterChoose: 'Выбрать токен',
+  tokenCharacterBinding: 'Персонаж кампании', tokenCharacterUnbound: 'Персонаж не привязан',
+  tokenCharacterLoadMore: 'Загрузить ещё персонажей', tokenCharacterDetach: 'Снять привязку персонажа',
+  tokenCharacterDecrease: 'Уменьшить {{label}}', tokenCharacterIncrease: 'Увеличить {{label}}', tokenCharacterRetry: 'Повторить запрос',
+  fogReset: 'Сбросить исследованную карту',
+  fogResetConfirm: 'Сбросить исследованную карту этой сцены у всех игроков?',
+  geometryLighting: 'Освещение', lightingAmbient: 'Общий свет', lightingDay: 'День', lightingNight: 'Ночь',
+  lightingSource: 'Источник', lightingNoSource: 'Выбрать источник', lightingSourceNumber: 'Источник {{number}}',
+  lightingAdd: 'Добавить источник', lightingRemove: 'Убрать источник', lightingRadius: 'Радиус (пкс)', lightingIntensity: 'Яркость',
+  lightingSave: 'Сохранить освещение', lightingReload: 'Загрузить текущие настройки',
+  lightingStatus_saved: 'Освещение сохранено.', lightingStatus_conflict: 'Настройки сцены изменились. Загрузите текущие настройки перед правкой.',
   geometryMovementPolicy: 'Ограничить движение',
   geometryVisibilityPolicy: 'Включить тактическую видимость', geometryBackgroundMapPublic: 'Показывать игрокам всю карту сцены',
   visionRadius: 'Радиус обзора (клетки)',
@@ -35,7 +59,7 @@ const geometryRu = {
   geometryError_OUTCOME_UNKNOWN: 'Действие могло сохраниться. Повтор использует тот же запрос.',
   geometryError_RESULT_UNAVAILABLE: 'Результат предыдущей команды больше недоступен.',
   geometryError_GEOMETRY_OUT_OF_BOUNDS: 'Обе точки должны находиться в границах сцены.',
-  geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Перед включением видимости разрешите игрокам видеть карту сцены целиком.',
+  geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Чтобы отключить линию видимости, уберите закрытую карту или явно откройте её целиком.',
 };
 
 void i18n.use(initReactI18next).init({ lng: navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en', fallbackLng: 'en', resources: {

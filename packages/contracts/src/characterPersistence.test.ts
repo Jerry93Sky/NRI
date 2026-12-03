@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   characterAdmissionViewSchema, characterPageQuerySchema, createCharacterTemplateSchema,
-  createNpcSchema, setCharacterOwnerSchema, updateCharacterTemplateSchema,
+  createNpcSchema, setCharacterOwnerSchema, updateCharacterSheetSchema, updateCharacterTemplateSchema,
 } from '@nri/contracts/character-persistence';
 
 const id = '7add7be2-0aa3-4868-9cc5-71ce8a41f401';
@@ -27,6 +27,19 @@ describe('character persistence HTTP contracts', () => {
     expect(characterPageQuerySchema.parse({ cursor: id, limit: '100' })).toEqual({ cursor: id, limit: 100 });
     for (const limit of ['0', '101', '1.5', '1e2']) {
       expect(characterPageQuerySchema.safeParse({ limit }).success).toBe(false);
+    }
+  });
+
+  it('accepts a partial sheet edit and rejects attempts to change server-owned fields', () => {
+    expect(updateCharacterSheetSchema.parse({ expectedRevision: 7, name: ' New name ', values: { anchored: false } }))
+      .toEqual({ expectedRevision: 7, name: 'New name', values: { anchored: false } });
+    expect(updateCharacterSheetSchema.safeParse({ expectedRevision: 1, values: { station: '' } }).success).toBe(true);
+    for (const patch of [
+      { values: {} }, { values: { 'bad id': 3 } }, { values: { station: '\u0000' } },
+      { name: 'Valid', formId: 'other' }, { name: 'Valid', pin }, { name: 'Valid', derived: {} },
+      { name: 'Valid', ownerUserId: id }, { name: 'Valid', archivedAt: null },
+    ]) {
+      expect(updateCharacterSheetSchema.safeParse({ expectedRevision: 7, ...patch }).success).toBe(false);
     }
   });
 

@@ -1,13 +1,15 @@
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
-import type { CharacterDiagnostic, CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
-import type { CharacterPersistenceError } from '@nri/contracts/character-persistence';
+import type { CharacterDiagnostic, CharacterField, CharacterForm, CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
+import type {
+  AdjustLinkedCharacterResource, BindTokenCharacter, CharacterPersistenceError, CharacterSheetView, CharacterStarter, UpdateCharacterSheet,
+} from '@nri/contracts/character-persistence';
 import { db } from '../../db/index.js';
-import { auditEvents, campaignRulesLocks, characterAdmissions, characters, characterTemplates } from '../../db/schema.js';
+import { auditEvents, campaignRulesLocks, characterAdmissions, characters, characterTemplates, scenes, tokens } from '../../db/schema.js';
 import {
   commandSessionIsActive, lockCampaign, lockCampaignRoles, lockCommandSession, type Transaction,
 } from '../../security/commandAccess.js';
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
-import { loadBuiltInCharacterPackages } from './builtInPackages.js';
+import { characterStarters, loadBuiltInCharacterPackages } from './builtInPackages.js';
 
 export class CharacterRequestError extends Error {
   constructor(readonly status: number, readonly response: CharacterPersistenceError) {
@@ -24,7 +26,7 @@ if (!builtIns.ok) throw new Error('Built-in character package validation failed'
 const catalog = builtIns.value;
 
 type Context = { tx: Transaction; userId: string; campaignId: string | null; manager: boolean; members: ReadonlyMap<string, string> };
-type CampaignContext = Context & { campaignId: string };
+type CampaignContext = Context & { campaignId: string; tokenHash: string };
 type Page = { cursor?: string | undefined; limit?: number | undefined };
 type PinColumns = { [K in keyof CharacterPackagePin]: K extends 'formatVersion' | 'semanticsVersion' ? number : string };
 type Template = typeof characterTemplates.$inferSelect;
@@ -93,6 +95,35 @@ function characterView(row: Character) {
     originTemplateId: row.originTemplateId, admissionId: row.admissionId };
 }
 
+function storedForm(row: Character) {
+  const form = resolve(row, true).getForm(row.formId);
+  if (!form) fail(503, 'PINNED_PACKAGE_UNAVAILABLE');
+  return form;
+}
+
+function isFieldEditable(field: CharacterField, ctx: CampaignContext) {
+  return field.edit === 'owner' || (field.edit === 'manager' && ctx.manager);
+}
+
+function formView(form: CharacterForm, canEdit: (field: CharacterField) => boolean): CharacterSheetView['form'] {
+  return { ...form, fields: form.fields.map((field) => {
+    if (field.kind === 'derived') {
+      const { formula: _formula, ...label } = field;
+      return { ...label, editable: false };
+    }
+    return { ...field, editable: canEdit(field) };
+  }) };
+}
+
+export async function listCharacterStarters(): Promise<{ items: CharacterStarter[] }> {
+  return { items: characterStarters.map(({ label, packageId, version, state }) => {
+    const entry = catalog.get(packageId, version);
+    const form = entry?.getForm(state.formId);
+    if (!entry || !form) fail(503, 'PINNED_PACKAGE_UNAVAILABLE');
+    return { label, pin: entry.pin, form: formView(form, () => true), values: state.values };
+  }) };
+}
+
 function admissionCard(row: Admission, characterId: string | null) {
   return { id: row.id, campaignId: row.campaignId, applicantUserId: row.applicantUserId,
     originTemplateId: row.originTemplateId, originTemplateRevision: row.originTemplateRevision,
@@ -129,7 +160,7 @@ export function campaignScope<T>(
     const role = members.get(session.userId);
     if (!role) fail(404, 'NOT_FOUND');
     if (!await commandSessionIsActive(tx, tokenHash)) fail(401, 'UNAUTHENTICATED');
-    return run({ tx, userId: session.userId, campaignId, manager: role !== 'PLAYER', members });
+    return run({ tx, userId: session.userId, campaignId, tokenHash, manager: role !== 'PLAYER', members });
   });
 }
 
@@ -358,6 +389,108 @@ export async function readCharacter(ctx: CampaignContext, id: string) {
   return { character: characterView(await getCharacter(ctx, id)) };
 }
 
+function sheetView(ctx: CampaignContext, row: Character): CharacterSheetView {
+  const form = storedForm(row);
+  const canEditName = !row.archivedAt;
+  return { character: characterView(row), canEditName, form: formView(form, (field) => canEditName && isFieldEditable(field, ctx)) };
+}
+
+export async function readCharacterSheet(ctx: CampaignContext, id: string) {
+  return sheetView(ctx, await getCharacter(ctx, id));
+}
+
+async function writeCharacterSheet(ctx: CampaignContext, row: Character, name: string, values: CharacterState['values']) {
+  if (row.archivedAt || row.revision === 2147483647) fail(409, 'INVALID_TRANSITION');
+  const sheet = validate(row, { formId: row.formId, values }, true, false);
+  const [updated] = await ctx.tx.update(characters).set({ name, values: sheet.state.values, ...byRevision(row.revision) })
+    .where(and(eq(characters.id, row.id), eq(characters.campaignId, ctx.campaignId), eq(characters.revision, row.revision))).returning();
+  if (!updated) fail(409, 'REVISION_CONFLICT');
+  return updated;
+}
+
+export async function updateCharacterSheet(ctx: CampaignContext, key: string, id: string, input: UpdateCharacterSheet) {
+  const row = await getCharacter(ctx, id);
+  return mutate(ctx, key, 'character.sheet.update', { id, ...input }, 200, async () => {
+    checkRevision(row.revision, input.expectedRevision);
+    if (row.archivedAt) fail(409, 'INVALID_TRANSITION');
+    const form = storedForm(row);
+    const fields = new Map(form.fields.map((field) => [field.id, field]));
+    for (const id of Object.keys(input.values ?? {})) {
+      const field = fields.get(id);
+      if (!field) fail(422, 'INVALID_CHARACTER_STATE', [{ code: 'UNKNOWN_FIELD', path: ['values', id] }]);
+      if (!isFieldEditable(field, ctx)) fail(403, 'FORBIDDEN');
+    }
+
+    const updated = await writeCharacterSheet(ctx, row, input.name ?? row.name, { ...row.values, ...input.values });
+    return { id, data: { character: characterView(updated) } };
+  }, (resultId) => readCharacter(ctx, resultId));
+}
+
+async function lockCharacterPlacement(ctx: CampaignContext, tokenId: string, write = false) {
+  const [locator] = await ctx.tx.select({ sceneId: tokens.sceneId }).from(tokens).where(eq(tokens.id, tokenId)).limit(1);
+  if (!locator) fail(404, 'NOT_FOUND');
+  const [scene] = await ctx.tx.select({ id: scenes.id, isActive: scenes.isActive }).from(scenes)
+    .where(and(eq(scenes.id, locator.sceneId), eq(scenes.campaignId, ctx.campaignId), isNull(scenes.archivedAt))).for('share').limit(1);
+  if (!scene || (!ctx.manager && !scene.isActive)) fail(404, 'NOT_FOUND');
+  const [token] = await ctx.tx.select({ id: tokens.id, sceneId: tokens.sceneId, characterId: tokens.characterId, version: tokens.version,
+    ownerUserId: tokens.ownerUserId, hidden: tokens.hidden }).from(tokens)
+    .where(and(eq(tokens.id, tokenId), eq(tokens.sceneId, scene.id), isNull(tokens.deletedAt))).for(write ? 'no key update' : 'share').limit(1);
+  // The scene projector always includes an active, unhidden token owned by this Player.
+  if (!token || (!ctx.manager && (token.hidden || token.ownerUserId !== ctx.userId))) fail(404, 'NOT_FOUND');
+  if (!await commandSessionIsActive(ctx.tx, ctx.tokenHash)) fail(401, 'UNAUTHENTICATED');
+  return token;
+}
+
+async function activeCharacter(ctx: CampaignContext, id: string | null) {
+  if (!id) return;
+  const [row] = await ctx.tx.select().from(characters).where(and(eq(characters.id, id),
+    eq(characters.campaignId, ctx.campaignId), isNull(characters.archivedAt)));
+  return row && visibleCharacter(row, ctx) ? row : undefined;
+}
+
+export async function readCharacterPlacement(ctx: CampaignContext, tokenId: string) {
+  const token = await lockCharacterPlacement(ctx, tokenId);
+  const row = await activeCharacter(ctx, token.characterId);
+  return { tokenVersion: token.version, linked: Boolean(row || (ctx.manager && token.characterId)), sheet: row ? sheetView(ctx, row) : null };
+}
+
+export async function bindCharacterPlacement(ctx: CampaignContext, key: string, tokenId: string, input: BindTokenCharacter) {
+  requireManager(ctx);
+  const token = await lockCharacterPlacement(ctx, tokenId, true);
+  const result = await mutate(ctx, key, 'character.token.bind', { tokenId, ...input }, 200, async () => {
+    checkRevision(token.version, input.expectedTokenVersion);
+    if (token.version === 2147483647) fail(409, 'INVALID_TRANSITION');
+    const row = await activeCharacter(ctx, input.characterId);
+    if (input.characterId && !row) fail(404, 'NOT_FOUND');
+    const [updated] = await ctx.tx.update(tokens).set({ characterId: input.characterId, version: token.version + 1 })
+      .where(and(eq(tokens.id, token.id), eq(tokens.version, token.version))).returning({ version: tokens.version });
+    if (!updated) fail(409, 'REVISION_CONFLICT');
+    return { id: token.id, data: { tokenVersion: updated.version, linked: Boolean(row), sheet: row ? sheetView(ctx, row) : null } };
+  }, (id) => readCharacterPlacement(ctx, id));
+  return { ...result, sceneId: token.sceneId, previousCharacterId: token.characterId };
+}
+
+export async function adjustPlacementResource(ctx: CampaignContext, key: string, tokenId: string, input: AdjustLinkedCharacterResource) {
+  const token = await lockCharacterPlacement(ctx, tokenId);
+  const row = await activeCharacter(ctx, token.characterId);
+  if (!row || row.id !== input.expectedCharacterId) fail(404, 'NOT_FOUND');
+  const field = storedForm(row).fields.find((field) => field.id === input.fieldId);
+  if (!field || field.kind !== 'resource') fail(422, 'INVALID_CHARACTER_STATE');
+  if (!isFieldEditable(field, ctx)) fail(403, 'FORBIDDEN');
+  return mutate(ctx, key, 'character.resource.adjust', { tokenId, ...input }, 200, async () => {
+    checkRevision(row.revision, input.expectedRevision);
+    const current = row.values[field.id];
+    if (typeof current !== 'number') fail(503, 'PINNED_PACKAGE_UNAVAILABLE');
+    const value = current + input.delta;
+    if (value < field.min || value > field.max) fail(409, 'RESOURCE_LIMIT');
+    const updated = await writeCharacterSheet(ctx, row, row.name, { ...row.values, [field.id]: value });
+    return { id: row.id, data: { tokenVersion: token.version, linked: true, sheet: sheetView(ctx, updated) } };
+  }, async (id) => {
+    if (id !== row.id) fail(409, 'RESULT_UNAVAILABLE');
+    return { tokenVersion: token.version, linked: true, sheet: sheetView(ctx, row) };
+  });
+}
+
 export async function listCharacters(ctx: CampaignContext, page: Page) {
   const rows = await ctx.tx.select().from(characters).where(and(eq(characters.campaignId, ctx.campaignId),
     ctx.manager ? undefined : and(eq(characters.ownerUserId, ctx.userId), isNull(characters.archivedAt)),
@@ -381,7 +514,7 @@ export async function updateCharacter(ctx: CampaignContext, key: string, id: str
   requireManager(ctx);
   const ownerChange = 'ownerUserId' in input;
   const operation = ownerChange ? 'character.owner.set' : 'character.archive.set';
-  return mutate(ctx, key, operation, { id, ...input }, 200, async () => {
+  const result = await mutate(ctx, key, operation, { id, ...input }, 200, async () => {
     checkRevision(row.revision, input.expectedRevision);
     if (ownerChange && (row.kind !== 'PC' || (input.ownerUserId && !ctx.members.has(input.ownerUserId)))) {
       fail(422, 'INVALID_OWNER');
@@ -391,6 +524,7 @@ export async function updateCharacter(ctx: CampaignContext, key: string, id: str
       .where(eq(characters.id, id)).returning();
     return { id, data: { character: characterView(updated!) } };
   }, () => readCharacter(ctx, id));
+  return { ...result, previousOwnerId: row.ownerUserId };
 }
 
 export async function revokeCampaignCharacterAccess(tx: Transaction, input: {

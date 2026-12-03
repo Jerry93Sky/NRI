@@ -4,9 +4,9 @@ import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promis
 import { resolve } from 'node:path';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { assetCategorySchema, createAssetFolderSchema, updateAssetFolderSchema, updateAssetSchema } from '@nri/contracts';
+import { assetCategorySchema, createAssetFolderSchema, idSchema, updateAssetFolderSchema, updateAssetSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
-import { assetFolders, assets, auditEvents, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assetFolders, assets, auditEvents, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { decodeImage, inspectImage } from '../../domain/imageMetadata.js';
 import { assetThumbnailKey, makeAssetThumbnail } from '../../domain/assetThumbnail.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -19,6 +19,7 @@ import { childOperationRequestId, lockOperationReceipt, operationRequestId, save
 import { errorCategory } from '../../security/logging.js';
 import { createUploadAdmission } from '../../domain/uploadAdmission.js';
 import { readPlayerSceneProjection } from '../visibility/projection.js';
+import { readGeometrySettings } from '../geometry/service.js';
 
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409 } as const;
 const assetResponse = (asset: typeof assets.$inferSelect) => ({ id: asset.id, name: asset.name, category: asset.category, folderId: asset.folderId, mediaType: asset.mediaType, size: asset.size });
@@ -326,11 +327,22 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
       const [updated] = await tx.update(scenes).set({ backgroundAssetId: input.assetId, version: input.expectedVersion + 1 })
         .where(and(eq(scenes.id, sceneId), eq(scenes.version, input.expectedVersion), isNull(scenes.archivedAt))).returning();
       if (!updated) return { error: 'CONFLICT' } as const;
+      let geometryChanged = false;
+      if (actor.scene.backgroundAssetId !== input.assetId) {
+        await tx.delete(sceneExploration).where(eq(sceneExploration.sceneId, sceneId));
+        const visibility = await readGeometrySettings(tx, sceneId);
+        if (visibility.backgroundMapPublic) {
+          await tx.update(sceneGeometry).set({ backgroundMapPublic: false, revision: visibility.revision + 1 })
+            .where(eq(sceneGeometry.sceneId, sceneId));
+          geometryChanged = true;
+        }
+      }
       await tx.insert(auditEvents).values({ campaignId: actor.scene.campaignId, actorId: actor.userId, action: 'scene.background_changed', targetId: sceneId });
-      return { scene: updated, campaignId: actor.scene.campaignId } as const;
+      return { scene: updated, campaignId: actor.scene.campaignId, geometryChanged } as const;
     });
     if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'INVALID_ASSET' ? 400 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' ? 409 : 403).send({ error: result.error });
-    if (result.scene.isActive) void publishSceneUpdate(io, result.campaignId, sceneId, result.scene.version).catch(() => request.log.error('Scene update could not be published'));
+    if (result.scene.isActive) void publishSceneUpdate(io, result.campaignId, sceneId, result.scene.version, result.geometryChanged)
+      .catch(() => request.log.error('Scene update could not be published'));
     return { scene: result.scene };
   });
 
@@ -340,32 +352,38 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
     const [location] = await tx.select({ campaignId: assets.campaignId }).from(assets).where(eq(assets.id, assetId)).limit(1);
     if (!location || !await lockCampaign(tx, location.campaignId)) return { error: 'NOT_FOUND' } as const;
     const role = (await lockCampaignRoles(tx, location.campaignId, [session.userId])).get(session.userId);
+    if (!role) return { error: 'NOT_FOUND' } as const;
+    const activeScenes = requireManager(role) ? [] : await tx.select().from(scenes)
+      .where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt)))
+      .orderBy(asc(scenes.id)).for('share');
+    let permitted = false;
+    for (const scene of activeScenes) {
+      if (scene.backgroundAssetId !== assetId) continue;
+      const policy = await readGeometrySettings(tx, scene.id);
+      if (policy.tacticalVisibilityEnabled && !policy.backgroundMapPublic) return { error: 'NOT_FOUND' } as const;
+      permitted = true;
+    }
     const [asset] = await tx.select().from(assets).where(and(eq(assets.id, assetId), eq(assets.campaignId, location.campaignId))).for('share').limit(1);
-    if (!role || !asset) return { error: 'NOT_FOUND' } as const;
+    if (!asset) return { error: 'NOT_FOUND' } as const;
     if (!requireManager(role)) {
-      const activeScenes = await tx.select().from(scenes).where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt)))
-        .orderBy(asc(scenes.id)).for('share');
-      let permitted = false;
       for (const scene of activeScenes) {
+        if (permitted) break;
         const visibility = await readPlayerSceneProjection(tx, scene, session.userId);
-        if (scene.backgroundAssetId === asset.id) {
-          const [policy] = await tx.select({ backgroundMapPublic: sceneGeometry.backgroundMapPublic })
-            .from(sceneGeometry).where(eq(sceneGeometry.sceneId, scene.id)).limit(1);
-          if (!visibility || policy?.backgroundMapPublic) permitted = true;
-        }
-        if (!permitted) {
+        if (visibility) {
+          permitted = visibility.objects.some((object) => object.assetId === asset.id) ||
+            visibility.tokens.some((token) => token.imageAssetId === asset.id);
+        } else {
           const objectsForAsset = await tx.select({ id: sceneObjects.id }).from(sceneObjects).innerJoin(sceneLayers, eq(sceneObjects.layerId, sceneLayers.id))
             .where(and(eq(sceneObjects.sceneId, scene.id), isNull(sceneObjects.deletedAt), eq(sceneObjects.assetId, asset.id), eq(sceneObjects.visible, true),
               eq(sceneLayers.visibleToPlayers, true), sql`${sceneLayers.kind} <> 'GM'`))
             .for('share', { of: [sceneObjects, sceneLayers] });
-          permitted = objectsForAsset.some(({ id }) => !visibility || visibility.objectIds.has(id));
+          permitted = objectsForAsset.length > 0;
+          if (!permitted) {
+            const tokensForAsset = await tx.select({ id: tokens.id }).from(tokens).where(and(eq(tokens.sceneId, scene.id), eq(tokens.imageAssetId, asset.id),
+              eq(tokens.hidden, false), isNull(tokens.deletedAt))).for('share');
+            permitted = tokensForAsset.length > 0;
+          }
         }
-        if (!permitted) {
-          const tokensForAsset = await tx.select({ id: tokens.id }).from(tokens).where(and(eq(tokens.sceneId, scene.id), eq(tokens.imageAssetId, asset.id),
-            eq(tokens.hidden, false), isNull(tokens.deletedAt))).for('share');
-          permitted = tokensForAsset.some(({ id }) => !visibility || visibility.tokenIds.has(id));
-        }
-        if (permitted) break;
       }
       if (!permitted) return { error: 'NOT_FOUND' } as const;
     }
@@ -381,9 +399,10 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
   });
 
   app.get('/api/assets/:assetId', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
-    const { assetId } = request.params as { assetId: string };
+    const assetId = parseBody(idSchema, (request.params as { assetId: string }).assetId).toLowerCase();
     const variant = (request.query as { variant?: string }).variant;
     if (variant !== undefined && variant !== 'thumbnail') return reply.code(400).send({ error: 'INVALID_VARIANT' });
     const tokenHash = digest(cookie);

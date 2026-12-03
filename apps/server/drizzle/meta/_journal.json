@@ -183,6 +183,27 @@
       "when": 1796304803772,
       "tag": "0025_scene_vision_bounds",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796317488625,
+      "tag": "0026_scene_exploration",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796317506101,
+      "tag": "0027_scene_lighting",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796317619942,
+      "tag": "0028_token_character_links",
+      "breakpoints": true
     }
   ]
 }

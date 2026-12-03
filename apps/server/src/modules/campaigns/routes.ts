@@ -201,6 +201,7 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
           await tx.insert(tokens).values({
             ...tokenValues,
             sceneId: sceneIds.get(sourceSceneId)!,
+            characterId: null,
             imageAssetId: imageAssetId ? assetIds.get(imageAssetId) ?? null : null,
             ownerUserId: null,
             ownerNote: '',

@@ -7,6 +7,7 @@ import { cookieName } from '../../config/runtime.js';
 import { withSceneAudience } from '../../realtime/campaignAudience.js';
 import { digest, parseBody } from '../../security/access.js';
 import { operationRequestId } from '../../security/operationReceipts.js';
+import { registerPlayerDoorRoutes } from './playerDoors.js';
 import { applyObstacleCommand, readSceneGeometry, setObstacleMovementPolicy, setTacticalVisibilityPolicy } from './service.js';
 
 const base = '/api/scenes/:sceneId/geometry';
@@ -92,4 +93,5 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     const { expectedVersion } = parseBody(deleteObstacleSchema, request.body);
     return mutate(request, reply, sceneId, { kind: 'delete', id: obstacleId, expectedVersion });
   });
+  registerPlayerDoorRoutes(app, publish);
 }

@@ -1,0 +1,75 @@
+.character-studio-dialog {
+  width: min(660px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 28px);
+  color: var(--cream);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 18px 70px #0006;
+}
+
+.character-studio-dialog::backdrop { background: #0009; }
+.character-studio-dialog header, .character-studio-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.character-studio-dialog header h2, .character-studio-caption h3 {
+  margin: 0;
+  font: 500 24px Georgia, serif;
+  overflow-wrap: anywhere;
+}
+.character-studio-dialog header button { font: 24px/1 system-ui, sans-serif; }
+.character-studio-navigation { margin: 16px 0; }
+.character-studio-navigation[aria-label] { justify-content: flex-start; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.character-studio-navigation [aria-pressed="true"] { border-bottom: 2px solid var(--accent); color: var(--cream); }
+.character-studio-navigation button { padding: 6px 0; }
+.character-studio-list { display: grid; gap: 8px; list-style: none; padding: 0; }
+.character-studio-list button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.character-studio-list span, .character-studio-caption span, .character-studio-sheet small {
+  color: var(--muted);
+  font-weight: normal;
+  font-size: 12px;
+}
+.character-studio-sheet, .character-studio-caption { display: grid; gap: 10px; }
+.character-studio-caption { margin: 8px 0; gap: 4px; }
+.character-studio-sheet fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  align-items: end;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 8px;
+  border: 0;
+}
+.character-studio-sheet label { color: var(--cream); min-width: 0; }
+.character-studio-name { grid-column: 1 / -1; }
+.character-studio-sheet input:not([type="checkbox"]), .character-studio-sheet select, .character-studio-sheet output, .character-studio-control select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px;
+  color: var(--cream);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.character-studio-sheet output { background: var(--panel2); }
+.character-studio-sheet .character-studio-checkbox { display: flex; align-items: center; min-height: 36px; }
+.character-studio-checkbox input { accent-color: var(--accent); }
+.character-studio-sheet > button { justify-self: start; }
+.character-studio-status { color: var(--sage); font-size: 13px; }
+.character-studio-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.character-studio-back { display: block; padding: 6px 0; margin-bottom: 8px; }
+.character-studio-control { color: var(--cream); }
+.character-studio-rules { padding: 12px; border: 1px solid var(--line); border-radius: 9px; }

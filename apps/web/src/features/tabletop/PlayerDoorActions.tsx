@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Socket } from 'socket.io-client';
+import type { PublicToken } from '@nri/contracts';
+import type { PlayerDoor, PlayerDoorCommand } from '@nri/contracts/player-doors';
+import { api } from '../../services/api';
+
+const en = {
+  label: 'Nearby doors', open: 'Open door', close: 'Close door', locked: 'Locked door', token: 'your token',
+  directions: { NORTH: 'North of', SOUTH: 'South of', EAST: 'East of', WEST: 'West of', HERE: 'At' },
+  unavailable: 'Door unavailable. Check your token and try again.',
+  unknown: 'The door may have changed. Retry the same action.',
+  retry: 'Retry door action',
+};
+const ru = {
+  label: 'Двери рядом', open: 'Открыть дверь', close: 'Закрыть дверь', locked: 'Дверь заперта', token: 'ваш токен',
+  directions: { NORTH: 'К северу от', SOUTH: 'К югу от', EAST: 'К востоку от', WEST: 'К западу от', HERE: 'Рядом' },
+  unavailable: 'Действие с дверью недоступно. Проверьте положение токена.',
+  unknown: 'Дверь могла изменить состояние. Повторите то же действие.',
+  retry: 'Повторить действие с дверью',
+};
+
+type DoorIntent = { doorId: string; input: PlayerDoorCommand };
+
+export function PlayerDoorActions({ sceneId, socket, connected, tokens }: {
+  sceneId: string;
+  socket: Socket;
+  connected: boolean;
+  tokens: PublicToken[];
+}) {
+  const { i18n } = useTranslation();
+  const copy = i18n.language.startsWith('ru') ? ru : en;
+  const panelId = useId();
+  const [doors, setDoors] = useState<PlayerDoor[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<'unavailable' | 'unknown'>();
+  const [retry, setRetry] = useState<DoorIntent>();
+  const latest = useRef(0);
+  const sending = useRef(false);
+  const scope = useRef(0);
+  const base = `/api/scenes/${sceneId}/doors`;
+
+  const refresh = useCallback(async () => {
+    if (!connected) { setDoors([]); return; }
+    const request = ++latest.current;
+    try {
+      const [response, { playerDoorListSchema }] = await Promise.all([
+        api<unknown>(base, { cache: 'no-store' }),
+        import('@nri/contracts/player-doors'),
+      ]);
+      const { doors } = playerDoorListSchema.parse(response);
+      if (request === latest.current) setDoors(doors);
+    } catch {
+      if (request === latest.current) setDoors([]);
+    }
+  }, [base, connected]);
+
+  useEffect(() => {
+    const onChanged = (event: { sceneId: string }) => {
+      if (event.sceneId === sceneId) void refresh();
+    };
+    void refresh();
+    socket.on('scene:visibility:invalidated', onChanged);
+    return () => {
+      latest.current++;
+      socket.off('scene:visibility:invalidated', onChanged);
+    };
+  }, [refresh, sceneId, socket]);
+
+  useEffect(() => () => { scope.current++; }, [sceneId]);
+
+  async function send(intent: DoorIntent) {
+    if (!connected || sending.current) return;
+    sending.current = true;
+    const originalScope = scope.current;
+    setBusy(true);
+    setNotice(undefined);
+    setRetry(undefined);
+    try {
+      await api<null>(base + '/' + intent.doorId, {
+        method: 'PATCH', recoverable: 'scene', body: JSON.stringify(intent.input),
+      });
+    } catch (error) {
+      if (scope.current !== originalScope) return;
+      if (error instanceof Error && error.message === 'OUTCOME_UNKNOWN') {
+        setNotice('unknown');
+        setRetry(intent);
+      } else setNotice('unavailable');
+    } finally {
+      sending.current = false;
+      if (scope.current === originalScope) {
+        setBusy(false);
+        void refresh();
+      }
+    }
+  }
+
+  if (!connected || (!doors.length && !notice)) return null;
+  return <div className="geometry-tools">
+    <button type="button" className="quiet-button" aria-expanded={expanded} aria-controls={panelId}
+      onClick={() => setExpanded((open) => !open)}>{copy.label}</button>
+    {expanded && <div id={panelId} className="geometry-editor" role="group" aria-label={copy.label}>
+      {doors.map((door) => {
+        const tokenName = tokens.find(({ id }) => id === door.tokenId)?.name ?? copy.token;
+        const position = `${copy.directions[door.direction]} ${tokenName}`;
+        const state = door.state === 'OPEN' ? 'CLOSED' : 'OPEN';
+        const label = door.state === 'LOCKED' ? copy.locked : state === 'OPEN' ? copy.open : copy.close;
+        return <span className="geometry-properties" key={door.id}>
+          <span>{position}</span>
+          <button type="button" className="quiet-button" aria-label={`${label} · ${position}`}
+            disabled={busy || Boolean(retry) || door.state === 'LOCKED'} onClick={() => void send({ doorId: door.id,
+              input: { tokenId: door.tokenId, state, expectedVersion: door.version } })}>{label}</button>
+        </span>;
+      })}
+      {notice && <span role="status">{copy[notice]}</span>}
+      {retry && <button type="button" className="quiet-button" disabled={busy} onClick={() => void send(retry)}>{copy.retry}</button>}
+    </div>}
+  </div>;
+}

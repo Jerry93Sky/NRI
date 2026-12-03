@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SceneObstacle } from '@nri/contracts/geometry';
 import type { useSceneGeometry } from '../features/tabletop/useSceneGeometry';
 
-export function GeometryEditor({ editor, onOpen }: { editor: ReturnType<typeof useSceneGeometry>; onOpen: () => void }) {
+export function GeometryEditor({ editor, onOpen, onResetFog, lighting }: {
+  editor: ReturnType<typeof useSceneGeometry>; onOpen: () => void; onResetFog: () => void; lighting?: ReactNode;
+}) {
   const { t } = useTranslation();
   const { mode, selected, editable } = editor;
   return <div className="geometry-tools">
@@ -22,6 +25,7 @@ export function GeometryEditor({ editor, onOpen }: { editor: ReturnType<typeof u
           onChange={(event) => editor.setVisibilityPolicy(event.target.checked, editor.visibilityPolicy?.backgroundMapPublic ?? false)} />{t('geometryVisibilityPolicy')}</label>
         <label><input type="checkbox" checked={editor.visibilityPolicy?.backgroundMapPublic ?? false} disabled={!editable}
           onChange={(event) => editor.setVisibilityPolicy(editor.visibilityPolicy?.enabled ?? false, event.target.checked)} />{t('geometryBackgroundMapPublic')}</label>
+        {editor.visibilityPolicy?.enabled && <button type="button" className="quiet-button" disabled={!editable} onClick={onResetFog}>{t('fogReset')}</button>}
       </div>
       <span className="geometry-hint">{t(mode === 'select' ? 'geometrySelectHint' : 'geometryDrawHint')}</span>
       {selected && <div className="geometry-properties">
@@ -40,6 +44,7 @@ export function GeometryEditor({ editor, onOpen }: { editor: ReturnType<typeof u
       {editor.loading && <small role="status">{t('loading')}</small>}
       {editor.error && <small role="status">{t(`geometryError_${editor.error}`, { defaultValue: editor.error })}</small>}
       {editor.retry && <button type="button" className="quiet-button" onClick={editor.retry}>{t('geometryRetry')}</button>}
+      {lighting}
     </div>}
   </div>;
 }

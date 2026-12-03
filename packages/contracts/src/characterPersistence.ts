@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { characterDiagnosticSchema, characterPackagePinSchema, characterStateSchema } from '@nri/contracts/characters';
+import {
+  characterDiagnosticSchema, characterFieldIdSchema, characterLimits, characterPackagePinSchema, characterSheetFormSchema, characterStateSchema,
+} from '@nri/contracts/characters';
 
 export const characterIdSchema = z.uuid().transform((value) => value.toLowerCase());
 // PostgreSQL text and jsonb reject NUL and unpaired UTF-16 surrogates.
@@ -26,8 +28,17 @@ export const decideCharacterAdmissionSchema = z.strictObject({
   expectedRevision: revision, decision: z.enum(['APPROVE', 'REJECT', 'CANCEL']),
 });
 export const createNpcSchema = sheet;
+export const updateCharacterSheetSchema = z.strictObject({
+  expectedRevision: revision, name: name.optional(),
+  values: values.refine((fields) => Object.keys(fields).length <= characterLimits.fields).optional(),
+}).refine(({ name, values }) => name !== undefined || (values !== undefined && Object.keys(values).length > 0));
 export const setCharacterOwnerSchema = z.strictObject({ expectedRevision: revision, ownerUserId: characterIdSchema.nullable() });
 export const setCharacterArchiveSchema = z.strictObject({ expectedRevision: revision, archived: z.boolean() });
+export const bindTokenCharacterSchema = z.strictObject({ expectedTokenVersion: revision, characterId: characterIdSchema.nullable() });
+export const adjustLinkedCharacterResourceSchema = z.strictObject({
+  expectedCharacterId: characterIdSchema, expectedRevision: revision, fieldId: characterFieldIdSchema,
+  delta: z.union([z.literal(-1), z.literal(1)]),
+});
 
 export const characterTemplateCardSchema = z.strictObject({ id: characterIdSchema, name, pin: characterPackagePinSchema, ...stamps });
 export const characterTemplateViewSchema = characterTemplateCardSchema.extend(characterStateSchema.shape);
@@ -52,13 +63,19 @@ export const characterViewSchema = characterCardSchema.extend({
   originTemplateId: characterIdSchema.nullable(), admissionId: characterIdSchema.nullable(),
 });
 const page = <T extends z.ZodType>(item: T) => z.strictObject({ items: z.array(item), nextCursor: characterIdSchema.nullable() });
+const characterSheetViewSchema = z.strictObject({ character: characterViewSchema, form: characterSheetFormSchema, canEditName: z.boolean() });
 export const characterPersistenceResponses = {
+  starters: z.strictObject({ items: z.array(z.strictObject({
+    label: name, pin: characterPackagePinSchema, form: characterSheetFormSchema, values,
+  })) }),
   template: z.strictObject({ template: characterTemplateViewSchema }),
   templates: page(characterTemplateCardSchema),
   rulesLock: z.strictObject({ rulesLock: campaignRulesLockViewSchema.nullable() }),
   admission: z.strictObject({ admission: characterAdmissionViewSchema }),
   admissions: page(characterAdmissionCardSchema),
   character: z.strictObject({ character: characterViewSchema }),
+  sheet: characterSheetViewSchema,
+  tokenCharacter: z.strictObject({ tokenVersion: revision, linked: z.boolean(), sheet: characterSheetViewSchema.nullable() }),
   characters: page(characterCardSchema),
 };
 
@@ -66,7 +83,13 @@ export const characterPersistenceErrorSchema = z.strictObject({
   error: z.enum(['INVALID_REQUEST', 'UNAUTHENTICATED', 'NOT_FOUND', 'FORBIDDEN', 'REVISION_CONFLICT',
     'INVALID_TRANSITION', 'RULESET_LOCKED', 'RULESET_MISMATCH', 'RULESET_REQUIRED', 'IDEMPOTENCY_CONFLICT',
     'RESULT_UNAVAILABLE', 'PAYLOAD_TOO_LARGE', 'INVALID_CHARACTER_STATE', 'INVALID_PACKAGE_PIN',
-    'PINNED_PACKAGE_UNAVAILABLE', 'INVALID_OWNER', 'PENDING_ADMISSION_EXISTS']),
+    'PINNED_PACKAGE_UNAVAILABLE', 'INVALID_OWNER', 'PENDING_ADMISSION_EXISTS', 'RESOURCE_LIMIT']),
   diagnostics: z.array(characterDiagnosticSchema).max(16).optional(),
 });
 export type CharacterPersistenceError = z.infer<typeof characterPersistenceErrorSchema>;
+export type CharacterView = z.infer<typeof characterViewSchema>;
+export type CharacterSheetView = z.infer<typeof characterPersistenceResponses.sheet>;
+export type UpdateCharacterSheet = z.infer<typeof updateCharacterSheetSchema>;
+export type CharacterStarter = z.infer<typeof characterPersistenceResponses.starters>['items'][number];
+export type BindTokenCharacter = z.infer<typeof bindTokenCharacterSchema>;
+export type AdjustLinkedCharacterResource = z.infer<typeof adjustLinkedCharacterResourceSchema>;

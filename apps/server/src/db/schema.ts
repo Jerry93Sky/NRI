@@ -1,7 +1,7 @@
-import { boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, customType, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { CharacterState } from '@nri/contracts/characters';
-import type { ObstacleFields } from '@nri/contracts/geometry';
+import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(), email: varchar('email', { length: 254 }).notNull().unique(),
@@ -53,7 +53,22 @@ export const sceneGeometry = pgTable('scene_geometry', {
   tacticalVisibilityEnabled: boolean('tactical_visibility_enabled').notNull().default(false),
   backgroundMapPublic: boolean('background_map_public').notNull().default(false),
   obstacleMovementEnabled: boolean('obstacle_movement_enabled').notNull().default(false),
+  lighting: jsonb('lighting').$type<SceneLighting>().notNull().default(sql`'{"ambient":"DAY","lights":[]}'::jsonb`),
 }, (t) => [check('scene_geometry_revision_check', sql`${t.revision} >= 0`)]);
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+export const sceneExploration = pgTable('scene_exploration', {
+  sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  campaignId: uuid('campaign_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  layoutKey: varchar('layout_key', { length: 96 }).notNull(),
+  explored: bytea('explored').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.sceneId, t.userId] }),
+  foreignKey({ name: 'scene_exploration_membership_fk', columns: [t.campaignId, t.userId],
+    foreignColumns: [memberships.campaignId, memberships.userId] }).onDelete('cascade'),
+  index('scene_exploration_membership_idx').on(t.campaignId, t.userId),
+  check('scene_exploration_mask_size_check', sql`octet_length(${t.explored}) BETWEEN 1 AND 512`),
+]);
 export const sceneObstacles = pgTable('scene_obstacles', {
   id: uuid('id').defaultRandom().primaryKey(),
   sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
@@ -92,8 +107,11 @@ export const tokens = pgTable('tokens', {
   borderColor: varchar('border_color', { length: 7 }).notNull().default('#e8d7c3'), zIndex: integer('z_index').notNull().default(0), locked: boolean('locked').notNull().default(false), showName: boolean('show_name').notNull().default(true),
   resources: jsonb('resources').$type<[{ label: string; current: number; maximum: number; visible: boolean }, { label: string; current: number; maximum: number; visible: boolean }]>().notNull().default(sql`'[ {"label":"Resource 1","current":0,"maximum":0,"visible":false}, {"label":"Resource 2","current":0,"maximum":0,"visible":false} ]'::jsonb`),
   gmNote: text('gm_note').notNull().default(''), ownerNote: text('owner_note').notNull().default(''),
+  characterId: uuid('character_id').references(() => characters.id, { onDelete: 'set null' }),
   hidden: boolean('hidden').notNull().default(false), visionRadius: doublePrecision('vision_radius').notNull().default(0), ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }), deletedAt: timestamp('deleted_at', { withTimezone: true }), version: integer('version').notNull().default(1),
-}, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId), check('tokens_dimensions_check', sql`${t.width} BETWEEN 0.25 AND 100 AND ${t.height} BETWEEN 0.25 AND 100 AND ${t.opacity} BETWEEN 0 AND 1 AND ${t.rotation} BETWEEN -360000 AND 360000`), check('tokens_vision_radius_check', sql`${t.visionRadius} BETWEEN 0 AND 64`), check('tokens_resources_check', sql`jsonb_typeof(${t.resources}) = 'array' AND jsonb_array_length(${t.resources}) = 2 AND (${t.resources}->0->>'current')::integer BETWEEN 0 AND (${t.resources}->0->>'maximum')::integer AND (${t.resources}->1->>'current')::integer BETWEEN 0 AND (${t.resources}->1->>'maximum')::integer`)]);
+}, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId),
+  index('tokens_character_idx').on(t.characterId).where(sql`${t.characterId} IS NOT NULL`),
+  check('tokens_dimensions_check', sql`${t.width} BETWEEN 0.25 AND 100 AND ${t.height} BETWEEN 0.25 AND 100 AND ${t.opacity} BETWEEN 0 AND 1 AND ${t.rotation} BETWEEN -360000 AND 360000`), check('tokens_vision_radius_check', sql`${t.visionRadius} BETWEEN 0 AND 64`), check('tokens_resources_check', sql`jsonb_typeof(${t.resources}) = 'array' AND jsonb_array_length(${t.resources}) = 2 AND (${t.resources}->0->>'current')::integer BETWEEN 0 AND (${t.resources}->0->>'maximum')::integer AND (${t.resources}->1->>'current')::integer BETWEEN 0 AND (${t.resources}->1->>'maximum')::integer`)]);
 export const messages = pgTable('chat_messages', {
   id: uuid('id').defaultRandom().primaryKey(), campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
   senderId: uuid('sender_id').notNull().references(() => users.id), recipientId: uuid('recipient_id').references(() => users.id), body: varchar('body', { length: 2000 }).notNull(),

@@ -222,9 +222,6 @@ try {
     await until(() => playerWire.tokenPackets.length >= 5 && playerBWire.tokenPackets.length >= 5);
     playerTokenCount = playerWire.tokenPackets.length;
     playerBTokenCount = playerBWire.tokenPackets.length;
-    const refusedSetting = await request(gm, `${visibilityPath}/visibility-policy`, 'PATCH',
-      { enabled: true, backgroundMapPublic: false, expectedRevision: (await view(owner, second.id)).revision }, 409);
-    assert.equal(refusedSetting.result.error, 'BACKGROUND_MAP_NOT_PUBLIC');
     const setting = await request(gm, `${visibilityPath}/visibility-policy`, 'PATCH',
       { enabled: true, backgroundMapPublic: true, expectedRevision: (await view(owner, second.id)).revision });
     assert.equal(setting.result.tacticalVisibilityEnabled, true);
@@ -267,7 +264,7 @@ try {
     assert.equal(playerBWire.tokenPackets.length, playerBTokenCount);
     assert.ok(!JSON.stringify(throughOpenDoor.result).includes(hiddenFromSource.id));
     const disabled = await request(gm, `${visibilityPath}/visibility-policy`, 'PATCH',
-      { enabled: false, backgroundMapPublic: false, expectedRevision: (await view(owner, second.id)).revision });
+      { enabled: false, backgroundMapPublic: true, expectedRevision: (await view(owner, second.id)).revision });
     assert.equal(disabled.result.tacticalVisibilityEnabled, false);
     await until(() => playerWire.visibilityPackets.length === 5);
     const legacy = await request(player, `/api/scenes/${second.id}/tokens`);

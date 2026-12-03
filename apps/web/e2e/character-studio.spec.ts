@@ -1,0 +1,182 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import type { CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
+import type { CharacterView } from '@nri/contracts/character-persistence';
+
+const emberPin: CharacterPackagePin = {
+  packageId: 'everdoor.ember-guild', version: '1.0.0', formatVersion: 1, semanticsVersion: 1,
+  digest: '9cca33646b4c38c9c55d0e3ed505bef4e707fdeca2046af84e866d365e07ffcc',
+};
+async function write<T>(request: APIRequestContext, url: string, method: 'PATCH' | 'POST' | 'PUT', status: number, data?: unknown) {
+  const result = await request.fetch(url, { method, headers: { 'Idempotency-Key': crypto.randomUUID() }, data });
+  expect(result.status(), url).toBe(status);
+  return await result.json() as T;
+}
+
+function register(page: Page, displayName: string) {
+  return write<{ user: { id: string } }>(page.request, '/api/auth/register', 'POST', 201, {
+    displayName, email: `${crypto.randomUUID()}@example.test`, password: 'character-fixture-password-24',
+  });
+}
+
+async function createCampaign(manager: Page, player: Page, title: string) {
+  const { campaign } = await write<{ campaign: { id: string } }>(manager.request, '/api/campaigns', 'POST', 201, { title, description: '' });
+  const path = '/api/campaigns/' + campaign.id;
+  await write(manager.request, '/api/scenes', 'POST', 201, { campaignId: campaign.id, title: 'Camp' });
+  const { invitation } = await write<{ invitation: string }>(manager.request, '/api/invitations', 'POST', 201, { campaignId: campaign.id });
+  await write(player.request, '/api/invitations/' + encodeURIComponent(invitation) + '/accept', 'POST', 200);
+  return path;
+}
+
+async function createCharacter(manager: Page, player: Page, path: string, pin: CharacterPackagePin, name: string, state: CharacterState) {
+  await write(manager.request, path + '/rules-lock', 'PUT', 201, { pin, expectedRevision: null });
+  const { template } = await write<{ template: { id: string } }>(
+    player.request, '/api/character-templates', 'POST', 201, { pin, name, ...state },
+  );
+  const { admission } = await write<{ admission: { id: string } }>(
+    player.request, path + '/character-admissions', 'POST', 201, { templateId: template.id, expectedTemplateRevision: 1 },
+  );
+  const approved = await write<{ admission: { characterId: string } }>(
+    manager.request, path + '/character-admissions/' + admission.id + '/decision', 'POST', 200,
+    { expectedRevision: 1, decision: 'APPROVE' },
+  );
+  return path + '/characters/' + approved.admission.characterId;
+}
+
+async function openStudio(page: Page, title: string) {
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(title) }).click();
+  await expect(page.locator('.live-status')).toHaveText('Live');
+  await page.getByRole('button', { name: 'Character Studio', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Character Studio' });
+}
+
+async function openSheet(page: Page, title: string, character: string) {
+  const dialog = await openStudio(page, title);
+  await dialog.getByRole('button', { name: new RegExp(character) }).click();
+  await expect(dialog.getByRole('heading', { name: character })).toBeVisible();
+  return dialog;
+}
+
+test('Character Studio edits two pinned sheets using current server permissions', async ({ browser, page }, testInfo) => {
+  const playerContext = await browser.newContext({ locale: 'en-US' });
+  try {
+    const player = await playerContext.newPage();
+    const { user } = await register(player, 'Sheet Player');
+    await register(page, 'Sheet Guide');
+    const suffix = crypto.randomUUID().slice(0, 6);
+    const harbor = 'Harbor Guild ' + suffix;
+    const survey = 'Tide Survey ' + suffix;
+    const harborPath = await createCampaign(page, player, harbor);
+    const ember = await createCharacter(page, player, harborPath, emberPin, 'Warden', {
+      formId: 'guild-member', values: { calling: 'warden', resolve: 4, wardcraft: 3, embers: 9 },
+    });
+    const surveyPath = await createCampaign(page, player, survey);
+    const warden = await openSheet(player, harbor, 'Warden');
+    await expect(warden.getByRole('combobox', { name: 'Calling' })).toHaveCount(0);
+    await expect(warden.locator('output').filter({ hasText: /^7$/ })).toBeVisible();
+    await warden.getByRole('spinbutton', { name: 'Resolve' }).fill('6');
+    await warden.getByRole('button', { name: 'Save sheet' }).click();
+    await expect(warden.getByText('Character sheet saved.', { exact: true })).toBeVisible();
+    await expect(warden.locator('output').filter({ hasText: /^9$/ })).toBeVisible();
+
+    await warden.getByRole('spinbutton', { name: 'Resolve' }).fill('8');
+    await write(page.request, ember, 'PATCH', 200, { expectedRevision: 2, values: { calling: 'scribe', wardcraft: 4 } });
+    await warden.getByRole('button', { name: 'Save sheet' }).click();
+    await expect(warden.getByRole('alert')).toContainText('A newer revision was saved.');
+    await expect(warden.getByRole('spinbutton', { name: 'Resolve' })).toHaveValue('6');
+    await expect(warden.locator('output').filter({ hasText: /^10$/ })).toBeVisible();
+    await expect(warden.locator('output').filter({ hasText: /^Scribe$/ })).toBeVisible();
+
+    const manager = await openSheet(page, harbor, 'Warden');
+    await expect(manager.getByRole('combobox', { name: 'Calling' })).toHaveValue('scribe');
+    if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') await page.screenshot({ path: testInfo.outputPath('ember-guild-sheet.png') });
+
+    const intake = await openStudio(page, survey);
+    await intake.getByRole('button', { name: 'Applications', exact: true }).click();
+    await intake.getByRole('combobox', { name: 'Campaign rules' }).selectOption({ label: 'Tide Survey · 1.0.0' });
+    await intake.getByRole('button', { name: 'Set campaign rules' }).click();
+    await expect.poll(async () => (await (await page.request.get(surveyPath + '/rules-lock')).json()).rulesLock?.pin.packageId)
+      .toBe('everdoor.tide-survey');
+    const applicant = await openStudio(player, survey);
+    await applicant.getByRole('button', { name: 'Personal templates' }).click();
+    await applicant.getByRole('button', { name: 'New template' }).click();
+    await applicant.getByRole('combobox', { name: 'Choose a rules package' }).selectOption({ label: 'Tide Survey · 1.0.0' });
+    await applicant.getByRole('textbox', { name: 'Character name' }).fill('Surveyor');
+    await applicant.getByRole('button', { name: 'Create template' }).click();
+    await applicant.getByRole('button', { name: 'Apply with this template' }).click();
+    await expect(applicant.getByText('Application submitted.', { exact: true })).toBeVisible();
+    await intake.getByRole('button', { name: 'Campaign characters' }).click();
+    await intake.getByRole('button', { name: 'Applications', exact: true }).click();
+    await intake.getByRole('button', { name: /Surveyor Pending/ }).click();
+    await intake.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(intake.getByRole('button', { name: 'Open approved character' })).toBeVisible();
+    if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') await page.screenshot({ path: testInfo.outputPath('tide-survey-approval.png') });
+
+    const observer = await openSheet(player, survey, 'Surveyor');
+    await observer.getByRole('textbox', { name: 'Station' }).fill('Shallow ridge');
+    await observer.getByRole('checkbox', { name: 'Anchored' }).uncheck();
+    await observer.getByRole('spinbutton', { name: 'Signal' }).fill('-2');
+    await observer.getByRole('spinbutton', { name: 'Charge' }).fill('8');
+    await observer.getByRole('button', { name: 'Save sheet' }).click();
+    await expect(observer.getByText('Character sheet saved.', { exact: true })).toBeVisible();
+    await expect(observer.locator('output').filter({ hasText: /^5$/ })).toBeVisible();
+    await expect(observer.locator('output').filter({ hasText: /^-2$/ })).toBeVisible();
+    if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') await player.screenshot({ path: testInfo.outputPath('tide-survey-sheet.png') });
+    const reloaded = await openSheet(player, survey, 'Surveyor');
+    await expect(reloaded.getByRole('textbox', { name: 'Station' })).toHaveValue('Shallow ridge');
+    await expect(reloaded.getByRole('checkbox', { name: 'Anchored' })).not.toBeChecked();
+    const { items } = await (await player.request.get(surveyPath + '/characters')).json() as { items: CharacterView[] };
+    const tide = surveyPath + '/characters/' + items.find(({ name }) => name === 'Surveyor')!.id;
+    const result = await player.request.get(tide);
+    expect(result.status()).toBe(200);
+    const { character } = await result.json() as { character: CharacterView };
+    expect(character.derived).toEqual({ balance: 5, margin: -2 });
+    const [active] = await (await page.request.get(surveyPath + '/scenes')).json() as Array<{ id: string }>;
+    const names = ['Survey marker', 'Ship marker'];
+    const tokenIds: string[] = [];
+    for (const [index, name] of names.entries()) {
+      const { token } = await write<{ token: { id: string } }>(page.request, '/api/tokens', 'POST', 201,
+        { sceneId: active!.id, name, x: 8 + index * 3, y: 8 });
+      await write(page.request, '/api/tokens/' + token.id + '/owner', 'POST', 200, { ownerUserId: user.id });
+      tokenIds.push(token.id);
+    }
+    await page.keyboard.press('Escape');
+    await player.keyboard.press('Escape');
+    const tokenPanel = (viewer: Page) => viewer.locator('.token-character-panel');
+    const charge = (viewer: Page) => tokenPanel(viewer).locator('.token-character-resource').filter({ hasText: /^Charge/ }).locator('output');
+    const expandPanel = async (viewer: Page) => {
+      await tokenPanel(viewer).getByText('Character resources', { exact: true }).click();
+      await expect(tokenPanel(viewer).getByRole('combobox', { name: 'Token', exact: true })).toBeVisible();
+    };
+    const pickToken = (viewer: Page, id: string) => tokenPanel(viewer).getByRole('combobox', { name: 'Token', exact: true }).selectOption(id);
+    await expandPanel(page);
+    for (const tokenId of tokenIds) {
+      await pickToken(page, tokenId);
+      await tokenPanel(page).getByRole('combobox', { name: 'Campaign character', exact: true }).selectOption({ label: 'Surveyor' });
+      await expect(charge(page)).toHaveText('8 / 8');
+    }
+    await page.getByRole('button', { name: 'Character Studio', exact: true }).click();
+    const watching = page.getByRole('dialog', { name: 'Character Studio' });
+    await watching.getByRole('button', { name: /Surveyor/ }).click();
+    await expect(watching.getByRole('spinbutton', { name: 'Charge' })).toHaveValue('8');
+
+    await expandPanel(player);
+    await pickToken(player, tokenIds[0]!);
+    await expect(charge(player)).toHaveText('8 / 8');
+    await tokenPanel(player).getByRole('button', { name: 'Decrease Charge', exact: true }).click();
+    await expect(charge(player)).toHaveText('7 / 8');
+    await expect(watching.getByRole('spinbutton', { name: 'Charge' })).toHaveValue('7');
+    await pickToken(player, tokenIds[1]!);
+    await expect(charge(player)).toHaveText('7 / 8');
+    if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') await player.screenshot({ path: testInfo.outputPath('token-character-resource.png') });
+
+    const latest = await openSheet(player, survey, 'Surveyor');
+    await expect(latest.getByRole('spinbutton', { name: 'Charge' })).toHaveValue('7');
+    const removed = await page.request.delete(surveyPath + '/members/' + user.id);
+    expect(removed.status()).toBe(204);
+    await expect(latest).not.toBeVisible();
+    expect((await player.request.get(tide + '/sheet')).status()).toBe(404);
+  } finally {
+    await playerContext.close();
+  }
+});

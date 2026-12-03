@@ -2,7 +2,8 @@ import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
-import { auditEvents, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { auditEvents, sceneExploration, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { playerSceneVisibility } from '../../domain/projections.js';
 import { canListScene } from '../../domain/sceneAccess.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
@@ -18,6 +19,7 @@ import { copySceneGeometry, geometryFitsDimensions, readGeometrySettings } from 
 
 export function registerSceneRoutes(app: FastifyInstance, io: Server) {
   app.get('/api/campaigns/:campaignId/scenes', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { campaignId } = request.params as { campaignId: string };
@@ -26,14 +28,15 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       const actor = await lockCampaignActor(tx, digest(cookie), campaignId);
       if ('error' in actor) return actor;
       if (archived && actor.role !== 'OWNER' && actor.role !== 'GM') return { error: 'FORBIDDEN' } as const;
-      const rows = await tx.select().from(scenes).where(eq(scenes.campaignId, campaignId)).orderBy(asc(scenes.sortOrder), asc(scenes.id));
+      const sceneQuery = tx.select().from(scenes).where(and(eq(scenes.campaignId, campaignId),
+        ...(actor.role === 'PLAYER' ? [eq(scenes.isActive, true), isNull(scenes.archivedAt)] : []),
+      )).orderBy(asc(scenes.sortOrder), asc(scenes.id));
+      const rows = actor.role === 'PLAYER' ? await sceneQuery.for('share') : await sceneQuery;
       if (!await commandSessionIsActive(tx, digest(cookie))) return { error: 'UNAUTHENTICATED' } as const;
       const visibleScenes = rows.filter((scene) => canListScene(actor.role, scene.isActive, scene.archivedAt !== null, archived));
-      const projectedScenes = actor.role === 'PLAYER' ? await Promise.all(visibleScenes.map(async (scene) => {
-        const visibility = await readGeometrySettings(tx, scene.id);
-        return visibility.tacticalVisibilityEnabled && !visibility.backgroundMapPublic
-          ? { ...scene, backgroundAssetId: null } : scene;
-      })) : visibleScenes;
+      const projectedScenes = actor.role === 'PLAYER'
+        ? await Promise.all(visibleScenes.map(async (scene) => playerSceneVisibility(scene, await readGeometrySettings(tx, scene.id))))
+        : visibleScenes;
       return { scenes: projectedScenes } as const;
     });
     if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'FORBIDDEN' ? 403 : 404).send({ error: result.error });
@@ -61,6 +64,9 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       const [updated] = await tx.update(scenes).set({ ...patch, version: expectedVersion + 1 })
         .where(and(eq(scenes.id, sceneId), eq(scenes.version, expectedVersion), isNull(scenes.archivedAt))).returning();
       if (!updated) return { error: 'CONFLICT' } as const;
+      if (updated.width !== context.scene.width || updated.height !== context.scene.height) {
+        await tx.delete(sceneExploration).where(eq(sceneExploration.sceneId, sceneId));
+      }
       await tx.insert(auditEvents).values({ campaignId: context.scene.campaignId, actorId: context.userId, action: 'scene.updated', targetId: sceneId });
       return { updated, campaignId: context.scene.campaignId } as const;
     });

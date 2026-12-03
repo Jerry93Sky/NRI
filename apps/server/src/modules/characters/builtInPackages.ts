@@ -53,6 +53,11 @@ export const tideSurveyExample = {
   formId: 'survey-log', values: { station: 'Outer bank', anchored: true, signal: 2, charge: 6, drift: 3 },
 } satisfies CharacterState;
 
+export const characterStarters = [
+  { label: 'Ember Guild', packageId: emberGuild.packageId, version: emberGuild.version, state: emberGuildExample },
+  { label: 'Tide Survey', packageId: tideSurvey.packageId, version: tideSurvey.version, state: tideSurveyExample },
+] as const;
+
 export function loadBuiltInCharacterPackages() {
   return compileCharacterCatalog([
     { definition: emberGuild, pin: { packageId: 'everdoor.ember-guild', version: '1.0.0', formatVersion: 1, semanticsVersion: 1,

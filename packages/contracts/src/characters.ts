@@ -11,6 +11,7 @@ export const characterLimits = Object.freeze({
 });
 
 const id = z.string().max(48).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
+export const characterFieldIdSchema = id;
 const label = z.string().min(1).max(80);
 const integer = z.number().int().min(-characterLimits.integer).max(characterLimits.integer)
   .transform((value) => value === 0 ? 0 : value);
@@ -35,17 +36,33 @@ const formula = z.strictObject({
   args: z.array(operand).min(2).max(characterLimits.operands),
 }).refine(({ op, args }) => op !== 'subtract' || args.length === 2, { path: ['args'] });
 
+const attribute = z.strictObject({ ...fieldBase, kind: z.literal('attribute'), ...range });
+const skill = z.strictObject({ ...fieldBase, kind: z.literal('skill'), ...range });
+const resource = z.strictObject({ ...fieldBase, kind: z.literal('resource'), ...range });
+const customInteger = z.strictObject({ ...fieldBase, kind: z.literal('custom'), valueType: z.literal('integer'), ...range });
+const customBoolean = z.strictObject({ ...fieldBase, kind: z.literal('custom'), valueType: z.literal('boolean') });
+const customText = z.strictObject({
+  ...fieldBase, kind: z.literal('custom'), valueType: z.literal('text'),
+  maxLength: z.number().int().min(1).max(characterLimits.text),
+});
+const customChoice = z.strictObject({
+  ...fieldBase, kind: z.literal('custom'), valueType: z.literal('choice'),
+  options: z.array(z.strictObject({ id, label })).min(1).max(16),
+});
+const derived = z.strictObject({ id, label, kind: z.literal('derived'), edit: z.literal('readonly'), ...range, formula });
+const customFields = [customInteger, customBoolean, customText, customChoice] as const;
+
 export const characterFieldSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ ...fieldBase, kind: z.literal('attribute'), ...range }),
-  z.strictObject({ ...fieldBase, kind: z.literal('skill'), ...range }),
-  z.strictObject({ ...fieldBase, kind: z.literal('resource'), ...range }),
+  attribute, skill, resource, z.discriminatedUnion('valueType', customFields), derived,
+]);
+
+const editable = { editable: z.boolean() };
+const characterSheetFieldSchema = z.discriminatedUnion('kind', [
+  attribute.extend(editable), skill.extend(editable), resource.extend(editable),
   z.discriminatedUnion('valueType', [
-    z.strictObject({ ...fieldBase, kind: z.literal('custom'), valueType: z.literal('integer'), ...range }),
-    z.strictObject({ ...fieldBase, kind: z.literal('custom'), valueType: z.literal('boolean') }),
-    z.strictObject({ ...fieldBase, kind: z.literal('custom'), valueType: z.literal('text'), maxLength: z.number().int().min(1).max(characterLimits.text) }),
-    z.strictObject({ ...fieldBase, kind: z.literal('custom'), valueType: z.literal('choice'), options: z.array(z.strictObject({ id, label })).min(1).max(16) }),
+    customInteger.extend(editable), customBoolean.extend(editable), customText.extend(editable), customChoice.extend(editable),
   ]),
-  z.strictObject({ id, label, kind: z.literal('derived'), edit: z.literal('readonly'), ...range, formula }),
+  derived.omit({ formula: true }).extend({ editable: z.literal(false) }),
 ]);
 
 export const characterFormSchema = z.strictObject({
@@ -53,6 +70,9 @@ export const characterFormSchema = z.strictObject({
   label,
   fields: z.array(characterFieldSchema).min(1).max(characterLimits.fields),
   equipmentSlots: z.array(z.strictObject({ id, label })).max(characterLimits.slots),
+});
+export const characterSheetFormSchema = characterFormSchema.extend({
+  fields: z.array(characterSheetFieldSchema).min(1).max(characterLimits.fields),
 });
 
 export const characterPackageSchema = characterPackageIdentitySchema.extend({
@@ -73,6 +93,7 @@ export const characterDiagnosticSchema = z.strictObject({
 });
 
 export type CharacterField = z.infer<typeof characterFieldSchema>;
+export type CharacterSheetField = z.infer<typeof characterSheetFieldSchema>;
 export type CharacterForm = z.infer<typeof characterFormSchema>;
 export type CharacterPackage = z.infer<typeof characterPackageSchema>;
 export type CharacterPackagePin = z.infer<typeof characterPackagePinSchema>;

@@ -18,7 +18,7 @@ import { commandSessionIsActive, lockCampaign, lockCampaignActor, lockCampaignRo
 import { updateTokenGroup } from './movement.js';
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 
-const movementErrorStatus = { INVALID: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, MOVE_BLOCKED: 409 };
+const movementErrorStatus = { INVALID: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, MOVE_BLOCKED: 409, RESOURCE_LINKED: 409 };
 
 type LockedTokenContext =
   | { error: 'UNAUTHENTICATED' | 'NOT_FOUND' | 'FORBIDDEN' }
@@ -102,11 +102,10 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       const [scene] = await tx.select({ isActive: scenes.isActive, width: scenes.width, height: scenes.height, gridSize: scenes.gridSize }).from(scenes)
         .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, location.campaignId), isNull(scenes.archivedAt))).for('share').limit(1);
       if (!role || !scene || !canReadSceneTokens(role, scene.isActive, false)) return { error: 'NOT_FOUND' } as const;
-      const rows = await tx.select().from(tokens).where(and(eq(tokens.sceneId, sceneId), isNull(tokens.deletedAt)));
       const visibility = role === 'PLAYER' ? await readPlayerSceneProjection(tx, { id: sceneId, ...scene }, session.userId) : null;
+      const rows = visibility?.tokens ?? await tx.select().from(tokens).where(and(eq(tokens.sceneId, sceneId), isNull(tokens.deletedAt)));
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
-      return { projection: rows.filter((token) => (!token.hidden || role !== 'PLAYER') &&
-        (role !== 'PLAYER' || !visibility || visibility.tokenIds.has(token.id)))
+      return { projection: rows.filter((token) => !token.hidden || role !== 'PLAYER')
         .map((token) => publicToken(token, role !== 'PLAYER', session.userId)) };
     }, { isolationLevel: 'read committed' });
     if ('error' in result) return reply.code(movementErrorStatus[result.error]).send({ error: result.error });
@@ -307,6 +306,7 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       const { token, scene, role, userId } = context;
       if (token.deletedAt) return { error: 'NOT_FOUND' } as const;
       if (role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
+      if (token.characterId && patch.resources !== undefined) return { error: 'RESOURCE_LINKED' } as const;
       if (patch.imageAssetId) {
         const [asset] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, patch.imageAssetId), eq(assets.campaignId, scene.campaignId), eq(assets.category, 'TOKEN'))).limit(1);
         if (!asset) return { error: 'INVALID_ASSET' } as const;
@@ -339,6 +339,7 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       const { token, scene, role, userId } = context;
       if (token.deletedAt) return { error: 'NOT_FOUND' } as const;
       if (role === 'PLAYER' && (token.hidden || !scene.isActive || token.ownerUserId !== userId || !token.resources[input.resourceIndex].visible)) return { error: 'FORBIDDEN' } as const;
+      if (token.characterId) return { error: role === 'PLAYER' ? 'FORBIDDEN' : 'RESOURCE_LINKED' } as const;
       if (token.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
       const resources = structuredClone(token.resources);
       const resource = resources[input.resourceIndex];

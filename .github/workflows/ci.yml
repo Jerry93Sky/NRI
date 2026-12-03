@@ -142,6 +142,29 @@ jobs:
           WEB_ORIGIN: http://127.0.0.1:4175
           UPLOAD_DIR: /tmp/nri-movement-collision-media
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_collision_test
+      - name: Test persistent private fog and map authorization
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_fog_test
+          pnpm db:migrate
+          (cd apps/server && exec node dist/index.js) > /tmp/nri-fog-integration.log 2>&1 &
+          fog_api=$!
+          trap 'kill "$fog_api" 2>/dev/null || true; wait "$fog_api" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent "$NRI_API_URL/api/ready"; then
+              pnpm --filter @nri/server exec node scripts/scene-fog.mjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat /tmp/nri-fog-integration.log
+          exit 1
+        env:
+          NRI_API_URL: http://127.0.0.1:3014
+          HOST: 127.0.0.1
+          PORT: 3014
+          WEB_ORIGIN: http://127.0.0.1:4175
+          UPLOAD_DIR: /tmp/nri-fog-integration-media
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_fog_test
       - name: Test private channel permissions and delivery
         run: |
           node apps/server/dist/index.js > /tmp/nri-private-server.log 2>&1 &
@@ -322,7 +345,7 @@ jobs:
           WEB_ORIGIN: http://127.0.0.1:4175
           NRI_E2E_PREVIEW: "true"
       - name: Run browser integration and privacy scenarios
-        run: pnpm --filter @nri/web e2e --grep-invert 'GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors'
+        run: pnpm --filter @nri/web e2e --grep-invert 'GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions'
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4175
@@ -378,6 +401,56 @@ jobs:
           WEB_ORIGIN: http://127.0.0.1:4175
           UPLOAD_DIR: /tmp/nri-browser-movement-collision-media
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_collision_test
+      - name: Verify Player LOS, private fog, lights and doors in Chromium
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_visibility_test
+          pnpm db:migrate
+          (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-visibility.log 2>&1 &
+          visibility_api=$!
+          trap 'kill "$visibility_api" 2>/dev/null || true; wait "$visibility_api" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent "$API_PROXY_TARGET/api/ready"; then
+              pnpm --filter @nri/web e2e scene-visibility.spec.ts scene-fog.spec.ts player-doors.spec.ts
+              exit $?
+            fi
+            sleep 1
+          done
+          cat /tmp/nri-browser-visibility.log
+          exit 1
+        env:
+          CI: true
+          NRI_E2E_PREVIEW: "true"
+          API_PROXY_TARGET: http://127.0.0.1:3012
+          HOST: 127.0.0.1
+          PORT: 3012
+          WEB_ORIGIN: http://127.0.0.1:4175
+          UPLOAD_DIR: /tmp/nri-browser-visibility-media
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_visibility_test
+      - name: Verify Character Studio edit permissions in Chromium
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_character_browser_test
+          pnpm db:migrate
+          (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-characters.log 2>&1 &
+          character_api=$!
+          trap 'kill "$character_api" 2>/dev/null || true; wait "$character_api" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent "$API_PROXY_TARGET/api/ready"; then
+              pnpm --filter @nri/web e2e character-studio.spec.ts
+              exit $?
+            fi
+            sleep 1
+          done
+          cat /tmp/nri-browser-characters.log
+          exit 1
+        env:
+          CI: true
+          NRI_E2E_PREVIEW: "true"
+          API_PROXY_TARGET: http://127.0.0.1:3013
+          HOST: 127.0.0.1
+          PORT: 3013
+          WEB_ORIGIN: http://127.0.0.1:4175
+          UPLOAD_DIR: /tmp/nri-browser-characters-media
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_character_browser_test
       - name: Verify browser recovery after API restart on a fresh process
         run: |
           (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-restart.log 2>&1 &

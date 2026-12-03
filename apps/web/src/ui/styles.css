@@ -86,4 +86,30 @@
   gap: 4px;
   color: var(--cream);
 }
+.geometry-lighting[open] {
+  flex-basis: 100%;
+}
+.geometry-lighting summary {
+  color: var(--cream);
+  cursor: pointer;
+  padding: 3px 4px;
+}
+.geometry-lighting form {
+  padding: 5px 0 2px;
+}
+.geometry-lighting input[type='number'] {
+  width: 5rem;
+}
+.geometry-lighting input[type='range'] {
+  width: 5.5rem;
+}
+.token-character-panel {
+  margin-block: 0.6rem;
+}
+.token-character-resource {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, auto);
+  gap: 0.25rem;
+  align-items: center;
+}
 .geometry-hint { color: var(--muted); font-size: 11px; }

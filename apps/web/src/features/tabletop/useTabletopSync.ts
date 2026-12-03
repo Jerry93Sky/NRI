@@ -154,21 +154,21 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
       }).catch(report);
     };
 
-    const refreshScenes = async () => {
+    const refreshScenes = async (refreshContent = false) => {
       const request = ++sceneRequest.current;
       const list = await api<Scene[]>(`/api/campaigns/${campaignId}/scenes`);
       if (!current() || sceneRequest.current !== request) return;
       setScenes(list);
       const next = (canManage ? list.find((item) => item.id === sceneIdRef.current) : undefined)
         ?? list.find((item) => item.isActive) ?? list[0];
-      if (next && sceneIdRef.current === next.id) {
+      if (next && sceneIdRef.current === next.id && !refreshContent) {
         updateScene((currentScene) => currentScene && currentScene.version > next.version ? currentScene : next);
       } else if (next) await openScene(next);
       else clearScene();
     };
 
-    const refreshCampaign = () => {
-      void refreshScenes().catch(report);
+    const refreshCampaign = (refreshContent = false) => {
+      void refreshScenes(refreshContent).catch(report);
       void api<Member[]>(`/api/campaigns/${campaignId}/members`).then((list) => { if (current()) setMembers(list); }).catch(report);
       void api<ChatItem[]>(`/api/campaigns/${campaignId}/messages`).then((list) => { if (current()) setMessages((prev) => mergeChat(prev, list)); }).catch(report);
       refreshInitiative();
@@ -189,7 +189,7 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
             if (result.error === 'FORBIDDEN') { closeCampaign(campaignId); return; }
             if (result.role && result.role !== role) { changeRole(result.role); return; }
             setConnected(true);
-            refreshCampaign();
+            refreshCampaign(true);
           });
         }
         setCampaigns((items) => items.map((item) => item.campaign.id === campaignId ? currentCampaign : item));
@@ -218,7 +218,8 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
         if (result.error) { if (result.error !== 'JOIN_CANCELLED') setError(result.error); return; }
         if (result.role && result.role !== role) { changeRole(result.role); return; }
         setConnected(true);
-        refreshCampaign();
+        // Changes to visibility may have happened while this socket was outside the campaign room.
+        refreshCampaign(true);
       });
     };
 

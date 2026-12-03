@@ -34,13 +34,13 @@ async function readSceneContent(tokenHash: string, sceneId: string, resource: 'l
         .orderBy(asc(sceneLayers.sortOrder), asc(sceneLayers.id));
       return { rows: rows.filter((layer) => role !== 'PLAYER' || isPublicLayer(scene.isActive, layer)) };
     }
+    const visibility = role === 'PLAYER' ? await readPlayerSceneProjection(tx, scene, session.userId) : null;
+    if (visibility) return { rows: visibility.objects.map((object) => sceneObjectProjection(object, role, session.userId)) };
     const rows = await tx.select({ object: sceneObjects, layer: sceneLayers }).from(sceneObjects)
       .innerJoin(sceneLayers, and(eq(sceneObjects.layerId, sceneLayers.id), eq(sceneLayers.sceneId, scene.id)))
       .where(and(eq(sceneObjects.sceneId, scene.id), isNull(sceneObjects.deletedAt)))
       .orderBy(asc(sceneObjects.zIndex), asc(sceneObjects.id));
-    const visibility = role === 'PLAYER' ? await readPlayerSceneProjection(tx, scene, session.userId) : null;
-    return { rows: rows.filter(({ object, layer }) => role !== 'PLAYER' || (object.visible && isPublicLayer(scene.isActive, layer) &&
-      (!visibility || visibility.objectIds.has(object.id))))
+    return { rows: rows.filter(({ object, layer }) => role !== 'PLAYER' || (object.visible && isPublicLayer(scene.isActive, layer)))
       .map(({ object }) => sceneObjectProjection(object, role, session.userId)) };
   }, { isolationLevel: 'read committed' });
 }

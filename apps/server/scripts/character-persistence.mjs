@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
+import { io } from 'socket.io-client';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -29,6 +30,7 @@ const group = (message) => console.log('PASS ' + message);
 let child;
 let base;
 let origin;
+const wires = [];
 
 async function startApi() {
   const listener = createServer().listen(0, '127.0.0.1');
@@ -89,6 +91,21 @@ function accept(token, player) { return expectStatus(200, player, '/invitations/
 function decide(leader, path, revision = 1, decision = 'APPROVE', key) {
   return request(leader, path + '/decision', 'POST', { expectedRevision: revision, decision }, key);
 }
+async function observeCharacters(actor, campaignId, role) {
+  const socket = io(base, { transports: ['websocket'], autoConnect: false, reconnection: false, timeout: 5000,
+    extraHeaders: { cookie: actor.cookie, origin } });
+  const changes = [];
+  socket.on('character:changed', (change) => changes.push(change));
+  wires.push(socket);
+  socket.connect();
+  await Promise.race([once(socket, 'connect'), once(socket, 'connect_error').then(([error]) => { throw error; })]);
+  assert.deepEqual(await socket.timeout(5000).emitWithAck('campaign:join', campaignId), { ok: true, role });
+  return changes;
+}
+async function expectCharacterEvent(changes, next, campaignId) {
+  for (let attempt = 0; attempt < 100 && changes.length < next; attempt += 1) await delay(20);
+  assert.deepEqual(changes[next - 1], { campaignId });
+}
 async function waitForCampaignLocks(count) {
   for (let i = 0; i < 100; i++) {
     const { rows } = await pool.query("select 1 from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query like '%campaigns%' and query like '%for update%'");
@@ -140,7 +157,7 @@ try {
   await migrate(drizzle(pool), { migrationsFolder: source });
   assert.deepEqual((await pool.query('select * from campaigns where id=$1', [legacy.id])).rows[0], legacy);
   assert.deepEqual((await pool.query('select * from scenes where id=$1', [legacyScene.id])).rows[0], legacyScene);
-  assert.equal((await pool.query('select count(*)::int as n from drizzle.__drizzle_migrations')).rows[0].n, 26);
+  assert.equal((await pool.query('select count(*)::int as n from drizzle.__drizzle_migrations')).rows[0].n, journal.entries.length);
   group('0022 → current migration upgrade preserves legacy rows and migration rerun is a no-op');
 
   await startApi();
@@ -161,6 +178,11 @@ try {
   await accept(await invite(owner, west), player);
   const templates = '/character-templates';
   assert.deepEqual(await expectStatus(401, null, templates), { error: 'UNAUTHENTICATED' });
+  assert.deepEqual(await expectStatus(401, null, '/character-packages'), { error: 'UNAUTHENTICATED' });
+  const { items: starters } = await expectStatus(200, player, '/character-packages');
+  assert.deepEqual(starters.map(({ label, pin }) => [label, pin]), [['Ember Guild', ember], ['Tide Survey', tide]]);
+  assert.ok(starters.every(({ form }) => form.fields.every((field) => !('formula' in field))));
+  assert.deepEqual(starters[1].values, tideSurveyExample.values);
   assert.deepEqual(await expectStatus(200, owner, eastPath + '/rules-lock'), { rulesLock: null });
   await expectStatus(400, player, templates, 'POST', templateInput, null);
   await expectStatus(413, player, templates, 'POST', { ...templateInput, name: 'x'.repeat(33_000) });
@@ -332,9 +354,177 @@ try {
   await expectStatus(200, owner, eastPath + '/restore', 'PUT');
   await expectStatus(200, gm, eastSheet);
   await expectStatus(404, player, eastSheet);
+
+  const { character: original, form: ownerForm, canEditName } = await expectStatus(200, player, westSheet + '/sheet');
+  assert.equal(canEditName, true);
+  assert.equal(ownerForm.id, 'guild-member');
+  assert.deepEqual(ownerForm.fields.filter(({ editable }) => editable).map(({ id }) => id), ['resolve', 'wardcraft', 'embers']);
+  assert.ok(ownerForm.fields.every((field) => !('formula' in field)));
+  assert.deepEqual(original.derived, { ward: 7 });
+  assert.deepEqual(await expectStatus(404, observer, westSheet + '/sheet'), { error: 'NOT_FOUND' });
+  assert.deepEqual(await expectStatus(404, owner, eastPath + '/characters/' + westCharacter + '/sheet'), { error: 'NOT_FOUND' });
+  assert.equal((await expectStatus(200, owner, westSheet + '/sheet')).form.fields[0].editable, true);
+  const readSheetResponse = await fetch(base + '/api' + westSheet + '/sheet', { headers: { origin, cookie: player.cookie } });
+  assert.equal(readSheetResponse.headers.get('cache-control'), 'no-store');
+  await readSheetResponse.body.cancel();
+  const playerEdit = { expectedRevision: 1, name: 'Harbor Warden', values: { resolve: 6, embers: 0 } };
+  await expectStatus(400, player, westSheet, 'PATCH', playerEdit, null);
+  assert.deepEqual(await expectStatus(403, player, westSheet, 'PATCH', { expectedRevision: 1, values: { resolve: 6, calling: 'scribe' } }),
+    { error: 'FORBIDDEN' });
+  assert.deepEqual(await expectStatus(403, owner, westSheet, 'PATCH', { expectedRevision: 1, values: { ward: 13 } }),
+    { error: 'FORBIDDEN' });
+  assert.equal((await expectStatus(422, owner, westSheet, 'PATCH', { expectedRevision: 1, values: { unknown: 2 } })).error,
+    'INVALID_CHARACTER_STATE');
+  assert.equal((await expectStatus(422, player, westSheet, 'PATCH', { expectedRevision: 1, values: { resolve: 9 } })).error,
+    'INVALID_CHARACTER_STATE');
+  assert.deepEqual((await expectStatus(200, player, westSheet)).character, original);
+  const playerEditKey = randomUUID();
+  const { character: edited } = await expectStatus(200, player, westSheet, 'PATCH', playerEdit, playerEditKey);
+  assert.equal(edited.revision, 2);
+  assert.equal(edited.name, 'Harbor Warden');
+  assert.deepEqual(edited.values, { calling: 'warden', resolve: 6, wardcraft: 3, embers: 0 });
+  assert.deepEqual(edited.derived, { ward: 9 });
+  assert.deepEqual((await expectStatus(200, player, westSheet, 'PATCH', playerEdit, playerEditKey)).character, edited);
+  assert.deepEqual(await expectStatus(409, player, westSheet, 'PATCH', playerEdit), { error: 'REVISION_CONFLICT' });
+  assert.deepEqual(await expectStatus(409, player, westSheet, 'PATCH', { ...playerEdit, name: 'Other' }, playerEditKey),
+    { error: 'IDEMPOTENCY_CONFLICT' });
+  const simultaneousEdits = await race(west,
+    () => request(owner, westSheet, 'PATCH', { expectedRevision: 2, values: { calling: 'scribe' } }),
+    () => request(player, westSheet, 'PATCH', { expectedRevision: 2, values: { wardcraft: 5 } }));
+  assert.deepEqual(simultaneousEdits.map(({ status }) => status), [200, 409]);
+  const { rows: audit } = await pool.query("select actor_id,detail from audit_events where target_id=$1 and action='character.sheet.update' order by created_at",
+    [westCharacter]);
+  assert.deepEqual(audit, [{ actor_id: player.id, detail: '' }, { actor_id: owner.id, detail: '' }]);
+  assert.equal((await expectStatus(200, player, templates + '/' + template.id)).template.values.resolve, 8);
+  assert.equal((await expectStatus(200, player, westDecision)).admission.values.resolve, 4);
+  await expectStatus(200, owner, westSheet + '/archive', 'PATCH', { expectedRevision: 3, archived: true });
+  await expectStatus(404, player, westSheet + '/sheet');
+  await expectStatus(404, player, westSheet, 'PATCH', playerEdit, playerEditKey);
+  const archived = await expectStatus(200, owner, westSheet + '/sheet');
+  assert.equal(archived.canEditName, false);
+  assert.ok(archived.form.fields.every(({ editable }) => !editable));
+  assert.deepEqual(await expectStatus(409, owner, westSheet, 'PATCH', { expectedRevision: 4, name: 'Archived edit' }),
+    { error: 'INVALID_TRANSITION' });
+  await expectStatus(200, owner, westSheet + '/archive', 'PATCH', { expectedRevision: 4, archived: false });
+  const tideCampaign = await campaign('Tide Sheet');
+  const tidePath = '/campaigns/' + tideCampaign;
+  const tideInvite = await invite(owner, tideCampaign);
+  await accept(tideInvite, player);
+  await accept(tideInvite, observer);
+  assert.equal((await set(owner, tidePath, tide)).status, 201);
+  const tideSubmission = await submit(player, tidePath, { templateId: secondTemplate.id, expectedTemplateRevision: 1 });
+  assert.equal(tideSubmission.status, 201);
+  const tideAdmission = await decide(owner, tidePath + '/character-admissions/' + tideSubmission.data.admission.id);
+  const tideSheet = tidePath + '/characters/' + tideAdmission.data.admission.characterId;
+  const tideKey = randomUUID();
+  const tideEdit = { expectedRevision: 1, values: { station: 'Lido', anchored: false, signal: -2, charge: 8 } };
+  const { character: editedSurvey } = await expectStatus(200, player, tideSheet, 'PATCH', tideEdit, tideKey);
+  assert.deepEqual(editedSurvey.values, { station: 'Lido', anchored: false, signal: -2, charge: 8, drift: 3 });
+  assert.deepEqual(editedSurvey.derived, { balance: 5, margin: -2 });
+  await expectStatus(403, player, tideSheet, 'PATCH', { expectedRevision: 2, values: { drift: 0 } });
+
+  const { scene: tokenScene } = await expectStatus(201, owner, '/scenes', 'POST', { campaignId: tideCampaign, title: 'Tide Placements' });
+  const makePlacement = async (label) => {
+    const { token } = await expectStatus(201, owner, '/tokens', 'POST', { name: label, sceneId: tokenScene.id, x: 1, y: 1 });
+    const owned = await expectStatus(200, owner, '/tokens/' + token.id + '/owner', 'POST', { ownerUserId: player.id });
+    return { token: owned.token, path: tidePath + '/tokens/' + token.id + '/character' };
+  };
+  const a = await makePlacement('Survey lead');
+  const b = await makePlacement('Survey spare');
+  const bind = (key = randomUUID(), characterId = editedSurvey.id) => request(owner, a.path, 'PATCH', {
+    characterId, expectedTokenVersion: a.token.version,
+  }, key);
+  assert.deepEqual(await expectStatus(200, player, a.path), { tokenVersion: a.token.version, linked: false, sheet: null });
+  await expectStatus(403, player, a.path, 'PATCH', { characterId: editedSurvey.id, expectedTokenVersion: a.token.version });
+  assert.deepEqual(await expectStatus(404, observer, a.path), { error: 'NOT_FOUND' });
+  assert.equal((await bind(randomUUID(), westCharacter)).status, 404);
+  const [playerChanges, observerChanges, managerChanges] = await Promise.all([
+    observeCharacters(player, tideCampaign, 'PLAYER'), observeCharacters(observer, tideCampaign, 'PLAYER'),
+    observeCharacters(owner, tideCampaign, 'OWNER'),
+  ]);
+  const bindingKey = randomUUID();
+  const linked = await bind(bindingKey);
+  assert.equal(linked.status, 200);
+  assert.equal(linked.data.tokenVersion, a.token.version + 1);
+  assert.equal(linked.data.sheet.character.id, editedSurvey.id);
+  assert.deepEqual(await bind(bindingKey), linked);
+  assert.equal((await bind()).data.error, 'REVISION_CONFLICT');
+  await expectCharacterEvent(playerChanges, 1, tideCampaign);
+  await expectCharacterEvent(managerChanges, 1, tideCampaign);
+  assert.deepEqual(observerChanges, []);
+  const { tokenVersion: bVersion } = await expectStatus(200, owner, b.path, 'PATCH', {
+    characterId: editedSurvey.id, expectedTokenVersion: b.token.version,
+  });
+  await expectCharacterEvent(playerChanges, 2, tideCampaign);
+  await expectCharacterEvent(managerChanges, 2, tideCampaign);
+  for (const actor of [player, observer, owner]) {
+    const tokens = await expectStatus(200, actor, '/scenes/' + tokenScene.id + '/tokens');
+    const token = tokens.find(({ id }) => id === a.token.id);
+    assert.ok(token);
+    assert.ok(!JSON.stringify(token).includes(editedSurvey.id));
+    assert.ok(!('characterId' in token));
+    assert.deepEqual(token.resources, [null, null]);
+  }
+  assert.deepEqual(await expectStatus(409, owner, '/tokens/' + a.token.id + '/resources/adjust', 'POST',
+    { resourceIndex: 0, delta: 1, expectedVersion: linked.data.tokenVersion }), { error: 'RESOURCE_LINKED' });
+  assert.deepEqual(await expectStatus(409, owner, '/tokens/' + a.token.id, 'PATCH',
+    { resources: a.token.resources, expectedVersion: linked.data.tokenVersion }), { error: 'RESOURCE_LINKED' });
+
+  const resourceKey = randomUUID();
+  const adjustment = { expectedCharacterId: editedSurvey.id, expectedRevision: 2, fieldId: 'charge', delta: -1 };
+  const adjustmentRoute = (placement) => placement.path + '/resources/adjust';
+  await expectStatus(404, observer, adjustmentRoute(a), 'POST', adjustment);
+  await expectStatus(422, player, adjustmentRoute(a), 'POST', { ...adjustment, fieldId: 'signal' });
+  await expectStatus(404, player, adjustmentRoute(a), 'POST', { ...adjustment, expectedCharacterId: westCharacter });
+  await expectStatus(403, player, adjustmentRoute(a), 'POST', { ...adjustment, fieldId: 'drift' });
+  assert.deepEqual(await expectStatus(409, player, adjustmentRoute(a), 'POST', { ...adjustment, delta: 1 }), { error: 'RESOURCE_LIMIT' });
+  const placementsRace = await race(tideCampaign,
+    () => request(player, adjustmentRoute(a), 'POST', adjustment, resourceKey),
+    () => request(player, adjustmentRoute(b), 'POST', adjustment));
+  assert.deepEqual(placementsRace.map(({ status }) => status), [200, 409]);
+  const adjusted = placementsRace[0].data.sheet.character;
+  assert.equal(adjusted.revision, 3);
+  assert.equal(adjusted.values.charge, 7);
+  assert.deepEqual(adjusted.derived, { balance: 4, margin: -2 });
+  assert.deepEqual((await expectStatus(200, player, b.path)).sheet.character, adjusted);
+  assert.deepEqual((await expectStatus(200, player, tideSheet)).character, adjusted);
+  assert.deepEqual((await expectStatus(200, player, adjustmentRoute(a), 'POST', adjustment, resourceKey)).sheet.character, adjusted);
+  await expectCharacterEvent(playerChanges, 3, tideCampaign);
+  await expectCharacterEvent(managerChanges, 3, tideCampaign);
+  assert.deepEqual(observerChanges, []);
+  const { rows: resourceAudit } = await pool.query("select id from audit_events where action='character.resource.adjust' and target_id=$1", [editedSurvey.id]);
+  assert.equal(resourceAudit.length, 1);
+  const { token: reassigned } = await expectStatus(200, owner, '/tokens/' + a.token.id + '/owner', 'POST', { ownerUserId: observer.id });
+  assert.deepEqual(await expectStatus(200, observer, a.path), { tokenVersion: reassigned.version, linked: false, sheet: null });
+  assert.equal((await expectStatus(200, owner, a.path)).linked, true);
+  await expectStatus(404, player, a.path);
+  await expectStatus(200, owner, '/tokens/' + a.token.id + '/owner', 'POST', { ownerUserId: player.id });
+
+  const { scene: sameCampaignCopy } = await expectStatus(201, owner, '/scenes/' + tokenScene.id + '/duplicate', 'POST');
+  const { rows: sameCampaignLinks } = await pool.query('select distinct character_id from tokens where scene_id=$1', [sameCampaignCopy.id]);
+  assert.deepEqual(sameCampaignLinks, [{ character_id: editedSurvey.id }]);
+  const { campaign: copiedCampaign } = await expectStatus(201, owner, tidePath + '/duplicate', 'POST');
+  const { rows: copiedLinks } = await pool.query('select distinct character_id from tokens t join scenes s on t.scene_id=s.id where s.campaign_id=$1', [copiedCampaign.id]);
+  assert.deepEqual(copiedLinks, [{ character_id: null }]);
+  const unlinked = await expectStatus(200, owner, b.path, 'PATCH', { characterId: null, expectedTokenVersion: bVersion });
+  assert.equal(unlinked.sheet, null);
+  await expectStatus(404, player, adjustmentRoute(b), 'POST', { ...adjustment, expectedRevision: 3 });
+  assert.deepEqual((await pool.query('select resources from tokens where id=$1', [b.token.id])).rows[0].resources, b.token.resources);
+
+  const tideRemoval = await race(tideCampaign,
+    () => request(owner, tidePath + '/members/' + player.id, 'DELETE'),
+    () => request(player, adjustmentRoute(a), 'POST', { ...adjustment, expectedRevision: 3 }));
+  assert.deepEqual(tideRemoval.map(({ status }) => status), [204, 404]);
+  await expectStatus(404, player, tideSheet, 'PATCH', tideEdit, tideKey);
+  await expectStatus(404, player, adjustmentRoute(a), 'POST', adjustment, resourceKey);
+  group('two sheets, one source for linked token resources, safe projections, scoped copies, revision races, audit and revocation');
+
   await stopApi();
   await startApi();
   assert.deepEqual((await expectStatus(200, gm, eastSheet)).character.derived, { ward: 7 });
+  assert.deepEqual((await expectStatus(200, player, westSheet + '/sheet')).character.derived, { ward: 9 });
+  assert.deepEqual((await expectStatus(200, owner, tideSheet + '/sheet')).character.derived, { balance: 4, margin: -2 });
+  assert.equal((await expectStatus(200, owner, a.path)).sheet.character.values.charge, 7);
   await pool.query('delete from campaigns where id=$1', [east]);
   for (const table of ['campaign_rules_locks', 'character_admissions', 'characters', 'rest_operation_receipts']) {
     const { rows: [{ n }] } = await pool.query('select count(*)::int as n from ' + table + ' where campaign_id=$1', [east]);
@@ -380,6 +570,7 @@ try {
   console.log('PROFILE HTTP ms (' + contenderCount + ' parallel, separate campaigns):', await profile(separate));
   group('rules lock serializes against admission; same/different campaign contention measured');
 } finally {
+  for (const socket of wires) socket.disconnect();
   await stopApi();
   await pool.end();
   await rm(lab, { recursive: true, force: true });

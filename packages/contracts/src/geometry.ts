@@ -58,6 +58,24 @@ export const updateVisibilityPolicySchema = z.strictObject({
   expectedRevision: z.number().int().min(0).max(2147483647),
 });
 
+const sceneLightSchema = z.strictObject({
+  id: z.uuid(),
+  position: pointSchema,
+  radius: z.number().int().min(16).max(2048),
+  tint: z.string().regex(/^#[0-9a-f]{6}$/i),
+  intensity: z.number().finite().min(0.1).max(1),
+});
+export const sceneLightingSchema = z.strictObject({
+  ambient: z.enum(['DAY', 'NIGHT']),
+  lights: z.array(sceneLightSchema).max(16).refine((lights) => new Set(lights.map(({ id }) => id)).size === lights.length),
+});
+export const updateSceneLightingSchema = z.strictObject({
+  lighting: sceneLightingSchema,
+  expectedRevision: z.number().int().min(0).max(2147483647),
+});
+export type SceneLighting = z.infer<typeof sceneLightingSchema>;
+export type SceneLightingView = { lighting: SceneLighting; revision: number };
+
 export function segmentBounds({ start, end }: SceneSegment) {
   return { minX: Math.min(start.x, end.x), maxX: Math.max(start.x, end.x), minY: Math.min(start.y, end.y), maxY: Math.max(start.y, end.y) };
 }

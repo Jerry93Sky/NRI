@@ -10,7 +10,7 @@ type Command =
   | { kind: 'update'; id: string; expectedVersion: number; fields: ObstacleFields }
   | { kind: 'delete'; id: string; expectedVersion: number };
 
-function obstacleSegment({ startX, startY, endX, endY }: Pick<typeof sceneObstacles.$inferSelect, 'startX' | 'startY' | 'endX' | 'endY'>) {
+export function obstacleSegment({ startX, startY, endX, endY }: Pick<typeof sceneObstacles.$inferSelect, 'startX' | 'startY' | 'endX' | 'endY'>) {
   return {
     start: { x: startX / sceneGeometryScale, y: startY / sceneGeometryScale },
     end: { x: endX / sceneGeometryScale, y: endY / sceneGeometryScale },
@@ -98,7 +98,9 @@ export async function setTacticalVisibilityPolicy(tokenHash: string, sceneId: st
     const current = await readGeometrySettings(tx, sceneId);
     if (receipt?.kind === 'replay') return { campaignId, settings: current, changed: false } as const;
     if (current.revision !== input.expectedRevision) return { error: 'CONFLICT' } as const;
-    if (input.enabled && actor.scene.backgroundAssetId && !input.backgroundMapPublic) return { error: 'BACKGROUND_MAP_NOT_PUBLIC' } as const;
+    if (current.tacticalVisibilityEnabled && !input.enabled && actor.scene.backgroundAssetId && !input.backgroundMapPublic) {
+      return { error: 'BACKGROUND_MAP_NOT_PUBLIC' } as const;
+    }
     const changed = current.tacticalVisibilityEnabled !== input.enabled || current.backgroundMapPublic !== input.backgroundMapPublic;
     const settings = changed ? { ...current, revision: current.revision + 1,
       tacticalVisibilityEnabled: input.enabled, backgroundMapPublic: input.backgroundMapPublic } : current;
