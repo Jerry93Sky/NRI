@@ -112,10 +112,11 @@ function CampaignDialog({ title, children, onClose }: { title: string; children:
     return () => { exit.current?.cancel(); element?.close(); };
   }, []);
   const close = () => {
-    if (!motionEnabled() || !dialog.current) { onClose(); return; }
+    const finish = () => { dialog.current?.close(); onClose(); };
+    if (!motionEnabled() || !dialog.current) { finish(); return; }
     if (exit.current) return;
     exit.current = dialog.current.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(4px)' }], { duration: 100, fill: 'forwards' });
-    exit.current.onfinish = onClose;
+    exit.current.onfinish = finish;
   };
   return <dialog ref={dialog} className="dialog-card hearth-dialog" aria-modal="true" aria-labelledby={heading}
     onCancel={(event) => { event.preventDefault(); close(); }}>
@@ -136,6 +137,7 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
   const [createError, setCreateError] = useState('');
   const [selected, setSelected] = useState<{ entry: Campaign; archiving: boolean } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const dialogOpener = useRef<HTMLButtonElement>(null);
   const door = useDoorTransition(onOpen);
   const entering = door.transition.phase === 'OPENING' || door.transition.phase === 'TRANSITION';
   useEffect(() => { heading.current?.focus(); }, []);
@@ -177,7 +179,7 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
             </div>
             <div className="door-title-wrap"><button type="button" className="door-title" aria-label={copy.details}
               aria-describedby={story ? 'door-story-' + id : undefined}
-              onClick={() => { door.cancel(); setSelected({ entry, archiving: false }); }}>{title}</button>
+              onClick={(event) => { door.cancel(); dialogOpener.current = event.currentTarget; setSelected({ entry, archiving: false }); }}>{title}</button>
               {story && <span className="door-story" role="tooltip" id={'door-story-' + id}>{story}</span>}
             </div>
             {description && <p>{description}</p>}
@@ -187,12 +189,12 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
         </article>;
       })}
       {filter !== 'archive' && <article className="door-card create-adventure">
-        <button type="button" className="new-door" onClick={() => { door.cancel(); setCreateError(''); setCreating(true); }}>
+        <button type="button" className="new-door" onClick={(event) => { door.cancel(); dialogOpener.current = event.currentTarget; setCreateError(''); setCreating(true); }}>
           <DoorPainting theme="new" /><span className="create-caption"><span aria-hidden="true">＋</span>{copy.createAdventure}</span>
         </button>
       </article>}
     </div>
-    {creating && <CampaignDialog title={copy.createAdventure} onClose={() => setCreating(false)}>{(close) =>
+    {creating && <CampaignDialog title={copy.createAdventure} onClose={() => { setCreating(false); dialogOpener.current?.focus(); }}>{(close) =>
       <form className="hearth-create" onSubmit={async (event) => { setCreateError(''); const failure = await onCreate(event); if (failure) setCreateError(failure); }}>
         <label>{t('title')}<input name="title" autoFocus maxLength={80} required /></label>
         <label>{t('description')}<textarea name="description" maxLength={500} rows={3} /></label>
@@ -202,7 +204,7 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
       </form>}
     </CampaignDialog>}
     {selected && <CampaignDialog title={selected.archiving ? copy.archiveCampaign : selected.entry.campaign.title}
-      onClose={() => setSelected(null)}>{(close) => <>
+      onClose={() => { setSelected(null); dialogOpener.current?.focus(); }}>{(close) => <>
       <p>{selected.archiving ? copy.archiveHelp : selected.entry.campaign.description || copy.noDescription}</p>
       <div className="dialog-actions">
         <button type="button" className="button secondary" onClick={close}>{t('cancel')}</button>
