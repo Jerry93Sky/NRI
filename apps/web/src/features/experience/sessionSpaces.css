@@ -93,6 +93,12 @@
 .player-workspace .table-content { position: relative; }
 .player-workspace .right-rail { border-block-start: 2px solid #80998b; }
 .player-workspace .scene-workbench:has(.scene-tab-wrap:only-child) { display: none; }
+.player-workspace .geometry-tools {
+  /* Keep the door menu above the fixed row of player actions, including its retry control. */
+  bottom: 60px;
+  max-height: calc(100% - 72px);
+  overflow-y: auto;
+}
 .player-workspace .table-actions { align-items: center; }
 .player-workspace .owned-token-resources { border-inline-start: 3px solid #82998a; }
 .player-workspace .roll-button { border-inline-start: 3px solid #bd9262; }
