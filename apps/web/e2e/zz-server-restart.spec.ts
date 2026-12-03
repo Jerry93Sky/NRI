@@ -103,21 +103,47 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     restartedApi = spawn(process.execPath, ['dist/index.js'], {
       cwd: fileURLToPath(new URL('../../server', import.meta.url)),
       env: {
-        ...process.env,
+        PATH: process.env.PATH ?? '',
+        SystemRoot: process.env.SystemRoot ?? process.env.SYSTEMROOT ?? '',
+        TEMP: process.env.TEMP ?? '',
+        TMP: process.env.TMP ?? '',
+        DATABASE_URL: process.env.DATABASE_URL ?? '',
+        SESSION_SECRET: process.env.SESSION_SECRET ?? '',
         NODE_ENV: 'test',
         HOST: '127.0.0.1',
         PORT: String(port),
         WEB_ORIGIN: baseURL,
+        ...(process.env.UPLOAD_DIR ? { UPLOAD_DIR: process.env.UPLOAD_DIR } : {}),
+        ...(process.env.LOG_LEVEL ? { LOG_LEVEL: process.env.LOG_LEVEL } : {}),
+        ...(process.env.TRUST_PROXY === '1' ? { TRUST_PROXY: '1' } : {}),
+        ...(process.env.NRI_ENABLE_TEST_FAULTS === '1' ? { NRI_ENABLE_TEST_FAULTS: '1' } : {}),
+        ...(process.env.NRI_RESTART_TRACE === '1' ? { NRI_RESTART_TRACE: '1', NODE_DEBUG: 'esm' } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let startupLog = '';
-    const capture = (chunk: Buffer) => { startupLog = (startupLog + chunk.toString()).slice(-8_000); };
+    const moduleLoadTail: string[] = [];
+    const capture = (chunk: Buffer) => {
+      const output = chunk.toString();
+      if (process.env.NRI_RESTART_TRACE === '1') {
+        const applicationOutput = output.split(/\r?\n/).filter((line) => {
+          const trimmed = line.trimStart();
+          if (/^ESM \d+:/.test(trimmed)) {
+            moduleLoadTail.push(trimmed.slice(0, 500));
+            if (moduleLoadTail.length > 30) moduleLoadTail.shift();
+            return false;
+          }
+          return /^(?:\{"|NRI API|Error:|Warning:|node:)/.test(trimmed);
+        }).join('\n');
+        startupLog = (startupLog + applicationOutput).slice(-8_000);
+      } else startupLog = (startupLog + output).slice(-8_000);
+    };
     restartedApi.stdout?.on('data', capture);
     restartedApi.stderr?.on('data', capture);
     diagnostic('child-spawned', { childPid: restartedApi.pid, node: process.version, execPath: process.execPath,
-      nodeOptionsFlags: (process.env.NODE_OPTIONS ?? '').match(/(?:^|\s)(--[\w-]+)/g)?.map((flag) => flag.trim()).slice(0, 20) ?? [],
-      nodeDebug: process.env.NODE_DEBUG ?? null, entry: 'dist/index.js', cwd: fileURLToPath(new URL('../../server', import.meta.url)) });
+      runnerNodeOptionsFlags: (process.env.NODE_OPTIONS ?? '').match(/(?:^|\s)(--[\w-]+)/g)?.map((flag) => flag.trim()).slice(0, 20) ?? [],
+      runnerNodeDebug: process.env.NODE_DEBUG ?? null, childNodeDebug: process.env.NRI_RESTART_TRACE === '1' ? 'esm' : null,
+      entry: 'dist/index.js', cwd: fileURLToPath(new URL('../../server', import.meta.url)) });
     const startupError = new Promise<never>((_resolve, reject) => {
       restartedApi!.once('error', reject);
       restartedApi!.once('exit', (code, signal) => {
@@ -129,7 +155,7 @@ test('GM and Player sessions recover persisted campaign state after API restart'
     catch (error) {
       if (process.env.NRI_RESTART_TRACE === '1') {
         const liveness = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) }).then((response) => response.status, () => 'unreachable');
-        diagnostic('child-readiness-failed', { childPid: restartedApi.pid, liveness });
+        diagnostic('child-readiness-failed', { childPid: restartedApi.pid, liveness, moduleLoadTail });
       }
       throw new Error(`Restarted API failed readiness:\n${startupLog}`, { cause: error });
     }

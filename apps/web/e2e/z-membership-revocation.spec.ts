@@ -117,6 +117,10 @@ test('membership removal revokes every open Player socket and stops campaign eve
       joinCampaign(playerSocket, campaignId, 'Player session 1'),
       joinCampaign(secondPlayerSocket, campaignId, 'Player session 2'),
     ]);
+    await Promise.all([
+      expect(playerPage.locator('.live-status')).toHaveText('Live'),
+      expect(secondPlayerPage.locator('.live-status')).toHaveText('Live'),
+    ]);
     for (const page of [playerPage, secondPlayerPage]) {
       await page.route('**/api/campaigns', async (route) => {
         if (holdRemovalReconciliation && route.request().method() === 'GET') {
@@ -142,13 +146,13 @@ test('membership removal revokes every open Player socket and stops campaign eve
 
     holdRemovalReconciliation = true;
     expect((await requestJson(gmPage, `/api/campaigns/${campaignId}/members/${player.user.id}`, 'DELETE')).status).toBe(204);
+    await expect.poll(() => removals.length, { message: 'Player socket 1 receives removal' }).toBe(1);
+    await expect.poll(() => secondRemovals.length, { message: 'Player socket 2 receives removal' }).toBe(1);
     await expect.poll(() => ({
       playerSession1: blockedRemovalReconciliations.has(playerPage),
       playerSession2: blockedRemovalReconciliations.has(secondPlayerPage),
     }), { message: 'Both Player pages request membership reconciliation after removal', timeout: 10_000 })
       .toEqual({ playerSession1: true, playerSession2: true });
-    await expect.poll(() => removals.length, { message: 'Player socket 1 receives removal' }).toBe(1);
-    await expect.poll(() => secondRemovals.length, { message: 'Player socket 2 receives removal' }).toBe(1);
     expect(removals[0]).toEqual({ campaignId, userId: player.user.id });
     expect(secondRemovals[0]).toEqual({ campaignId, userId: player.user.id });
 
