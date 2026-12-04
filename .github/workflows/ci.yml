@@ -387,7 +387,7 @@ jobs:
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_map_studio_browser_test
           SESSION_SECRET: ci-secret-is-not-for-deployment
       - name: Run browser integration and privacy scenarios
-        run: pnpm --filter @nri/web e2e --grep-invert 'Map advanced|Map Studio creates, edits and publishes a board in both projections|GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries|Homebrew author publishes|a rules author builds|Russian library respects light theme'
+        run: pnpm --filter @nri/web e2e --grep-invert 'rest-retry-recovery\.spec\.ts|Map advanced|Map Studio creates, edits and publishes a board in both projections|GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries|Homebrew author publishes|a rules author builds|Russian library respects light theme'
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4175
@@ -397,6 +397,31 @@ jobs:
           PORT: 3001
           WEB_ORIGIN: http://127.0.0.1:4175
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_test
+      - name: Verify lost REST responses and realtime acknowledgments in Chromium
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_browser_retry_test
+          pnpm db:migrate
+          (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-retry.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent "$API_PROXY_TARGET/api/ready"; then
+              pnpm --filter @nri/web e2e rest-retry-recovery.spec.ts
+              exit $?
+            fi
+            sleep 1
+          done
+          cat /tmp/nri-browser-retry.log
+          exit 1
+        env:
+          CI: true
+          API_PROXY_TARGET: http://127.0.0.1:3016
+          HOST: 127.0.0.1
+          PORT: 3016
+          WEB_ORIGIN: http://127.0.0.1:4175
+          NRI_E2E_PREVIEW: "true"
+          UPLOAD_DIR: /tmp/nri-browser-retry-media
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_browser_retry_test
       - name: Verify the GM scene geometry editor in Chromium
         run: |
           (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-geometry.log 2>&1 &
