@@ -1,5 +1,12 @@
 # Changelog
 
+## V0.5.1 · Product Maturity
+
+- Added shared navigation, project history and favorites, direct links to personal character sheets and a populated two-adventure review workspace.
+- Added library views, editable dossiers, a placement canvas, graph ports, material drops, chapter movement and recoverable authoring drafts.
+- Moved live direction into a resizable panel. Added a player journal, document presentation, independent material import and read-only release comparison. PostgreSQL migration 0037 supports campaign preparation before installing an adventure.
+- Optimized drag rendering on large maps with illustrated props and measured both movement and projection switching against the same baseline. [Report and remaining limits](docs/releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
+
 ## V0.5 Foundation · подготовка и проведение приключений
 
 - В личной библиотеке появились редактируемые материалы, история версий, привязка карт и шаблонов персонажей.

@@ -1,0 +1,97 @@
+{
+  "browser": "159.0.8154.6",
+  "materials": 23,
+  "portraits": 3,
+  "covers": 3,
+  "encounters": 2,
+  "notes": "Elapsed ms from same application hash navigation to all material cards / to mounted SVG canvas; excludes image decoding, warm static bundle; three viewport sizes in order.",
+  "samples": {
+    "library": [
+      889,
+      18,
+      49
+    ],
+    "encounter": [
+      592,
+      367,
+      289
+    ]
+  },
+  "checks": [
+    {
+      "screen": "personal-library",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "npc-dossier",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "location",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "document",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "encounter",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "personal-library",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "screen": "npc-dossier",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "screen": "location",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "screen": "document",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "screen": "encounter",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "screen": "personal-library",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "screen": "npc-dossier",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "screen": "location",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "screen": "document",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "screen": "encounter",
+      "width": 2560,
+      "height": 1440
+    }
+  ]
+}
