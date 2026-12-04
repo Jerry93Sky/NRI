@@ -287,6 +287,12 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
       await expect.poll(async () => (await readLine()).x).toBe(movedLine.x);
       const lineHandle = { x: Math.round(lineCenter.x + screenDelta.x + (line.width / 2) * zoomedScale),
         y: Math.round(lineCenter.y + screenDelta.y + (line.height / 2) * zoomedScale) };
+      // A committed Redo can precede the next displayed Pixi frame.
+      await expect.poll(async () => {
+        await gmPage.mouse.move(lineHandle.x - 8, lineHandle.y);
+        await gmPage.mouse.move(lineHandle.x, lineHandle.y);
+        return lineWhere.canvas.evaluate(canvas => getComputedStyle(canvas).cursor);
+      }).toBe('nwse-resize');
       await startDrag(gmPage, lineHandle, { x: lineHandle.x + 10, y: lineHandle.y + 8 });
       await gmPage.mouse.up();
       await expect.poll(async () => (await readLine()).width).toBeGreaterThan(movedLine.width + 20);

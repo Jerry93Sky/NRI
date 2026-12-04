@@ -296,6 +296,12 @@ export function TableCanvas(props: Props) {
           });
           const resizeHandle = new Graphics().rect(-6, -6, 12, 12).fill({ color: 0xf3c78b }).stroke({ color: 0x342a24, width: 1 });
           resizeHandle.position.set(item.width / 2, item.height / 2); resizeHandle.eventMode = 'static'; resizeHandle.cursor = 'nwse-resize';
+          // Keep the grab target usable when the whole scene is fitted into a small viewport.
+          resizeHandle.hitArea = { contains(x, y) {
+            const radius = Math.max(6, 6 / camera.scale.x);
+            return Math.abs(x) <= Math.min(radius, Math.max(6, item.width / 4))
+              && Math.abs(y) <= Math.min(radius, Math.max(6, item.height / 4));
+          } };
           resizeHandle.on('pointerdown', (event) => {
             if (latest.current.geometry) return;
             if (latest.current.pointerActive) { event.stopPropagation(); return; }
