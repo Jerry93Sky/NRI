@@ -17,13 +17,13 @@ The release records 155 unit checks, three Chromium Homebrew tests and the prese
 - Previous private-alpha HTTPS build: `24178ae68347f5301b439a6cd3e649272e103162`. [CI #247](https://github.com/Jerry93Sky/NRI/actions/runs/47179673371) passed on this exact source with 43 successful steps. Verified backup and isolated restore, all 24 pre-update table fingerprints, both volumes, readiness and WSS. The original alpha adventure is loaded. [Product and deployment evidence](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md#p12-локальная-демо-кампания-и-эксплуатация)
 - LOS kernel source commit: `c00192bb2c9cbbb39bc74cdecc57d5d789dbce92`.
 - Dependency remediation source commit: `4d868696a3a63866dfee32f98cffcc754ee5aaa8`.
-- Latest CI-passed code HEAD: `fcac3d3` (`fix(e2e): wait for API process exit on restart`); CI #242 passed all 73 recorded steps there. Current code HEAD includes upstream integration through `7ec6f01` plus the Pixi ticker recovery fix. Workspace build/typecheck and three focused Windows restart E2E runs passed locally; exact-head CI is pending. CI #237 also passed all recorded steps on `a8829ae`; CI #236's first-run membership-revocation timeout did not recur on its failed-job rerun. Documentation-only head `d89f431` passed CI #238.
+- CI #257 passed on code head `dfe332e` after rebasing the Pixi ticker recovery fix onto integration head `7ec6f01`. The run passed audit, secret scan, build, typecheck, migrations, unit and PostgreSQL suites, operational recovery, Chromium scenarios and fresh-process GM/Player restart recovery. Workspace build/typecheck and three focused Windows restart E2E runs also passed locally. CI #237 passed on `a8829ae`; CI #236's first-run membership-revocation timeout did not recur on its failed-job rerun.
 - `main`: `de31738af620359f59cd49baf2e3064c634bd9ee`.
 - Continuation base: `7ec6f01` includes the latest V0.2/V0.3 integration work and Homebrew acceptance evidence, preserving the requested V0.1.1 scope on this branch.
 - PR #1: open, draft, unmerged.
 - PR #2 and #3: merged to integration.
 - PR #4: merged to integration as `ba6ec45`; PR proposal CI #226 passed.
-- Latest completed CI evidence: #243 passed all 73 steps on docs-only PR head `693c65c`; exact-head CI for the current rebased code is pending. Earlier #242 passed on `fcac3d3`, #240 on `34ff814`, and #231 on `30aeb2d`; #229 failed dependency audit and was superseded after remediation.
+- Latest completed CI evidence: #257 passed on code head `dfe332e`, including fresh-process browser recovery. Earlier #243 passed on docs-only PR head `693c65c`, #242 on `fcac3d3`, #240 on `34ff814`, and #231 on `30aeb2d`; #229 failed dependency audit and was superseded after remediation.
 
 ## Historical integration work
 
@@ -55,7 +55,7 @@ The release records 155 unit checks, three Chromium Homebrew tests and the prese
 
 ## Next concrete actions
 
-1. Run exact-head CI for the Pixi ticker fix and verify outage/recovery on the selected target host; keep owner and deployment acceptance gates open.
+1. Verify outage, network-change and restore recovery on the selected target host; keep owner and deployment acceptance gates open.
 2. Verify the integrated branch and release fixtures, then continue representative heavy-scene frame tails and target-host operations.
 3. Use the existing owner session criteria for the V0.1.1 and tactical gates. Current implementation evidence is tracked in the tactical and Character Studio reports.
 
@@ -68,7 +68,7 @@ The release records 155 unit checks, three Chromium Homebrew tests and the prese
 - CI #188 passed on exact prior texture lifecycle commit `0186064`; local focused Chromium texture request lifecycle passed on `nri_test`.
 - Current LOS working tree: workspace Vitest passed **103 tests** (30 contracts, 64 server, 9 web); workspace typecheck and production build passed. On isolated local PostgreSQL `nri_geometry_test`, all migrations applied and 10 `test:geometry` scenarios passed, including distinct Player projections, closed/open door behavior, direct full-map asset access and explicit map-sharing policy. The temporary database was dropped. These results do not include browser LOS scenarios, Windows recovery, independent security review or hardware performance.
 - CI #232 passed on parent head `3162611`. CI #233/#234 uncovered two stale assumptions now corrected. CI #235 passed code head `ba19e7f`; CI #236's failed-job rerun passed on docs-only head `b86ad27`; CI #237 passed all recorded steps on exact code HEAD `a8829ae`; CI #238 passed all recorded steps on docs-only head `d89f431`.
-- CI #240 passed all 73 recorded steps on exact code HEAD `34ff814b0a82335a698eee1456f139766c72d085`. CI #242 passed all 73 steps on `fcac3d3434ba96af718a65a69ee9ad06aaa58d76`; CI #243 passed all 73 steps on docs-only `693c65c8e5b074b924a8f83b9d32566c4ad33462`. Local Windows post-fix E2E passed three times with ready times of 1.66, 2.13 and 1.88 seconds. Exact-head CI for `d8d6f34` is pending.
+- CI #240 passed all 73 recorded steps on exact code HEAD `34ff814b0a82335a698eee1456f139766c72d085`. CI #242 passed all 73 steps on `fcac3d3434ba96af718a65a69ee9ad06aaa58d76`; CI #243 passed all 73 steps on docs-only `693c65c8e5b074b924a8f83b9d32566c4ad33462`. CI #257 passed on code HEAD `dfe332e`, including the fresh-process browser restart scenario. Local Windows post-fix E2E passed three times with readiness at 1.66, 2.13 and 1.88 seconds. Target-host recovery remains pending.
 - CI #241 passed all 73 recorded steps on docs-only HEAD `eaf9b00b7666daab6ec04dee0bd65cbfc9cc1583` after recording CI #240 and the Windows recovery evidence.
 - Historical Windows ESM traces and the A/B canvas control are summarized under P2.1. All three post-fix runs used Node v24.13.0, the expected `node.exe`, server cwd and explicit server-runtime environment allowlist. The isolated databases were dropped after each run.
 - After the dependency override on `4d86869`, workspace `pnpm audit` reported no known vulnerabilities; the same 97 unit tests, workspace typecheck and production build passed again.

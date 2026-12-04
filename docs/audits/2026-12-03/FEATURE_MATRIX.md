@@ -1,6 +1,6 @@
 # Feature matrix — 2026-12-03
 
-Statuses describe evidence available through code SHA `d8d6f34` and the referenced CI runs; they do not imply owner acceptance. CI #240 passed all 73 recorded steps on code SHA `34ff814`, CI #241 passed all 73 steps on docs-only HEAD `eaf9b00`, CI #242 passed all 73 steps on `fcac3d3`, and CI #243 passed all 73 steps on `693c65c`.
+Statuses describe evidence available through code SHA `dfe332e` and the referenced CI runs; they do not imply owner acceptance. CI #240 passed all 73 recorded steps on code SHA `34ff814`, CI #241 passed all 73 steps on docs-only HEAD `eaf9b00`, CI #242 passed all 73 steps on `fcac3d3`, CI #243 passed all 73 steps on `693c65c`, and CI #257 passed the current integrated code head, including browser restart recovery.
 
 | Version / area | Server and client state | Verification evidence | Status / limits |
 | --- | --- | --- | --- |
