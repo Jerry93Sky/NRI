@@ -161,7 +161,8 @@ try {
     { ...legacy, lobby_version: 1, lobby_playing: false, lobby_scene_first: true });
   assert.deepEqual((await pool.query('select * from campaign_memberships where campaign_id=$1 and user_id=$2', [legacy.id, legacyOwner.id])).rows[0],
     { ...legacyMembership, lobby_ready: false });
-  assert.deepEqual((await pool.query('select * from scenes where id=$1', [legacyScene.id])).rows[0], legacyScene);
+  assert.deepEqual((await pool.query('select * from scenes where id=$1', [legacyScene.id])).rows[0],
+    { ...legacyScene, projection: 'TOP_DOWN' });
   assert.equal((await pool.query('select count(*)::int as n from drizzle.__drizzle_migrations')).rows[0].n, journal.entries.length);
   group('0022 → current migration upgrade preserves legacy rows and migration rerun is a no-op');
 
