@@ -17,7 +17,7 @@ export function SceneShelf({scope,scenes,current,open,ru}:{scope:string;scenes:S
   return <details className="scene-shelf"><summary>{ru?'Каталог сцен':'Scene catalog'}</summary>
     <input type="search" aria-label={ru?'Поиск сцен':'Search scenes'} placeholder={ru?'Поиск сцен':'Search scenes'} value={query} onChange={e=>setQuery(e.target.value)}/>
     <select aria-label={ru?'Показывать сцены':'Scene collection'} value={mode} onChange={e=>setMode(e.target.value)}><option value="all">{ru?'Все':'All'}</option><option value="favorites">{ru?'Избранное':'Favorites'}</option><option value="recent">{ru?'Недавние':'Recent'}</option></select>
-    {(['folder','category'] as const).map(field=><select key={field} aria-label={field==='folder'?(ru?'Фильтр по папке':'Folder filter'):(ru?'Фильтр по категории':'Category filter')} value={field==='folder'?folder:category} onChange={e=>(field==='folder'?setFolder:setCategory)(e.target.value)}>
+    {(['folder','category'] as const).map(field=><select key={field} aria-label={field==='folder'?(ru?'Отобрать сцены по папке':'Filter scenes by folder'):(ru?'Отобрать сцены по категории':'Filter scenes by category')} value={field==='folder'?folder:category} onChange={e=>(field==='folder'?setFolder:setCategory)(e.target.value)}>
       <option value="">{field==='folder'?(ru?'Все папки':'All folders'):(ru?'Все категории':'All categories')}</option>
       {[...new Set(scoped.map(s=>s.entry[field]).filter(Boolean))].sort().map(v=><option key={v}>{v}</option>)}</select>)}
     <div>{listed.map(({scene})=><button key={scene.id} aria-pressed={scene.id===current} onClick={()=>open(scene)}>{scene.title}</button>)}</div>
