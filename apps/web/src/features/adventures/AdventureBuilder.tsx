@@ -1,5 +1,5 @@
 import { useEffect,useMemo,useRef,useState } from 'react';
-import { blankAdventure,createAdventureNode,removeAdventureNode,adventureLimits,adventureDocumentSchema,coverNames,
+import { blankAdventure,createAdventureNode,removeAdventureNode,adventureLimits,adventureDocumentSchema,adventureDraftSchema,coverNames,
   type AdventureDocument,type AdventureProject,type AdventureCard,type AdventureNode } from '@nri/contracts/adventures';
 import type {MaterialRow} from '@nri/contracts/master-studio';
 import type {MapProjectRow} from '@nri/contracts/map-studio';
@@ -9,6 +9,7 @@ import {AdventureGraph,type GraphAction} from './AdventureGraph';
 import {assetKind,fragment,materialArt,nodeKindName,pasteNodes,type Point,type StoryAsset,type StorySelection,type Translate} from './graphModel';
 import {AdventureLibrary} from './AdventureLibrary';
 import {VersionCompare} from './VersionCompare';
+import {PinnedTitle} from './PinnedTitle';
 import {adventureDraftStore} from './adventureDraft';
 import {NodeInspector} from './NodeInspector';
 import './adventures.css';
@@ -19,6 +20,7 @@ type Props={language:'ru'|'en';ownerId:string;onBack:()=>void;onCampaign:(campai
 const currentId=()=>/^#adventures\/([\da-f-]{36})(?:\?|$)/i.exec(window.location.hash)?.[1]??null;
 const historicalRevision=()=>{const value=new URLSearchParams(window.location.hash.split('?')[1]??'').get('revision');return value===null?null:Number(value);};
 const post=(body:unknown)=>({method:'POST',body:JSON.stringify(body)});
+const copyDocument=(doc:AdventureDocument,t:Translate)=>({...doc,title:doc.title.slice(0,90)+t(' (copy)',' (копия)')});
 const explanations:Record<string,[string,string]>={CONFLICT:['Another revision was saved. Save a separate copy before reopening.','Сохранена другая ревизия. Сохраните отдельную копию перед повторным открытием.'],
   START_REQUIRED:['Choose a starting node.','Выберите начальный узел.'],INVALID:['Check titles, links and field lengths.','Проверьте названия, связи и длину полей.'],
   MATERIAL_UNAVAILABLE:['A pinned material is unavailable. Check its revision.','Закреплённый материал недоступен. Проверьте его ревизию.'],
@@ -67,8 +69,15 @@ export function AdventureBuilder(props:Props){
         <form className="adv-new" onSubmit={e=>{e.preventDefault();void create(false);}}><h2>{t('New adventure','Новое приключение')}</h2>
           <label>{t('Adventure title','Название приключения')}<input maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
           <button disabled={!title.trim()||busy}>{t('New adventure','Создать приключение')}</button></form></section>
-      <h2>{t('My adventures','Мои приключения')}</h2><section className="adv-cards">{cards.map(c=><button key={c.id} onClick={()=>go(c.id)}>
-        <img src={covers[c.cover]} alt=""/><div><strong>{c.title}</strong><small>{c.publishedRevision?t('Published','Опубликовано')+' r'+c.publishedRevision:t('Draft','Черновик')} · r{c.revision}</small></div></button>)}</section>
+      <h2>{t('My adventures','Мои приключения')}</h2><section className="adv-cards">{cards.map(c=><article key={c.id}><button onClick={()=>go(c.id)}>
+        <img src={covers[c.cover]} alt=""/><div><strong>{c.title}</strong><small>{c.publishedRevision?t('Published','Опубликовано')+' r'+c.publishedRevision:t('Draft','Черновик')} · r{c.revision}</small></div></button>
+        <button className="adv-card-copy" disabled={busy} aria-label={t('Duplicate adventure ','Дублировать приключение ')+c.title} onClick={async()=>{
+          setBusy(true);setError('');try{
+            const result=await api<{project:AdventureProject}>(base+'/'+c.id),key='copy:'+c.id+':'+result.project.revision;
+            const id=pending.current.get(key)??crypto.randomUUID();pending.current.set(key,id);
+            const response=await api<{project:AdventureProject}>(base,post({id,document:copyDocument(result.project.document,t)}));pending.current.delete(key);go(response.project.id);
+          }catch(e){setError(explain(e,t));}finally{setBusy(false);}
+        }}>{t('Duplicate','Дублировать')}</button></article>)}</section>
     </>}</main>;
 }
 
@@ -83,28 +92,37 @@ function HistoricalView({old,project,revision,t,open}:{old:AdventureDocument;pro
     <div className="adv-history-layout"><aside className="adv-structure"><h3>{t('Structure','Структура')}</h3>{old.nodes.map(n=><div key={n.id}><button aria-pressed={n.id===active} onClick={()=>setActive(n.id)}>{n.title}</button></div>)}</aside>
     <article className="adv-preview">{compare?<VersionCompare old={old} current={project.document} materials={library} t={t}/>:<><img src={covers[old.cover]} alt=""/><p>{old.description}</p>
       {node&&<><small>{node.chapter} · {nodeKindName(node.kind,t)}</small><h2>{node.title}</h2><p>{node.publicText}</p>{node.gmNotes&&<details><summary>{t('GM notes','Заметки ведущего')}</summary><p>{node.gmNotes}</p></details>}
-      {node.materials.map(pin=><p key={pin.id}>{library.find(m=>m.id===pin.id)?.title??t('Pinned material','Закреплённый материал')} · r{pin.revision}</p>)}
+      {node.materials.map(pin=><p key={pin.id}><PinnedTitle pin={pin} row={library.find(m=>m.id===pin.id)} t={t}/></p>)}
       {old.edges.filter(e=>e.from===node.id).map(e=><button key={e.id} onClick={()=>setActive(e.to)}>{e.title} → {old.nodes.find(n=>n.id===e.to)?.title}</button>)}</>}</>}</article></div></main>;
 }
 
 function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureProject;ownerId:string;t:Translate;onBack:()=>void;onCopy:(id:string)=>void;onCampaign:(id:string)=>void}){
   const [project,setProject]=useState(initial),[doc,setDoc]=useState(initial.document);
   const viewKey='everdoor.adventure.view.'+ownerId+'.'+initial.id;
+  function remembered<T extends string>(field:string,values:readonly T[],fallback:T):T{
+    try{const last=sessionStorage.getItem(viewKey+'.'+field) as T|null;return last&&values.includes(last)?last:fallback;}catch{return fallback;}
+  }
   const [selection,setSelection]=useState<StorySelection>(()=>{let id=initial.document.startNodeId;
     try {const last=sessionStorage.getItem(viewKey+'.node');if(initial.document.nodes.some(n=>n.id===last))id=last;}catch{/* New view. */}
     return {nodes:id?[id]:[],edge:null};});
   const selected=selection.nodes.at(-1)??null;
-  const [left,setLeft]=useState<'structure'|'library'>('structure');
-  const [mapRows,setMapRows]=useState<MapProjectRow[]>([]),[clipboard,setClipboard]=useState<ReturnType<typeof fragment>|null>(null);
+  const [left,setLeft]=useState(()=>remembered('left',['structure','library'] as const,'structure'));
+  const clipKey='everdoor.adventure.clipboard.'+ownerId;
+  const [mapRows,setMapRows]=useState<MapProjectRow[]>([]),[clipboard,setClipboard]=useState<ReturnType<typeof fragment>|null>(()=>{
+    try{const parsed=adventureDraftSchema.safeParse(JSON.parse(sessionStorage.getItem(clipKey)??'null'));return parsed.success?{nodes:parsed.data.nodes,edges:parsed.data.edges}:null;}catch{return null;}
+  });
   const [chapter,setChapter]=useState('');
   const [store]=useState(()=>adventureDraftStore(ownerId,initial.id));
   const [recovery,setRecovery]=useState(()=>{const draft=store.read();return draft&&JSON.stringify(draft.doc)!==JSON.stringify(initial.document)?draft:null;});
   const [draftBase,setDraftBase]=useState(initial.revision),[conflict,setConflict]=useState(false),[localSaved,setLocalSaved]=useState(true);
   const [history,setHistory]=useState<AdventureDocument[]>([]),[future,setFuture]=useState<AdventureDocument[]>([]);
-  const [tab,setTab]=useState<'graph'|'outline'|'preview'>('graph'),[panel,setPanel]=useState<'node'|'info'|'release'>('node');
+  const [tab,setTab]=useState(()=>remembered('tab',['graph','outline','preview'] as const,'graph'));
+  const [panel,setPanel]=useState(()=>remembered('panel',['node','info','release'] as const,'node'));
+  useEffect(()=>{try{for(const [field,value] of Object.entries({left,tab,panel}))sessionStorage.setItem(viewKey+'.'+field,value);}catch{/* In memory. */}},[left,tab,panel,viewKey]);
   const [materials,setMaterials]=useState<MaterialRow[]>([]),[ruleChoices,setRuleChoices]=useState<CharacterPackagePin[]>([]);
   const [campaigns,setCampaigns]=useState<{campaign:{id:string;title:string};role:string}[]>([]);
   const [target,setTarget]=useState(''),[release,setRelease]=useState(initial.releases[0]??0),[pastRevision,setPastRevision]=useState(initial.revision);
+  const [shownRevisions,setShownRevisions]=useState(40);
   const [comparison,setComparison]=useState<AdventureDocument|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const pending=useRef(new Map<string,string>()),job=useRef(false);
   const dirty=useMemo(()=>doc!==project.document&&JSON.stringify(doc)!==JSON.stringify(project.document),[doc,project.document]);
@@ -121,7 +139,7 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
   },[]);
   useEffect(()=>{function check(e:BeforeUnloadEvent){if(dirty){e.preventDefault();e.returnValue='';}}window.addEventListener('beforeunload',check);return()=>window.removeEventListener('beforeunload',check);},[dirty]);
   function apply(next:AdventureDocument){setDoc(next);if(next===project.document)store.clear();else setLocalSaved(store.write(next,draftBase));}
-  function edit(next:AdventureDocument){setHistory(p=>[...p.slice(-59),doc]);setFuture([]);apply(next);setNotice('');setComparison(null);}
+  function edit(next:AdventureDocument){setHistory(p=>[...p.slice(-59),doc]);setFuture([]);apply(next);setNotice('');setError('');if(!conflict)setComparison(null);}
   function undo(){const prev=history.at(-1);if(prev){setHistory(history.slice(0,-1));setFuture([doc,...future]);apply(prev);}}
   function redo(){const next=future[0];if(next){setFuture(future.slice(1));setHistory([...history,doc]);apply(next);}}
   async function task(action:()=>Promise<void>){if(job.current)return;job.current=true;setBusy(true);setError('');setNotice('');
@@ -180,12 +198,15 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
   function graphAction(a:GraphAction,point?:Point){
     if(a==='undo'){undo();return;}if(a==='redo'){redo();return;}
     if(a==='delete'){
+      if(!selection.nodes.length&&!selection.edge)return;
       const ids=new Set(selection.nodes),nodes=doc.nodes.filter(n=>!ids.has(n.id));
       edit({...doc,nodes,startNodeId:doc.startNodeId&&ids.has(doc.startNodeId)?nodes[0]?.id??null:doc.startNodeId,
         edges:doc.edges.filter(e=>e.id!==selection.edge&&!ids.has(e.from)&&!ids.has(e.to))});select({nodes:[],edge:null});return;
     }
     const source=a==='paste'?clipboard:fragment(doc,selection.nodes);if(!source?.nodes.length)return;
-    if(a==='copy'){setClipboard(source);setNotice(t('Nodes copied','Узлы скопированы')+' · '+source.nodes.length);return;}
+    if(a==='copy'){setClipboard(source);
+      try{sessionStorage.setItem(clipKey,JSON.stringify({...blankAdventure('Clipboard'),nodes:source.nodes,edges:source.edges}));}catch{/* The current editor retains the copied selection. */}
+      setNotice(t('Nodes copied','Узлы скопированы')+' · '+source.nodes.length);return;}
     const next=pasteNodes(doc,source,t(' (copy)',' (копия)'),point);
     if(next){edit(next.doc);select({nodes:next.ids,edge:null});}else setError(t('The graph limit is 250 nodes and 1,000 transitions.','Лимит графа — 250 узлов и 1000 переходов.'));
   }
@@ -210,16 +231,17 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
     }
   }
   async function duplicate(){
-    const key='copy:'+JSON.stringify(doc),copy={...doc,title:doc.title.slice(0,90)+t(' (copy)',' (копия)')};
-    const result=await api<{project:AdventureProject}>(base,post({id:replayKey(key),document:copy}));pending.current.delete(key);onCopy(result.project.id);
+    const key='copy:'+JSON.stringify(doc);
+    const result=await api<{project:AdventureProject}>(base,post({id:replayKey(key),document:copyDocument(doc,t)}));pending.current.delete(key);
+    if(conflict)store.clear();onCopy(result.project.id);
   }
   function restore(){
-    if(!recovery)return;setDraftBase(recovery.revision);setDoc(recovery.doc);setLocalSaved(store.write(recovery.doc,recovery.revision));
+    if(!recovery)return;store.dismiss(recovery.time);setDraftBase(recovery.revision);setDoc(recovery.doc);setLocalSaved(store.write(recovery.doc,recovery.revision));
     if(recovery.revision!==project.revision){setConflict(true);setComparison(project.document);setPanel('release');}
     setRecovery(null);
   }
   function keepServer(){
-    setConflict(false);setRecovery(null);setDoc(project.document);setDraftBase(project.revision);setComparison(null);
+    if(recovery)store.dismiss(recovery.time);setConflict(false);setRecovery(null);setDoc(project.document);setDraftBase(project.revision);setComparison(null);
     setError('');setHistory([]);setFuture([]);store.clear();
   }
   const edge=doc.edges.find(e=>e.id===selection.edge);
@@ -270,7 +292,11 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
         <label>{t('Rules package','Пакет правил')}<select value={doc.rulesPin?.digest??''} onChange={e=>edit({...doc,rulesPin:ruleChoices.find(r=>r.digest===e.target.value)??null})}><option value="">{t('System-neutral','Вне системы')}</option>
           {ruleChoices.map(pin=><option key={pin.digest} value={pin.digest}>{pin.packageId} · {pin.version}</option>)}</select></label>
       </div>:<div className="adv-fields"><h3>{t('Saved revisions','Сохранённые ревизии')}</h3>
-        <label>{t('Revision to inspect','Ревизия для сравнения')}<input type="number" min={1} max={project.revision} value={pastRevision} onChange={e=>setPastRevision(Number(e.target.value))}/></label>
+        <label>{t('Revision to inspect','Ревизия для сравнения')}<select aria-label={t('Revision to inspect','Ревизия для сравнения')} value={pastRevision} onChange={e=>setPastRevision(Number(e.target.value))}>
+          {Array.from({length:Math.min(shownRevisions,project.revision)},(_,i)=>project.revision-i).map(r=><option key={r} value={r}>
+            r{r} · {project.releases.includes(r)?t('Published','Опубликовано'):t('Draft','Черновик')}{r===project.revision?' · '+t('Current','Текущая'):''}</option>)}</select></label>
+        {shownRevisions<project.revision&&<button onClick={()=>setShownRevisions(n=>n+40)}>{t('Show older revisions','Показать более ранние ревизии')}</button>}
+        <a href={'#adventures/'+project.id+'?revision='+pastRevision}>{t('Read saved revision','Открыть сохранённую ревизию')} · r{pastRevision}</a>
         <button disabled={pastRevision<1||pastRevision>project.revision} onClick={()=>void task(async()=>{const {document}=await api<{document:AdventureDocument}>(url+'/revisions/'+pastRevision);
           setComparison(document);})}>{t('Compare with draft','Сравнить с черновиком')}</button>
         {comparison&&<VersionCompare old={comparison} current={doc} materials={materials} t={t}/>}

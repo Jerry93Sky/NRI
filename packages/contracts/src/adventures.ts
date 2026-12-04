@@ -11,7 +11,7 @@ const prose = text().max(4000);
 const revision = z.number().int().min(1).max(2147483646);
 const pin = z.strictObject({id:z.uuid(), revision});
 export const adventureNodeSchema = z.strictObject({
-  id:z.uuid(), kind:z.enum(adventureKinds), title, publicText:prose, gmNotes:prose, chapter:text().max(80),
+  id:z.uuid(), kind:z.enum(adventureKinds), title, description:prose.default(''), publicText:prose, gmNotes:prose, chapter:text().max(80),
   visibility:z.enum(['PUBLIC','GM_ONLY']).default('PUBLIC'),
   x:z.number().min(0).max(adventureLimits.coordinate), y:z.number().min(0).max(adventureLimits.coordinate), materials:z.array(pin).max(adventureLimits.pins),
 });
@@ -45,7 +45,7 @@ export const adventureSaveSchema=z.strictObject({expectedRevision:revision,docum
 export const adventurePublishSchema=z.strictObject({expectedRevision:revision});
 export const demoAdventureSchema=z.strictObject({id:z.uuid(),language:z.enum(['ru','en'])});
 export function createAdventureNode(title:string, index:number, kind:AdventureKind='SCENE'):AdventureNode {
-  return {id:crypto.randomUUID(),kind,title,chapter:'',publicText:'',gmNotes:'',visibility:'PUBLIC',x:48+index%4*250,y:48+Math.floor(index/4)*124,materials:[]};
+  return {id:crypto.randomUUID(),kind,title,chapter:'',description:'',publicText:'',gmNotes:'',visibility:'PUBLIC',x:48+index%4*250,y:48+Math.floor(index/4)*124,materials:[]};
 }
 export function blankAdventure(title:string):AdventureDocument {
   return {format:1,title,description:'',author:'',cover:'cartographer',tags:[],players:'',duration:'',rulesPin:null,startNodeId:null,nodes:[],edges:[]};

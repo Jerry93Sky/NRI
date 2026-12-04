@@ -47,3 +47,4 @@
 @media(max-width:900px){.adv-workspace{grid-template-columns:155px minmax(0,1fr);height:auto}.adv-minimap{width:85px;height:56px}}
 @media(max-width:560px){.adv-workspace{grid-template-columns:minmax(0,1fr)}.adv-structure{max-height:210px}.adv-center{min-height:430px}.adv-camera{left:4px;bottom:4px}.adv-minimap{width:64px;height:44px}}
 .adv-history-layout{display:grid;grid-template-columns:minmax(160px,24%) 1fr;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.adv-history-layout .adv-preview{max-width:950px}.adv-history-layout .adv-preview>button{margin:4px}
+.adv-cards article{position:relative}.adv-cards article>button:first-child{width:100%;height:100%}.adv-cards .adv-card-copy{position:absolute;right:7px;top:7px;padding:4px 8px;font-size:11px;background:var(--panel)}

@@ -64,12 +64,7 @@ export function MaterialFields({document:d,rows,id,change,t,report,snapshot}:Pro
     {(d.role||d.folder)&&<small>{d.role||d.folder}</small>}
     {([[isDocument||d.kind!=='ENCOUNTER','ms-story',t('Описание','Description')],[d.kind==='NPC','ms-npc',t('Досье','Dossier')],[['LOCATION','MAP','ENCOUNTER','SITUATION'].includes(d.kind),'ms-maps',t('Карты','Maps')],[d.kind==='ENCOUNTER','ms-placement',t('Расстановка','Placement')],[true,'ms-links',t('Связи','References')],[true,'ms-media',t('Изображение','Image')],[true,'ms-notes',t('Секреты ведущего','GM secrets')]] as [boolean,string,string][]).filter(([on])=>on).map(([,section,label])=><button type="button" key={section} onClick={()=>{const el=document.getElementById(section);if(el instanceof HTMLDetailsElement)el.open=true;el?.scrollIntoView({block:'start'})}}>{label}</button>)}
   </aside><div className="ms-dossier-main">
-    <div className="ms-row"><label>{t('Папка','Folder')}<input maxLength={80} list="ms-folders" value={d.folder} onChange={e=>change({folder:e.target.value})}/></label>
-      <datalist id="ms-folders">{[...new Set(rows.map(r=>r.folder).filter(Boolean))].map(s=><option key={s}>{s}</option>)}</datalist>
-      <label>{t('Теги через запятую','Comma-separated tags')}<input value={d.tags.join(',')} onChange={e=>change({tags:e.target.value.split(',')})}/></label>
-      <label className="ms-check"><input type="checkbox" checked={d.favorite} onChange={e=>change({favorite:e.target.checked})}/>{t('Избранное','Favorite')}</label></div>
     {isDocument?<HandoutAuthor d={d} change={change} t={t}/>:<label id="ms-story">{t('Публичное описание','Public description')}<textarea aria-label={t('Публичное описание','Public description')} rows={4} maxLength={16000} value={d.publicText} onChange={e=>change({publicText:e.target.value})}/></label>}
-    <label>{t('Подтип','Subtype')}<input maxLength={100} value={d.subtype} onChange={e=>change({subtype:e.target.value})}/></label>
     {d.kind==='NPC'&&<section id="ms-npc"><h3>{t('Персонаж ведущего','NPC dossier')}</h3>
       <div className="ms-row"><label>{t('Роль','Role')}<input maxLength={250} value={d.role} onChange={e=>change({role:e.target.value})}/></label>
         <label>{t('Мотивация','Motivation')}<input maxLength={1000} value={d.motivation} onChange={e=>change({motivation:e.target.value})}/></label></div>
@@ -115,6 +110,13 @@ export function MaterialFields({document:d,rows,id,change,t,report,snapshot}:Pro
         <option value="">{t('Выберите материал','Choose material')}</option>{rows.filter(r=>!r.archived&&r.id!==id&&!d.links.some(p=>p.id===r.id)&&(d.kind!=='NPC_GROUP'||r.kind==='NPC')).map(r=><option value={r.id} key={r.id}>{r.title} · {t(...labels[r.kind])} · v{r.revision}</option>)}</select></label>
         <button type="button" disabled={!link} onClick={()=>{const row=rows.find(r=>r.id===link);if(row)change({links:[...d.links,{id:row.id,revision:row.revision}]});setLink('')}}>{t('Связать','Link material')}</button></div>
     </section>
+    <details className="ms-hierarchy" open={!own||undefined}><summary>{t('Папка, теги и избранное','Folder, tags and favorites')}</summary>
+    <div className="ms-row"><label>{t('Папка','Folder')}<input maxLength={80} list="ms-folders" value={d.folder} onChange={e=>change({folder:e.target.value})}/></label>
+      <datalist id="ms-folders">{[...new Set(rows.map(r=>r.folder).filter(Boolean))].map(s=><option key={s}>{s}</option>)}</datalist>
+      <label>{t('Теги через запятую','Comma-separated tags')}<input value={d.tags.join(',')} onChange={e=>change({tags:e.target.value.split(',')})}/></label>
+      <label className="ms-check"><input type="checkbox" checked={d.favorite} onChange={e=>change({favorite:e.target.checked})}/>{t('Избранное','Favorite')}</label></div>
+    <label>{t('Подтип','Subtype')}<input maxLength={100} value={d.subtype} onChange={e=>change({subtype:e.target.value})}/></label>
+    </details>
     <details id="ms-media" className="ms-media" open={d.kind==='IMAGE'||undefined}><summary>{d.kind==='NPC'?t('Портрет','Portrait'):t('Иллюстрация','Illustration')}</summary>
       {d.image&&<div><img src={d.image} alt={d.title}/><button type="button" onClick={()=>change({image:null})}>{t('Убрать изображение','Remove image')}</button></div>}
       <label className="ms-check"><input type="checkbox" checked={rights} onChange={e=>setRights(e.target.checked)}/>{t('У меня есть право использовать изображение','I have permission to use this image')}</label>

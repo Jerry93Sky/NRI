@@ -86,6 +86,9 @@ test('Master library authors, edits and pins personal materials on a saved map',
     const created=await Promise.all([other.request.post(base,{data:create}),other.request.post(base,{data:create})]);
     expect(created.map(r=>r.status())).toEqual([201,201]);
     expect((await (await other.request.get(base)).json()).materials).toHaveLength(1);
+    const outsiderBatch=await other.request.post(base+'/batch',{data:{items:[{id:racingId,revision:1},{id:handout.id,revision:handout.revision}],patch:{favorite:true}}});
+    expect(outsiderBatch.status()).toBe(404);expect((await (await other.request.get(base+'/'+racingId)).json()).material.revision).toBe(1);
+    expect((await other.request.get('/api/master-studio/maps/'+mapId+'/revisions/1/thumbnail?projection=TOP_DOWN')).status()).toBe(404);
     const competing=await Promise.all(['One','Two'].map(title=>other.request.put(base+'/'+racingId,{data:{expectedRevision:1,document:{...create.document,title}}})));
     expect(competing.map(r=>r.status()).sort()).toEqual([200,409]);
     expect((await (await other.request.get(base+'/'+racingId+'/revisions/1')).json()).material.title).toBe('Dispatch');
@@ -125,6 +128,7 @@ test.describe('Product maturity',()=>{
     await field('Характер').fill('Взвешивает каждое обещание.');await field('Биография').fill('Три зимы сопровождала почту.');
     await field('Материал').selectOption(site.id);await button('Связать').click();await save();
     await page.reload();await expect(field('Характер')).toHaveValue('Взвешивает каждое обещание.');
+    await button('Читать карточку').click();await expect(page.locator('.ms-reader')).toContainText('Три зимы сопровождала почту.');await button('Править материал').click();
     await page.getByRole('link',{name:/Причал у мельницы/}).click();await expect(field('Название')).toHaveValue('Причал у мельницы');
     await button('К библиотеке').click();await button('Список').click();await button('Просмотр Кира Ясень').click();
     await expect(page.getByRole('complementary',{name:'Предпросмотр материала'})).toContainText('Хозяйка пристани');
@@ -149,25 +153,26 @@ test.describe('Product maturity',()=>{
     const mapId=new URL(page.url()).hash.split('/')[1]!;
     async function seed(doc:object){const res=await page.request.post(base,{data:{id:crypto.randomUUID(),document:doc}});expect(res.status()).toBe(201);return (await res.json()).material as Material}
     const npc=await seed({kind:'NPC',title:'Рада'});
-    await seed({kind:'NPC_GROUP',title:'Стражи каравана',links:[{id:npc.id,revision:npc.revision}]});
+    const ally=await seed({kind:'NPC',title:'Тихон'});
+    await seed({kind:'NPC_GROUP',title:'Стражи каравана',links:[npc,ally].map(m=>({id:m.id,revision:m.revision}))});
     await page.goto('/#master-studio');await button('Создать материал').click();await field('Тип материала').selectOption('ENCOUNTER');await field('Название').fill('У мостовой башни');
     await field('Проект Map Studio').selectOption(mapId);await button('Закрепить карту').click();
     const canvas=page.getByTestId('encounter-canvas');await expect(canvas).toBeVisible();
     await page.locator('.ms-palette').getByRole('button',{name:'Стражи каравана'}).dragTo(canvas);
-    const marker=canvas.locator('[data-marker]').first();await expect(marker).toBeVisible();
+    const marker=canvas.locator('[data-marker]').first();await expect(canvas.locator('[data-marker]')).toHaveCount(2);await expect(marker).toBeVisible();
     const start=await field('X').inputValue();await marker.scrollIntoViewIfNeeded();
     const box=await marker.boundingBox();if(!box)throw Error('Missing marker bounds');
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+45,box.y+box.height/2+10,{steps:6});await page.mouse.up();
     await expect(field('X')).not.toHaveValue(start);await button('Отменить').click();await expect(field('X')).toHaveValue(start);
     await field('Сторона').selectOption('HOSTILE');await field('Скрыт от игроков').check();
-    await button('Дублировать метку').click();await expect(canvas.locator('[data-marker]')).toHaveCount(2);
-    await button('Вид игроков').click();await expect(canvas.locator('[data-marker]')).toHaveCount(0);await button('Вид игроков').click();
+    await button('Дублировать метку').click();await expect(canvas.locator('[data-marker]')).toHaveCount(3);
+    await button('Вид игроков').click();await expect(canvas.locator('[data-marker]')).toHaveCount(1);await button('Вид игроков').click();
     await button('2D → 2.5D').click();await button('Увеличить').click();await expect(button('125%')).toBeVisible();
     await page.locator('.ms-palette').getByRole('button',{name:'Декорация'}).dragTo(canvas);await field('Имя метки').fill('Знамя дозора');
     const saved=page.waitForResponse(r=>r.url().endsWith(base)&&r.request().method()==='POST');await button('Сохранить материал').click();
     const receipt=await saved;expect(receipt.status()).toBe(201);const m=(await receipt.json()).material as Material;
     expect(m.placements.filter(p=>p.hidden&&p.allegiance==='HOSTILE')).toHaveLength(2);expect(m.placements.some(p=>p.kind==='DECOR'&&p.label==='Знамя дозора')).toBe(true);
-    await page.reload();await expect(canvas.locator('[data-marker]')).toHaveCount(3);
+    await page.reload();await expect(canvas.locator('[data-marker]')).toHaveCount(4);
     await canvas.scrollIntoViewIfNeeded();if(process.env.NRI_MASTER_EVIDENCE==='1')await page.screenshot({path:info.outputPath('encounter-live.png')});
   });
   test('E — format a handout, retain offline edits through reload and resolve a real conflict as a copy',async({page,context},info)=>{

@@ -82,7 +82,7 @@ export function projectAdventure(row:typeof instances.$inferSelect, manager:bool
   return {view:'DIRECTOR', title:state.title,revision:row.revision, version:row.version,
     nodes:state.nodes,edges:state.edges,currentNodeId:state.currentNodeId,members,chronicle:state.chronicle,
     materials:state.materials.map(m=>({...publicMaterial(m),sourceId:m.source.id,sourceRevision:m.source.revision,pinned:m.pinned??false,historyCount:m.history?.length??0,goals:m.goals,relatedIds:related(m),gmNotes:m.working?.gmNotes??m.source.gmNotes,audience:m.audience,launched:m.launched,
-      details:[m.source.role,m.source.motivation,...m.source.conditions,...m.source.outcomes,...m.source.actions].filter(Boolean).join('\n'),
+      details:[m.source.role,m.source.motivation,m.source.appearance,m.source.biography,m.source.personality,m.source.relationships,m.source.locationSecrets,...m.source.conditions,...m.source.outcomes,...m.source.actions].filter(Boolean).join('\n'),
       spawns:m.source.placements.filter(p=>p.kind==='SPAWN').map(({id,label,x,y})=>({id,label,x,y})),
     }))};
 }

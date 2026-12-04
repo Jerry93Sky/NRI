@@ -147,6 +147,20 @@ test('A GM and two players use their own campaign handouts, board and journal',a
       await scout.page.getByRole('combobox',{name:'Filter materials'}).selectOption('personal');
       await expect(journal).toContainText(clue.title);
       await expect(journal).not.toContainText(letter.title);
+      const liveVersion=(await view()).version;
+      await button(gm.page,'Sources').click();
+      const source=director.getByRole('link',{name:'Open published source'});
+      await expect(source).toHaveAttribute('href','#adventures/'+id+'?revision=2');
+      const opened=gm.context.waitForEvent('page');
+      await source.click({modifiers:['Control']});
+      const readOnly=await opened;
+      await expect(readOnly.locator('.adv-top')).toContainText('Published revision · r2');
+      await expect(readOnly.getByRole('textbox',{name:'Node title'})).toHaveCount(0);
+      await readOnly.close();
+      await button(gm.page,'Keep current release').click();
+      await expect(director).toHaveCount(0);
+      expect((await view()).version).toBe(liveVersion);
+
     }
   }finally{
     await Promise.all([gm.context.close(),scout.context.close(),scribe.context.close()]);
@@ -155,4 +169,27 @@ test('A GM and two players use their own campaign handouts, board and journal',a
       await scout.page.video()?.saveAs(join(target,'read-documents.webm'));
     }
   }
+});
+
+test('A standalone campaign prepares a private table before installing an adventure',async({page})=>{
+  test.skip(process.env.NRI_CAMPAIGN_BEFORE==='1','Standalone preparation starts in V0.5.1');
+  expect((await page.request.post('/api/auth/register',{data:{email:crypto.randomUUID()+'@example.test',password:crypto.randomUUID(),displayName:'Table host'}})).status()).toBe(201);
+  const title='Riverside dispatches',materialTitle='The ferry ledger';
+  const create=await page.request.post('/api/campaigns',{data:{title}});
+  expect(create.status()).toBe(201);
+  const {campaign}=await create.json();
+  expect((await page.request.post('/api/master-studio/materials',{data:{id:crypto.randomUUID(),document:{kind:'DOCUMENT',title:materialTitle,publicText:'The ledger was signed at dawn.'}}})).status()).toBe(201);
+  const path='/api/campaigns/'+campaign.id;
+  const before=await(await page.request.get(path+'/lobby')).json();
+  await page.goto('/');await button(page,title).click();
+  await button(page,'Add to table').click();
+  await button(page,'Import private copy').click();
+  await expect(page.locator('.adv-board')).toContainText(materialTitle);
+  await button(page,'Close adventure panel').click();
+  await page.reload();await button(page,title).click();
+  await page.locator('.adv-board').getByRole('button',{name:materialTitle,exact:true}).click();
+  await expect(page.getByTestId('director-material')).toContainText('The ledger was signed at dawn.');
+  await expect(page.getByLabel('Audience',{exact:true})).toHaveValue('GM');
+  expect(await(await page.request.get(path+'/lobby')).json()).toEqual(before);
+  expect(await(await page.request.get(path+'/scenes')).json()).toEqual([]);
 });

@@ -14,7 +14,7 @@ const terms:Record<string,[string,string]>={
   characterSnapshot:['Character sheet','Лист персонажа'],characterPin:['Character edition','Редакция персонажа'],favorite:['Favorite','Избранное'],
   role:['Role','Роль'],motivation:['Motivation','Мотивация'],folder:['Folder','Папка'],goals:['Goals','Цели'],outcomes:['Outcomes','Последствия'],
   conditions:['Conditions','Условия'],actions:['Actions','Действия'],links:['References','Ссылки'],placements:['Placements','Расстановка'],
-  archived:['Archive status','Архив'],appearance:['Appearance','Внешность'],biography:['Biography','Биография'],personality:['Personality','Характер'],
+  locationSecrets:['Location secrets','Секреты места'],coverImage:['Location cover','Обложка локации'],archived:['Archive status','Архив'],appearance:['Appearance','Внешность'],biography:['Biography','Биография'],personality:['Personality','Характер'],
   relationships:['Relationships','Отношения'],subtype:['Subtype','Подтип'],
   RECAP:['Session recap','Итоги сессии'],MATERIAL:['Material','Материал'],SCENE:['Scene','Сцена'],TRANSITION:['Transition','Переход'],ADVENTURE:['Adventure','Приключение'],
   ADDED:['Added','Добавлено'],CHANGED:['Changed','Изменено'],REMOVED:['Removed','Удалено'],

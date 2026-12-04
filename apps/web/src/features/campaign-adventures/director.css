@@ -100,3 +100,12 @@
 .adv-board-card .adv-card-title { width:auto; display:block; }
 .adv-dock .ms-handout { padding:clamp(15px,1.5vw,25px); }
 .adv-dock .adv-reader .ms-handout h2,.adv-dock [data-testid=adventure-chronicle] .ms-handout h2 { font-size:clamp(19px,1.5vw,29px); }
+
+@media(min-width:851px) {
+  .app-shell .table-content:has(>.adv-dock[open]) { grid-template-columns:minmax(0,1fr) auto; }
+  .table-content:has(>.adv-dock[open])>.right-rail { display:none; }
+  .table-content>.adv-dock[open] { position:relative; inset:auto; align-self:stretch; min-height:0; height:100%; max-height:100%; max-width:48vw; box-shadow:-2px 3px 12px #160e082e; }
+}
+.adv-dock :is(select,input:not([type=checkbox]),textarea) { padding:5px 7px; color:var(--cream,#efe4d4); background:var(--panel2,#322d27); border:1px solid var(--line,#655644); border-radius:4px; }
+.adv-dock label { color:var(--cream,#efe4d4); }
+.adv-dock>header button { color:#f3e5d4; background:#44382e; }

@@ -23,7 +23,13 @@ test('workspace navigation restores an owner project, pins it and protects a cha
   await page.goBack();
   await expect(page.getByLabel('Character name')).toHaveValue('Nera of the Lock');
   await page.reload();await expect(page.getByLabel('Character name')).toHaveValue('Nera of the Lock');
+  await page.getByLabel('Character name').click();
   await page.getByLabel('Character name').fill('Unsaved name');
+  await expect(page.locator('.character-studio-sheet')).toHaveAttribute('data-workspace-dirty','true');
+  const cancelBack=page.waitForEvent('dialog',{timeout:10000}).then(dialog=>dialog.dismiss());
+  await page.evaluate(()=>history.back());await cancelBack;
+  await expect(page).toHaveURL(saved);
+  await expect(page.getByLabel('Character name')).toHaveValue('Unsaved name');
   await openMenu();
   const stay=page.waitForEvent('dialog').then(dialog=>dialog.dismiss());
   await menu.getByRole('link',{name:'Master Studio',exact:true}).click();await stay;

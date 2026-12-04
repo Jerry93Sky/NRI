@@ -49,7 +49,8 @@ try {
   const npcId=randomUUID(),encId=randomUUID(),encTitle='Hidden portrait encounter';
   await req(gm,materialBase,'POST',{id:npcId,document:{kind:'NPC',title:'Hidden portrait',image:'data:image/webp;base64,'+png.toString('base64')}},201);
   await req(gm,materialBase,'POST',{id:encId,document:{kind:'ENCOUNTER',title:encTitle,mapPins:[map],placements:[
-    {id:randomUUID(),kind:'NPC',label:'Hidden portrait',npc:{id:npcId,revision:1},hidden:true,x:120,y:200},
+    {id:randomUUID(),kind:'NPC',label:'Hidden portrait',npc:{id:npcId,revision:1},hidden:true,x:120,y:200,scale:1.5,rotation:35,allegiance:'HOSTILE'},
+    {id:randomUUID(),kind:'DECOR',label:'Signal cairn',npc:null,hidden:true,x:160,y:240,scale:2,rotation:12},
   ]}},201);
   const document=structuredClone(seed.document);
   document.nodes[0].visibility='GM_ONLY';document.nodes[0].publicText='Secret GM route title';
@@ -143,6 +144,9 @@ try {
   await req(gm,path+'/commands','POST',change((await state(gm)).version,{type:'LAUNCH',materialId:secret.id}));
   const portrait=(await sql.query('select t.image_asset_id id from tokens t join scenes s on s.id=t.scene_id where s.campaign_id=$1 and t.name=$2 and t.hidden',[campaignId,'Hidden portrait'])).rows[0];
   assert.ok(portrait.id);
+  const sceneTokens=await sql.query('select t.name,t.width,t.rotation,t.locked,t.hidden from tokens t join scenes s on s.id=t.scene_id where s.campaign_id=$1 and t.name=any($2)',[campaignId,['Hidden portrait','Signal cairn']]);
+  assert.ok(sceneTokens.rows.some(t=>t.name==='Hidden portrait'&&t.width===1.5&&t.rotation===35&&t.hidden));
+  assert.ok(sceneTokens.rows.some(t=>t.name==='Signal cairn'&&t.width===2&&t.rotation===12&&t.locked&&t.hidden));
   for(const suffix of ['', '?variant=thumbnail'])await req(two,'/api/assets/'+portrait.id+suffix,'GET',undefined,404);
   const allowed=await fetch(new URL('/api/assets/'+portrait.id,api),{headers:{cookie:gm.cookie}});
   assert.equal(allowed.status,200);assert.deepEqual(Buffer.from(await allowed.arrayBuffer()),png);
@@ -204,6 +208,18 @@ try {
   const pv=(await req(gm,prep+'/commands','POST',change(shelf.version,editPrep))).data.version;
   await req(gm,prep+'/commands','POST',change(pv,{type:'REVEAL',materialId:shelfClue.id,audience:{scope:'PARTY'}}));
   const install={campaignId:plain,requestId:randomUUID()};
+  const beforeAttach=(await req(gm,prep)).data.adventure,mediaOnShelf=(await readdir(media)).sort();
+  const attachHook='verify_attach_'+marker;
+  await sql.query('create function '+attachHook+'() returns trigger language plpgsql as $$ begin raise exception \'isolated attachment rollback\'; end $$');
+  try{
+    await sql.query('create trigger '+attachHook+' before update on campaign_adventures for each row when (new.campaign_id = \''+plain+'\'::uuid) execute function '+attachHook+'()');
+    await req(gm,release,'POST',install,500);
+    assert.deepEqual((await req(gm,prep)).data.adventure,beforeAttach);
+    assert.deepEqual((await readdir(media)).sort(),mediaOnShelf);
+  }finally{
+    await sql.query('drop trigger if exists '+attachHook+' on campaign_adventures');
+    await sql.query('drop function '+attachHook+'()');
+  }
   await req(gm,release,'POST',install,201);
   const upgraded=(await req(gm,prep)).data.adventure;
   assert.equal(upgraded.revision,1);

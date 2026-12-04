@@ -26,7 +26,7 @@ const materialLabels:Record<MaterialKind,[string,string]>={LOCATION:['Location',
   NOTE:['Note','Записка'],DOCUMENT:['Document','Документ'],IMAGE:['Image','Иллюстрация'],SITUATION:['Situation','Ситуация']};
 export const assetName=(kind:MaterialKind,t:Translate)=>t(...materialLabels[kind]);
 export function materialArt(row:MaterialRow,revision:number) {
-  const part=row.hasImage?'image':row.mapPreview?'thumbnail':null;
+  const part=row.hasCover?'cover':row.hasImage?'image':row.mapPreview?'thumbnail':null;
   return part?'/api/master-studio/materials/'+row.id+'/'+part+'?revision='+revision:undefined;
 }
 export function nodeBounds(nodes:Point[]) {

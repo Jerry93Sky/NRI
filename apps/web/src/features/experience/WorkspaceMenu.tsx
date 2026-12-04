@@ -10,6 +10,45 @@ export function leaveWorkspace(ru:boolean) {
   return !document.querySelector('[data-workspace-dirty="true"]') || window.confirm(ru
     ? 'В редакторе есть несохранённые изменения. Покинуть его?' : 'This editor has unsaved changes. Leave it?');
 }
+// A traversed history entry already has its URL when popstate fires. Keep the
+// dirty editor mounted if the author cancels. Links use the same decision.
+export function useWorkspaceGuard(ru:boolean) {
+  useEffect(()=>{
+    let draftUrl='',approvedUrl='',navigationType='';
+    const navigation=(window as Window & {navigation?:EventTarget}).navigation;
+    const track=(event:Event)=>{
+      const move=event as Event & {navigationType:string;destination:{url:string;sameDocument:boolean}};
+      navigationType=move.navigationType;
+      if(move.navigationType!=='traverse'||!move.destination.sameDocument||!event.cancelable||!dirty())return;
+      if(leaveWorkspace(ru))approvedUrl=move.destination.url;
+      else event.preventDefault();
+    };
+    navigation?.addEventListener('navigate',track);
+    const dirty=()=>!!document.querySelector('[data-workspace-dirty="true"]');
+    const sync=()=>{draftUrl=dirty()?location.href:'';};
+    const observer=new MutationObserver(sync);
+    observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-workspace-dirty']});
+    sync();
+    const traverse=(event:PopStateEvent)=>{
+      if(approvedUrl===location.href){approvedUrl='';return;}
+      if(navigation && navigationType!=='traverse')return;
+      if(!draftUrl||draftUrl===location.href||!dirty()||leaveWorkspace(ru))return;
+      event.stopImmediatePropagation();
+      history.pushState(null,'',draftUrl);
+    };
+    const click=(event:MouseEvent)=>{
+      if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;
+      const link=(event.target as Element)?.closest?.('a[href]');
+      if(!(link instanceof HTMLAnchorElement)||link.target==='_blank')return;
+      if(link.origin!==location.origin||link.pathname!==location.pathname||link.hash===location.hash)return;
+      if(!leaveWorkspace(ru)){event.preventDefault();event.stopImmediatePropagation();}
+      else approvedUrl=link.href;
+    };
+    const unload=(event:BeforeUnloadEvent)=>{if(dirty()){event.preventDefault();event.returnValue='';}};
+    document.addEventListener('click',click,true);window.addEventListener('popstate',traverse,true);window.addEventListener('beforeunload',unload);
+    return ()=>{observer.disconnect();navigation?.removeEventListener('navigate',track);document.removeEventListener('click',click,true);window.removeEventListener('popstate',traverse,true);window.removeEventListener('beforeunload',unload);};
+  },[ru]);
+}
 function readVisits(key:string):Visit[] {
   try {
     const parsed:unknown=JSON.parse(localStorage.getItem(key)??'[]');

@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { errorLabel, labels, libraryPath, type Localize } from './materialLabels';
 import { MaterialFields } from './MaterialFields';
 import { LibraryCards } from './LibraryCards';
+import { MaterialReader } from './MaterialReader';
 import './masterStudio.css';
 
 type Props={ownerId:string;language:'ru'|'en';onBack:()=>void;onAdventures:()=>void;onMaps:()=>void;onRules:()=>void;onCharacters:()=>void};
@@ -22,6 +23,7 @@ export function MasterStudio({ownerId,language,onBack,onAdventures,onMaps,onRule
   const [adventureUsage,setAdventureUsage]=useState<{id:string;revision:number;title:string;published:boolean}[]>([]);
   const [showInfo,setShowInfo]=useState(false);
   const duplicateId=useRef<string|null>(null);
+  const [reading,setReading]=useState(false);
   const [view,setView]=useState('grid'),[recent,setRecent]=useState<string[]>([]),[adventures,setAdventures]=useState<{id:string;title:string;archived?:boolean}[]>([]);
   const [draftIds,setDraftIds]=useState<string[]>([]),[draftWarning,setDraftWarning]=useState(false);
   const scope='everdoor.master.'+ownerId+'.';
@@ -31,7 +33,7 @@ export function MasterStudio({ownerId,language,onBack,onAdventures,onMaps,onRule
   const scanDrafts=()=>{try{setDraftIds(Object.keys(sessionStorage).filter(k=>k.startsWith(scope+'draft.')).map(k=>k.slice((scope+'draft.').length)))}catch{}};
   const dropDraft=(id:string)=>{try{sessionStorage.removeItem(scope+'draft.'+id)}catch{}scanDrafts()};
   const undo=useRef<MaterialDocument[]>([]),redo=useRef<MaterialDocument[]>([]);
-  const clearUndo=()=>{undo.current=[];redo.current=[]};
+  const clearUndo=()=>{undo.current=[];redo.current=[];setReading(false)};
   const dirty=!!editor && (editor.original===null ? !!editor.doc.title||!!editor.doc.publicText||!!editor.doc.gmNotes||!!undo.current.length : JSON.stringify(editor.original)!==JSON.stringify(editor.doc));
   const route=(id?:string)=>{const target='#master-studio'+(id?'/'+id:'');if(location.hash!==target)window.history.pushState(null,'',target)};
   useEffect(()=>{
@@ -113,6 +115,7 @@ export function MasterStudio({ownerId,language,onBack,onAdventures,onMaps,onRule
       <header className="ms-editor-head"><div><p>{t(...labels[editor.doc.kind])}{editor.head>0&&' · v'+editor.head}</p>
         <h1 data-workspace-title data-workspace-id={editor.head?editor.id:undefined}>{editor.doc.title||t('Новый материал','New material')}</h1></div>
         <div className="ms-actions"><small>{draftWarning?t('Черновик доступен только в памяти','Draft in memory only'):dirty?t('Черновик в этой вкладке','Draft in this tab'):t('Все изменения сохранены','Changes saved')}</small>
+          <button aria-pressed={reading} onClick={()=>setReading(!reading)}>{reading?t('Править материал','Edit material'):t('Читать карточку','Read dossier')}</button>
           <button disabled={!undo.current.length} onClick={()=>travel(true)}>{t('Отменить','Undo')}</button><button disabled={!redo.current.length} onClick={()=>travel(false)}>{t('Повторить','Redo')}</button><button onClick={close}>{t('К библиотеке','Back to library')}</button>
           <button className="button primary" disabled={busy||!editor.doc.title.trim()} onClick={()=>void action(()=>save(editor.doc))}>{t('Сохранить материал','Save material')}</button></div></header>
       {error&&dirty&&<button onClick={()=>void action(async()=>{
@@ -120,12 +123,12 @@ export function MasterStudio({ownerId,language,onBack,onAdventures,onMaps,onRule
         const {material}=await api<{material:Material}>(libraryPath,{method:'POST',body:JSON.stringify({id:crypto.randomUUID(),document:{...result,title:result.title.slice(0,100)+t(' (копия)',' (copy)')}})});
         select(material);await refresh();
       })}>{t('Сохранить черновик отдельной копией','Save draft as a separate copy')}</button>}
-      <form className="ms-form" onSubmit={e=>{e.preventDefault();void action(()=>save(editor.doc))}}><fieldset disabled={busy}>
+      {reading?<MaterialReader doc={editor.doc} rows={rows} t={t}/>:<form className="ms-form" onSubmit={e=>{e.preventDefault();void action(()=>save(editor.doc))}}><fieldset disabled={busy}>
         <div className="ms-two"><label>{t('Название','Title')}<input autoFocus maxLength={120} required value={editor.doc.title} onChange={e=>change({title:e.target.value})}/></label>
           <label>{t('Тип материала','Material type')}<select aria-label={t('Тип материала','Material type')} disabled={!!editor.head} value={editor.doc.kind} onChange={e=>change({kind:e.target.value as MaterialKind,placements:[],characterPin:null,coverImage:null})}>
             {Object.entries(labels).map(([v,n])=><option key={v} value={v}>{t(...n)}</option>)}</select></label></div>
         <MaterialFields key={editor.id} id={editor.id} document={editor.doc} rows={rows} change={change} t={t} report={setError} snapshot={editor.snapshot}/>
-      </fieldset></form>
+      </fieldset></form>}
       {editor.head>0&&<footer className="ms-actions"><button disabled={busy} onClick={details}>{t('История и использование','History and usage')}</button>
         <button disabled={busy||dirty} onClick={()=>void action(async()=>{
           duplicateId.current??=crypto.randomUUID();const copy=await api<{material:Material}>(libraryPath+'/'+editor.id+'/duplicate',{method:'POST',body:JSON.stringify({id:duplicateId.current,revision:editor.head,title:editor.doc.title.slice(0,104)+t(' (копия)',' (copy)')})});
@@ -140,7 +143,7 @@ export function MasterStudio({ownerId,language,onBack,onAdventures,onMaps,onRule
         setNotice(t('Открыта версия ','Viewing version ')+v.revision+t('. Сохранение создаст новую ревизию.','. Saving creates a new revision.'));
       })}>v{v.revision} · {new Date(v.createdAt).toLocaleDateString(language)} · {v.title}</button>)}</div>
         <div><h3>{t('Использование','Used by')}</h3>{usage.map(r=><button key={r.id} onClick={()=>open(r.id)}>{r.title} · v{r.revision}</button>)}
-          {adventureUsage.map(r=><p key={r.id+r.revision+String(r.published)}>{r.title} · v{r.revision} · {r.published?t('Публикация','Published'):t('Проект','Project')}</p>)}
+          {adventureUsage.map(r=><p key={r.id+r.revision+String(r.published)}><a href={'#adventures/'+r.id}>{r.title} ↗</a> · v{r.revision} · {r.published?t('Публикация','Published'):t('Проект','Project')}</p>)}
           {!usage.length&&!adventureUsage.length&&<p>{t('Ссылок на материал пока нет.','No references yet.')}</p>}</div></aside>}
     </article>:<>
       <header className="ms-hero"><div><h1>{t('Мастерская ведущего','Master Studio')}</h1>

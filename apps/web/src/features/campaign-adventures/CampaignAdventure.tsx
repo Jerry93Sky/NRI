@@ -124,6 +124,9 @@ function AdventurePanel({language,campaignId,role,socket,showBoard=true}:Props){
   const choose=(id:string)=>{select(id);setSearch('');setFilter('all');setTab(recaps.some(r=>r.id===id)?'chronicle':'materials');setOpen(true);};
   const installed=view.view==='DIRECTOR'&&view.revision!==null;
   const link=view.view==='DIRECTOR'?(installed?t('Adventure Director','Режиссёр приключения'):t('Campaign materials','Материалы кампании')):t('Adventure journal','Журнал приключения');
+  if(view.view==='DIRECTOR'&&!installed&&!materials.length&&!open){
+    return showBoard?<section className="adv-entry"><button ref={trigger} onClick={()=>{setTab('sources');setOpen(true);}}>{t('Add to table','Добавить на стол')}</button></section>:null;
+  }
   return <section className="adv-entry" data-testid="campaign-adventure"><button ref={trigger} aria-expanded={open} onClick={()=>{refresh(n=>n+1);setOpen(!open);}}>{link}</button>
     {showBoard&&view.view==='DIRECTOR'&&<button className="adv-board-add" onClick={()=>{setTab('sources');setOpen(true);}}>{t('Add to table','Добавить на стол')}</button>}
     {showBoard&&<Board version={view.view==='DIRECTOR'?view.version:0} materials={boardItems} {...(view.view==='DIRECTOR'?{edit}:{})} select={choose} t={t}/>}
@@ -156,7 +159,7 @@ function AdventurePanel({language,campaignId,role,socket,showBoard=true}:Props){
               material={managerMaterial} members={view.members} related={view.materials.filter(m=>managerMaterial.relatedIds.includes(m.id))} select={choose} version={view.version} edit={edit} t={t}/>:current&&<Handout m={current} t={t}/>}
           </div>}
         </fieldset>
-    </dialog>,trigger.current?.closest('.app-shell')??document.body)}
+    </dialog>,trigger.current?.closest('.table-layout')?.querySelector('.table-content')??trigger.current?.closest('.app-shell')??document.body)}
 
   </section>;
 }

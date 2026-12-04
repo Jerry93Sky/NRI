@@ -24,13 +24,16 @@ async function ok(response,allowed=[200,201]) {
 try {
   await page.goto('/');await btn('Create account').click();await page.getByLabel('Display name').fill('Story guide');await shot('landing');
   await page.getByLabel('Email',{exact:true}).fill(randomUUID()+'@example.test');await page.getByLabel('Password',{exact:true}).fill(randomUUID());
-  await btn('Create account').first().click();await expect(page.getByRole('heading',{name:'Your campaigns'})).toBeVisible();await shot('doors');
+  await btn('Create account').first().click();await expect(page.getByRole('heading',{name:'Your campaigns'})).toBeVisible();
   const {project}=await ok(await page.request.post('/api/adventures/caravan',{data:{id:randomUUID(),language:'en'}}));
   await ok(await page.request.post('/api/adventures/'+project.id+'/publish',{data:{expectedRevision:1}}));
   const {campaignId}=await ok(await page.request.post('/api/adventures/'+project.id+'/releases/1/deploy',{data:{requestId:randomUUID()}}));
-  await page.reload();await btn('The Vanishing Caravan').click();await expect(page.locator('.campaign-lobby h1')).toBeVisible();await shot('lobby');
+  await page.reload();await expect(btn('The Vanishing Caravan')).toBeVisible();await shot('doors');await btn('The Vanishing Caravan').click();await expect(page.locator('.campaign-lobby h1')).toBeVisible();await shot('lobby');
   await page.locator('.campaign-lobby').getByRole('button',{name:/Character Studio|Characters/i}).first().click();
-  await expect(page.getByRole('dialog',{name:'Character Studio'})).toBeVisible();await btn('Personal templates').click();await shot('characters');
+  await expect(page.getByRole('dialog',{name:'Character Studio'})).toBeVisible();await btn('Personal templates').click();
+  await btn('New template').click();await page.getByLabel('Choose a rules package').selectOption({index:1});
+  await page.getByLabel('Character name').fill('Nera of the Lock');await btn('Create template').click();
+  await expect(page.getByLabel('Character name')).toHaveValue('Nera of the Lock');await shot('characters');
   await page.goto('/#rulesets');await btn('New system').click();
   await page.getByRole('dialog').getByLabel('System name',{exact:true}).fill('The Ferryman');await page.getByLabel('Author',{exact:true}).fill('The Ferrymen');await shot('rulesets');
   await page.getByRole('dialog').getByRole('button',{name:'Create system'}).click();await expect(page.locator('#rules-studio-title')).toBeVisible();await shot('homebrew');

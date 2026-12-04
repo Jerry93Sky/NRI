@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Material, type MaterialDocument, type MaterialRow } from '@nri/contracts/master-studio';
-import { DocumentPreview } from './DocumentPreview';
+import { MaterialReader } from './MaterialReader';
 import { labels, libraryPath, symbols, type Localize } from './materialLabels';
 import { api } from '../../services/api';
 
@@ -38,8 +38,8 @@ export function LibraryCards({rows,results,view,t,open,busy,refresh,report}:Prop
   </div>
   {preview&&<aside className="ms-inspect" aria-label={t('Предпросмотр материала','Material preview')}>
     <div><small>{t(...labels[preview.kind])} · v{preview.revision}</small><button onClick={()=>setPreview(null)}>{t('Закрыть просмотр','Close preview')}</button></div>
-    <DocumentPreview title={preview.title} text={preview.publicText||preview.role} template={preview.documentTemplate} image={preview.coverImage??preview.image}/>
-    <div>{preview.links.map(pin=><a key={pin.id} href={'#master-studio/'+pin.id}>{rows.find(r=>r.id===pin.id)?.title??t('Материал','Material')} ↗</a>)}
+    <MaterialReader doc={preview} rows={rows} t={t}/>
+    <div>{['DOCUMENT','NOTE','IMAGE','CLUE','DIALOGUE'].includes(preview.kind)&&preview.links.map(pin=><a key={pin.id} href={'#master-studio/'+pin.id}>{rows.find(r=>r.id===pin.id)?.title??t('Материал','Material')} ↗</a>)}
       <button onClick={()=>open(preview.id)}>{t('Редактировать','Edit')}</button></div>
   </aside>}
   <div className={'ms-grid ms-view-'+view}>{results.map(r=><article key={r.id} className={'ms-item'+(checked.includes(r.id)?' selected':'')} onContextMenu={e=>{e.preventDefault();void peek(r)}}>

@@ -141,11 +141,11 @@ export function AdventureGraph({doc,selection,materials,viewKey,t,onSelect,onMov
             <path d={d} className="adv-wire-line" markerEnd="url(#adv-arrow)"/><path d={d} className="adv-wire-hit" data-story-edge={e.id} role="button" tabIndex={0} aria-label={e.title+' · '+a.title+' → '+b.title}
               onKeyDown={k=>{if(k.key==='Enter')onSelect({nodes:[],edge:e.id});}}><title>{e.title}</title></path></g>;})}
           <path ref={wire} className="adv-wire-pending"/></svg>
-        {visibleNodes.map(n=>{const pin=n.materials.find(p=>{const row=rows.get(p.id);return row&&(row.hasImage||row.mapPreview);});
+        {visibleNodes.map(n=>{const pin=n.materials.find(p=>{const row=rows.get(p.id);return row&&(row.hasCover||row.hasImage||row.mapPreview);});
           const image=pin?materialArt(rows.get(pin.id)!,pin.revision):null;
           return <div key={n.id} data-story-node={n.id} className={'adv-piece k-'+n.kind+(selected.has(n.id)?' selected':'')+(drop===n.id?' drop':'')}
             style={{left:n.x,top:n.y,width:nodeWidth,height:nodeHeight}} ref={el=>{if(el)moveRefs.current.set(n.id,el);else moveRefs.current.delete(n.id);}}>
-            <button type="button" className={'adv-node k-'+n.kind} aria-pressed={selected.has(n.id)} onClick={e=>{if(!e.detail){if(pendingWire){onConnect(pendingWire,n.id);setPendingWire(null);}else onSelect({nodes:[n.id],edge:null});}}}>
+            <button type="button" className={'adv-node k-'+n.kind} aria-pressed={selected.has(n.id)} title={n.description||n.title} onClick={e=>{if(!e.detail){if(pendingWire){onConnect(pendingWire,n.id);setPendingWire(null);}else onSelect({nodes:[n.id],edge:null});}}}>
               <span className="adv-node-copy"><small><InstrumentIcon name={nodeIcon(n.kind)}/>{nodeKindName(n.kind,t)}{n.id===doc.startNodeId?' · '+t('Start','Начало'):''}</small><strong>{n.title}</strong></span>
               {image&&<img src={image} alt="" draggable={false} loading="lazy"/>}</button>
             <button data-port="out" className="adv-port" aria-label={t('Connect from ','Связать из узла ')+n.title} title={t('Drag to another node','Перетащите на следующий узел')}

@@ -1,4 +1,4 @@
-import { WorkspaceMenu, leaveWorkspace } from '../features/experience/WorkspaceMenu';
+import { WorkspaceMenu, leaveWorkspace, useWorkspaceGuard } from '../features/experience/WorkspaceMenu';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { io, type Socket } from 'socket.io-client';
@@ -105,7 +105,7 @@ export function App() {
       const route = libraryRoute();
       const mapRoute = studioRoute();
       setAuthoring(authoringRoute());
-        if (route.open || mapRoute || authoringRoute() || /^#(?:characters|campaigns)(?:\/|$)/.test(location.hash) || !location.hash) {
+      if (route.open || mapRoute || authoringRoute() || /^#(?:characters|campaigns)(?:\/|$)/.test(location.hash) || !location.hash) {
         clearRecoverableRequests();
         setCampaign(null);
         setCreationPin(null);
@@ -153,18 +153,7 @@ export function App() {
       setOpenCharactersOnJoin(destinationId);
     }
   },[destinationId,destinationArea,loadingCampaigns,campaigns,user?.id,language]);
-  useEffect(()=>{
-    const guard=(e:MouseEvent)=>{
-      if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
-      const link=(e.target as Element)?.closest?.('a[href]');
-      if(!(link instanceof HTMLAnchorElement)||link.target==='_blank')return;
-      if(link.origin===location.origin && link.pathname===location.pathname && link.hash!==location.hash && !leaveWorkspace(language==='ru')){
-        e.preventDefault();e.stopImmediatePropagation();
-      }
-    };
-    document.addEventListener('click',guard,true);
-    return()=>document.removeEventListener('click',guard,true);
-  },[language]);
+  useWorkspaceGuard(language==='ru');
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
   const [assets, setAssets] = useState<CampaignAsset[]>([]);

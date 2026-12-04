@@ -10,10 +10,10 @@ export function AdventureLibrary({assets,attach,t}:{assets:StoryAsset[];attach:(
     <label>{t('Filter by type','Фильтр по типу')}<select aria-label={t('Filter by type','Фильтр по типу')} value={kind} onChange={e=>filter(e.target.value)}><option value="ALL">{t('All materials','Все материалы')}</option>
       {kinds.map(k=><option key={k} value={k}>{assetName(k,t)}</option>)}</select></label>
     <p>{t('Drag onto a node to attach, or onto the canvas to create a node.','Перетащите на узел, чтобы прикрепить материал, или на холст, чтобы создать узел.')}</p>
-    <ul>{matches.map(a=><li key={a.key}><button type="button" className="adv-asset" draggable aria-label={assetName(a.kind,t)+' · '+a.title}
+    <ul>{matches.map(a=><li key={a.key}><button type="button" className="adv-asset" draggable aria-label={(a.kind==='MAP'&&!a.rawMap?t('Map material','Материал карты'):assetName(a.kind,t))+' · '+a.title}
       onDragStart={e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData(storyDragType,a.key);}}
       onClick={()=>attach(a.key)}>
       {a.thumbnail?<img src={a.thumbnail} loading="lazy" alt="" draggable={false}/>:<span className="adv-asset-icon"><InstrumentIcon name={nodeIcon(assetKind[a.kind])}/></span>}
-      <span><small>{assetName(a.kind,t)} · r{a.revision}</small><strong>{a.title}</strong></span></button></li>)}</ul>
+      <span><small>{a.rawMap?'Map Studio':assetName(a.kind,t)} · r{a.revision}</small><strong>{a.title}</strong></span></button></li>)}</ul>
     {!matches.length&&<p>{t('No matching materials.','Подходящие материалы не найдены.')}</p>}</section>;
 }

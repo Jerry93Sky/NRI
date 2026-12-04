@@ -38,6 +38,7 @@ test('Adventure Builder edits an existing branch, keeps revisions and publishes 
   await page.reload();await button('Versions').click();await expect(field('Published version')).toHaveValue('3');
 });
 import {blankAdventure,createAdventureNode} from '@nri/contracts/adventures';
+import {newMap} from '@nri/contracts/map-studio';
 
 test('Adventure publication enforces ownership, pin integrity and optimistic saves on PostgreSQL',async({playwright,baseURL})=>{
   const owner=await playwright.request.newContext({baseURL}),other=await playwright.request.newContext({baseURL});
@@ -55,6 +56,13 @@ test('Adventure publication enforces ownership, pin integrity and optimistic sav
     expect((await other.get(url)).status()).toBe(404);
     expect((await other.get(url+'/revisions/1')).status()).toBe(404);
     expect((await other.post(url+'/publish',{data:{expectedRevision:1}})).status()).toBe(404);
+    const map=await owner.post('/api/map-studio/projects',{data:newMap('A private creek')});
+    expect(map.status()).toBe(201);const mapPin={mapId:(await map.json()).project.id,revision:1};
+    const ownMap=await owner.post(url+'/map-material',{data:mapPin});expect(ownMap.ok()).toBe(true);
+    expect((await(await owner.post(url+'/map-material',{data:mapPin})).json()).pin).toEqual((await ownMap.json()).pin);
+    expect((await other.post(url+'/map-material',{data:mapPin})).status()).toBe(404);
+    const otherId=crypto.randomUUID();expect((await other.post('/api/adventures',{data:{id:otherId,document:blankAdventure('Another story')}})).ok()).toBe(true);
+    expect((await other.post('/api/adventures/'+otherId+'/map-material',{data:mapPin})).status()).toBe(404);
     const invalid=structuredClone(doc);invalid.nodes[0]!.materials=[{id:crypto.randomUUID(),revision:1}];
     expect((await owner.put(url,{data:{expectedRevision:1,document:invalid}})).status()).toBe(422);
     const edits=await Promise.all(['A quiet pier','The upper pier'].map(title=>owner.put(url,{data:{expectedRevision:1,document:{...doc,title}}})));
