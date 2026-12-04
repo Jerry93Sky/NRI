@@ -23,9 +23,13 @@ export const characterPackageIdentitySchema = z.strictObject({
   semanticsVersion: z.literal(1),
 });
 
-export const characterPackagePinSchema = characterPackageIdentitySchema.extend({
+const pinDigest = {
   digest: z.string().regex(/^[0-9a-f]{64}$/),
-});
+};
+export const characterPackagePinSchema = z.discriminatedUnion('formatVersion', [
+  characterPackageIdentitySchema.extend(pinDigest),
+  characterPackageIdentitySchema.extend({ formatVersion: z.literal(2), semanticsVersion: z.literal(2), ...pinDigest }),
+]);
 
 const policy = z.enum(['manager', 'owner', 'readonly']);
 const range = { min: integer, max: integer };
@@ -56,13 +60,17 @@ export const characterFieldSchema = z.discriminatedUnion('kind', [
   attribute, skill, resource, z.discriminatedUnion('valueType', customFields), derived,
 ]);
 
-const editable = { editable: z.boolean() };
+const sheetMetadata = {
+  groupId: id.optional(), description: z.string().max(512).optional(),
+  display: z.enum(['both', 'compact', 'expanded']).optional(),
+};
+const editable = { editable: z.boolean(), ...sheetMetadata };
 const characterSheetFieldSchema = z.discriminatedUnion('kind', [
   attribute.extend(editable), skill.extend(editable), resource.extend(editable),
   z.discriminatedUnion('valueType', [
-    customInteger.extend(editable), customBoolean.extend(editable), customText.extend(editable), customChoice.extend(editable),
+    customInteger.extend(editable), customBoolean.extend(editable), customText.extend({ ...editable, multiline: z.boolean().optional() }), customChoice.extend(editable),
   ]),
-  derived.omit({ formula: true }).extend({ editable: z.literal(false) }),
+  derived.omit({ formula: true }).extend({ editable: z.literal(false), ...sheetMetadata }),
 ]);
 
 export const characterFormSchema = z.strictObject({
@@ -72,7 +80,8 @@ export const characterFormSchema = z.strictObject({
   equipmentSlots: z.array(z.strictObject({ id, label })).max(characterLimits.slots),
 });
 export const characterSheetFormSchema = characterFormSchema.extend({
-  fields: z.array(characterSheetFieldSchema).min(1).max(characterLimits.fields),
+  fields: z.array(characterSheetFieldSchema).max(characterLimits.fields),
+  groups: z.array(z.strictObject({ id, label, description: z.string().max(512).optional() })).max(16).optional(),
 });
 
 export const characterPackageSchema = characterPackageIdentitySchema.extend({
