@@ -1,5 +1,7 @@
 # Changelog
 
+On 4 December 2026 the owner accepted eight Hearth user-experience criteria on build `0481e4f`, including a complete two-player session. Fog P95 and Windows Recovery remain open engineering criteria. [Owner decision](docs/releases/OWNER_ACCEPTANCE_2026-12-04.md)
+
 ## Unreleased — Visual production
 
 - Ship the illustrated door gallery and motion controls, a persistent campaign lobby, role-specific tabletop controls and two schema-driven character journal designs.

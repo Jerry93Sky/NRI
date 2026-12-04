@@ -1,5 +1,7 @@
 # NRI Platform
 
+On 4 December 2026 the owner accepted eight Hearth user-experience criteria on build `0481e4f`, including a complete two-player session. Fog P95 and Windows Recovery remain open engineering criteria. [Owner decision](docs/releases/OWNER_ACCEPTANCE_2026-12-04.md)
+
 The visual production cycle adds six illustrated campaign doors, a pre-session table with persisted readiness, character journals and a read-only GM preview of each player’s map. [Screen comparisons and release report](docs/releases/VISUAL_PRODUCTION_REPORT.md)
 
 NRI Platform is a system-neutral virtual tabletop. Game masters manage campaigns, scenes, tokens and player access. The long-term goal is a platform for creating custom rules, automating play and simulating worlds.

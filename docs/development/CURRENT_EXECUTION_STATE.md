@@ -1,10 +1,12 @@
 # Current execution state
 
-Updated: 2026-12-03
+Updated: 2026-12-04
 
 ## Objective
 
-The current cycle is Visual Production & Experience Overhaul. See the [visual production report](../releases/VISUAL_PRODUCTION_REPORT.md) for the visual revisions, three-role verification and release evidence. The integration branch includes the V0.2 tactical projection and V0.3 character workflow. Current product, verification and deployment evidence is tracked in the [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md).
+On 4 December 2026 the owner accepted eight Hearth user-experience criteria on build `0481e4f`, including a complete two-player session. Fog P95 and Windows Recovery remain open engineering criteria. [Owner acceptance](../releases/OWNER_ACCEPTANCE_2026-12-04.md).
+
+V0.4, V0.4.1 and V0.4.2 are `IN_PROGRESS`. The starting checkout and draft PR #1 matched `0481e4f55cef44a35c39ef867cc1540c65003113`. At P0 the main stand had 30 migrations, seven campaigns and four characters. The previous backup passed verification for all 36 files. [Implementation plan](../releases/V0.4_IMPLEMENTATION_PLAN.md)
 
 ## Git
 
@@ -21,7 +23,7 @@ The current cycle is Visual Production & Experience Overhaul. See the [visual pr
 - PR #4: merged to integration as `ba6ec45`; PR proposal CI #226 passed.
 - Latest CI evidence: #242 passed on PR head `fcac3d3`; #240 passed on PR head `34ff814`; #231 passed on PR head `30aeb2d`; #230 also passed on `7594076`. Earlier #229 on `78807c6` failed at dependency audit and was superseded after remediation.
 
-## Completed in the current cycle
+## Historical integration work
 
 - Audited actual remote refs and corrected the local checkout from stale `0186064` to the canonical branch at `552783d`.
 - Verified Character Core and platform-hardening PRs #2/#3 were already integrated.
@@ -34,9 +36,9 @@ The current cycle is Visual Production & Experience Overhaul. See the [visual pr
 ## Current statuses
 
 - V0.1.1: `IN_PROGRESS`; see `docs/releases/V0.1.1_FINAL_READINESS.md`.
-- V0.2: `IN_PROGRESS`. LOS, explored fog, private raster, lighting and reachable Player doors have focused automated coverage. Target profiles and owner acceptance remain.
+- V0.2: `IN_PROGRESS`. LOS, explored fog, private raster, lighting and reachable Player doors have focused automated coverage. Target hardware profiles remain.
 - V0.3: `IN_PROGRESS`. Character Studio, rules-backed edits, template intake and approval, token links and shared resources are implemented. The linked write and audience were verified with PostgreSQL and Socket.IO.
-- EVERDOOR Product Experience: `IN_PROGRESS`. Hearth, Campaign Doors, lobbies, role-aware tabletop and the integrated Character Studio route have implemented UI. Overall alpha acceptance awaits the open technical and owner gates.
+- EVERDOOR Product Experience: `IN_PROGRESS`. Hearth, Campaign Doors, lobbies, role-aware tabletop and the integrated Character Studio route have implemented UI. Eight user criteria are accepted. Technical gates remain.
 
 ## Open risks / gates
 
@@ -44,7 +46,7 @@ The current cycle is Visual Production & Experience Overhaul. See the [visual pr
 
 - P2.1 Windows Playwright child API startup: eight focused attempts on Node 24.13.0 with static Sharp import timed out after 45 seconds; the trace showed ESM dependency-graph work but did not prove Sharp was the cause. Sharp now loads on demand in image inspection/thumbnail functions. Across five valid isolated-PostgreSQL recovery runs after that change, two passed and three timed out; one valid run included a temporary lazy-Argon2 diagnostic experiment that was reverted. The latest run waited for the original API process to exit and then passed, with child readiness at 39.4 seconds. A direct Node supervisor with the same environment/cwd/stdio reached readiness in 1.8 seconds; a Playwright-worker control with two campaign-list pages reached readiness in 1.5 seconds. Process sampling during a failed live-table run showed CPU/memory/file-read growth until the 45-second test timeout killed the child. The delay is localized to slow Node ESM graph startup under active GM/Player tabletop pages; the underlying resource contention is not yet proven. One unmigrated-DB run did not reach restart and is excluded. Keep OPS-RECOVERY open and isolate canvas/realtime load before changing the readiness budget.
 - Private map delivery uses a low-resolution server composition from authorized cells, with no interpolation of unknown pixels. The P5 review reproduced a hidden-wall brightness difference between disconnected rooms. The final implementation uses only rays through currently visible cells for the visual effect and tests that the hidden wall cannot affect light across the gap.
-- Backup retention, hosting choices and two-player owner acceptance require target/user decisions.
+- Backup retention and hosting choices require target decisions.
 - Heavy-scene frame-tail, memory and lower-powered-client evaluation remain open.
 - No independent security clearance is claimed.
 - CI #229 stopped at the dependency audit, so it did not run build, migrations, tests, PostgreSQL, or browser scenarios. CI #230 on the remediated head passed these checks. CI #233/#234 exposed and then verified the movement-policy response fix; CI #234 also exposed the stale Character Persistence migration expectation. CI #235 passed all 73 recorded steps on the corrected exact HEAD. Linux CI recovery does not replace the new local Windows evidence or target-host checks.

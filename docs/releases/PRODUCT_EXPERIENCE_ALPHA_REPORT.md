@@ -1,5 +1,7 @@
 # EVERDOOR Product Experience & Private Alpha
 
+4 декабря 2026 года владелец принял восемь пользовательских критериев Hearth на сборке `0481e4f`, включая игровую сессию с двумя игроками. Технические критерии P95 и Windows Recovery остаются открытыми. [Решение владельца](OWNER_ACCEPTANCE_2026-12-04.md)
+
 Статус **IN_PROGRESS**. Запущенный код `24178ae68347f5301b439a6cd3e649272e103162`, ветка `codex/v0-1-foundation-vtt`. [Draft PR №1](https://github.com/Jerry93Sky/NRI/pull/1) · [CI №247 на запущенном SHA](https://github.com/Jerry93Sky/NRI/actions/runs/47179673371)
 
 ## P0. Исходная версия
