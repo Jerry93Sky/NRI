@@ -1,0 +1,348 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { io } from 'socket.io-client';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { createRulesetExample, defaultRuleValues } from '@nri/contracts/rules';
+
+const url = new URL(process.env.DATABASE_URL);
+assert.equal(process.env.NODE_ENV, 'test');
+assert.equal(url.pathname, '/nri_ruleset_test');
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+const uploads = await mkdtemp(join(tmpdir(), 'everdoor-rules-'));
+process.env.UPLOAD_DIR = uploads;
+const { db, pool } = await import('../dist/db/index.js');
+await migrate(db, { migrationsFolder: './drizzle' });
+const { createApp } = await import('../dist/app.js');
+const app = await createApp();
+const listenUrl = await app.listen({ host: '127.0.0.1', port: 0 });
+const sockets = [];
+async function observe(user, campaignId) {
+  const socket = io(listenUrl, {
+    transports: ['websocket'],
+    extraHeaders: { cookie: user.cookie },
+    autoConnect: false,
+    reconnection: false,
+  });
+  sockets.push(socket);
+  const connected = once(socket, 'connect', { signal: AbortSignal.timeout(5000) });
+  socket.connect();
+  await connected;
+  assert.equal((await socket.timeout(5000).emitWithAck('campaign:join', campaignId)).ok, true);
+  return socket;
+}
+const uid = randomUUID(),
+  pass = () => console.log('PASS ' + step);
+let step = 'setup';
+async function req(user, path, method = 'GET', payload, key = randomUUID()) {
+  const r = await app.inject({
+    url: '/api' + path,
+    method,
+    headers: { ...(user && { cookie: user.cookie }), 'idempotency-key': key },
+    ...(payload && { payload }),
+  });
+  return {
+    status: r.statusCode,
+    body: r.statusCode === 204 ? null : r.json(),
+    cookie: r.cookies.find((c) => c.name === 'nri_session')?.value,
+  };
+}
+async function status(expected, ...args) {
+  const r = await req(...args);
+  assert.equal(r.status, expected, step + ' ' + args[1] + ': ' + JSON.stringify(r.body));
+  return r.body;
+}
+async function user(name) {
+  const r = await req(null, '/auth/register', 'POST', {
+    email: name + uid + '@example.invalid',
+    password: randomUUID(),
+    displayName: name,
+  });
+  assert.equal(r.status, 201);
+  return { id: r.body.user.id, cookie: 'nri_session=' + r.cookie };
+}
+try {
+  const gm = await user('artisan'),
+    player = await user('scout'),
+    stranger = await user('outsider');
+  const definition = createRulesetExample('homebrew.p' + uid.replaceAll('-', ''), 'Lantern table', 'lantern');
+  const form = definition.forms[0];
+  const resource = form.fields.find((f) => f.kind === 'resource');
+  const action = definition.actions.find((a) => a.costs.length > 0);
+  action.automation = 'auto';
+  action.outcomes = [{ id: 'steady', label: 'Steady', effects: [{ type: 'addState', stateId: 'focused' }] }];
+  form.fields.push({
+    id: 'secret',
+    kind: 'attribute',
+    label: 'Private GM field',
+    min: 0,
+    max: 10,
+    default: 7,
+    read: 'manager',
+    edit: 'manager',
+    useInFormula: true,
+  });
+  form.fields.push({
+    ...form.fields.find((f) => f.kind === 'derived'),
+    id: 'ratio',
+    label: 'Ratio',
+    min: 0,
+    max: 2,
+    formula: {
+      op: 'div',
+      args: [
+        { op: 'literal', value: 5 },
+        { op: 'literal', value: 4 },
+      ],
+    },
+  });
+  const publicField = form.fields.find((f) => f.kind === 'attribute');
+  publicField.read = 'public';
+  definition.actions.push({
+    ...structuredClone(action),
+    id: 'contest',
+    targetFieldId: publicField.id,
+    check: { op: 'target' },
+  });
+  definition.actions.push({
+    id: 'announce',
+    formId: form.id,
+    audience: 'public',
+    automation: 'calculate',
+    difficulty: 0,
+    label: 'Signal',
+    description: 'Give a public signal',
+    costs: [],
+    check: { op: 'dice', count: 1, sides: 6 },
+    outcomes: [{ id: 'heard', label: 'Signal heard', effects: [] }],
+  });
+  definition.actions.push({ ...structuredClone(definition.actions.at(-1)), id: 'gm-review', audience: 'manager' });
+  definition.forms.push({ ...structuredClone(form), id: 'alternate', label: 'Alternate' });
+  const first = (requested) =>
+    Object.fromEntries(Object.entries(defaultRuleValues(form)).filter(([k]) => k !== 'secret' || requested));
+  step = 'draft ownership, validation, publication and archival integrity';
+  const createKey = randomUUID(),
+    draft = (await status(201, gm, '/rulesets', 'POST', { definition }, createKey)).ruleset;
+  assert.equal((await status(200, gm, '/rulesets', 'POST', { definition }, createKey)).ruleset.id, draft.id);
+  const base = '/rulesets/' + draft.id;
+  await status(404, stranger, base);
+  const invalid = structuredClone(definition);
+  invalid.actions[0].check = { op: 'field', fieldId: 'missing' };
+  const updated = (await status(200, gm, base, 'PATCH', { expectedRevision: 1, definition: invalid })).ruleset;
+  await status(409, gm, base, 'PATCH', { expectedRevision: 1, definition });
+  await status(422, gm, base + '/publish', 'POST', { expectedRevision: updated.revision });
+  const valid = (await status(200, gm, base, 'PATCH', { expectedRevision: updated.revision, definition })).ruleset;
+  const publishKey = randomUUID(),
+    pub = { expectedRevision: valid.revision };
+  const { pin, ruleset: published } = await status(201, gm, base + '/publish', 'POST', pub, publishKey);
+  const exported = await status(200, gm, base + '/versions/' + pin.version + '/export');
+  await status(404, player, base + '/versions/' + pin.version + '/export');
+  await status(422, player, '/rulesets/import', 'POST', { ...exported, pin: { ...pin, digest: '0'.repeat(64) } });
+  const imported = await status(201, player, '/rulesets/import', 'POST', exported);
+  assert.notEqual(imported.ruleset.packageId, pin.packageId);
+  assert.deepEqual(imported.ruleset.importedFrom, pin);
+  await assert.rejects(
+    pool.query('UPDATE ruleset_versions SET definition=definition WHERE project_id=$1', [draft.id]),
+    /immutable/,
+  );
+  pass();
+  step = 'exact campaign pin, authorized player template, hidden values and admission';
+  const foreign = await req(stranger, '/campaigns', 'POST', { title: 'Denied', rulesPin: pin });
+  assert.ok(foreign.status >= 400);
+  const { campaign } = await status(201, gm, '/campaigns', 'POST', { title: 'Rules trial', rulesPin: pin });
+  const cp = '/campaigns/' + campaign.id;
+  assert.deepEqual((await status(200, gm, cp + '/rules-lock')).rulesLock.pin, pin);
+  const { invitation } = await status(201, gm, '/invitations', 'POST', { campaignId: campaign.id });
+  await status(200, player, '/invitations/' + invitation + '/accept', 'POST');
+  const starters = await status(200, player, cp + '/character-starters');
+  const starter = starters.items.find((s) => s.pin.digest === pin.digest);
+  assert.ok(starter);
+  assert.equal(Object.hasOwn(starter.values, 'secret'), false);
+  assert.ok(!starter.form.fields.some((f) => f.id === 'secret'));
+  const tpl = { name: 'Nora', pin, formId: form.id, values: first(false) };
+  await status(422, player, '/character-templates', 'POST', { ...tpl, values: first(true) });
+  const { template } = await status(201, player, '/character-templates', 'POST', tpl);
+  assert.ok(!Object.hasOwn(template.values, 'secret'));
+  await status(403, player, '/character-templates/' + template.id, 'PATCH', {
+    expectedRevision: 1,
+    values: { secret: 3 },
+  });
+  const { admission } = await status(201, player, cp + '/character-admissions', 'POST', {
+    templateId: template.id,
+    expectedTemplateRevision: 1,
+  });
+  assert.ok(!Object.hasOwn(admission.values, 'secret'));
+  const approved = (
+    await status(200, gm, cp + '/character-admissions/' + admission.id + '/decision', 'POST', {
+      expectedRevision: 1,
+      decision: 'APPROVE',
+    })
+  ).admission;
+  const sheetPath = cp + '/characters/' + approved.characterId,
+    act = sheetPath + '/rule-actions';
+  assert.equal((await status(200, gm, sheetPath)).character.values.secret, 7);
+  assert.ok(!Object.hasOwn((await status(200, player, sheetPath)).character.values, 'secret'));
+  await status(404, stranger, act);
+  await status(422, player, sheetPath, 'PATCH', { expectedRevision: 1, values: { secret: 2 } });
+  pass();
+  step = 'sandbox reset and deterministic results, optimistic concurrency and transactional rollback';
+  const sample = { definition, formId: form.id, values: first(true), actionId: action.id, seed: 42, iterations: 12 };
+  const sim = await status(200, gm, '/rulesets/sandbox', 'POST', sample);
+  assert.deepEqual(await status(200, gm, '/rulesets/sandbox', 'POST', sample), sim);
+  assert.equal(
+    Object.values(sim.simulation.scores).reduce((a, b) => a + b),
+    12,
+  );
+  assert.equal(
+    Object.values(sim.simulation.outcomes).reduce((a, b) => a + b),
+    12,
+  );
+  const request = { actionId: action.id, expectedRevision: 1, mode: 'confirm' },
+    k = randomUUID();
+  await status(400, player, act, 'POST', { ...request, score: 999 });
+  await status(403, player, act, 'POST', { ...request, difficulty: 999 });
+  const proposed = (await status(201, player, act, 'POST', request, k)).run;
+  assert.deepEqual((await status(200, player, act, 'POST', request, k)).run, proposed);
+  await status(409, player, act, 'POST', { ...request, mode: 'calculate' }, k);
+  assert.equal((await status(200, player, sheetPath)).character.revision, 1);
+  const confirm = act + '/' + proposed.id + '/confirm',
+    ck = randomUUID();
+  await pool.query(
+    "CREATE FUNCTION inject_rule_abort() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture rollback'; END $$",
+  );
+  try {
+    await pool.query(
+      'CREATE TRIGGER test_rollback BEFORE INSERT OR UPDATE ON rule_character_states FOR EACH ROW EXECUTE FUNCTION inject_rule_abort()',
+    );
+    await status(500, player, confirm, 'POST', { expectedRevision: 1 }, ck);
+    assert.equal((await status(200, player, sheetPath)).character.revision, 1);
+    assert.equal((await status(200, player, act)).history[0].status, 'pending');
+  } finally {
+    await pool.query('DROP FUNCTION inject_rule_abort() CASCADE');
+  }
+  const done = (await status(200, player, confirm, 'POST', { expectedRevision: 1 }, ck)).run;
+  assert.equal(done.status, 'applied');
+  assert.deepEqual(done.rolls, proposed.rolls);
+  assert.deepEqual((await status(200, player, confirm, 'POST', { expectedRevision: 1 }, ck)).run, done);
+  const journal = act + '/' + proposed.id + '/replay';
+  await status(403, player, journal);
+  const replay = await status(200, gm, journal);
+  assert.equal(replay.verified, true);
+  assert.deepEqual(replay.result.rolls, proposed.rolls);
+  assert.equal(replay.input.values.secret, 7);
+  const paid = (await status(200, player, sheetPath)).character;
+  assert.equal(paid.values[resource.id], first(true)[resource.id] - action.costs[0].amount);
+  const race = await Promise.all([
+    req(player, act, 'POST', { ...request, mode: 'apply', expectedRevision: 2 }),
+    req(player, act, 'POST', { ...request, mode: 'apply', expectedRevision: 2 }),
+  ]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [201, 409]);
+  assert.equal((await status(200, gm, act)).history.filter((r) => r.status === 'applied').length, 2);
+  assert.ok((await status(200, player, act)).conditions.length);
+  const npc = (
+    await status(201, gm, cp + '/characters', 'POST', { name: 'Guide', formId: form.id, values: first(true) })
+  ).character;
+  const otherForm = (
+    await status(201, gm, cp + '/characters', 'POST', { name: 'Alternate', formId: 'alternate', values: first(true) })
+  ).character;
+  const targetList = sheetPath + '/rule-targets';
+  const playerTargets = await status(200, player, targetList);
+  assert.deepEqual(
+    playerTargets.items.map((t) => t.id),
+    [approved.characterId],
+  );
+  const firstPage = await status(200, gm, targetList + '?limit=1');
+  const secondPage = await status(200, gm, targetList + '?limit=1&cursor=' + firstPage.nextCursor);
+  assert.deepEqual([firstPage.items[0].id, secondPage.items[0].id].sort(), [approved.characterId, npc.id].sort());
+  assert.equal((await status(200, player, sheetPath)).character.derived.ratio, 1.25);
+  assert.ok(!(await status(200, gm, targetList)).items.some((t) => t.id === otherForm.id));
+  const targetCheck = {
+    actionId: 'contest',
+    expectedRevision: 3,
+    mode: 'confirm',
+    targetCharacterId: npc.id,
+    expectedTargetRevision: 1,
+  };
+  await status(404, player, act, 'POST', targetCheck);
+  const targetRun = (await status(201, gm, act, 'POST', targetCheck)).run;
+  assert.equal(targetRun.score, npc.values[publicField.id]);
+  await status(200, gm, cp + '/characters/' + npc.id, 'PATCH', { expectedRevision: 1, name: 'Veteran guide' });
+  await status(409, gm, act + '/' + targetRun.id + '/confirm', 'POST', { expectedRevision: 3 });
+  const announceKey = randomUUID(),
+    announce = { actionId: 'announce', expectedRevision: 3, mode: 'calculate' };
+  const announced = (await status(201, player, act, 'POST', announce, announceKey)).run;
+  assert.deepEqual((await status(200, player, act, 'POST', announce, announceKey)).run, announced);
+  assert.deepEqual((await pool.query('select body from chat_messages where campaign_id=$1', [campaign.id])).rows, [
+    { body: announced.summary },
+  ]);
+  const policy = { expectedRevision: 0, automatic: false, difficulty: 993 };
+  await status(403, player, cp + '/rule-policy', 'PUT', policy);
+  await status(200, gm, cp + '/rule-policy', 'PUT', policy);
+  assert.equal((await status(200, player, cp + '/rule-policy')).policy.difficulty, null);
+  assert.equal((await status(200, player, act)).actions[0].difficulty, null);
+  await status(409, player, act, 'POST', { ...request, mode: 'apply', expectedRevision: 3 });
+  pass();
+  step = 'historical version and collection lifecycle';
+  const changed = structuredClone(definition);
+  changed.version = '1.1.0';
+  changed.name = 'Revised lanterns';
+  const saved = (await status(200, gm, base, 'PATCH', { expectedRevision: published.revision, definition: changed }))
+    .ruleset;
+  const { pin: next, ruleset: last } = await status(201, gm, base + '/publish', 'POST', {
+    expectedRevision: saved.revision,
+  });
+  assert.deepEqual((await status(200, gm, base + '/publish', 'POST', pub, publishKey)).pin, pin);
+  assert.deepEqual(await status(200, gm, base + '/versions/' + pin.version + '/export'), exported);
+  await status(409, gm, cp + '/rules-lock', 'PUT', { expectedRevision: 1, pin: next });
+  const c2 = (await status(201, gm, '/campaigns', 'POST', { title: 'Revision two', rulesPin: next })).campaign;
+  assert.deepEqual((await status(200, gm, '/campaigns/' + c2.id + '/rules-lock')).rulesLock.pin, next);
+  await status(200, gm, base, 'PATCH', { expectedRevision: last.revision, archived: true });
+  assert.equal((await status(200, player, sheetPath)).character.pin.version, '1.0.0');
+  assert.equal(
+    (await status(200, player, cp + '/character-starters')).items.some((s) => s.pin.digest === pin.digest),
+    true,
+  );
+  assert.ok((await req(gm, '/campaigns', 'POST', { title: 'Archived package denied', rulesPin: pin })).status >= 400);
+  assert.equal((await status(200, gm, '/character-packages')).items.length, 2);
+  const current = (await status(200, gm, sheetPath)).character;
+  const gmSocket = await observe(gm, campaign.id);
+  const playerSocket = await observe(player, campaign.id);
+  const playerChanges = [];
+  playerSocket.on('character:changed', (message) => playerChanges.push(message));
+  const privateObserved = once(gmSocket, 'character:changed', { signal: AbortSignal.timeout(5000) });
+  await status(201, gm, act, 'POST', { actionId: 'gm-review', expectedRevision: current.revision, mode: 'calculate' });
+  await privateObserved;
+  const publicObserved = once(playerSocket, 'character:changed', { signal: AbortSignal.timeout(5000) });
+  await status(201, gm, act, 'POST', { actionId: 'announce', expectedRevision: current.revision, mode: 'calculate' });
+  await publicObserved;
+  assert.deepEqual(playerChanges, [{ campaignId: campaign.id }]);
+  for (const socket of sockets) socket.disconnect();
+  const empty = (
+    await status(200, gm, sheetPath, 'PATCH', { expectedRevision: current.revision, values: { [resource.id]: 0 } })
+  ).character;
+  const denied = await status(422, player, act, 'POST', {
+    actionId: action.id,
+    mode: 'calculate',
+    expectedRevision: empty.revision,
+  });
+  assert.deepEqual(denied, { error: 'RULE_ACTION_FAILED' });
+  const gmDenied = await status(422, gm, act, 'POST', {
+    actionId: action.id,
+    mode: 'calculate',
+    expectedRevision: empty.revision,
+  });
+  assert.ok(gmDenied.diagnostics.some((d) => d.code === 'INSUFFICIENT_RESOURCE'));
+  // An explicit physical removal cascades only campaign data, including runs and their target references.
+  await pool.query('DELETE FROM campaigns WHERE id=$1', [campaign.id]);
+  assert.equal((await pool.query('SELECT id FROM rule_runs WHERE campaign_id=$1', [campaign.id])).rowCount, 0);
+  assert.deepEqual((await status(200, gm, base + '/versions/' + pin.version + '/export')).pin, pin);
+  assert.equal((await status(200, gm, '/campaigns/' + c2.id + '/rules-lock')).rulesLock.pin.digest, next.digest);
+  pass();
+} finally {
+  for (const socket of sockets) socket.disconnect();
+  await app.close();
+  await rm(uploads, { recursive: true, force: true });
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "scene_geometry" ADD COLUMN "lighting" jsonb DEFAULT '{"ambient":"DAY","lights":[]}'::jsonb NOT NULL;

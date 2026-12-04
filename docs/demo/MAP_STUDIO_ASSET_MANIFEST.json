@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "artwork": "packages/contracts/src/mapArt.ts",
+  "origin": "Original procedural and ImageGen artwork produced for EVERDOOR",
+  "distribution": "Built into EVERDOOR and included in rendered map exports",
+  "catalog": {
+    "materials": ["grass", "dryGrass", "earth", "mud", "sand", "stone", "gravel", "snow", "marsh", "litter", "shallows", "deepWater", "wood", "tile"],
+    "nature": ["oak", "pine", "shrub", "boulder", "stump", "log", "flowers", "mushrooms", "mossStump", "berryBush", "deadSnag", "fernClump", "mossLog", "flyAgaric", "thornBramble", "rockCairn"],
+    "construction": ["bridge", "fence", "column", "steps", "roof", "well", "crankWell", "marketAwning", "washingLine", "beeSkep", "stoneSarcophagus", "offeringAltar", "brokenPillar", "runeStone", "ironGrate", "bakingOven", "waterTrough"],
+    "interior": ["table", "chair", "bed", "chest", "barrel", "crate", "supplyCrate", "bronzeChest", "grainSacks", "rainBarrel", "scribeDesk", "apothecaryShelf", "loom", "ironAnvil"],
+    "camp": ["tent", "cart", "ochreTent", "handcart", "rolledBedroll", "cookpot", "firewoodStack", "packBasket", "leatherPavilion", "campBench"],
+    "lighting": ["campfire", "lantern", "brazier"]
+  },
+  "projections": ["TOP_DOWN", "DIMETRIC"],
+  "paintedArt": {
+    "provenance": "Original artwork generated with OpenAI ImageGen for the EVERDOOR Map Studio V0.7.1 task. No third-party reference images were supplied.",
+    "boulder": { "assetId": "boulder", "finish": "painted", "encodedPair": "packages/contracts/src/paintedBoulder.ts" },
+    "locationAtlases": {
+      "format": "Original generated RGBA cutouts. Five archived WebP sheets measure 1344 × 1008, with four columns of 336 pixels and three rows. Read across each pair for top and dimetric artwork.",
+      "runtime": "Each view occupies at most 144 × 144 pixels. Alpha bounds are trimmed and WebP is encoded at quality 72. Library IDs reference the bundled art from Map Studio and the tabletop.",
+      "sheets": [
+        { "source": "assets/map-studio/wildwood-source.webp", "encoded": "packages/contracts/src/paintedWildwood.ts", "sha256": "1518586d2791bab3e78508d682dd87bf2599106a65678ad5ded48e099b2529c3", "pairs": ["deadSnag", "fernClump", "mossLog", "flyAgaric", "thornBramble", "rockCairn"] },
+        { "source": "assets/map-studio/village-source.webp", "encoded": "packages/contracts/src/paintedVillage.ts", "sha256": "8592bd9cb99d2949040b78509ca84de99d38515966f2beee5db1b82793b5413e", "pairs": ["grainSacks", "rainBarrel", "marketAwning", "handcart", "washingLine", "beeSkep"] },
+        { "source": "assets/map-studio/crypt-source.webp", "encoded": "packages/contracts/src/paintedCrypt.ts", "sha256": "dd7f0c6abda92e83cf5bf54f80d415f8f298533718fef508f331e37b59890aa4", "pairs": ["stoneSarcophagus", "offeringAltar", "brazier", "brokenPillar", "runeStone", "ironGrate"] },
+        { "source": "assets/map-studio/camp-source.webp", "encoded": "packages/contracts/src/paintedCamp.ts", "sha256": "d49f9d9c1b090c0b76f4a8890526a013a3143650e9c12e65ea9683c4cc5a25cd", "pairs": ["rolledBedroll", "cookpot", "firewoodStack", "packBasket", "leatherPavilion", "campBench"] },
+        { "source": "assets/map-studio/interiors-source.webp", "encoded": "packages/contracts/src/paintedInteriors.ts", "sha256": "1c8d0d8d7d800946aac34520cf5fc38166422a67d29f4851d6ea8329d31a1fc5", "pairs": ["scribeDesk", "apothecaryShelf", "loom", "ironAnvil", "bakingOven", "waterTrough"] }
+      ]
+    },
+    "travelKit": {
+      "sourceAtlas": "assets/map-studio/travel-kit-source.webp",
+      "sourceSha256": "864bb3570a3f7dc0b4a4c4e5e8318f2f5c7981791988035c01e2ed75a520728b",
+      "sourceSize": [1448, 1086],
+      "sourceColumns": [0, 357, 712, 1080, 1448],
+      "sourceRows": [0, 349, 708, 1086],
+      "layout": [["mossStump", "crankWell"], ["supplyCrate", "ochreTent"], ["berryBush", "bronzeChest"]],
+      "compilation": "Each horizontal pair shows a top view followed by a fixed dimetric view. The build assets were cropped from the generated RGBA master, trimmed and scaled to a maximum of 192 pixels per side with the original proportions. The archived full-size source is a high quality WebP.",
+      "encodedPairs": "packages/contracts/src/paintedTravelKit.ts",
+      "metadata": "mapPropArt in packages/contracts/src/mapArt.ts declares the category, logical width and depth, and visual elevation. Runtime instances embed only the stable catalog ID."
+    }
+  },
+  "geometry": "Decorations use a centered footprint. Combat geometry is authored as separate, explicit barriers.",
+  "licenseNotice": "No third-party asset licenses are used by this catalog. Project licensing decisions are reserved for the owner."
+}

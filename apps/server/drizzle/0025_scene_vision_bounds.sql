@@ -1,0 +1,2 @@
+ALTER TABLE "tokens" DROP CONSTRAINT "tokens_vision_radius_check";--> statement-breakpoint
+ALTER TABLE "tokens" ADD CONSTRAINT "tokens_vision_radius_check" CHECK ("tokens"."vision_radius" BETWEEN 0 AND 64);

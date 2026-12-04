@@ -11,6 +11,10 @@
 - Use original, procedural, or appropriately licensed assets. Track third-party licenses. Do not select a project-wide source license without the owner's decision.
 - Do not implement billing or subscriptions in V0.1.
 
+## User-facing features
+
+Develop each feature across four layers together: server behavior, data and permissions, a finished user interface, and automated and visual verification. Use Hearth for the Ruleset Library and Homebrew Studio. Deliver usable controls for authoring rules and preserve the owner's accepted surfaces.
+
 ## Engineering rules
 
 - Use strict TypeScript and shared validated contracts at trust boundaries.

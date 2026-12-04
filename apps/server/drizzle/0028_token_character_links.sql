@@ -1,0 +1,3 @@
+ALTER TABLE "tokens" ADD COLUMN "character_id" uuid;--> statement-breakpoint
+ALTER TABLE "tokens" ADD CONSTRAINT "tokens_character_id_characters_id_fk" FOREIGN KEY ("character_id") REFERENCES "public"."characters"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "tokens_character_idx" ON "tokens" USING btree ("character_id") WHERE "tokens"."character_id" IS NOT NULL;
