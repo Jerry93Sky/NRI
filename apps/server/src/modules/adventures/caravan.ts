@@ -19,6 +19,7 @@ const landmarks:MapProp[][]=[
 ];
 function caravanMap(title:string,index:number){
   const doc=newMap(title,960,720);doc.seed=1207+index*11;
+  doc.fog=index===5;
   doc.ground=index===5?'stone':index===0?'dryGrass':index===4?'earth':'grass';
   doc.projection=index===0||index===4?'DIMETRIC':'TOP_DOWN';
   doc.elements.push({id:randomUUID(),kind:'PATH',layer:'ROADS',material:index===5?'tile':'gravel',width:68,smooth:true,
@@ -99,7 +100,7 @@ export async function createCaravanDemo(tx:Transaction,owner:string,language:'ru
   for(const [i,[name,description]] of sites.entries()){
     const pins=companions[i]!,location=await write('LOCATION',name,description,{mapPins:[maps[i]!],links:pins});
     const node=createAdventureNode(name,i,'LOCATION');node.x=40+(i<3?i:i-3)*245;node.y=i<3?60:245;
-    node.publicText=description;node.gmNotes=motives[[0,2,1,6,5,4][i]!]!;
+    node.publicText=[name,description].join('\n');node.gmNotes=motives[[0,2,1,6,5,4][i]!]!;
     node.chapter=i<3?t('По следам обоза','Following the wagons'):t('До паводка','Before the flood');node.materials=[location,...pins];doc.nodes.push(node);
   }
   for(const [i,name] of [t('Возвращение обоза','The wagons return'),t('Последний паром','The last ferry')].entries()){
