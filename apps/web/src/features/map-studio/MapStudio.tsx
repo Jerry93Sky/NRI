@@ -386,7 +386,7 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
     error: tr('Save failed. Retry or export your draft.', 'Сохранение не удалось. Повторите или экспортируйте черновик.'),
     conflict: tr('A newer revision exists. Save your changes as a copy or export them.', 'Есть более свежая ревизия. Сохраните изменения как копию или экспортируйте их.'),
   }[draft.state];
-  return <section className="map-editor" onKeyDown={event => {
+  return <section className="map-editor" data-workspace-dirty={draft.changed} onKeyDown={event => {
     if ((event.target as Element).closest('input, textarea, select, button') || event.repeat) return;
     const cmd = event.ctrlKey || event.metaKey, pressed = event.key.toLowerCase();
     if (cmd && pressed === 'z') { event.preventDefault(); if (event.shiftKey) draft.redo(); else draft.undo(); }
@@ -400,7 +400,7 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
   }}>
     <header className="map-editor-heading">
       <button className="back-link" onClick={() => proceed(onBack)}>← {tr('Map library', 'Библиотека карт')}</button>
-      <h1>{doc.title}</h1>
+      <h1 data-workspace-title data-workspace-id={project.id}>{doc.title}</h1>
       <div className="map-actions">
         <button aria-pressed={doc.projection === 'TOP_DOWN'} disabled={doc.projectionLock === 'DIMETRIC'} onClick={() => commit({ ...doc, projection: 'TOP_DOWN' })}>2D</button>
         <button aria-pressed={doc.projection === 'DIMETRIC'} disabled={doc.projectionLock === 'TOP_DOWN'} onClick={() => commit({ ...doc, projection: 'DIMETRIC' })}>2.5D</button>

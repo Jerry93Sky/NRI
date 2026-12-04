@@ -369,10 +369,34 @@ jobs:
           UPLOAD_DIR: /tmp/nri-map-studio-media
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_map_studio_browser_test
           SESSION_SECRET: ci-secret-is-not-for-deployment
+      - name: Verify Master Studio, adventure publishing, independent campaigns and recovery
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_adventure_foundation_test
+          pnpm db:migrate
+          source scripts/ci-browser-api.sh
+          start_api
+          node apps/server/src/modules/campaign-adventures/integration.mjs
+          stop_api
+          for spec in workspace-navigation master-library adventure-builder adventure-builder-maturity adventure-builder-profile campaign-workspace adventure-session; do
+            start_api
+            if [[ "$spec" == adventure-session ]]; then export NRI_ADVENTURE_API_PID="$api_pid"; fi
+            pnpm --filter @nri/web e2e "$spec.spec.ts"
+            stop_api
+          done
+        env:
+          CI: true
+          HOST: 127.0.0.1
+          PORT: 3017
+          NRI_API_URL: http://127.0.0.1:3017
+          API_PROXY_TARGET: http://127.0.0.1:3017
+          WEB_ORIGIN: http://127.0.0.1:4175
+          NRI_E2E_PREVIEW: "true"
+          UPLOAD_DIR: /tmp/nri-adventure-foundation-media
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_adventure_foundation_test
       - name: Run browser integration and privacy scenarios
         run: |
           cd apps/web
-          pnpm exec playwright test --list --reporter=json --grep-invert 'rest-retry-recovery\.spec\.ts|Map advanced|Map Studio creates, edits and publishes a board in both projections|GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries|Homebrew author publishes|a rules author builds|Russian library respects light theme' > /tmp/nri-browser-cases.json
+          pnpm exec playwright test --list --reporter=json --grep-invert '(workspace-navigation|master-library|adventure-builder(?:-maturity|-profile)?|campaign-workspace|adventure-session)\.spec\.ts|rest-retry-recovery\.spec\.ts|Map advanced|Map Studio creates, edits and publishes a board in both projections|GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries|Homebrew author publishes|a rules author builds|Russian library respects light theme' > /tmp/nri-browser-cases.json
           node --input-type=module <<'JS' > /tmp/nri-browser-cases
           import fs from 'node:fs';
           const report = JSON.parse(fs.readFileSync('/tmp/nri-browser-cases.json', 'utf8'));
@@ -484,18 +508,12 @@ jobs:
         run: |
           PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_visibility_test
           pnpm db:migrate
-          (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-visibility.log 2>&1 &
-          visibility_api=$!
-          trap 'kill "$visibility_api" 2>/dev/null || true; wait "$visibility_api" 2>/dev/null || true' EXIT
-          for attempt in {1..30}; do
-            if curl --fail --silent "$API_PROXY_TARGET/api/ready"; then
-              pnpm --filter @nri/web e2e scene-visibility.spec.ts scene-fog.spec.ts player-doors.spec.ts
-              exit $?
-            fi
-            sleep 1
+          source scripts/ci-browser-api.sh
+          for spec in scene-visibility scene-fog player-doors; do
+            start_api
+            pnpm --filter @nri/web e2e "$spec.spec.ts"
+            stop_api
           done
-          cat /tmp/nri-browser-visibility.log
-          exit 1
         env:
           CI: true
           NRI_E2E_PREVIEW: "true"

@@ -1,0 +1,28 @@
+{
+  "top_down": {
+    "size": [
+      1107,
+      746
+    ],
+    "mean_absolute": [
+      0.0001,
+      0.0001,
+      0.0
+    ],
+    "pixels_over_8": 0,
+    "total_pixels": 825822
+  },
+  "dimetric": {
+    "size": [
+      1107,
+      746
+    ],
+    "mean_absolute": [
+      0.0001,
+      0.0001,
+      0.0001
+    ],
+    "pixels_over_8": 0,
+    "total_pixels": 825822
+  }
+}

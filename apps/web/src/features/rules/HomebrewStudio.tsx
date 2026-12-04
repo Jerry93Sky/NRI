@@ -190,7 +190,7 @@ export function HomebrewStudio({ initial, language, onClose, onUseRuleset, onDup
       <header className="rules-heading">
         <div>
           <p>{t('Homebrew Studio', 'Мастерская правил')}</p>
-          <h1 id="rules-studio-title">{def.name || t('Untitled system', 'Без названия')}</h1>
+          <h1 data-workspace-id={record.id} data-workspace-title data-workspace-dirty={dirty} id="rules-studio-title">{def.name || t('Untitled system', 'Без названия')}</h1>
         </div>
         <div className="rules-row">
           <span className="rules-version">v{def.version}</span>

@@ -1,3 +1,4 @@
+import { canInstanceFigures, DenseMapFigures, terrainOnly } from './DenseMapFigures';
 import { canEditRoomVertex } from './roomVertices';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject, WheelEvent } from 'react';
@@ -49,7 +50,7 @@ export function MapViewport(props: Props) {
   const display = preview ?? doc;
   const bounds = projectedMapBounds(doc.width, doc.height, doc.projection);
   const pad = doc.projection === 'DIMETRIC' ? 120 : 0;
-  const artView = { x: bounds.x - pad, y: bounds.y - pad, width: bounds.width + 2 * pad, height: bounds.height + 2 * pad };
+  const artView = useMemo(() => ({ x: bounds.x - pad, y: bounds.y - pad, width: bounds.width + 2 * pad, height: bounds.height + 2 * pad }), [bounds.x,bounds.y,bounds.width,bounds.height,pad]);
   const home = { x: artView.x - 26, y: artView.y - 26, width: artView.width + 52, height: artView.height + 52 };
   const view = camera ?? home;
   const pixel = Math.max(view.width / Math.max(1, size.width), view.height / Math.max(1, size.height));
@@ -58,20 +59,21 @@ export function MapViewport(props: Props) {
   // on a translucent overlay until pointer-up restores the authoritative layer order.
   const changedItems = preview?.elements.filter((item, index) => item !== doc.elements[index]) ?? [];
   const changedLights = preview?.lighting.lights.filter((light, index) => light !== doc.lighting.lights[index]) ?? [];
-  const moving = [...changedItems, ...changedLights].map(item => item.id).join(',');
+  const instanced=useMemo(()=>canInstanceFigures(doc,lights),[doc,lights]);
+  const moving = instanced && changedItems.every(item=>item.kind==='PROP'||item.kind==='BARRIER') && !changedLights.length ? '' : [...changedItems, ...changedLights].map(item => item.id).join(',');
   const art = useMemo(() => {
     const ids = new Set(moving.split(','));
     const background = moving ? { ...doc, elements: doc.elements.filter(item => !ids.has(item.id)),
       lighting: { ...doc.lighting, lights: doc.lighting.lights.filter(item => !ids.has(item.id)) } } : doc;
-    return imageUrl(renderMapSvg(background, { projection: doc.projection, studio: true, roofs, lighting: lights, grid, standalone: true }));
-  }, [doc, roofs, lights, grid, moving]);
+    return imageUrl(renderMapSvg(instanced ? terrainOnly(background) : background, { projection: doc.projection, studio: true, roofs, lighting: lights, grid, standalone: true }));
+  }, [doc, roofs, lights, grid, moving, instanced]);
   const overlay = useMemo(() => {
     if (!preview || !moving) return null;
     const ids = new Set(moving.split(','));
-    return imageUrl(renderMapSvg({ ...preview, elements: preview.elements.filter(item => ids.has(item.id)),
+    return imageUrl(renderMapSvg({ ...preview, elements: (instanced ? terrainOnly(preview) : preview).elements.filter(item => ids.has(item.id)),
       lighting: { ...preview.lighting, lights: preview.lighting.lights.filter(item => ids.has(item.id)) } },
       { projection: preview.projection, studio: true, roofs, lighting: lights, standalone: true, overlay: true }));
-  }, [preview, moving, roofs, lights]);
+  }, [preview, moving, roofs, lights, instanced]);
   const project = (point: MapPoint) => mapProjectPoint(point, doc.projection);
   const screenPoint = (event: { clientX: number; clientY: number }, inverse = svg.current?.getScreenCTM()?.inverse()) =>
     inverse ? new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse) : null;
@@ -282,6 +284,7 @@ export function MapViewport(props: Props) {
         if (asset) { event.preventDefault(); drop(asset, logical(p)); }
       }}>
       <image href={art} {...artView} pointerEvents="none" />
+      {instanced && <DenseMapFigures doc={doc} items={display.elements} view={artView} roofs={roofs}/>}
       {overlay && <image href={overlay} {...artView} opacity=".9" pointerEvents="none" />}
       {tool === 'select' && showLights && display.lighting.lights.map(light => {
         const p = project(light.position);

@@ -1,0 +1,170 @@
+{
+  "suite": "navigation",
+  "art": "painted",
+  "browser": "159.0.8154.6",
+  "repetitions": 3,
+  "profiles": [
+    {
+      "cells": 20,
+      "props": 100,
+      "openMs": 260.3,
+      "modes": {
+        "2D": {
+          "switch": {
+            "n": 3,
+            "median": 95.7,
+            "p95": 225.1
+          },
+          "select": {
+            "n": 3,
+            "median": 52.2,
+            "p95": 59.7
+          },
+          "drag": {
+            "n": 3,
+            "median": 330.3,
+            "p95": 504.2
+          },
+          "frame": {
+            "n": 60,
+            "median": 16.7,
+            "p95": 16.8
+          },
+          "rafHz": 56.9
+        },
+        "2.5D": {
+          "switch": {
+            "n": 3,
+            "median": 122.2,
+            "p95": 211.4
+          },
+          "select": {
+            "n": 3,
+            "median": 52.5,
+            "p95": 54
+          },
+          "drag": {
+            "n": 3,
+            "median": 351.1,
+            "p95": 460.9
+          },
+          "frame": {
+            "n": 66,
+            "median": 16.7,
+            "p95": 16.7
+          },
+          "rafHz": 59.5
+        }
+      },
+      "heapMiB": 20.6
+    },
+    {
+      "cells": 40,
+      "props": 350,
+      "openMs": 144.1,
+      "modes": {
+        "2D": {
+          "switch": {
+            "n": 3,
+            "median": 113.9,
+            "p95": 142.8
+          },
+          "select": {
+            "n": 3,
+            "median": 51.7,
+            "p95": 52.6
+          },
+          "drag": {
+            "n": 3,
+            "median": 448.3,
+            "p95": 593.9
+          },
+          "frame": {
+            "n": 80,
+            "median": 16.7,
+            "p95": 33.3
+          },
+          "rafHz": 54.6
+        },
+        "2.5D": {
+          "switch": {
+            "n": 3,
+            "median": 95.8,
+            "p95": 470.2
+          },
+          "select": {
+            "n": 3,
+            "median": 38.2,
+            "p95": 59.8
+          },
+          "drag": {
+            "n": 3,
+            "median": 386.8,
+            "p95": 643.1
+          },
+          "frame": {
+            "n": 77,
+            "median": 16.7,
+            "p95": 33.3
+          },
+          "rafHz": 56.2
+        }
+      },
+      "heapMiB": 18.6
+    },
+    {
+      "cells": 80,
+      "props": 750,
+      "openMs": 363.8,
+      "modes": {
+        "2D": {
+          "switch": {
+            "n": 3,
+            "median": 215.5,
+            "p95": 270.9
+          },
+          "select": {
+            "n": 3,
+            "median": 85.9,
+            "p95": 89
+          },
+          "drag": {
+            "n": 3,
+            "median": 552.6,
+            "p95": 717.2
+          },
+          "frame": {
+            "n": 74,
+            "median": 16.7,
+            "p95": 66.7
+          },
+          "rafHz": 42.3
+        },
+        "2.5D": {
+          "switch": {
+            "n": 3,
+            "median": 276.1,
+            "p95": 419.6
+          },
+          "select": {
+            "n": 3,
+            "median": 33.8,
+            "p95": 51.8
+          },
+          "drag": {
+            "n": 3,
+            "median": 414.2,
+            "p95": 497
+          },
+          "frame": {
+            "n": 65,
+            "median": 16.7,
+            "p95": 33.3
+          },
+          "rafHz": 53.9
+        }
+      },
+      "heapMiB": 15
+    }
+  ]
+}

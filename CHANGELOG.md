@@ -1,5 +1,21 @@
 # Changelog
 
+## V0.5.1 · Product Maturity
+
+- Added independent return paths to the adventure graph and routed backward links around adjacent cards. Added a measured browser scenario and the permanent [Competitive Depth Gate](docs/product/COMPETITIVE_FEATURE_MATRIX.md).
+
+- Added shared navigation, project history and favorites, direct links to personal character sheets and a populated two-adventure review workspace.
+- Added library views, editable dossiers, a placement canvas, graph ports, material drops, chapter movement and recoverable authoring drafts.
+- Moved live direction into a resizable panel. Added a player journal, document presentation, independent material import and read-only release comparison. PostgreSQL migration 0037 supports campaign preparation before installing an adventure.
+- Optimized drag rendering on large maps with illustrated props and measured both movement and projection switching against the same baseline. [Report and remaining limits](docs/releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
+
+## V0.5 Foundation · подготовка и проведение приключений
+
+- В личной библиотеке появились редактируемые материалы, история версий, привязка карт и шаблонов персонажей.
+- В Adventure Builder доступны граф, линейная структура, альтернативные переходы, проверка и публикация версии.
+- В лобби и за игровым столом ведущий может раскрывать материалы группе или отдельным игрокам, запускать столкновения, изменять задания и вести хронику.
+- Добавлен редактируемый демонстрационный караван. Для обновления базы применяются миграции 0034–0036. [Отчёт и перенос на стенд](docs/releases/MASTER_STUDIO_ADVENTURE_BUILDER_FOUNDATION_REPORT.md)
+
 Владелец принял все 12 пользовательских критериев Map Studio V0.7.1 на сборке `c59660f`. Рабочая интеграционная ветка включает принятую мастерскую. [Решение и границы приёмки](docs/releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
 
 ## Unreleased · Map Studio V0.7.1

@@ -1,10 +1,20 @@
 # Product roadmap
 
+## Definition of Done · Competitive Depth Gate
+
+Для каждого выпуска действует [матрица функций и зрелости](COMPETITIVE_FEATURE_MATRIX.md). До выбора следующего модуля команда берёт незаконченный сценарий из текущего инструмента и определяет, что пользователь сможет сделать самостоятельно. Перед выпуском проверяются весь жизненный цикл, девять составляющих вертикального среза, измерения на предыдущей версии и доступном конкурентном продукте, визуальные материалы и инструкция владельцу. Полный порядок закреплён в [правилах проекта](../../AGENTS.md). Уровень L0–L5, результаты тестов и решение владельца фиксируются раздельно.
+
+В текущем цикле ведущий создаёт обратный сюжетный переход и редактирует оба направления независимо. Следующая проверка — найти эту операцию без подсказки в заполненном графе и затем провести приключение с двумя игроками. Дальнейшие приоритеты включают визуальный конструктор систем и регулируемую автоматизацию, карты 2D и 2.5D с игровым поведением объектов, независимые выпуски приключений и кампаний, инструменты ведущего и в перспективе симуляцию мира. Для каждого направления матрица задаёт практический критерий.
+
+**V0.5.1 · MANUAL_ACCEPTANCE_PENDING.** Этот этап углубляет подготовку и проведение игры поверх V0.5. Владелец запросил практическое устранение ощущения макета. Ближайшая продуктовая веха — самостоятельная работа ведущего с наполненной мастерской и партия с двумя игроками. [Результаты](../releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
+
+**V0.5 Foundation · MANUAL_ACCEPTANCE_PENDING.** В PR №6 реализован пользовательский путь от подготовки личных материалов до ведения независимой кампании. Следующий шаг — сессия владельца с двумя игроками. Расширенная автоматизация боя, единый мировой канон, экономика и симуляция относятся к отдельным этапам. [Результаты и границы поставки](../releases/MASTER_STUDIO_ADVENTURE_BUILDER_FOUNDATION_REPORT.md)
+
 Владелец принял все 12 пользовательских критериев Map Studio V0.7.1 на сборке `c59660f`. Рабочая интеграционная ветка включает принятую мастерскую. [Решение и границы приёмки](../releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
 
-**V0.7.1 · IN_PROGRESS.** Object and terrain editing, linked buildings, project artwork and guarded draft-scene updates are available in the Map Studio branch. Owner acceptance and the remaining catalog and editing work are tracked in the [advanced authoring report](../releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md).
+**V0.7.1 · ACCEPTED (12 user criteria).** Object and terrain editing, linked buildings, project artwork and guarded draft-scene updates are available in the Map Studio branch. The accepted scope and further catalog and editing work are tracked in the [advanced authoring report](../releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md).
 
-**V0.1.1, V0.2 and V0.3 — IN_PROGRESS.** The integration branch also contains the current [Product Experience and Private Alpha](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) slice. The [V0.1.1 scope](../releases/V0.1.1_SCOPE.md) and [acceptance gates](../releases/V0.1.1_ACCEPTANCE_REPORT.md) govern that release. V0.4 and later releases remain `PLANNED`. [Long-term implementation plan](LONG_TERM_IMPLEMENTATION_PLAN.md)
+**V0.1.1, V0.2 and V0.3 — IN_PROGRESS.** The integration branch also contains the current [Product Experience and Private Alpha](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) slice. The [V0.1.1 scope](../releases/V0.1.1_SCOPE.md) and [acceptance gates](../releases/V0.1.1_ACCEPTANCE_REPORT.md) govern that release. V0.4 through V0.4.2 have a published authoring slice awaiting owner acceptance. Subsequent roadmap rows describe the corresponding full releases. [Long-term implementation plan](LONG_TERM_IMPLEMENTATION_PLAN.md)
 
 The planned product designs cover [Inventory & Equipment](../design/INVENTORY_EQUIPMENT.md), [Trading](../design/TRADING.md), [Loot](../design/LOOT.md), [Master Studio](../design/MASTER_STUDIO.md) and [Adventure Builder](../design/ADVENTURE_BUILDER.md). Campaign preparation starts with the tools the GM chooses to use. The release table governs technical delivery.
 
@@ -45,7 +55,7 @@ V0.3 introduces the built-in package format and evaluation contract for schema-d
 | [Dark Tavern RPG](../design/DARK_TAVERN_DESIGN_VISION.md) | Owner-reviewed visual milestone after V0.1.1, coordinated with V0.2 without changing its tactical gates |
 | [Campaign Lobby](../design/CAMPAIGN_LOBBY.md) | Owner-approved product direction; sequencing and release scope remain to be agreed. Lobby and scene audio share one planned multitrack concept |
 | [GM Screen](../design/GM_SCREEN.md) | Owner-approved requirements recorded as `PLANNED`; module boundaries and sequencing remain design proposals |
-| [Master Studio](../design/MASTER_STUDIO.md) and [Adventure Builder](../design/ADVENTURE_BUILDER.md) | Planned preparation concepts for Campaign Studio and later simulation stages. Minimum authoring flows, wider collaboration and linked campaigns require scope decisions within the established release gates |
+| [Master Studio](../design/MASTER_STUDIO.md) and [Adventure Builder](../design/ADVENTURE_BUILDER.md) | Personal authoring, graph editing and independent deployment are implemented on PR #6. Collaborative authoring and linked campaigns remain future scope. |
 | [Sound & Atmosphere](../architecture/SCENE_AUDIO.md) | Optional Campaign Studio follow-up after scene privacy. Spatial and reactive audio follow geometry and rule/simulation integration |
 | [Adventure Atlas](../architecture/ADVENTURE_ATLAS.md) | Linked maps and discovery after V0.2 and V0.5. Map authoring stays with V0.7, and split-party exploration needs a later location model |
 

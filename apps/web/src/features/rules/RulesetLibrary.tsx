@@ -24,12 +24,13 @@ import './rules.css';
 type Props = {
   language: Language;
   onClose: () => void;
+  onProject?: (id:string|null)=>void;
   onUseRuleset?: ((pin: CharacterPackagePin) => void) | undefined;
   initialRulesetId?: string | undefined;
 };
 type Builtin = { pin: CharacterPackagePin; definition: RulesetDefinition };
 type Page = { items: RulesetCard[]; nextCursor: string | null };
-export function RulesetLibrary({ language, onClose, onUseRuleset, initialRulesetId }: Props) {
+export function RulesetLibrary({ language, onClose, onUseRuleset, initialRulesetId, onProject }: Props) {
   const t = translator(language);
   const [page, setPage] = useState<Page>({ items: [], nextCursor: null });
   const [builtins, setBuiltins] = useState<Builtin[]>([]),
@@ -109,6 +110,10 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
       if (mount.current) setBusy(false);
     }
   }
+  function openProject(result:RulesetDetails) {
+    setCurrent(result);
+    onProject?.(result.id);
+  }
   function openNew(template = 'blank') {
     setInfo(null);
     setCreating({
@@ -167,7 +172,7 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
       );
       if (mount.current) {
         setCreating(null);
-        setCurrent(result);
+        openProject(result);
       }
     });
   }
@@ -215,7 +220,7 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
           definition: def.value,
         })
       );
-      if (mount.current) setCurrent(result);
+      if (mount.current) openProject(result);
     });
     importing.current = false;
     if (file.current) file.current.value = '';
@@ -226,10 +231,11 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
         key={current.id}
         language={language}
         initial={current}
-        onDuplicate={setCurrent}
+        onDuplicate={openProject}
         onUseRuleset={onUseRuleset}
         onClose={() => {
           setCurrent(null);
+          onProject?.(null);
           setReload((n) => n + 1);
           requestAnimationFrame(() => heading.current?.focus());
         }}
@@ -332,7 +338,7 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
                       const result = unpackDetails(
                         await api<{ ruleset: RulesetDetails }>('/api/rulesets/' + r.id)
                       );
-                      if (mount.current) setCurrent(result);
+                      if (mount.current) openProject(result);
                     })
                   }
                 >

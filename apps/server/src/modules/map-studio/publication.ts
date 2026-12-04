@@ -11,7 +11,7 @@ import { db } from '../../db/index.js';
 import { assets, auditEvents, mapProjects, mapPublications, mapRevisions, sceneGeometry, sceneLayers, sceneObjects, sceneObstacles, scenes } from '../../db/schema.js';
 import { defaultLayerRows } from '../../domain/defaultLayers.js';
 import { obstacleValues } from '../geometry/service.js';
-import { lockCampaignActor } from '../../security/commandAccess.js';
+import { lockCampaignActor, type Transaction } from '../../security/commandAccess.js';
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
 
 type PublishInput = z.infer<typeof publishMapSchema>;
@@ -31,13 +31,7 @@ export async function publishMapToScene(tokenHash: string, projectId: string, in
     return { document: row.document, ownerId: actor.userId };
   });
   if (source.error) return { error: source.error };
-  const resources = new Map(source.document.resources?.map(resource => [resource.id, resource]));
-  let imageBytes = 0;
-  for (const item of source.document.elements) {
-    if (item.kind !== 'PROP' || !item.resourceId) continue;
-    const resource = resources.get(item.resourceId);
-    imageBytes += (input.projection === 'DIMETRIC' ? resource?.dimetric ?? resource?.top : resource?.top)?.length ?? 0;
-  }
+  const imageBytes = mapSceneImageBytes(source.document, input.projection);
   if (imageBytes > 384 * 1024) return { error: 'SCENE_ART_LIMIT' } as const;
   if (activeRenders >= 2) return { error: 'RENDER_BUSY' } as const;
   activeRenders++;
@@ -67,48 +61,7 @@ async function createScene(document: MapDocument, ownerId: string, tokenHash: st
         return scene ? { sceneId: scene.id, replayed: true } as const : { error: 'CONFLICT' } as const;
       }
       if (receipt.kind !== 'new') return { error: 'CONFLICT' } as const;
-      const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes)
-        .where(eq(scenes.campaignId, input.campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
-      const [asset] = await tx.insert(assets).values({ campaignId: input.campaignId, name: document.title + '.webp',
-        category: 'MAP', storageKey, mediaType: 'image/webp', size: bytes.length,
-        checksum: createHash('sha256').update(bytes).digest('hex'), uploaderId: actor.userId }).returning({ id: assets.id });
-      if (!asset) throw new Error('Map asset insert returned no row');
-      const [scene] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: document.title, backgroundAssetId: asset.id,
-        width: document.width, height: document.height, gridSize: document.grid.size, snapToGrid: document.grid.snap,
-        unitLabel: document.grid.label, unitsPerCell: document.grid.units, projection: input.projection, sortOrder: (last?.sortOrder ?? -1) + 1 }).returning({ id: scenes.id });
-      if (!scene) throw new Error('Map scene insert returned no row');
-      const layers = await tx.insert(sceneLayers).values(defaultLayerRows.map(layer => ({ ...layer, sceneId: scene.id }))).returning();
-      const props = document.elements.flatMap((item): (typeof sceneObjects.$inferInsert)[] => {
-        if (item.kind !== 'PROP' && item.kind !== 'BARRIER') return [];
-        const layer = document.layers.find(layer => layer.id === item.layer);
-        const layerId = layers.find(value => value.kind === (layer?.private || item.gmOnly ? 'GM' : 'OBJECTS'))?.id;
-        if (!layer?.visible || !layerId) return [];
-        const common = { sceneId: scene.id, layerId, createdBy: actor.userId, kind: 'RECTANGLE', locked: true, opacity: layer.opacity };
-        if (item.kind === 'BARRIER') {
-          if (input.projection !== 'DIMETRIC' || item.obstacle.kind !== 'WALL' || item.obstacle.visibility === 'SECRET') return [];
-          const { start, end } = item.obstacle;
-          const dx = end.x - start.x, dy = end.y - start.y;
-          const width = Math.hypot(dx, dy), height = item.thickness;
-          return [{ ...common, x: (start.x + end.x - width) / 2, y: (start.y + end.y - height) / 2, width, height,
-            rotation: Math.atan2(dy, dx) * 180 / Math.PI, mapAppearance: { asset: 'wall', elevation: item.elevation, finish: item.finish } }];
-        }
-        const mapAppearance: MapSceneAppearance = { ...scenePropAppearance(document, item, input.projection), sourceElementId:item.id };
-        return [{ ...common, opacity: layer.opacity * (item.opacity ?? 1),
-          x: item.at.x - item.width / 2, y: item.at.y - item.depth / 2, width: item.width, height: item.depth,
-          rotation: item.rotation, zIndex: item.order, mapAppearance }];
-      });
-      if (props.length) await tx.insert(sceneObjects).values(props);
-      const publicLights = document.layers.some(layer => layer.id === 'LIGHTING' && !layer.private && layer.visible);
-      await tx.insert(sceneGeometry).values({ sceneId: scene.id, revision: 1, obstacleMovementEnabled: document.collision,
-        tacticalVisibilityEnabled: document.fog, backgroundMapPublic: false,
-        lighting: {ambient:document.lighting.ambient, lights:publicLights ? document.lighting.lights.filter(l=>l.enabled !== false).map(({enabled: _enabled,...light}) => light) : []} });
-      const barriers = document.elements.flatMap(item => {
-        if (item.kind !== 'BARRIER') return [];
-        const layer = document.layers.find(layer => layer.id === item.layer);
-        const obstacle = layer?.private || item.gmOnly ? { ...item.obstacle, visibility: 'SECRET' as const } : item.obstacle;
-        return [{ ...obstacleValues(obstacle), sceneId: scene.id }];
-      });
-      if (barriers.length) await tx.insert(sceneObstacles).values(barriers);
+      const scene = await insertMapScene(tx, {campaignId: input.campaignId, ownerId, title:document.title, projection:input.projection}, document, bytes, storageKey);
       await tx.insert(mapPublications).values({ sceneId: scene.id, projectId, revision: input.revision });
       await tx.insert(auditEvents).values({ campaignId: input.campaignId, actorId: actor.userId, action: 'scene.map_published', targetId: scene.id });
       await saveOperationReceipt(tx, receipt, [scene.id]);
@@ -134,4 +87,63 @@ async function createScene(document: MapDocument, ownerId: string, tokenHash: st
     }
     throw error;
   }
+}
+
+export function mapSceneImageBytes(document: MapDocument, projection: MapDocument['projection']) {
+  const resources = new Map(document.resources?.map(resource => [resource.id, resource]));
+  let imageBytes = 0;
+  for (const item of document.elements) {
+    if (item.kind !== 'PROP' || !item.resourceId) continue;
+    const resource = resources.get(item.resourceId);
+    imageBytes += (projection === 'DIMETRIC' ? resource?.dimetric ?? resource?.top : resource?.top)?.length ?? 0;
+  }
+  return imageBytes;
+}
+
+export async function insertMapScene(tx: Transaction,
+  {campaignId, ownerId, title, projection}: {campaignId:string;ownerId:string;title:string;projection: MapDocument['projection']},
+  document: MapDocument, bytes: Buffer, storageKey:string, existingAssetId?:string) {
+  const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes)
+    .where(eq(scenes.campaignId, campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
+  const [asset] = existingAssetId ? [{id:existingAssetId}] : await tx.insert(assets).values({ campaignId: campaignId, name: title + '.webp',
+    category: 'MAP', storageKey, mediaType: 'image/webp', size: bytes.length,
+    checksum: createHash('sha256').update(bytes).digest('hex'), uploaderId: ownerId }).returning({ id: assets.id });
+  if (!asset) throw new Error('Map asset insert returned no row');
+  const [scene] = await tx.insert(scenes).values({ campaignId: campaignId, title, backgroundAssetId: asset.id,
+    width: document.width, height: document.height, gridSize: document.grid.size, snapToGrid: document.grid.snap,
+    unitLabel: document.grid.label, unitsPerCell: document.grid.units, projection: projection, sortOrder: (last?.sortOrder ?? -1) + 1 }).returning({ id: scenes.id });
+  if (!scene) throw new Error('Map scene insert returned no row');
+  const layers = await tx.insert(sceneLayers).values(defaultLayerRows.map(layer => ({ ...layer, sceneId: scene.id }))).returning();
+  const props = document.elements.flatMap((item): (typeof sceneObjects.$inferInsert)[] => {
+    if (item.kind !== 'PROP' && item.kind !== 'BARRIER') return [];
+    const layer = document.layers.find(layer => layer.id === item.layer);
+    const layerId = layers.find(value => value.kind === (layer?.private || item.gmOnly ? 'GM' : 'OBJECTS'))?.id;
+    if (!layer?.visible || !layerId) return [];
+    const common = { sceneId: scene.id, layerId, createdBy: ownerId, kind: 'RECTANGLE', locked: true, opacity: layer.opacity };
+    if (item.kind === 'BARRIER') {
+      if (projection !== 'DIMETRIC' || item.obstacle.kind !== 'WALL' || item.obstacle.visibility === 'SECRET') return [];
+      const { start, end } = item.obstacle;
+      const dx = end.x - start.x, dy = end.y - start.y;
+      const width = Math.hypot(dx, dy), height = item.thickness;
+      return [{ ...common, x: (start.x + end.x - width) / 2, y: (start.y + end.y - height) / 2, width, height,
+        rotation: Math.atan2(dy, dx) * 180 / Math.PI, mapAppearance: { asset: 'wall', elevation: item.elevation, finish: item.finish } }];
+    }
+    const mapAppearance: MapSceneAppearance = { ...scenePropAppearance(document, item, projection), sourceElementId:item.id };
+    return [{ ...common, opacity: layer.opacity * (item.opacity ?? 1),
+      x: item.at.x - item.width / 2, y: item.at.y - item.depth / 2, width: item.width, height: item.depth,
+      rotation: item.rotation, zIndex: item.order, mapAppearance }];
+  });
+  if (props.length) await tx.insert(sceneObjects).values(props);
+  const publicLights = document.layers.some(layer => layer.id === 'LIGHTING' && !layer.private && layer.visible);
+  await tx.insert(sceneGeometry).values({ sceneId: scene.id, revision: 1, obstacleMovementEnabled: document.collision,
+    tacticalVisibilityEnabled: document.fog, backgroundMapPublic: false,
+    lighting: {ambient:document.lighting.ambient, lights:publicLights ? document.lighting.lights.filter(l=>l.enabled !== false).map(({enabled: _enabled,...light}) => light) : []} });
+  const barriers = document.elements.flatMap(item => {
+    if (item.kind !== 'BARRIER') return [];
+    const layer = document.layers.find(layer => layer.id === item.layer);
+    const obstacle = layer?.private || item.gmOnly ? { ...item.obstacle, visibility: 'SECRET' as const } : item.obstacle;
+    return [{ ...obstacleValues(obstacle), sceneId: scene.id }];
+  });
+  if (barriers.length) await tx.insert(sceneObstacles).values(barriers);
+  return {id:scene.id, backgroundAssetId:asset.id};
 }

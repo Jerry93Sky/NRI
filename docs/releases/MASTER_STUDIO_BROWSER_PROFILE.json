@@ -1,0 +1,138 @@
+{
+  "viewports": [
+    {
+      "view": "master",
+      "width": 1366,
+      "height": 768,
+      "viewport": 1366,
+      "document": 1351
+    },
+    {
+      "view": "index",
+      "width": 1366,
+      "height": 768,
+      "viewport": 1366,
+      "document": 1366
+    },
+    {
+      "view": "demo",
+      "width": 1366,
+      "height": 768,
+      "viewport": 1366,
+      "document": 1351
+    },
+    {
+      "view": "lobby",
+      "width": 1366,
+      "height": 768,
+      "viewport": 1366,
+      "document": 1351
+    },
+    {
+      "view": "table",
+      "width": 1366,
+      "height": 768,
+      "viewport": 1366,
+      "document": 1366
+    },
+    {
+      "view": "master",
+      "width": 1920,
+      "height": 1080,
+      "viewport": 1920,
+      "document": 1905
+    },
+    {
+      "view": "index",
+      "width": 1920,
+      "height": 1080,
+      "viewport": 1920,
+      "document": 1920
+    },
+    {
+      "view": "demo",
+      "width": 1920,
+      "height": 1080,
+      "viewport": 1920,
+      "document": 1905
+    },
+    {
+      "view": "lobby",
+      "width": 1920,
+      "height": 1080,
+      "viewport": 1920,
+      "document": 1920
+    },
+    {
+      "view": "table",
+      "width": 1920,
+      "height": 1080,
+      "viewport": 1920,
+      "document": 1920
+    },
+    {
+      "view": "master",
+      "width": 2560,
+      "height": 1440,
+      "viewport": 2560,
+      "document": 2545
+    },
+    {
+      "view": "index",
+      "width": 2560,
+      "height": 1440,
+      "viewport": 2560,
+      "document": 2560
+    },
+    {
+      "view": "demo",
+      "width": 2560,
+      "height": 1440,
+      "viewport": 2560,
+      "document": 2560
+    },
+    {
+      "view": "lobby",
+      "width": 2560,
+      "height": 1440,
+      "viewport": 2560,
+      "document": 2560
+    },
+    {
+      "view": "table",
+      "width": 2560,
+      "height": 1440,
+      "viewport": 2560,
+      "document": 2560
+    }
+  ],
+  "samplesMs": {
+    "catalog": [
+      1065,
+      788,
+      452,
+      492,
+      557
+    ],
+    "graph": [
+      1424,
+      1371,
+      1312,
+      650,
+      1028
+    ],
+    "save": [
+      338,
+      363,
+      426,
+      208,
+      211
+    ]
+  },
+  "deployMs": 3169,
+  "projects": 1,
+  "nodes": 8,
+  "edges": 9,
+  "materials": 23,
+  "chromium": "159.0.8154.6"
+}

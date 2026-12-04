@@ -239,6 +239,34 @@
       "when": 1796368783455,
       "tag": "0033_map_scene_art",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796379000034,
+      "tag": "0034_master_studio",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796379000035,
+      "tag": "0035_adventures",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796379000036,
+      "tag": "0036_campaign_adventures",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796379000037,
+      "tag": "0037_campaign_preparation",
+      "breakpoints": true
     }
   ]
 }

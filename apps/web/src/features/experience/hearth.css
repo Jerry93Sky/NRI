@@ -215,3 +215,11 @@
   .topbar { flex-wrap: wrap; }
   .topbar-right { flex-wrap: wrap; }
 }
+
+.studio-campaign-picker[open] {
+  position: fixed; inset: 14vh auto auto 50%; transform: translateX(-50%); z-index: 20;
+  width: min(94vw, 480px); max-height: 70vh; overflow: auto; display: grid; gap: .75rem;
+  color: var(--cream); background: var(--panel); padding: 1.5rem; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 16px 55px #0006;
+}
+.studio-campaign-picker h2, .studio-campaign-picker p { margin: 0; }

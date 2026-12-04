@@ -16,6 +16,7 @@ FROM workspace AS api
 RUN pnpm --filter @nri/server... install --prod --frozen-lockfile \
     && mkdir -p /app/.data/uploads && chown -R node:node /app/.data
 COPY --from=build /app/apps/server/dist ./apps/server/dist
+COPY --from=build /app/apps/server/assets ./apps/server/assets
 COPY --from=build /app/apps/server/drizzle ./apps/server/drizzle
 COPY apps/server/scripts/prune-operation-receipts.mjs ./apps/server/scripts/prune-operation-receipts.mjs
 COPY --from=build /app/packages/contracts/src ./packages/contracts/src

@@ -26,7 +26,7 @@ function pixelWebp(uri: string) {
   return 'data:image/webp;base64,' + btoa(binary);
 }
 
-async function raster(file: File) {
+export async function raster(file: File) {
   if (file.size > 6 * 1024 * 1024) throw new Error();
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const signature = (offset: number, bytes: number[]) => bytes.every((value, i) => value === header[offset + i]);
