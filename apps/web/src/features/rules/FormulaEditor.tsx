@@ -123,6 +123,7 @@ type Props = {
   t: T;
   scope: Scope;
   label: string;
+  hasTarget?: boolean;
 };
 export function FormulaEditor(props: Props) {
   return (
@@ -136,10 +137,18 @@ export function FormulaEditor(props: Props) {
   );
 }
 
-function Block({ expr, set, fields, states, t, scope, label, depth }: Props & { depth: number }) {
-  const refs = fields.filter(
-    (f) => f.useInFormula && (f.kind !== 'custom' || ['integer', 'boolean'].includes(f.valueType))
-  );
+function Block({
+  expr,
+  set,
+  fields,
+  states,
+  t,
+  scope,
+  label,
+  depth,
+  hasTarget = false,
+}: Props & { depth: number }) {
+  const refs = fields.filter((f) => f.useInFormula);
   const selected: Kind = expr.op === 'literal' && typeof expr.value === 'boolean' ? 'boolean' : expr.op;
   const inputOptions = (Object.keys(names) as Kind[]).filter((op) => {
     if (op === selected) return true;
@@ -152,7 +161,8 @@ function Block({ expr, set, fields, states, t, scope, label, depth }: Props & { 
     if (op === 'state') return states.length > 0 && scope !== 'derived';
     if (op === 'score') return scope === 'outcome' || scope === 'effect';
     if (op === 'dice') return scope === 'check';
-    if (op === 'target' || op === 'difficulty') return scope !== 'derived';
+    if (op === 'target') return scope !== 'derived' && hasTarget;
+    if (op === 'difficulty') return scope !== 'derived';
     return true;
   });
   return (
@@ -323,6 +333,7 @@ function Block({ expr, set, fields, states, t, scope, label, depth }: Props & { 
                   states={states}
                   t={t}
                   scope={scope}
+                  hasTarget={hasTarget}
                   label={arg}
                 />
               </div>

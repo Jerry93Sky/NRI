@@ -47,6 +47,12 @@ const reasons: Record<string, string> = {
   INVALID_REFERENCE_TYPE: 'Тип значения не подходит для операции.',
   PRIVATE_DEPENDENCY: 'Открытый результат раскрывал бы закрытые данные.',
   INVALID_TYPE: 'Тип выражения не соответствует операции.',
+  TYPE_MISMATCH: 'Тип значения не соответствует операции. Проверьте вложенные блоки.',
+  INVALID_ARITY: 'Проверьте количество операндов для этой операции.',
+  FIELD_RESTRICTED: 'Разрешите использование выбранного поля в формулах или замените ссылку.',
+  INVALID_CONTEXT: 'Этот блок недоступен на выбранном этапе действия.',
+  INVALID_DICE: 'Проверьте число кубиков, грани и порог переброса.',
+  INVALID_EFFECT: 'Выберите совместимое поле для этого эффекта.',
   CYCLE: 'Поля образуют цикл вычислений.',
   INVALID_POLICY: 'Для редактирования нужен доступ к чтению.',
   INVALID_COST: 'Выберите отдельный доступный ресурс для каждой стоимости.',
@@ -168,7 +174,7 @@ export function HomebrewStudio({ initial, language, onClose, onUseRuleset, onDup
   );
   const diag = compiled.ok ? [] : compiled.diagnostics;
   return (
-    <main className="rules-app rules-studio">
+    <section className="rules-app rules-studio" aria-labelledby="rules-studio-title">
       <div className="rules-breadcrumb">
         <button
           type="button"
@@ -184,7 +190,7 @@ export function HomebrewStudio({ initial, language, onClose, onUseRuleset, onDup
       <header className="rules-heading">
         <div>
           <p>{t('Homebrew Studio', 'Мастерская правил')}</p>
-          <h1>{def.name || t('Untitled system', 'Без названия')}</h1>
+          <h1 id="rules-studio-title">{def.name || t('Untitled system', 'Без названия')}</h1>
         </div>
         <div className="rules-row">
           <span className="rules-version">v{def.version}</span>
@@ -538,6 +544,6 @@ export function HomebrewStudio({ initial, language, onClose, onUseRuleset, onDup
           </div>
         </Dialog>
       )}
-    </main>
+    </section>
   );
 }

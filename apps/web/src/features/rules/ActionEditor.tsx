@@ -144,7 +144,7 @@ export function ActionEditor({ def, onChange, form, t }: EditorProps) {
     onChange({ ...def, actions: [...def.actions, action] });
     setPicked(id);
   }
-  const exprProps = { fields: form.fields, states: def.states, t };
+  const exprProps = { fields: form.fields, states: def.states, t, hasTarget: !!current?.targetFieldId };
   return (
     <section>
       <div className="rules-field-nav">
@@ -438,6 +438,7 @@ function EffectEditor({
   remove,
   fields,
   states,
+  hasTarget,
   t,
 }: {
   effect: RuleEffect;
@@ -445,6 +446,7 @@ function EffectEditor({
   remove: () => void;
   fields: EditorProps['form']['fields'];
   states: RulesetDefinition['states'];
+  hasTarget: boolean;
   t: T;
 }) {
   const kinds: Record<RuleEffect['type'], string> = {
@@ -455,11 +457,7 @@ function EffectEditor({
     removeState: t('Remove state', 'Снять состояние'),
   };
   const choices = (type: 'set' | 'resource') =>
-    fields.filter((f) =>
-      type === 'resource'
-        ? f.kind === 'resource'
-        : f.kind !== 'derived' && ('min' in f || (f.kind === 'custom' && f.valueType === 'boolean'))
-    );
+    fields.filter((f) => (type === 'resource' ? f.kind === 'resource' : f.kind !== 'derived'));
   function change(type: RuleEffect['type']) {
     if (type === 'addState' || type === 'removeState') set({ type, stateId: states[0]!.id });
     else if (type === 'message') set({ type, text: t('Action completed', 'Действие выполнено') });
@@ -522,6 +520,7 @@ function EffectEditor({
             fields={fields}
             states={states}
             scope="effect"
+            hasTarget={hasTarget}
             t={t}
             label={t('Effect value', 'Значение эффекта')}
           />

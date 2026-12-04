@@ -34,6 +34,7 @@ export function coverFor(value: string) {
   ];
   if (value.includes('ember')) return palette[0]!;
   if (value.includes('tide')) return palette[1]!;
+  if (value === 'everdoor.glass-chorus') return '/everdoor/doors/gothic.webp';
   let index = 0;
   for (const char of value) index = (index * 31 + char.charCodeAt(0)) >>> 0;
   return palette[index % palette.length]!;

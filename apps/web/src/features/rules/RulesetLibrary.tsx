@@ -192,7 +192,19 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
         throw Error('INVALID_FILE');
       const pin = characterPackagePinSchema.safeParse(raw.pin),
         def = compileRuleset(raw.definition);
-      if (!pin.success) throw Error('INVALID_FILE');
+      if (!pin.success) {
+        setError(
+          pin.error.issues
+            .map(
+              (issue) =>
+                ['pin', ...issue.path].join(' › ') +
+                ' · ' +
+                t(issue.message, 'Проверьте значение и формат поля.')
+            )
+            .join(' / ')
+        );
+        return;
+      }
       if (!def.ok) {
         setError(def.diagnostics.map((v) => v.path.join(' › ') + ' · ' + v.message).join(' / '));
         return;
@@ -231,13 +243,13 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
     filter === 'all' || filter === 'official' ? builtins.filter((v) => matches(v.definition.name)) : [];
   const older = filter === 'all' || filter === 'official' ? historical.filter((v) => matches(v.label)) : [];
   return (
-    <main className="rules-app rules-library">
+    <section className="rules-app rules-library" aria-labelledby="rules-library-title">
       <button className="back-link" type="button" onClick={onClose}>
         ← {t('Campaigns', 'Кампаниям')}
       </button>
       <header className="rules-heading">
         <div>
-          <h1 ref={heading} tabIndex={-1}>
+          <h1 id="rules-library-title" ref={heading} tabIndex={-1}>
             {t('Ruleset Library', 'Библиотека систем')}
           </h1>
         </div>
@@ -422,7 +434,7 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
           <form onSubmit={create}>
             <FieldLabel label={t('System name', 'Название системы')}>
               <input
-                autoFocus
+                data-initial-focus
                 required
                 maxLength={80}
                 value={creating.name}
@@ -537,6 +549,6 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
           </div>
         </Dialog>
       )}
-    </main>
+    </section>
   );
 }

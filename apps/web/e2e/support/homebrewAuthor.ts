@@ -17,18 +17,6 @@ export async function authorTutorial(
   capture: (page: Page, key: string) => Promise<void> = async () => {}
 ): Promise<Tutorial> {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const field = (name: string) => page.getByLabel(name, { exact: true });
-  const tab = (name: string) =>
-    page
-      .getByRole('navigation', { name: 'Studio sections' })
-      .getByRole('button', { name, exact: true })
-      .click();
-  async function addField(type: string, label: string) {
-    await field('Field type').selectOption(type);
-    await button('Add field').click();
-    await field('Field name').fill(label);
-  }
-
   await button('Ruleset Library').click();
   await expect(page.getByRole('heading', { name: 'Ruleset Library', exact: true })).toBeVisible();
   await expect(button('New system')).toBeEnabled();
@@ -41,7 +29,26 @@ export async function authorTutorial(
   await capture(page, '02-create-system');
   await dialog.getByRole('button', { name: 'Create system' }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  return completeBlankTutorial(page, name, capture);
+}
 
+export async function completeBlankTutorial(
+  page: Page,
+  name: string,
+  capture: (page: Page, key: string) => Promise<void> = async () => {}
+): Promise<Tutorial> {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const tab = (name: string) =>
+    page
+      .getByRole('navigation', { name: 'Studio sections' })
+      .getByRole('button', { name, exact: true })
+      .click();
+  async function addField(type: string, label: string) {
+    await field('Field type').selectOption(type);
+    await button('Add field').click();
+    await field('Field name').fill(label);
+  }
   await tab('Forms & fields');
   await field('Field name').fill('Wits');
   await field('Initial value').fill('3');

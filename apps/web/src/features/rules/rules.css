@@ -352,6 +352,12 @@
 .rules-book-info dt {
   color: var(--rules-muted);
 }
+.rules-app .rules-sandbox-controls {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
 .rules-book-info dd {
   margin: 0;
   text-align: right;
