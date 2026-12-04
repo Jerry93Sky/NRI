@@ -1,5 +1,7 @@
 # NRI Platform
 
+In Adventure Builder, select a transition and choose **Add return path**. Each direction has its own condition and GM notes. [Walkthrough and previous-build measurement](docs/releases/V0.5.1_PRODUCT_MATURITY_REPORT.md) · [Competitive feature matrix](docs/product/COMPETITIVE_FEATURE_MATRIX.md)
+
 **V0.5.1 · GM workspace.** Open Workspaces in the top bar. Select multiple materials in the library, open an NPC dossier, drag material onto an adventure node, or connect two nodes with the pointer. During a session the Director sits beside the map. The review workspace contains The Vanishing Caravan and a second coastal mystery. The owner endorsed the concept and requested deeper interactions. Owner acceptance remains pending. [Changes, evidence and walkthrough](docs/releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
 
 In Master Studio, GMs prepare NPCs, quests and encounters. Adventure Builder connects them to maps and story nodes. Deploy a published revision as a separate campaign, invite players, and record their choices in the Chronicle. Open Master Studio and choose **The Vanishing Caravan** in Adventure Builder to try it. V0.5 Foundation awaits owner acceptance. [Report, evidence and walkthrough](docs/releases/MASTER_STUDIO_ADVENTURE_BUILDER_FOUNDATION_REPORT.md) · [PR #6](https://github.com/Jerry93Sky/NRI/pull/6)

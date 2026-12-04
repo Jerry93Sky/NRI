@@ -42,6 +42,10 @@ export function boundedDelta(nodes:Point[],wanted:Point):Point {
 export function edgePath(a:Point,b:Point,self=false) {
   const start=a.x+nodeWidth,end=b.x,ay=a.y+nodeHeight/2,by=b.y+nodeHeight/2;
   if(self)return 'M'+start+' '+ay+' C'+(start+57)+' '+(ay-78)+' '+(end-57)+' '+(by-78)+' '+end+' '+by;
+  if(b.x<a.x&&Math.abs(ay-by)<nodeHeight){
+    const lane=Math.max(ay,by)+nodeHeight/2+28;
+    return `M${start} ${ay} Q${start+32} ${ay} ${start+32} ${ay+24} V${lane-12} Q${start+32} ${lane} ${start+20} ${lane} H${end-20} Q${end-32} ${lane} ${end-32} ${lane-12} V${by+24} Q${end-32} ${by} ${end} ${by}`;
+  }
   const control=Math.min(115,Math.max(46,Math.abs(end-start)*.42));
   return 'M'+start+' '+ay+' C'+(start+control)+' '+ay+' '+(end-control)+' '+by+' '+end+' '+by;
 }

@@ -190,9 +190,9 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
     return()=>clearTimeout(timer);
   },[doc,dirty,recovery,conflict,error]);
   function move(ids:string[],d:Point){const moving=new Set(ids);edit({...doc,nodes:doc.nodes.map(n=>moving.has(n.id)?{...n,x:n.x+d.x,y:n.y+d.y}:n)});}
-  function connect(from:string,to:string){
+  function connect(from:string,to:string,title=t('Continue','Дальше')){
     if(doc.edges.length>=adventureLimits.edges)return;
-    const edge={id:crypto.randomUUID(),from,to,title:t('Continue','Дальше'),description:'',gmNotes:'',condition:''};
+    const edge={id:crypto.randomUUID(),from,to,title,description:'',gmNotes:'',condition:''};
     edit({...doc,edges:[...doc.edges,edge]});select({nodes:[],edge:edge.id});
   }
   function graphAction(a:GraphAction,point?:Point){
@@ -245,6 +245,7 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
     setError('');setHistory([]);setFuture([]);store.clear();
   }
   const edge=doc.edges.find(e=>e.id===selection.edge);
+  const hasReturn=edge&&doc.edges.some(e=>e.from===edge.to&&e.to===edge.from);
   const updateEdge=(patch:Partial<NonNullable<typeof edge>>)=>edge&&edit({...doc,edges:doc.edges.map(e=>e.id===edge.id?{...e,...patch}:e)});
   const actions=<><button disabled={busy||!history.length} onClick={undo}>{t('Undo','Отменить')}</button><button disabled={busy||!future.length} onClick={redo}>{t('Redo','Повторить')}</button>
     <button disabled={busy||!dirty||conflict||!!recovery} onClick={()=>void task(async()=>{await save();})}>{t('Save','Сохранить')}</button>
@@ -280,6 +281,10 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
           <label>{t('Transition label','Название перехода')}<input maxLength={100} value={edge.title} onChange={e=>updateEdge({title:e.target.value})}/></label>
           {(['from','to'] as const).map((key,i)=><label key={key}>{i?t('Destination','Назначение'):t('Origin','Начало')}<select aria-label={i?t('Destination','Назначение'):t('Origin','Начало')} value={edge[key]} onChange={e=>updateEdge({[key]:e.target.value})}>{doc.nodes.map(n=><option key={n.id} value={n.id}>{n.title}</option>)}</select></label>)}
           <button onClick={()=>updateEdge({from:edge.to,to:edge.from})}>{t('Reverse direction','Сменить направление')}</button>
+          {edge.from!==edge.to&&<button disabled={doc.edges.length>=adventureLimits.edges||hasReturn}
+            onClick={()=>connect(edge.to,edge.from,t('Return','Вернуться'))}>
+            {hasReturn?t('Return path exists','Обратный путь уже есть'):t('Add return path','Добавить обратный путь')}
+          </button>}
           {(['condition','description','gmNotes'] as const).map((key,i)=><label key={key}>{[t('Condition','Условие'),t('Description','Описание'),t('GM notes','Заметки ведущего')][i]}<textarea maxLength={4000} value={edge[key]} onChange={e=>updateEdge({[key]:e.target.value})}/></label>)}
           <button onClick={()=>graphAction('delete')}>{t('Delete transition','Удалить переход')}</button></div>:
         node?<NodeInspector key={node.id} doc={doc} node={node} materials={materials} edit={edit} t={t} copy={()=>addNode(node)} remove={()=>{const next=removeAdventureNode(doc,node.id);edit(next);select({nodes:next.nodes[0]?[next.nodes[0].id]:[],edge:null});}}/>:

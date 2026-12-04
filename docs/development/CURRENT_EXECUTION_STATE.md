@@ -1,5 +1,7 @@
 # Current execution state
 
+The Product Maturity branch now includes an independently editable return path in Adventure Builder. The owner review remains pending. Future slices use the [competitive matrix](../product/COMPETITIVE_FEATURE_MATRIX.md) and its lifecycle requirements. [Measured workflow and manual review](../releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
+
 **V0.5.1 Product Maturity · MANUAL_ACCEPTANCE_PENDING.** Continued on the existing PR #6 over `3a0bf5ed02616d08f273eba8979c4a837b3720df`. The owner requested more depth after reviewing Foundation. Rehearsed the 38th migration on a restored database. The review environment includes populated English/Russian-capable tools and two Russian demo adventures. [Audit](../audits/PRODUCT_MATURITY_AUDIT.md) · [Verification and walkthrough](../releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
 
 **V0.5 Foundation · MANUAL_ACCEPTANCE_PENDING.** Draft PR #6 targets the integration branch at `0081f18`. Its working build covers individual preparation, revisioned publications, independent deployment, audience-scoped play and Chronicle. The linked report includes the upgrade rehearsal, manual walkthrough and published evidence. [Release report](../releases/MASTER_STUDIO_ADVENTURE_BUILDER_FOUNDATION_REPORT.md) · [CI at the PR head](https://github.com/Jerry93Sky/NRI/pull/6/checks)

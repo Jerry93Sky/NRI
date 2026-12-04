@@ -2,6 +2,8 @@
 
 ## V0.5.1 · Product Maturity
 
+- Added independent return paths to the adventure graph and routed backward links around adjacent cards. Added a measured browser scenario and the permanent [Competitive Depth Gate](docs/product/COMPETITIVE_FEATURE_MATRIX.md).
+
 - Added shared navigation, project history and favorites, direct links to personal character sheets and a populated two-adventure review workspace.
 - Added library views, editable dossiers, a placement canvas, graph ports, material drops, chapter movement and recoverable authoring drafts.
 - Moved live direction into a resizable panel. Added a player journal, document presentation, independent material import and read-only release comparison. PostgreSQL migration 0037 supports campaign preparation before installing an adventure.

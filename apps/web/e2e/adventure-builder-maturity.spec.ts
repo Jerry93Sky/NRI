@@ -16,6 +16,71 @@ async function register(p:Page){const user=await p.request.post('/api/auth/regis
 async function save(p:Page){await b(p,'Save').click();await expect(p.locator('.adv-top [role=status]')).toHaveText(/^Saved · r/);}
 async function empty(p:Page,title:string){await p.goto('/#adventures');await field(p,'Adventure title').fill(title);await b(p,'New adventure').click();await b(p,'＋ Add node').click();}
 async function project(p:Page):Promise<AdventureProject>{const id=p.url().split('/').at(-1);const response=await p.request.get('/api/adventures/'+id);expect(response.ok()).toBe(true);return (await response.json()).project;}
+async function selectedOutboundPath(p:Page){
+  await register(p);
+  await empty(p,'The signal station');
+  await field(p,'Node title').fill('Observatory');
+  await b(p,'＋ Add node').click();
+  await field(p,'Node title').fill('Harbour');
+  await p.locator('.adv-structure').getByRole('button',{name:'Observatory',exact:true}).click();
+  await field(p,'Destination').selectOption({label:'Harbour'});
+  await field(p,'Transition label').fill('Descend');
+  await b(p,'Add transition').click();
+  await b(p,'Descend · Observatory → Harbour').press('Enter');
+  await field(p,'Condition').fill('Signal received');
+  await field(p,'GM notes').fill('Ring the bell once');
+  await save(p);
+  return (await project(p)).document.edges[0]!;
+}
+
+test('return path through node properties',async({page:p})=>{
+  const original=await selectedOutboundPath(p);
+  const start=Date.now();
+  await p.locator('.adv-structure').getByRole('button',{name:'Harbour',exact:true}).click();
+  await field(p,'Destination').selectOption({label:'Observatory'});
+  await field(p,'Transition label').fill('Return');
+  await b(p,'Add transition').click();
+  await save(p);
+  console.log('Node properties, milliseconds to Saved',Date.now()-start);
+  expect((await project(p)).document.edges).toEqual([original,expect.objectContaining({from:original.to,to:original.from,title:'Return'})]);
+});
+
+test('return path through transition properties survives undo, deletion and reopening',async({page:p},info)=>{
+  const original=await selectedOutboundPath(p);
+  const start=Date.now();
+  await b(p,'Add return path').click();
+  await save(p);
+  console.log('Transition properties, milliseconds to Saved',Date.now()-start);
+  const reverse=(await project(p)).document.edges[1]!;
+  expect(reverse).toEqual({id:expect.any(String),from:original.to,to:original.from,title:'Return',condition:'',description:'',gmNotes:''});
+  expect(reverse.id).not.toBe(original.id);
+  await expect(b(p,'Return path exists')).toBeDisabled();
+  await b(p,'Fit graph').click();
+  await b(p,'Descend · Observatory → Harbour').press('Enter');
+  const returnLine=b(p,'Return · Harbour → Observatory');
+  const middle=await returnLine.evaluate(el=>{
+    const path=el as unknown as SVGPathElement;
+    const point=path.getPointAtLength(path.getTotalLength()/2).matrixTransform(path.getScreenCTM()!);
+    return {x:point.x,y:point.y};
+  });
+  await p.mouse.click(middle.x,middle.y);
+  await expect(field(p,'Transition label')).toHaveValue('Return');
+  await capture(p,info,'return-path');
+  await b(p,'Delete transition').click();
+  await expect(b(p,'Return · Harbour → Observatory')).toHaveCount(0);
+  await b(p,'Undo').click();
+  await expect(b(p,'Return · Harbour → Observatory')).toHaveCount(1);
+  await b(p,'Redo').click();
+  await expect(b(p,'Return · Harbour → Observatory')).toHaveCount(0);
+  await b(p,'Undo').click();
+  await b(p,'Return · Harbour → Observatory').press('Enter');
+  await field(p,'Condition').fill('The tide is low');
+  await save(p);
+  await p.reload();
+  await b(p,'Return · Harbour → Observatory').press('Enter');
+  await expect(p.getByRole('textbox',{name:'Condition',exact:true})).toHaveValue('The tide is low');
+  expect((await project(p)).document.edges).toEqual([original,{...reverse,condition:'The tide is low'}]);
+});
 async function center(l:Locator){await l.scrollIntoViewIfNeeded();const r=await l.boundingBox();if(!r)throw Error('Control has no layout');return{x:r.x+r.width/2,y:r.y+r.height/2};}
 async function drag(p:Page,from:Locator,to:Locator){const a=await center(from),z=await center(to);await p.mouse.move(a.x,a.y);await p.mouse.down();await p.mouse.move(z.x,z.y,{steps:10});await p.mouse.up();}
 async function deploy(p:Page){await b(p,'Publish revision').click();const ready=p.waitForResponse(r=>r.url().endsWith('/deploy')&&r.request().method()==='POST');await b(p,'Create campaign').click();

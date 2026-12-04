@@ -136,7 +136,7 @@ export function AdventureGraph({doc,selection,materials,viewKey,t,onSelect,onMov
           <button type="button" data-chapter={g.title} title={t('Move chapter','Переместить главу')} onKeyDown={e=>{if(e.key==='Enter')onSelect({nodes:g.nodes.map(n=>n.id),edge:null});}}>{g.title} <small>{g.nodes.length}</small></button></div>)}
         <svg className="adv-wires" width="1" height="1" aria-label={t('Transitions','Переходы')}><defs><marker id="adv-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8" fill="var(--sage)"/></marker></defs>
           {doc.edges.map(e=>{const a=byId.get(e.from)!,b=byId.get(e.to)!;
-            if(!intersects(Math.min(a.x,b.x)-115,Math.min(a.y,b.y)-80,Math.max(a.x,b.x)+nodeWidth+115,Math.max(a.y,b.y)+nodeHeight))return null;
+            if(!intersects(Math.min(a.x,b.x)-115,Math.min(a.y,b.y)-80,Math.max(a.x,b.x)+nodeWidth+115,Math.max(a.y,b.y)+nodeHeight+28))return null;
             const d=edgePath(a,b,a.id===b.id);return <g key={e.id} ref={el=>{if(el)paths.current.set(e.id,el);else paths.current.delete(e.id);}} className={selection.edge===e.id?'chosen':''}>
             <path d={d} className="adv-wire-line" markerEnd="url(#adv-arrow)"/><path d={d} className="adv-wire-hit" data-story-edge={e.id} role="button" tabIndex={0} aria-label={e.title+' · '+a.title+' → '+b.title}
               onKeyDown={k=>{if(k.key==='Enter')onSelect({nodes:[],edge:e.id});}}><title>{e.title}</title></path></g>;})}
