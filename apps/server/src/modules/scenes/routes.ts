@@ -49,9 +49,10 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
     const { sceneId } = request.params as { sceneId: string };
     const input = parseBody(z.object({
       title: z.string().trim().min(1).max(80).optional(), gridSize: z.number().int().min(8).max(256).optional(), width: z.number().int().min(256).max(16384).optional(), height: z.number().int().min(256).max(16384).optional(),
-      gridColor: z.string().regex(/^#[\da-fA-F]{6}$/).optional(), gridOpacity: z.number().min(0).max(1).optional(), gridOffsetX: z.number().min(-16384).max(16384).optional(), gridOffsetY: z.number().min(-16384).max(16384).optional(), gridEnabled: z.boolean().optional(), snapToGrid: z.boolean().optional(), unitsPerCell: z.number().min(0.01).max(100000).optional(), unitLabel: z.string().trim().min(1).max(24).optional(), cameraX: z.number().min(-32768).max(32768).optional(), cameraY: z.number().min(-32768).max(32768).optional(), cameraZoom: z.number().min(0.25).max(4).optional(), expectedVersion: z.number().int().positive(),
+      gridColor: z.string().regex(/^#[\da-fA-F]{6}$/).optional(), gridOpacity: z.number().min(0).max(1).optional(), gridOffsetX: z.number().min(-16384).max(16384).optional(), gridOffsetY: z.number().min(-16384).max(16384).optional(), gridEnabled: z.boolean().optional(), snapToGrid: z.boolean().optional(), unitsPerCell: z.number().min(0.01).max(100000).optional(), unitLabel: z.string().trim().min(1).max(24).optional(), focusCamera:z.boolean().optional(),cameraX: z.number().min(-32768).max(32768).optional(), cameraY: z.number().min(-32768).max(32768).optional(), cameraZoom: z.number().min(0.25).max(4).optional(), expectedVersion: z.number().int().positive(),
     }).refine(({ expectedVersion: _expectedVersion, ...fields }) => Object.values(fields).some((value) => value !== undefined)), request.body);
-    const { expectedVersion, ...patch } = input;
+    const { expectedVersion,focusCamera, ...patch } = input;
+    if(focusCamera&&(patch.cameraX===undefined||patch.cameraY===undefined))return reply.code(400).send({error:"INVALID"});
     const result = await db.transaction(async (tx) => {
       const context = await lockCampaignSceneActor(tx, digest(cookie), sceneId, { sceneStrength: 'update' });
       if ('error' in context) return context;
@@ -72,7 +73,7 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
     });
     if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' || result.error === 'GEOMETRY_OUT_OF_BOUNDS' ? 409 : 403).send({ error: result.error });
     const { updated } = result;
-    if (updated.isActive) void publishSceneUpdate(io, result.campaignId, sceneId, updated.version).catch(() => request.log.error('Scene update could not be published'));
+    if (updated.isActive) void publishSceneUpdate(io, result.campaignId, sceneId, updated.version,false,focusCamera).catch(() => request.log.error('Scene update could not be published'));
     return { scene: updated };
   });
   app.post('/api/scenes/:sceneId/duplicate', async (request, reply) => {

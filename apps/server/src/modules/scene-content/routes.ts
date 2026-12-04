@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { createSceneLayerSchema, createSceneObjectSchema, duplicateSceneObjectsSchema, idSchema, updateSceneLayerSchema, updateSceneObjectSchema } from '@nri/contracts';
+import { areaContains,areaPreviewSchema,isArea,createSceneLayerSchema, createSceneObjectSchema, duplicateSceneObjectsSchema, idSchema, updateSceneLayerSchema, updateSceneObjectSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
-import { assets, auditEvents, campaigns, sceneLayers, sceneObjects } from '../../db/schema.js';
+import { assets, auditEvents, campaigns, sceneLayers, sceneObjects, tokens } from '../../db/schema.js';
 import { canReadSceneLayer, canReadSceneTokens } from '../../domain/sceneAccess.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
@@ -46,6 +46,30 @@ async function readSceneContent(tokenHash: string, sceneId: string, resource: 'l
 }
 
 export function registerSceneContentRoutes(app: FastifyInstance, io: Server) {
+  app.post('/api/scenes/:sceneId/areas/preview',async(request,reply)=>{
+    const cookie=request.cookies[cookieName],params=z.object({sceneId:idSchema}).safeParse(request.params);
+    const input=areaPreviewSchema.safeParse(request.body);
+    if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
+    if(!params.success||!input.success)return reply.code(400).send({error:'INVALID'});
+    const hash=digest(cookie);
+    const result=await db.transaction(async tx=>{
+      const session=await lockCommandSession(tx,hash);
+      if(!session)return {error:'UNAUTHENTICATED'} as const;
+      const context=await lockObjectScene(tx,params.data.sceneId,session.userId);
+      if('error' in context||context.role==='PLAYER')return {error:'FORBIDDEN'} as const;
+      if(!await commandSessionIsActive(tx,hash))return {error:'UNAUTHENTICATED'} as const;
+      const [area]=await tx.select().from(sceneObjects).where(and(eq(sceneObjects.sceneId,context.scene.id),
+        eq(sceneObjects.id,input.data.objectId),isNull(sceneObjects.deletedAt))).for('share');
+      if(!area||!isArea(area.kind))return {error:'NOT_FOUND'} as const;
+      if(area.version!==input.data.expectedVersion)return {error:'CONFLICT'} as const;
+      const visible=await tx.select({id:tokens.id,name:tokens.name,x:tokens.x,y:tokens.y}).from(tokens)
+        .where(and(eq(tokens.sceneId,context.scene.id),eq(tokens.hidden,false),isNull(tokens.deletedAt))).orderBy(asc(tokens.id));
+      const size=context.scene.gridSize;
+      return {targets:visible.filter(t=>areaContains(area,{x:t.x*size,y:t.y*size})).map(({id,name})=>({id,name}))};
+    });
+    if('error' in result&&result.error)return reply.code(lifecycleStatus[result.error]).send({error:result.error});
+    return result;
+  });
   app.get('/api/scenes/:sceneId/layers', async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });

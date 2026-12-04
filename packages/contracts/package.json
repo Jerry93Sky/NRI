@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts", "./geometry": "./src/geometry.ts", "./player-doors": "./src/playerDoors.ts", "./characters": "./src/characters.ts", "./character-persistence": "./src/characterPersistence.ts", "./lobby": "./src/lobby.ts", "./rules": "./src/rules.ts", "./rule-http": "./src/ruleHttp.ts", "./master-studio": "./src/masterStudio.ts", "./adventures": "./src/adventures.ts", "./campaign-adventures": "./src/campaignAdventures.ts", "./map-studio": "./src/mapStudio.ts", "./map-art": "./src/mapArt.ts", "./map-scene-changes": "./src/mapSceneChanges.ts" },
-  "imports": { "#map-art/*": "./src/painted*.ts", "#map-resources":"./src/mapResources.ts", "#rule-checks": "./src/ruleChecks.ts", "#rule-evaluation": "./src/ruleEvaluation.ts", "#rule-format": "./src/ruleFormat.ts", "#rule-compiler": "./src/ruleCompiler.ts", "#rule-runtime": "./src/ruleRuntime.ts", "#rule-examples": "./src/ruleExamples.ts" },
+  "imports": { "#areas":"./src/areas.ts", "#tabletop-preferences":"./src/tabletopPreferences.ts", "#map-art/*": "./src/painted*.ts", "#map-resources":"./src/mapResources.ts", "#rule-checks": "./src/ruleChecks.ts", "#rule-evaluation": "./src/ruleEvaluation.ts", "#rule-format": "./src/ruleFormat.ts", "#rule-compiler": "./src/ruleCompiler.ts", "#rule-runtime": "./src/ruleRuntime.ts", "#rule-examples": "./src/ruleExamples.ts" },
   "scripts": { "typecheck": "tsc --noEmit", "build": "tsc --noEmit", "test": "vitest run" },
   "dependencies": { "zod": "4.6.7" },
   "devDependencies": { "typescript": "7.0.2", "vitest": "5.1.1" }

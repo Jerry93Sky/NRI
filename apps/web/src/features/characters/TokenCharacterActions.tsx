@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Socket } from 'socket.io-client';
 import type { PublicToken } from '@nri/contracts';
 import { characterPersistenceResponses, type AdjustLinkedCharacterResource, type BindTokenCharacter } from '@nri/contracts/character-persistence';
+import {CharacterRuleActions} from './CharacterRuleActions';
 import { api } from '../../services/api';
 import { characterMessage, english, russian } from './characterCopy';
 
@@ -10,20 +11,22 @@ type Link = ReturnType<typeof characterPersistenceResponses.tokenCharacter.parse
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
 type Intent = { method: 'PATCH' | 'POST'; path: string; body: BindTokenCharacter | AdjustLinkedCharacterResource };
 
-export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, onOpenSheet }: {
+export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, initialToken, onOpenSheet }: {
   campaignId: string; tokens: PublicToken[]; socket: Socket; connected: boolean; canManage: boolean;
+  initialToken?: string;
   onOpenSheet: (characterId: string, tokenId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
-  const [open, setOpen] = useState(false);
-  const [tokenId, setTokenId] = useState('');
+  const [open, setOpen] = useState(Boolean(initialToken));
+  const [tokenId, setTokenId] = useState(initialToken??'');
   const [view, setView] = useState<{ tokenId: string; link: Link } | null>(null);
   const [cards, setCards] = useState<Cards['items']>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [intent, setIntent] = useState<Intent | null>(null);
   const [busy, setBusy] = useState(false);
+  const [actions,setActions]=useState(false);
   const selected = tokens.find(({ id }) => id === tokenId);
   const link = view?.tokenId === tokenId ? view.link : null;
   const request = useRef(0);
@@ -96,13 +99,13 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
   if (!tokens.length) return null;
   const sheet = link?.sheet;
   const disabled = !connected || busy || Boolean(intent);
-  return <details className="token-character-panel" onToggle={(event) => {
+  return <details open={initialToken?true:undefined} className="token-character-panel" onToggle={(event) => {
     const shown = event.currentTarget.open;
     setOpen(shown);
     if (shown && canManage) void loadCards();
   }}>
     <summary>{t('tokenCharacter')}</summary>
-    <label>{t('tokenCharacterSelect')} <select value={selected?.id ?? ''} disabled={disabled} onChange={(event) => {
+    {!initialToken&&<label>{t('tokenCharacterSelect')} <select value={selected?.id ?? ''} disabled={disabled} onChange={(event) => {
       setView(null);
       setStatus('');
       setIntent(null);
@@ -110,7 +113,7 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
     }}>
       <option value="">{t('tokenCharacterChoose')}</option>
       {tokens.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
-    </select></label>
+    </select></label>}
     {canManage && selected && link && <label>{t('tokenCharacterBinding')} <select
       value={sheet?.character.id ?? ''} disabled={disabled} onChange={(event) => void send({
         method: 'PATCH', path, body: { expectedTokenVersion: link.tokenVersion, characterId: event.target.value || null },
@@ -141,6 +144,8 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
         </div>;
       })}
     </div>}
+    {initialToken&&sheet?.character.pin.formatVersion===2&&!sheet.character.archivedAt&&<><button aria-expanded={actions} onClick={()=>setActions(!actions)}>{i18n.language.startsWith('ru')?'Игровые действия':'Game actions'}</button>
+      {actions&&<CharacterRuleActions key={sheet.character.id} path={base+'/characters/'+sheet.character.id} revision={sheet.character.revision} manager={canManage} disabled={disabled} refresh={link!.tokenVersion} onCommitted={()=>void load()}/>}</>}
     {selected && link && !link.linked && !canManage && <small>{t('tokenCharacterUnbound')}</small>}
     {status && <small role="status">{characterMessage(status, copy)}</small>}
     {intent && <button className="quiet-button" type="button" disabled={busy || !connected}

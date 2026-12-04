@@ -278,8 +278,11 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     const onPointer = (pointer: SharedPointer) => {
       if (current() && pointer.sceneId === sceneIdRef.current && pointer.userId !== userId) window.dispatchEvent(new CustomEvent('nri-shared-pointer', { detail: pointer }));
     };
-    const onSceneUpdated = ({ scene: updated }: { scene: Partial<Scene> & { id: string; campaignId?: string } }) => {
-      if (current() && (!updated.campaignId || updated.campaignId === campaignId)) void refreshScenes().catch(report);
+    const onSceneUpdated = ({ scene: updated, focusCamera }: { focusCamera?:boolean; scene: Partial<Scene> & { id: string; campaignId?: string } }) => {
+      if (current() && (!updated.campaignId || updated.campaignId === campaignId)) {
+        if(focusCamera&&sceneIdRef.current===updated.id)window.dispatchEvent(new CustomEvent('nri-focus-camera',{detail:updated}));
+        void refreshScenes().catch(report);
+      }
     };
     const onDrawingPermission = ({ id }: { id: string }) => {
       if (current() && id === campaignId) void reconcileCampaignAvailability();

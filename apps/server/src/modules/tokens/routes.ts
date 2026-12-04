@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { adjustTokenResourceSchema, createTokenSchema, duplicateTokenSchema, duplicateTokensSchema, idSchema, updateTokenSchema } from '@nri/contracts';
+import { transferTokenSchema,adjustTokenResourceSchema, createTokenSchema, duplicateTokenSchema, duplicateTokensSchema, idSchema, updateTokenSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
-import { assets, auditEvents, scenes, tokens } from '../../db/schema.js';
+import { assets, auditEvents, scenes, tokens,initiatives,initiativeEntries } from '../../db/schema.js';
 import { canReadSceneTokens, type CampaignSceneRole } from '../../domain/sceneAccess.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
@@ -15,7 +15,8 @@ import { publishMovement } from '../../realtime/movementEvents.js';
 import { readPlayerSceneProjection } from '../visibility/projection.js';
 import { cookieName } from '../../config/runtime.js';
 import { commandSessionIsActive, lockCampaign, lockCampaignActor, lockCampaignRoles, lockCampaignSceneActor, lockCommandSession, type Transaction } from '../../security/commandAccess.js';
-import { updateTokenGroup } from './movement.js';
+import {withSceneAudience} from '../../realtime/campaignAudience.js';
+import { previewRoute,updateTokenGroup } from './movement.js';
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 
 const movementErrorStatus = { INVALID: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, MOVE_BLOCKED: 409, RESOURCE_LINKED: 409 };
@@ -59,7 +60,7 @@ async function lockTokenDuplicateActor(tx: Transaction, tokenHash: string, desti
   return { campaignId: destinationLocation.campaignId, userId: session.userId } as const;
 }
 
-async function lockTokenDuplicateSources(tx: Transaction, campaignId: string, destinationSceneId: string, tokenIds: string[]):
+async function lockTokenDuplicateSources(tx: Transaction, campaignId: string, destinationSceneId: string, tokenIds: string[],transfer=false):
   Promise<TokenDuplicateError | { destination: typeof scenes.$inferSelect; sources: Map<string, typeof tokens.$inferSelect> }> {
   const sourceLocations = await tx.select({ sceneId: tokens.sceneId }).from(tokens).innerJoin(scenes, eq(tokens.sceneId, scenes.id))
     .where(and(inArray(tokens.id, tokenIds), eq(scenes.campaignId, campaignId), isNull(tokens.deletedAt), isNull(scenes.archivedAt)))
@@ -72,7 +73,7 @@ async function lockTokenDuplicateSources(tx: Transaction, campaignId: string, de
   const destination = lockedScenes.find(({ id }) => id === destinationSceneId);
   if (!destination) return { error: 'NOT_FOUND' } as const;
   const sourceRows = await tx.select().from(tokens).where(and(inArray(tokens.id, tokenIds), inArray(tokens.sceneId, sceneIds), isNull(tokens.deletedAt)))
-    .orderBy(asc(tokens.id)).for('share');
+    .orderBy(asc(tokens.id)).for(transfer?'no key update':'share');
   if (sourceRows.length !== tokenIds.length) return { error: 'NOT_FOUND' } as const;
   return { destination, sources: new Map(sourceRows.map((token) => [token.id, token])) } as const;
 }
@@ -88,6 +89,41 @@ async function readCopiedTokens(tx: Transaction, campaignId: string, sceneId: st
 }
 
 export function registerTokenRoutes(app: FastifyInstance, io: Server) {
+  app.post('/api/tokens/:tokenId/transfer',async(request,reply)=>{
+    const cookie=request.cookies[cookieName];if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
+    const hash=digest(cookie),id=parseBody(idSchema,(request.params as {tokenId:string}).tokenId);
+    const input=parseBody(transferTokenSchema,request.body);
+    const result=await db.transaction(async tx=>{
+      const actor=await lockTokenDuplicateActor(tx,hash,input.destinationSceneId);if('error' in actor)return actor;
+      const context=await lockTokenDuplicateSources(tx,actor.campaignId,input.destinationSceneId,[id],true);if('error' in context)return context;
+      const source=context.sources.get(id)!;
+      if(!await commandSessionIsActive(tx,hash))return {error:'UNAUTHENTICATED'} as const;
+      if(source.version!==input.expectedVersion||source.sceneId!==input.sourceSceneId)return {error:'CONFLICT'} as const;
+      const combat=await tx.select({id:initiatives.id}).from(initiatives).innerJoin(initiativeEntries,eq(initiativeEntries.trackerId,initiatives.id))
+        .where(and(eq(initiatives.campaignId,actor.campaignId),eq(initiatives.active,true),eq(initiativeEntries.tokenId,id))).limit(1);
+      if(combat.length)return {error:'IN_INITIATIVE'} as const;
+      const dest=context.destination;
+      if(input.x<0||input.y<0||input.x*dest.gridSize>dest.width||input.y*dest.gridSize>dest.height)return {error:'INVALID'} as const;
+      const [moved]=await tx.update(tokens).set({sceneId:dest.id,x:input.x,y:input.y,version:source.version+1}).where(eq(tokens.id,id)).returning();
+      await tx.insert(auditEvents).values({campaignId:actor.campaignId,actorId:actor.userId,action:'token.transferred',targetId:id});
+      return {token:moved!,campaignId:actor.campaignId};
+    });
+    if('error' in result&&result.error)return reply.code(result.error==='IN_INITIATIVE'?409:movementErrorStatus[result.error]).send({error:result.error});
+    const moved=result.token!;
+    await Promise.all([input.sourceSceneId,input.destinationSceneId].map(sceneId=>
+      withSceneAudience(io,result.campaignId!,sceneId,async(_tx,scope)=>{
+        for(const recipient of scope.recipients)if(scope.canSend(recipient)&&(recipient.role!=='PLAYER'||scope.isActive&&!moved.hidden))
+          recipient.socket.emit('scene:visibility:invalidated',{sceneId});
+      }))).catch(()=>request.log.error('Committed transfer could not be published'));
+    return {token:publicToken(moved,true)};
+  });
+  app.post('/api/tokens/route-preview',async(request,reply)=>{
+    const cookie=request.cookies[cookieName];
+    if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
+    const result=await previewRoute(digest(cookie),request.body);
+    if('error' in result)return reply.code(movementErrorStatus[result.error]).send({error:result.error});
+    return result;
+  });
   app.get('/api/scenes/:sceneId/tokens', async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });

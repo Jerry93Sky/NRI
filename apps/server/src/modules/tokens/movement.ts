@@ -13,7 +13,7 @@ type Projection = ReturnType<typeof publicToken>;
 type TokenUpdate = { tokenId: string; expectedVersion: number; patch: z.infer<typeof tokenGroupPatchSchema> };
 
 type Movement = { expectedGeometryRevision?: number | undefined } & (
-  | { kind: 'single'; update: TokenUpdate; joined: (campaignId: string) => boolean }
+  | { kind: 'single'; update: TokenUpdate; waypoints: Array<{x:number;y:number}>; joined: (campaignId: string) => boolean }
   | { kind: 'group'; sceneId: string; updates: TokenUpdate[] });
 
 type Rejection = { error: 'INVALID' | 'UNAUTHENTICATED' | 'NOT_FOUND' | 'FORBIDDEN' | 'CONFLICT' | 'MOVE_BLOCKED'; token?: Projection };
@@ -26,13 +26,19 @@ export type CommittedMovement = {
   projections: Projection[];
 };
 
-export async function moveToken(tokenHash: string, payload: unknown, joined: (campaignId: string) => boolean) {
-  return executeMovement(tokenHash, () => {
+function singleMovement(payload:unknown,joined:(campaignId:string)=>boolean):Movement|undefined {
     const input = moveTokenSchema.safeParse(payload);
     if (!input.success) return;
     const { tokenId, expectedVersion, x, y, expectedGeometryRevision } = input.data;
-    return { kind: 'single', update: { tokenId: tokenId.toLowerCase(), expectedVersion, patch: { x, y } }, joined, expectedGeometryRevision };
-  });
+    return { kind: 'single', update: { tokenId: tokenId.toLowerCase(), expectedVersion, patch: { x, y } }, waypoints: input.data.waypoints ?? [], joined, expectedGeometryRevision };
+}
+
+export function previewRoute(tokenHash:string,payload:unknown){
+  return executeMovement(tokenHash,()=>singleMovement(payload,()=>true),true);
+}
+
+export function moveToken(tokenHash:string,payload:unknown,joined:(campaignId:string)=>boolean){
+  return executeMovement(tokenHash,()=>singleMovement(payload,joined));
 }
 
 export async function updateTokenGroup(tokenHash: string, sceneId: string, payload: unknown) {
@@ -45,7 +51,10 @@ export async function updateTokenGroup(tokenHash: string, sceneId: string, paylo
   });
 }
 
-async function executeMovement(tokenHash: string, parse: () => Movement | undefined): Promise<Rejection | CommittedMovement> {
+type ParseMovement=()=>Movement|undefined;
+function executeMovement(hash:string,parse:ParseMovement,preview:true):Promise<Rejection|{allowed:true}>;
+function executeMovement(hash:string,parse:ParseMovement):Promise<Rejection|CommittedMovement>;
+async function executeMovement(tokenHash:string,parse:ParseMovement,preview=false):Promise<Rejection|CommittedMovement|{allowed:true}> {
   return db.transaction(async (tx) => {
     const session = await lockCommandSession(tx, tokenHash);
     if (!session) return { error: 'UNAUTHENTICATED' };
@@ -72,7 +81,7 @@ async function executeMovement(tokenHash: string, parse: () => Movement | undefi
     if (!scene || !canReadSceneTokens(role, scene.isActive, scene.archivedAt !== null)) {
       return { error: inaccessible };
     }
-    if (role === 'PLAYER' && (movement.kind === 'group' || movement.expectedGeometryRevision !== undefined)) return { error: 'FORBIDDEN' };
+    if (role === 'PLAYER' && (preview || movement.kind === 'group' || movement.expectedGeometryRevision !== undefined)) return { error: 'FORBIDDEN' };
 
     const updates = movement.kind === 'single' ? [movement.update] : movement.updates;
     const rows = await tx.select().from(tokens)
@@ -98,7 +107,8 @@ async function executeMovement(tokenHash: string, parse: () => Movement | undefi
       return { error: 'CONFLICT' };
     }
 
-    const paths = changes.filter(({ previous, patch }) => (patch.x ?? previous.x) !== previous.x || (patch.y ?? previous.y) !== previous.y);
+    const routed=movement.kind==='single'&&movement.waypoints.length>0;
+    const paths = changes.filter(({ previous, patch }) => routed || (patch.x ?? previous.x) !== previous.x || (patch.y ?? previous.y) !== previous.y);
     if (paths.length || movement.expectedGeometryRevision !== undefined) {
       // The shared scene lock pins policy, map dimensions and obstacles until the audited commit.
       const settings = await readGeometrySettings(tx, sceneId);
@@ -108,13 +118,18 @@ async function executeMovement(tokenHash: string, parse: () => Movement | undefi
       if (settings.obstacleMovementEnabled && paths.length) {
         const blockers = movementBlockers(await readMovementObstacles(tx, sceneId));
         for (const { previous, patch } of paths) {
-          const start = { x: previous.x * scene.gridSize, y: previous.y * scene.gridSize };
-          const end = { x: (patch.x ?? previous.x) * scene.gridSize, y: (patch.y ?? previous.y) * scene.gridSize };
-          if (movementIsBlocked({ start, end }, scene, blockers)) return { error: 'MOVE_BLOCKED' };
+          let start = { x: previous.x * scene.gridSize, y: previous.y * scene.gridSize };
+          const intermediate = movement.kind === 'single' ? movement.waypoints : [];
+          for (const point of [...intermediate, { x: patch.x ?? previous.x, y: patch.y ?? previous.y }]) {
+            const end = { x: point.x * scene.gridSize, y: point.y * scene.gridSize };
+            if (movementIsBlocked({ start, end }, scene, blockers)) return { error: 'MOVE_BLOCKED' };
+            start = end;
+          }
         }
       }
     }
 
+    if(preview)return {allowed:true};
     const updated = [];
     for (const { previous, patch, expectedVersion } of changes) {
       const [token] = await tx.update(tokens).set({ ...patch, version: expectedVersion + 1 }).where(and(

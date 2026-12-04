@@ -31,8 +31,13 @@ const players = [await register('Profile West'), await register('Profile East')]
 const { campaign } = await json(gm, '/api/campaigns', 'POST', { title: 'Private fog profile', description: '' }, 201);
 const { invitation } = await json(gm, '/api/invitations', 'POST', { campaignId: campaign.id }, 201);
 for (const player of players) await request(player, '/api/invitations/' + invitation + '/accept', 'POST');
-const { scene } = await json(gm, '/api/scenes', 'POST', { campaignId: campaign.id, title: 'Night profile', gridSize: 64 }, 201);
+let { scene } = await json(gm, '/api/scenes', 'POST', { campaignId: campaign.id, title: 'Night profile', gridSize: 64 }, 201);
 const scenePath = '/api/scenes/' + scene.id;
+const dimension=Number(process.env.NRI_FOG_SIZE??scene.width);
+assert.ok([2048,4096].includes(dimension));
+const throttle=Number(process.env.NRI_FOG_CPU_RATE??1);
+assert.ok([1,4].includes(throttle));
+if(dimension!==scene.width)({scene}=await json(gm,scenePath,'PATCH',{width:dimension,height:dimension,expectedVersion:scene.version}));
 const map = await sharp(Buffer.from(drawAlphaMap(alphaScenes[2]))).png().toBuffer();
 const form = new FormData();
 form.append('file', new Blob([map], { type: 'image/png' }), 'night.png');
@@ -58,6 +63,7 @@ try {
     const context = await browser.newContext();
     await context.addCookies([{ name: 'nri_session', value: player.cookie.slice('nri_session='.length), url: origin.origin }]);
     const page = await context.newPage();
+    if(throttle!==1){const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:throttle});}
     await page.goto(origin.origin + '/api/ready');
     await page.evaluate(() => { document.body.replaceChildren(document.createElement('canvas')); });
     pages.push(page);
@@ -90,13 +96,15 @@ try {
   const warmup = await Promise.all(pages.map(sample));
   assert.ok(warmup.every(s => s.status === 200));
   assert.notEqual(warmup[0].digest, warmup[1].digest);
-  const rounds = [];
+  const rounds = [],movementMs=[];
   for (let round = 0; round < 8; round++) {
     // Alternate changed and stationary projections. Both Player requests in a batch start together.
     if (round % 2 === 0) {
+      const start=performance.now();
       const { tokens: moved } = await json(gm, scenePath + '/tokens/group', 'PATCH', { updates: tokens.map(token => ({
         tokenId: token.id, expectedVersion: token.version, patch: { y: 8 + round / 2 },
       })) });
+      movementMs.push(performance.now()-start);
       for (const token of tokens) token.version = moved.find(current => current.id === token.id).version;
     }
     rounds.push(await Promise.all(pages.map(sample)));
@@ -109,7 +117,7 @@ try {
     return [field, { p50: quantile(values, .5), p95: quantile(values, .95) }];
   }));
   await writeFile(output, JSON.stringify({ scenario: 'private-fog-two-player-night-v1', node: process.version, browser: browser.version(),
-    sceneSize: [scene.width, scene.height], successes: ok.length, requests: all.length, summary, warmup, rounds }, null, 2));
+    browserCpuRate:throttle,movementMs,sceneSize: [scene.width, scene.height], successes: ok.length, requests: all.length, summary, warmup, rounds }, null, 2));
   console.log(JSON.stringify({ successes: ok.length, requests: all.length, summary }));
   assert.equal(ok.length, all.length, 'Busy or failed fog requests');
 } finally {

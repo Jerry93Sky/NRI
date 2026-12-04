@@ -103,9 +103,15 @@ test('Homebrew author publishes rules, plays with a Player and pins two independ
     const before = (await (await player.request.get(binding)).json()).sheet.character.values[tutorial.resourceId];
     await player.getByRole('button', { name: /Open table/ }).click();
     await expect(player.locator('.live-status')).toHaveText('Live');
-    await player.getByRole('button', { name: 'Open character sheet', exact: true }).click();
-    await sheet.getByRole('button', { name: new RegExp(hero) }).click();
-    const actions = sheet.getByRole('region', { name: 'Rule actions', exact: true });
+    await player.getByRole('button',{name:'Fit scene',exact:true}).click();
+    const board=(await player.locator('.table-canvas canvas').boundingBox())!;
+    const size=(await scene.json()).scene;
+    const zoom=Math.max(.1,Math.min(4,Math.min(board.width/size.width,board.height/size.height)*.9));
+    const start=Date.now();
+    await player.mouse.click(board.x+(board.width-size.width*zoom)/2+4*48*zoom,board.y+(board.height-size.height*zoom)/2+5*48*zoom,{button:'right'});
+    const hud=player.getByRole('region',{name:'Token actions'});
+    await hud.getByRole('button',{name:'Game actions'}).click();
+    const actions=hud.getByRole('region',{name:'Rule actions',exact:true});
     await actions.getByLabel('Action', { exact: true }).selectOption(tutorial.actionId);
     await actions.getByLabel('Apply effects').selectOption('apply');
     await capture(player, 'table-action', info);
@@ -118,6 +124,11 @@ test('Homebrew author publishes rules, plays with a Player and pins two independ
     expect(run.pin).toEqual(tutorial.pin);
     await expect(actions.getByText(run.summary, { exact: true })).toBeVisible();
     await expect.poll(async () => (await (await player.request.get(binding)).json()).sheet.character.values[tutorial.resourceId]).toBe(before - 1);
+    console.log('Table action from token, ms',Date.now()-start);
+    const opened=Date.now();
+    await hud.getByRole('button',{name:'Open character sheet',exact:true}).click();
+    await expect(sheet.getByRole('heading',{name:'Action journal'})).toBeVisible();
+    console.log('Open linked sheet from HUD, ms',Date.now()-opened);
     await sheet.getByRole('heading', { name: 'Action journal' }).scrollIntoViewIfNeeded();
     await capture(player, 'action-journal', info);
 
