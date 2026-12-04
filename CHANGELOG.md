@@ -28,6 +28,7 @@ On 4 December 2026 the owner accepted eight Hearth user-experience criteria on b
 ## Unreleased — Windows recovery startup
 
 - Load Sharp only when image inspection or thumbnail generation is requested.
+- Stop the Pixi render ticker while Socket.IO is disconnected and resume it after reconnect; offline updates still render one frame.
 
 ## Unreleased — dependency security
 

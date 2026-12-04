@@ -20,6 +20,8 @@ The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоят�
 
 ## Implemented
 
+- The Pixi canvas animates only while the tabletop connection is live. Its ticker stops on disconnect and resumes after reconnect; the local Windows restart E2E checks the visible canvas before and after recovery.
+
 - Character Studio V0.3 adds a server-side lifecycle for personal templates, admissions, campaign characters, NPCs and ownership revocation when a member is removed. [PR 02 report](docs/releases/V0.3_PR_02_RESULT.md)
 
 - Character Core supplies two built-in rules packages. Character Studio uses them for personal templates, applications and campaign sheets. A player can open their sheet from the lobby or the linked token panel. [PR 01 report](docs/releases/V0.3_PR_01_RESULT.md) · [PR 03 report](docs/releases/V0.3_PR_03_RESULT.md)
