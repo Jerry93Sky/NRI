@@ -2,6 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeFile } from 'node:fs/promises';
+import {mapProjectPoint,projectedMapBounds,type MapProjection} from '@nri/contracts/map-studio';
+import type { SceneGeometry } from '@nri/contracts/geometry';
+
+test.use({actionTimeout:20_000});
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const clue = 'The waybill seal';
@@ -9,6 +13,56 @@ const publicClue = 'The eastern arch bears the same seal.';
 const privateClue = 'The witness secretly works for the ferryman.';
 const entryTitle = 'The crossing is open';
 const title = 'The Vanishing Caravan';
+
+type Board = { id:string; isActive:boolean; gridSize:number; projection:MapProjection; width:number; height:number };
+type Scout = {id:string; name:string; x:number; y:number; ownerUserId:string|null; version:number};
+async function moveScout(page:Page,gm:Page,campaignId:string,destination?:{x:number;y:number}){
+  const scenes=await (await gm.request.get('/api/campaigns/'+campaignId+'/scenes')).json() as Board[];
+  const board=scenes.find(s=>s.isActive);
+  expect(board).toBeDefined();
+  const url='/api/scenes/'+board!.id+'/tokens';
+  const read=async()=>((await(await gm.request.get(url)).json()) as Scout[]).find(t=>t.name==='West Scout');
+  const token=await read();
+  expect(token?.ownerUserId).toBeTruthy();
+  await expect(page.locator('.owned-token-resources').filter({hasText:'West Scout'})).toBeVisible();
+  await button(page,'Fit scene').click();
+  const canvas=(await page.locator('.table-canvas canvas').boundingBox())!;
+  const bounds=projectedMapBounds(board!.width,board!.height,board!.projection);
+  const scale=Math.max(.1,Math.min(4,Math.min(canvas.width/bounds.width,canvas.height/bounds.height)*.9));
+  function screen(x:number,y:number){
+    const p=mapProjectPoint({x:x*board!.gridSize,y:y*board!.gridSize},board!.projection);
+    return {x:canvas.x+(canvas.width-bounds.width*scale)/2+(p.x-bounds.x)*scale,
+      y:canvas.y+(canvas.height-bounds.height*scale)/2+(p.y-bounds.y)*scale};
+  }
+  const {x,y}=destination??{x:Math.round(token!.x)+1,y:Math.round(token!.y)};
+  const from=screen(token!.x,token!.y),to=screen(x,y);
+  await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:8});await page.mouse.up();
+  await expect.poll(read).toMatchObject({id:token!.id,x,y,ownerUserId:token!.ownerUserId});
+  return {url,sceneId:board!.id,id:token!.id,x,y};
+}
+
+async function waitForFordArtwork(page:Page) {
+  const canvas=page.locator('.table-canvas canvas');
+  await expect.poll(async()=>{
+    const png=(await canvas.screenshot()).toString('base64');
+    return page.evaluate(async data=>{
+      const picture=new Image();
+      picture.src='data:image/png;base64,'+data;
+      await picture.decode();
+      const sample=document.createElement('canvas');
+      sample.width=40;sample.height=40;
+      const context=sample.getContext('2d')!;
+      context.drawImage(picture,0,0,40,40);
+      const pixels=context.getImageData(0,0,40,40).data;
+      let grass=0;
+      for(let i=0;i<pixels.length;i+=4) {
+        const [red,green,blue]=[pixels[i]!,pixels[i+1]!,pixels[i+2]!];
+        if(red>80 && green>65 && green-blue>18 && red>=green)grass++;
+      }
+      return grass/(40*40);
+    },png);
+  },{message:'The dry-grass floor of Alder Ford has rendered',timeout:20000}).toBeGreaterThan(.15);
+}
 
 async function register(page: Page, name: string, url = '/') {
   await page.goto(url);
@@ -66,6 +120,7 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await expect(gm.locator('.adv-top [role=status]')).toContainText('Saved');
     await gm.reload();
     await expect(gm.locator('.adv-pin').filter({hasText:clue})).toBeVisible();
+    const sourceUrl=gm.url();
     await button(gm,'Publish revision').click();
     await expect(button(gm,'Create campaign')).toBeEnabled();
     mark('deploy');
@@ -89,10 +144,12 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await button(gm,'Adventure Director').click();
     await button(gm,'Materials').click();
     await director.getByRole('button',{name:/Letter with a blue thread/}).click();
+    const layout = gm.getByTestId('director-material').locator('details').filter({hasText:'Lobby card'});
+    await layout.locator('summary').click();
+    await command('Place on lobby board');
+    await expect(gm.getByTestId('director-material').getByRole('button',{name:'Save layout',includeHidden:true})).toHaveCount(1);
     await gm.getByLabel('Audience',{exact:true}).selectOption('PARTY');
     await command('Apply audience');
-    await gm.getByText('Lobby card',{exact:true}).click();
-    await command('Place on lobby board');
     await button(gm,'Close adventure panel').click();
     await expect(west.locator('.adv-board')).toContainText('Letter with a blue thread');
     await expect(east.locator('.adv-board')).toContainText('Letter with a blue thread');
@@ -101,6 +158,8 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await button(gm,'Start session').click();
     for(const page of [west,east])await page.getByRole('button',{name:/Open table/}).click();
     for(const page of [gm,west,east])await expect(page.locator('.table-canvas canvas')).toBeVisible();
+    await button(gm,'Fit scene').click();
+    await waitForFordArtwork(gm);
     await shot('adventure-table');
     mark('table');
     await button(gm,'Adventure Director').click();
@@ -109,6 +168,9 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await director.getByRole('button',{name:/Wardens at the fork/}).click();
     await command('Launch encounter');
     await expect(button(gm,'Encounter launched')).toBeDisabled();
+    await director.getByRole('combobox').filter({has:gm.getByRole('option',{name:'West Scout',exact:true})}).selectOption({label:'West Scout'});
+    await command('Place player token');
+    const moved=await moveScout(west,gm,campaignId);
     await director.getByRole('button',{name:/Find the caravan/}).click();
     await gm.getByLabel('Quest status').selectOption('IN_PROGRESS');
     await command('Save quest');
@@ -144,6 +206,40 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await expect(gm.getByTestId('adventure-chronicle')).toContainText(entryTitle);
     await shot('adventure-chronicle');
 
+    await button(west,'Close adventure panel').click();
+    await button(gm,'Materials').click();
+    await director.getByRole('button',{name:/Lift the grate/}).click();
+    await command('Launch encounter');
+    await director.getByRole('combobox').filter({has:gm.getByRole('option',{name:'West Scout',exact:true})}).selectOption({label:'West Scout'});
+    await command('Place player token');
+    // The grate spans x=390–470 at y=540. Grid point (9,11) is 12 px inside the vault.
+    const vault=await moveScout(west,gm,campaignId,{x:9,y:11});
+    expect(vault.sceneId).not.toBe(moved.sceneId);
+    const readGrate=async()=>{
+      const response=await gm.request.get('/api/scenes/'+vault.sceneId+'/geometry');
+      expect(response.ok()).toBe(true);
+      return ((await response.json()) as SceneGeometry).obstacles.find(o=>o.kind==='DOOR');
+    };
+    const grate=await readGrate();
+    expect(grate).toMatchObject({start:{x:390,y:540},end:{x:470,y:540},doorState:'CLOSED'});
+    await button(west,'Nearby doors').click();
+    await button(west,'Open door · South of West Scout').click();
+    await expect.poll(readGrate).toMatchObject({id:grate!.id,doorState:'OPEN',version:grate!.version+1});
+    await button(west,'Close door · South of West Scout').click();
+    await expect.poll(readGrate).toMatchObject({id:grate!.id,doorState:'CLOSED',version:grate!.version+2});
+
+    const source=await gmContext.newPage();
+    await source.goto(sourceUrl);
+    const original=await source.getByLabel('Node title',{exact:true}).inputValue();
+    await source.getByLabel('Node title',{exact:true}).fill('A revised departure');
+    await button(source,'Save').click();
+    await expect(source.locator('.adv-top [role=status]')).toContainText('Saved');
+    await source.reload();await expect(source.getByLabel('Node title',{exact:true})).toHaveValue('A revised departure');
+    await source.close();
+    await button(gm,'Direction').click();
+    await expect(gm.getByLabel('Jump to scene').locator('option').filter({hasText:original})).toHaveCount(1);
+    await expect(gm.getByLabel('Jump to scene').locator('option').filter({hasText:'A revised departure'})).toHaveCount(0);
+
     // The restart hook is set only by the dedicated isolated CI job.
     if(process.env.NRI_ADVENTURE_API_PID) {
       const pid=Number(process.env.NRI_ADVENTURE_API_PID);
@@ -162,6 +258,10 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await button(west,'Chronicle').click();
     await expect(west.getByTestId('adventure-chronicle')).toContainText(entryTitle);
     await expect(west.getByRole('dialog')).not.toContainText(privateClue);
+    const afterRestart=await gm.request.get(moved.url);
+    expect(afterRestart.ok()).toBe(true);
+    expect((await afterRestart.json() as Scout[]).find(t=>t.id===moved.id)).toMatchObject({x:moved.x,y:moved.y});
+    await expect.poll(readGrate).toMatchObject({id:grate!.id,doorState:'CLOSED',version:grate!.version+2});
     if(record)await writeFile(info.outputPath('adventure-moments.json'),JSON.stringify(moments));
   }finally{
     await Promise.all([gmContext.close(),westContext.close(),eastContext.close()]);
