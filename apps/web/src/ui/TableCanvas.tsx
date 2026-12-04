@@ -1,14 +1,19 @@
 import { InstrumentIcon } from '../features/experience/InstrumentIcon';
 import { useEffect, useRef } from 'react';
-import { Application, Assets, Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Application, Assets, Container, Graphics, Matrix, Sprite, Text } from 'pixi.js';
 import type { FederatedPointerEvent, Texture } from 'pixi.js';
 import type { PublicSceneObject, PublicToken } from '@nri/contracts';
 import { isDegenerateSegment, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
+import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
+import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
+import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
 import type { GeometryCanvasControls } from '../features/tabletop/useSceneGeometry';
 import { measureSceneDistance, selectTokenIdsInRect, zoomToPointer } from './canvasMath';
 import { drawObstacles, pickObstacle } from './geometryOverlay';
 
 type Props = {
+  projection?: MapProjection | undefined;
+  viewAsUserId?: string | undefined;
   geometry: GeometryCanvasControls | null;
   interactionScope: string; connected: boolean;
   tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: Props['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
@@ -33,6 +38,7 @@ export function TableCanvas(props: Props) {
     let canvas: HTMLCanvasElement | undefined;
     let previousSceneId = '';
     const app = new Application();
+    const camera = new Container();
     const world = new Container();
     const base = new Graphics().rect(-20000, -20000, 40000, 40000).fill({ color: 0x222421 });
     const mapLayer = new Container();
@@ -45,6 +51,7 @@ export function TableCanvas(props: Props) {
     const obstacleDisplay = new Graphics();
     const obstacleHandles = new Graphics();
     const obstaclePreview = new Graphics();
+    const decorations = new Map<string, { graphic: Container; key: string; image?: string | undefined }>();
     const tokenTextures = new Map<string, Texture>();
     const tokenNodes = new Map<string, { node: Container; halo: Graphics; key: string; texture: Texture | undefined }>();
     const pendingTokenTextures = new Set<string>();
@@ -56,11 +63,16 @@ export function TableCanvas(props: Props) {
     let priorProps: Props | undefined;
     let backgroundRevision = 0;
     let objectTexturesChanged = false;
+    let deferredObjectTexture = false;
     let tokenTexturesChanged = false;
     let refresh = () => {};
     let update = () => {};
-    const renderIfDisconnected = () => { if (!latest.current.connected) app.render(); };
-    type Gesture = { kind: 'object' | 'token' | 'drawing' | 'selection' | 'geometry'; pointer: number; valid: () => boolean; cancel: () => void };
+    let pendingFrame = 0;
+    const requestFrame = () => {
+      if (cancelled || pendingFrame) return;
+      pendingFrame = requestAnimationFrame(() => { pendingFrame = 0; if (!cancelled) app.render(); });
+    };
+    type Gesture = { kind: 'object' | 'token' | 'drawing' | 'selection' | 'geometry'; pointer: number; valid: () => boolean; cancel: () => void; capturedIds: ReadonlySet<string> | undefined };
     let gesture: Gesture | undefined;
     const cancelGesture = () => gesture?.cancel();
     const onPointerInterrupted = (event: PointerEvent) => {
@@ -74,7 +86,7 @@ export function TableCanvas(props: Props) {
     const onGestureKey = (event: KeyboardEvent) => { if (event.key === 'Escape') cancelGesture(); };
     const startGesture = (
       event: FederatedPointerEvent, kind: Gesture['kind'], valid: () => boolean,
-      move: (event: FederatedPointerEvent) => void, commit: (event: FederatedPointerEvent) => void, reset: () => void,
+      move: (event: FederatedPointerEvent) => void, commit: (event: FederatedPointerEvent) => void, reset: () => void, capturedIds?: ReadonlySet<string>,
     ) => {
       cancelGesture();
       const scope = latest.current.interactionScope;
@@ -86,20 +98,24 @@ export function TableCanvas(props: Props) {
         app.stage.off('globalpointermove', onMove);
         app.stage.off('pointerup', onUp);
         app.stage.off('pointerupoutside', onOutside);
+        if (kind === 'object' && deferredObjectTexture) {
+          deferredObjectTexture = false;
+          queueMicrotask(() => { if (!cancelled) { redrawObjects(); requestFrame(); } });
+        }
       };
-      const cancel = () => { clear(); reset(); };
+      const cancel = () => { clear(); reset(); requestFrame(); };
       const onMove = (update: FederatedPointerEvent) => {
         if (update.pointerId !== pointer) return;
-        if (allowed()) move(update); else cancel();
+        if (allowed()) { move(update); requestFrame(); } else cancel();
       };
       const onUp = (update: FederatedPointerEvent) => {
         if (update.pointerId !== pointer) return;
         clear();
         try { if (allowed()) commit(update); }
-        finally { reset(); }
+        finally { reset(); requestFrame(); }
       };
       const onOutside = (update: FederatedPointerEvent) => { if (update.pointerId === pointer) cancel(); };
-      gesture = { kind, pointer, valid: allowed, cancel };
+      gesture = { kind, pointer, valid: allowed, cancel, capturedIds };
       app.stage.on('globalpointermove', onMove);
       app.stage.on('pointerup', onUp);
       app.stage.on('pointerupoutside', onOutside);
@@ -123,6 +139,11 @@ export function TableCanvas(props: Props) {
         for (const token of latest.current.tokens) if (token.imageAssetId) usedUrls.add(`${latest.current.assetBase ?? '/api/assets'}/${token.imageAssetId}`);
         for (const object of latest.current.objects) {
           if (object.assetId && (object.visible || latest.current.canManage)) usedUrls.add(`${latest.current.assetBase ?? '/api/assets'}/${object.assetId}`);
+          const art = object.mapAppearance;
+          if (art && (object.visible || latest.current.canManage)) {
+            const image = art.image ?? mapDecorationImage(art.asset, art.finish, latest.current.projection ?? 'TOP_DOWN');
+            if (image) usedUrls.add(image);
+          }
         }
       }
       for (const assetId of tokenTextures.keys()) if (!usedUrls.has(`${latest.current.assetBase ?? '/api/assets'}/${assetId}`)) tokenTextures.delete(assetId);
@@ -136,25 +157,29 @@ export function TableCanvas(props: Props) {
     };
     world.addChild(base, mapLayer, grid, rulerDisplay, objectsDisplay, pieces, selectionDisplay, pointerDisplay,
       obstacleDisplay, obstacleHandles, obstaclePreview);
-    app.stage.addChild(world);
+    camera.addChild(world);
+    app.stage.addChild(camera);
     app.stage.eventMode = 'static';
 
     let fittedToViewport = true;
     let viewportObserver: ResizeObserver | undefined;
     const fitScene = () => {
       fittedToViewport = true;
-      const { sceneWidth: width, sceneHeight: height } = latest.current;
-      const scale = Math.max(0.1, Math.min(4, Math.min(app.screen.width / width, app.screen.height / height) * 0.9));
-      world.scale.set(scale);
-      world.position.set((app.screen.width - width * scale) / 2, (app.screen.height - height * scale) / 2);
+      const { sceneWidth, sceneHeight, projection } = latest.current;
+      const bounds = projectedMapBounds(sceneWidth, sceneHeight, projection ?? 'TOP_DOWN');
+      const scale = Math.max(0.1, Math.min(4, Math.min(app.screen.width / bounds.width, app.screen.height / bounds.height) * 0.9));
+      camera.scale.set(scale);
+      camera.position.set((app.screen.width - bounds.width * scale) / 2 - bounds.x * scale,
+        (app.screen.height - bounds.height * scale) / 2 - bounds.y * scale);
     };
     const restoreCamera = () => {
       const { cameraX: x, cameraY: y, cameraZoom: zoom, sceneWidth: width, sceneHeight: height } = latest.current;
       if (x === 0 && y === 0) { fitScene(); return; }
       fittedToViewport = false;
       const scale = Math.max(0.25, Math.min(2.2, zoom));
-      world.scale.set(scale);
-      world.position.set(app.screen.width / 2 - x * scale, app.screen.height / 2 - y * scale);
+      const center = mapProjectPoint({ x, y }, latest.current.projection ?? 'TOP_DOWN');
+      camera.scale.set(scale);
+      camera.position.set(app.screen.width / 2 - center.x * scale, app.screen.height / 2 - center.y * scale);
       if (!Number.isFinite(width + height)) fitScene();
     };
     const redrawObstacleHandles = () => {
@@ -163,7 +188,7 @@ export function TableCanvas(props: Props) {
       if (!geometry) return;
       const selected = geometry.obstacles.find(({ id }) => id === geometry.selectedId);
       if (!selected) return;
-      const scale = world.scale.x;
+      const scale = camera.scale.x;
       obstacleHandles.moveTo(selected.start.x, selected.start.y).lineTo(selected.end.x, selected.end.y)
         .stroke({ color: 0x342a24, width: 6 / scale });
       obstacleHandles.moveTo(selected.start.x, selected.start.y).lineTo(selected.end.x, selected.end.y)
@@ -189,13 +214,19 @@ export function TableCanvas(props: Props) {
       grid.stroke({ color: Number.parseInt(color.slice(1), 16) || 0x44453e, alpha: opacity, width: 1 });
     };
     const redrawObjects = () => {
-      objectsDisplay.removeChildren().forEach((child) => child.destroy({ children: true }));
+      const captured = gesture?.kind === 'object' ? objectsDisplay.children.find(child => gesture?.capturedIds?.has(child.label)) : undefined;
+      if (captured && objectTexturesChanged) deferredObjectTexture = true;
+      for (const child of [...objectsDisplay.children]) if (child !== captured) child.destroy({ children: true });
       const colorOf = (value: string | null) => Number.parseInt((value ?? '#c8794a').slice(1), 16) || 0xc8794a;
       for (const item of latest.current.objects.toSorted((a, b) => (latest.current.layerSortOrder[a.layerId] ?? 0) - (latest.current.layerSortOrder[b.layerId] ?? 0) || a.zIndex - b.zIndex || a.y - b.y || a.x - b.x)) {
-        if (!item.visible && !latest.current.canManage) continue;
+        if (item.mapAppearance || !item.visible && !latest.current.canManage) continue;
+        if (captured?.label === item.id) {
+          objectsDisplay.setChildIndex(captured, objectsDisplay.children.length - 1);
+          continue;
+        }
         const alpha = item.opacity * (item.visible ? 1 : 0.35);
         const color = colorOf(item.color);
-        const shape = new Graphics(); shape.position.set(item.x + item.width / 2, item.y + item.height / 2); shape.rotation = item.rotation * Math.PI / 180; shape.alpha = alpha;
+        const shape = new Graphics(); shape.label = item.id; shape.position.set(item.x + item.width / 2, item.y + item.height / 2); shape.rotation = item.rotation * Math.PI / 180; shape.alpha = alpha;
         if (item.kind === 'RECTANGLE') shape.rect(-item.width / 2, -item.height / 2, item.width, item.height).fill({ color }).stroke({ color, alpha: Math.min(alpha + 0.2, 1), width: item.strokeWidth ?? 1 });
         else if (item.kind === 'ELLIPSE') shape.ellipse(0, 0, item.width / 2, item.height / 2).fill({ color }).stroke({ color, alpha: Math.min(alpha + 0.2, 1), width: item.strokeWidth ?? 1 });
         else if ((item.kind === 'LINE' || item.kind === 'FREEHAND') && item.points?.length) {
@@ -220,7 +251,7 @@ export function TableCanvas(props: Props) {
                 objectTextures.set(assetId, texture);
                 pendingObjectTextures.delete(assetId);
                 objectTexturesChanged = true;
-                refresh();
+                update();
               }).catch(() => { pendingObjectTextures.delete(assetId); releaseUnusedAssetTextures(); });
             }
           }
@@ -231,7 +262,7 @@ export function TableCanvas(props: Props) {
         else continue;
         if (latest.current.canEditObject(item)) {
           const editable = () => latest.current.objects.some((current) => current.id === item.id
-            && current.version === item.version && latest.current.canEditObject(current)) && !latest.current.pointerActive && !latest.current.geometry;
+            && current.version === item.version && (current.visible || latest.current.canManage) && latest.current.canEditObject(current)) && !latest.current.pointerActive && !latest.current.geometry;
           shape.eventMode = 'static'; shape.cursor = 'grab';
           shape.on('pointerdown', (event) => {
             if (latest.current.geometry) return;
@@ -239,13 +270,14 @@ export function TableCanvas(props: Props) {
             event.stopPropagation();
             const start = world.toLocal(event.global); const originalX = item.x; const originalY = item.y;
             const move = (moveEvent: typeof event) => { const point = world.toLocal(moveEvent.global); shape.position.set(originalX + point.x - start.x + item.width / 2, originalY + point.y - start.y + item.height / 2); };
-            const finish = () => {
+            const finish = (finishEvent: typeof event) => {
+              move(finishEvent);
               const nextX = Math.round(shape.x - item.width / 2); const nextY = Math.round(shape.y - item.height / 2);
               if (nextX !== originalX || nextY !== originalY) latest.current.onEditObject(item.id, { x: nextX, y: nextY });
             };
             const origin = shape.position.clone();
             shape.cursor = 'grabbing';
-            startGesture(event, 'object', editable, move, finish, () => { shape.position.copyFrom(origin); shape.cursor = 'grab'; });
+            startGesture(event, 'object', editable, move, finish, () => { shape.position.copyFrom(origin); shape.cursor = 'grab'; }, new Set([item.id]));
           });
           const resizeHandle = new Graphics().rect(-6, -6, 12, 12).fill({ color: 0xf3c78b }).stroke({ color: 0x342a24, width: 1 });
           resizeHandle.position.set(item.width / 2, item.height / 2); resizeHandle.eventMode = 'static'; resizeHandle.cursor = 'nwse-resize';
@@ -264,7 +296,7 @@ export function TableCanvas(props: Props) {
               latest.current.onEditObject(item.id, { x, y, width, height, ...(points ? { points } : {}) });
             };
             const origin = resizeHandle.position.clone();
-            startGesture(event, 'object', editable, move, finish, () => resizeHandle.position.copyFrom(origin));
+            startGesture(event, 'object', editable, move, finish, () => resizeHandle.position.copyFrom(origin), new Set([item.id]));
           });
           shape.addChild(resizeHandle);
         }
@@ -281,7 +313,63 @@ export function TableCanvas(props: Props) {
         if (cancelled || revision !== backgroundRevision) { releaseUnusedAssetTextures(); return; }
         const image = new Sprite(texture); image.width = latest.current.sceneWidth; image.height = latest.current.sceneHeight;
         mapLayer.addChild(image);
+        requestFrame();
       } catch { /* A missing or revoked asset leaves the neutral canvas visible. */ releaseUnusedAssetTextures(); }
+    };
+    const redrawDecoration = () => {
+      const { projection = 'TOP_DOWN', viewAsUserId, canManage, selectedTokenIds, tokens, gridSize, objects } = latest.current;
+      const depth = projection === 'DIMETRIC';
+      const focus = tokens.filter(token => canManage ? selectedTokenIds.includes(token.id) : token.ownerUserId === viewAsUserId)
+        .map(token => ({ x: token.x * gridSize, y: token.y * gridSize }));
+      const items = objects.filter(item => item.mapAppearance && (item.visible || canManage));
+      const roofs = occupiedRoofs(items, focus);
+      const ids = new Set(items.map(item => item.id));
+      for (const [id, entry] of decorations) {
+        if (ids.has(id)) continue;
+        entry.graphic.destroy({ children: true, context: true });
+        decorations.delete(id);
+      }
+      for (const item of items) {
+        const art = item.mapAppearance!;
+        const key = JSON.stringify([projection, art.asset, art.finish, art.elevation, art.flipX, art.flipY, art.anchorX, art.anchorY, item.width, item.height, item.rotation]);
+        const image = art.image ?? mapDecorationImage(art.asset, art.finish, projection);
+        let entry = decorations.get(item.id);
+        if (entry?.key !== key || entry.image !== image) {
+          entry?.graphic.destroy({ children: true, context: true });
+          const graphic = new Container();
+          if (image) {
+            const frame = mapImageFrame(projection, item.width, item.height, art.elevation, item.rotation, art);
+            void loadTexture(image).then((texture: Texture) => {
+              if (cancelled || graphic.destroyed || decorations.get(item.id)?.graphic !== graphic) return;
+              const sprite = new Sprite(texture);
+              sprite.anchor.set(frame.anchorX, frame.anchorY);
+              sprite.width = frame.width;
+              sprite.height = frame.height;
+              sprite.scale.x *= art.flipX ? -1 : 1;
+              sprite.scale.y *= art.flipY ? -1 : 1;
+              sprite.angle = frame.rotation;
+              sprite.y = frame.centerY;
+              graphic.addChild(sprite);
+              requestFrame();
+            }).catch(() => {}).finally(releaseUnusedAssetTextures);
+          } else {
+            graphic.addChild(new Graphics().svg(mapPropArtwork(art.asset, projection, item.width, item.height, art.elevation, item.rotation, art)));
+          }
+          graphic.eventMode = 'none';
+          if (depth) graphic.setFromMatrix(new Matrix(.5, -.5, 1, 1, 0, 0));
+          pieces.addChild(graphic);
+          entry = { graphic, key, image };
+          decorations.set(item.id, entry);
+        }
+        const centerX = item.x + item.width / 2, centerY = item.y + item.height / 2;
+        const graphic = entry.graphic;
+        graphic.position.set(centerX, centerY);
+        graphic.zIndex = depth ? centerX + centerY + item.zIndex : -5000 + item.zIndex;
+        const opacity = decorationOpacity(item, focus, projection, roofs);
+        graphic.alpha = opacity * item.opacity * (item.visible ? 1 : .35);
+        graphic.visible = graphic.alpha > 0;
+      }
+      pieces.sortableChildren = depth || items.length > 0;
     };
     const redrawTokens = () => {
       const { tokens, gridSize: size } = latest.current;
@@ -293,21 +381,28 @@ export function TableCanvas(props: Props) {
       }
       tokens.toSorted((a, b) => a.zIndex - b.zIndex || a.y - b.y || a.x - b.x).forEach((token, index) => {
         const tokenId = token.id;
-        const key = JSON.stringify([size, token.width, token.height, token.color, token.borderColor, token.imageAssetId, token.showName, token.name, token.resources]);
+        const dimetric = latest.current.projection === 'DIMETRIC';
+        const key = JSON.stringify([dimetric, size, token.width, token.height, token.color, token.borderColor, token.imageAssetId, token.showName, token.name, token.resources]);
         const currentTexture = token.imageAssetId ? tokenTextures.get(token.imageAssetId) : undefined;
         const entry = tokenNodes.get(tokenId);
         if (entry?.key === key && entry.texture === currentTexture) {
           const { node } = entry;
           entry.halo.visible = latest.current.selectedTokenIds.includes(tokenId);
-          if (node.cursor !== 'grabbing') node.position.set(token.x * size, token.y * size);
+          const dragging = (gesture?.kind === 'token' && gesture.capturedIds?.has(tokenId));
+          if (!dragging) node.position.set(token.x * size, token.y * size);
           node.rotation = token.rotation * Math.PI / 180;
           node.alpha = token.opacity;
-          if (node.cursor !== 'grabbing') node.cursor = latest.current.canEdit(token) && !token.locked ? 'grab' : 'default';
-          if (pieces.children[index] !== node) pieces.setChildIndex(node, index);
+          node.zIndex = latest.current.projection === 'DIMETRIC' ? node.x + node.y + token.zIndex : index;
+          if (!dragging) node.cursor = latest.current.canEdit(token) && !token.locked ? 'grab' : 'default';
+          if (!pieces.sortableChildren && pieces.children[index] !== node) pieces.setChildIndex(node, index);
           return;
         }
+        // A refresh may replace the array with an identical server projection mid-drag.
+        // Cancel only if a captured display node must actually be replaced.
+        if (entry && (gesture?.kind === 'token' && gesture.capturedIds?.has(tokenId))) cancelGesture();
         entry?.node.destroy({ children: true });
         const node = new Container(); node.position.set(token.x * size, token.y * size); node.rotation = token.rotation * Math.PI / 180; node.alpha = token.opacity;
+        node.zIndex = latest.current.projection === 'DIMETRIC' ? node.x + node.y + token.zIndex : index;
         const width = size * token.width; const height = size * token.height;
         const halo = new Graphics().ellipse(0, 0, width * .50, height * .50)
           .stroke({ color: 0x23170e, alpha: .9, width: Math.max(3, size * .08) })
@@ -333,14 +428,24 @@ export function TableCanvas(props: Props) {
               tokenTextures.set(token.imageAssetId!, loaded);
               pendingTokenTextures.delete(token.imageAssetId!);
               tokenTexturesChanged = true;
-              refresh();
+              update();
             }).catch(() => { pendingTokenTextures.delete(token.imageAssetId!); releaseUnusedAssetTextures(); });
           }
         }
         const border = new Graphics().ellipse(0, 0, width * 0.42, height * 0.42).stroke({ color: Number.parseInt(token.borderColor.slice(1), 16), alpha: 0.9, width: Math.max(1, size * 0.04) }); node.addChild(border);
-        if (token.showName) { const label = new Text({ text: token.name, style: { fontFamily: 'Arial', fontSize: Math.max(10, size * 0.25), fill: 0xfff3d9, stroke: { color: 0x211c18, width: 3 }, align: 'center' } }); label.anchor.set(0.5, 0); label.y = height * 0.45; node.addChild(label); }
+        const captions = new Container();
+        if (dimetric) captions.setFromMatrix(new Matrix(.5, -.5, 1, 1, 0, 0));
+        captions.y = height * .45;
+        node.addChild(captions);
+        if (token.showName) {
+          const label = new Text({ text: token.name, style: { fontFamily: 'Arial', fontSize: Math.max(10, size * 0.25), fill: 0xfff3d9, stroke: { color: 0x211c18, width: 3 }, align: 'center' } });
+          label.anchor.set(0.5, 0); captions.addChild(label);
+        }
         const resourceText = token.resources.filter((resource) => resource !== null).map((resource) => `${resource.label} ${resource.current}/${resource.maximum}`).join(' · ');
-        if (resourceText) { const resourceLabel = new Text({ text: resourceText, style: { fontFamily: 'Arial', fontSize: Math.max(8, size * 0.16), fill: 0xffe6bc, stroke: { color: 0x211c18, width: 2 }, align: 'center' } }); resourceLabel.anchor.set(0.5, 0); resourceLabel.y = height * 0.45 + Math.max(10, size * 0.24); node.addChild(resourceLabel); }
+        if (resourceText) {
+          const resourceLabel = new Text({ text: resourceText, style: { fontFamily: 'Arial', fontSize: Math.max(8, size * 0.16), fill: 0xffe6bc, stroke: { color: 0x211c18, width: 2 }, align: 'center' } });
+          resourceLabel.anchor.set(0.5, 0); resourceLabel.y = Math.max(10, size * 0.24); captions.addChild(resourceLabel);
+        }
         node.eventMode = 'static'; node.cursor = latest.current.canEdit(token) && !token.locked ? 'grab' : 'default';
         node.on('pointerdown', (event) => {
           if (latest.current.geometry) return;
@@ -358,7 +463,8 @@ export function TableCanvas(props: Props) {
             latest.current.tokens.some((current) => current.id === original.id && current.version === original.version
               && !current.locked && latest.current.canEdit(current))) && !latest.current.pointerActive && !latest.current.geometry;
           const move = (moveEvent: typeof event) => { const point = world.toLocal(moveEvent.global); const dx = point.x - start.x; const dy = point.y - start.y; node.position.set(origin.x + dx, origin.y + dy); groupNodes.forEach((child, index) => child.position.set(groupOrigins[index]!.x + dx, groupOrigins[index]!.y + dy)); };
-          const up = () => {
+          const up = (finishEvent: typeof event) => {
+            move(finishEvent);
             const { gridSize: cellSize, snapToGrid: snap } = latest.current;
             const x = node.x / cellSize; const y = node.y / cellSize;
             const nextX = snap ? Math.round(x) : Number(x.toFixed(2)); const nextY = snap ? Math.round(y) : Number(y.toFixed(2));
@@ -369,10 +475,11 @@ export function TableCanvas(props: Props) {
           startGesture(event, 'token', movable, move, up, () => {
             node.cursor = 'grab'; node.position.copyFrom(origin);
             groupNodes.forEach((child, index) => child.position.copyFrom(groupOrigins[index]!));
-          });
+          }, new Set(groupTokens.length > 1 ? groupTokens.map(item => item.id) : [token.id]));
         });
         node.label = token.id;
-        pieces.addChildAt(node, index);
+        if (pieces.sortableChildren) pieces.addChild(node);
+        else pieces.addChildAt(node, index);
         tokenNodes.set(tokenId, { node, halo, key, texture: currentTexture });
       });
     };
@@ -392,6 +499,7 @@ export function TableCanvas(props: Props) {
         const label = new Text({ text: pointer.displayName, style: { fontFamily: 'Arial', fontSize: 12, fill: 0xf3c78b, stroke: { color: 0x222421, width: 3 } } });
         label.position.set(12, -8); marker.addChild(crosshair, label); pointerDisplay.addChild(marker);
       }
+      requestFrame();
     };
     const receiveSharedPointer = (event: Event) => {
       const pointer = (event as CustomEvent<SharedPointer>).detail;
@@ -407,20 +515,20 @@ export function TableCanvas(props: Props) {
       if (!latest.current.rulerActive || rulerPoints.length === 0) return;
       const line = new Graphics().moveTo(rulerPoints[0]!.x, rulerPoints[0]!.y);
       for (const point of rulerPoints.slice(1)) line.lineTo(point.x, point.y);
-      line.stroke({ color: 0xf3c78b, width: 2 / world.scale.x });
+      line.stroke({ color: 0xf3c78b, width: 2 / camera.scale.x });
       rulerDisplay.addChild(line);
       const last = rulerPoints[rulerPoints.length - 1]!;
       const distance = measureSceneDistance(rulerPoints, latest.current.gridSize, latest.current.unitsPerCell);
-      const label = new Text({ text: `${distance.toFixed(1)} ${latest.current.unitLabel}`, style: { fontFamily: 'Arial', fontSize: 16 / world.scale.x, fill: 0xf3c78b, stroke: { color: 0x222421, width: 4 / world.scale.x } } });
+      const label = new Text({ text: `${distance.toFixed(1)} ${latest.current.unitLabel}`, style: { fontFamily: 'Arial', fontSize: 16 / camera.scale.x, fill: 0xf3c78b, stroke: { color: 0x222421, width: 4 / camera.scale.x } } });
       label.anchor.set(0.5, 1);
-      label.position.set(last.x, last.y - 8 / world.scale.x);
+      label.position.set(last.x, last.y - 8 / camera.scale.x);
       rulerDisplay.addChild(label);
     };
     refresh = () => {
       const props = latest.current;
       const prior = priorProps;
       const sceneChanged = props.sceneId !== previousSceneId;
-      if (gesture && (!gesture.valid() || sceneChanged || props.gridSize !== prior?.gridSize)) cancelGesture();
+      if (gesture && (!gesture.valid() || sceneChanged || props.projection !== prior?.projection || props.gridSize !== prior?.gridSize)) cancelGesture();
       if (sceneChanged) {
         previousSceneId = props.sceneId;
         rulerPoints.length = 0;
@@ -429,7 +537,11 @@ export function TableCanvas(props: Props) {
         for (const { node } of tokenNodes.values()) node.destroy({ children: true });
         tokenNodes.clear();
       }
-      const cameraChanged = sceneChanged || props.cameraX !== prior?.cameraX || props.cameraY !== prior?.cameraY || props.cameraZoom !== prior?.cameraZoom;
+      const projectionChanged = sceneChanged || props.projection !== prior?.projection;
+      if (projectionChanged) world.setFromMatrix(props.projection === 'DIMETRIC' ? new Matrix(1, .5, -1, .5, 0, 0) : Matrix.IDENTITY);
+      if (projectionChanged || props.objects !== prior?.objects || props.tokens !== prior?.tokens || props.gridSize !== prior?.gridSize ||
+        props.selectedTokenIds !== prior?.selectedTokenIds || props.viewAsUserId !== prior?.viewAsUserId || props.canManage !== prior?.canManage) redrawDecoration();
+      const cameraChanged = projectionChanged || props.cameraX !== prior?.cameraX || props.cameraY !== prior?.cameraY || props.cameraZoom !== prior?.cameraZoom;
       if (cameraChanged) restoreCamera();
       if (sceneChanged || props.geometry?.obstacles !== prior?.geometry?.obstacles) {
         drawObstacles(obstacleDisplay, props.geometry?.obstacles ?? []);
@@ -450,12 +562,10 @@ export function TableCanvas(props: Props) {
       if (gridChanged || props.rulerActive !== prior?.rulerActive || props.unitsPerCell !== prior?.unitsPerCell || props.unitLabel !== prior?.unitLabel) redrawRuler();
       if (props.objects !== prior?.objects || props.canEditObject !== prior?.canEditObject || props.layerSortOrder !== prior?.layerSortOrder
         || props.canManage !== prior?.canManage || objectTexturesChanged || sceneChanged) {
-        if (gesture?.kind === 'object') cancelGesture();
         redrawObjects();
       }
-      if (props.tokens !== prior?.tokens || props.canManage !== prior?.canManage || props.canEdit !== prior?.canEdit
+      if (projectionChanged || props.tokens !== prior?.tokens || props.canManage !== prior?.canManage || props.canEdit !== prior?.canEdit
         || props.selectedTokenIds !== prior?.selectedTokenIds || props.gridSize !== prior?.gridSize || tokenTexturesChanged || sceneChanged) {
-        if (gesture?.kind === 'token' && (props.tokens !== prior?.tokens || tokenTexturesChanged)) cancelGesture();
         redrawTokens();
       }
       if (sceneChanged || props.backgroundUrl !== prior?.backgroundUrl || sizeChanged) void redrawMap();
@@ -464,7 +574,7 @@ export function TableCanvas(props: Props) {
       priorProps = props;
       releaseUnusedAssetTextures();
     };
-    const fit = () => { fitScene(); redrawObstacleHandles(); renderIfDisconnected(); };
+    const fit = () => { fitScene(); redrawObstacleHandles(); requestFrame(); };
     const geometryPoint = (point: ScenePoint) => {
       const { gridEnabled, snapToGrid, gridSize, gridOffsetX, gridOffsetY, sceneWidth, sceneHeight } = latest.current;
       const snap = (value: number, offset: number) => gridEnabled && snapToGrid ? Math.round((value - offset) / gridSize) * gridSize + offset : value;
@@ -474,7 +584,7 @@ export function TableCanvas(props: Props) {
       const { geometry, sceneWidth, sceneHeight } = latest.current;
       if (!geometry || event.button !== 0) return;
       const raw = world.toLocal(event.global);
-      const tolerance = 10 / world.scale.x;
+      const tolerance = 10 / camera.scale.x;
       const selected = geometry.obstacles.find(({ id }) => id === geometry.selectedId);
       const endpoint = geometry.mode === 'select' && selected
         ? (['start', 'end'] as const).find((key) => Math.hypot(raw.x - selected[key].x, raw.y - selected[key].y) < tolerance) : undefined;
@@ -493,7 +603,7 @@ export function TableCanvas(props: Props) {
       };
       startGesture(event, 'geometry', valid, (update) => {
         const { start, end } = getSegment(geometryPoint(world.toLocal(update.global)));
-        obstaclePreview.clear().moveTo(start.x, start.y).lineTo(end.x, end.y).stroke({ color: 0xf8bf78, width: 3 / world.scale.x });
+        obstaclePreview.clear().moveTo(start.x, start.y).lineTo(end.x, end.y).stroke({ color: 0xf8bf78, width: 3 / camera.scale.x });
       }, (update) => {
         const segment = getSegment(geometryPoint(world.toLocal(update.global)));
         if (isDegenerateSegment(segment)) return;
@@ -519,7 +629,7 @@ export function TableCanvas(props: Props) {
       if (!latest.current.rulerActive || latest.current.calibrationActive || latest.current.pointerActive || latest.current.geometry) return;
       rulerPoints.push(world.toLocal(event.global));
       redrawRuler();
-      renderIfDisconnected();
+      requestFrame();
     };
     const onSelectionStart = (event: FederatedPointerEvent) => {
       if (!latest.current.canManage || !latest.current.selectionMode || latest.current.calibrationActive || latest.current.pointerActive || latest.current.geometry) return;
@@ -529,7 +639,7 @@ export function TableCanvas(props: Props) {
       const redraw = () => {
         const x = Math.min(start.x, current.x); const y = Math.min(start.y, current.y);
         const width = Math.abs(current.x - start.x); const height = Math.abs(current.y - start.y);
-        selectionDisplay.clear().rect(x, y, width, height).fill({ color: 0xf3c78b, alpha: 0.14 }).stroke({ color: 0xf3c78b, alpha: 0.9, width: 1.5 / world.scale.x });
+        selectionDisplay.clear().rect(x, y, width, height).fill({ color: 0xf3c78b, alpha: 0.14 }).stroke({ color: 0xf3c78b, alpha: 0.9, width: 1.5 / camera.scale.x });
       };
       const move = (moveEvent: { global: { x: number; y: number } }) => { current = world.toLocal(moveEvent.global); redraw(); };
       const finish = () => {
@@ -581,17 +691,18 @@ export function TableCanvas(props: Props) {
       host.current.appendChild(app.canvas);
       update = () => {
         refresh();
-        if (latest.current.connected) app.start();
-        else { app.stop(); app.render(); }
+        requestFrame();
       };
       update();
       viewportObserver = new ResizeObserver(() => {
         if (cancelled || !host.current?.clientWidth || !host.current.clientHeight) return;
         if (app.screen.width !== host.current.clientWidth || app.screen.height !== host.current.clientHeight) app.resize();
         if (fittedToViewport) fit();
+        else requestFrame();
       });
       viewportObserver.observe(host.current);
       app.canvas.addEventListener('nri-refresh', update);
+      app.canvas.addEventListener('webglcontextrestored', requestFrame);
       app.canvas.addEventListener('pointermove', onPointerMove);
       app.canvas.addEventListener('pointercancel', onPointerInterrupted);
       app.canvas.addEventListener('lostpointercapture', onPointerInterrupted);
@@ -607,17 +718,17 @@ export function TableCanvas(props: Props) {
       app.canvas.addEventListener('wheel', (event) => {
         event.preventDefault(); const bounds = app.canvas.getBoundingClientRect();
         const px = event.clientX - bounds.left; const py = event.clientY - bounds.top;
-        const camera = zoomToPointer({ scale: world.scale.x, x: world.x, y: world.y }, { x: px, y: py }, Math.exp(-event.deltaY * 0.001));
+        const zoomed = zoomToPointer({ scale: camera.scale.x, x: camera.x, y: camera.y }, { x: px, y: py }, Math.exp(-event.deltaY * 0.001));
         fittedToViewport = false;
-        world.scale.set(camera.scale); world.position.set(camera.x, camera.y);
+        camera.scale.set(zoomed.scale); camera.position.set(zoomed.x, zoomed.y);
         redrawObstacleHandles();
-        renderIfDisconnected();
+        requestFrame();
       }, { passive: false });
       app.canvas.addEventListener('pointerdown', (event) => {
         if (event.button !== 1 && event.button !== 2) return;
         fittedToViewport = false;
-        const ox = event.clientX - world.x; const oy = event.clientY - world.y;
-        const move = (e: PointerEvent) => { world.position.set(e.clientX - ox, e.clientY - oy); renderIfDisconnected(); };
+        const ox = event.clientX - camera.x; const oy = event.clientY - camera.y;
+        const move = (e: PointerEvent) => { camera.position.set(e.clientX - ox, e.clientY - oy); requestFrame(); };
         const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
       });
@@ -626,6 +737,7 @@ export function TableCanvas(props: Props) {
     void start().catch(() => { if (!cancelled) latest.current.onRendererError(); });
     return () => {
       cancelled = true;
+      cancelAnimationFrame(pendingFrame);
       viewportObserver?.disconnect();
       cancelGesture();
       window.removeEventListener('pointerup', onPointerReleasedOutside, true);
@@ -635,7 +747,10 @@ export function TableCanvas(props: Props) {
       window.removeEventListener('nri-shared-pointer', receiveSharedPointer);
       window.removeEventListener('nri-drop-token-asset', onDropTokenAsset);
       canvas?.removeEventListener('nri-refresh', update);
+      canvas?.removeEventListener('webglcontextrestored', requestFrame);
       clearRemotePointers();
+      for (const entry of decorations.values()) entry.graphic.destroy({ children: true, context: true });
+      decorations.clear();
       if (initialized && !destroyed) { destroyed = true; app.destroy(true, { children: true }); }
       tokenTextures.clear(); objectTextures.clear();
       releaseUnusedAssetTextures();
@@ -645,7 +760,7 @@ export function TableCanvas(props: Props) {
   useEffect(() => {
     const canvas = host.current?.querySelector('canvas');
     if (canvas) canvas.dispatchEvent(new Event('nri-refresh'));
-  }, [tokens, props.selectedTokenIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.interactionScope, props.drawMode, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
+  }, [tokens, props.selectedTokenIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
 
   return <div className={`table-canvas ${props.pointerActive ? 'pointer-active' : ''}`} ref={host}><div className="canvas-controls">{!props.previewOnly && <>{props.canManage && <button title={props.selectionLabel} aria-label={props.selectionLabel} aria-pressed={props.selectionMode} onClick={() => window.dispatchEvent(new Event('nri-toggle-selection'))}><InstrumentIcon name="layout" /></button>}<button title={props.pointerLabel} aria-label={props.pointerLabel} aria-pressed={props.pointerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-pointer'))}><InstrumentIcon name="hand" /></button><button title={props.rulerLabel} aria-label={props.rulerLabel} aria-pressed={props.rulerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-ruler'))}><InstrumentIcon name="map" /></button></>}<button aria-label={props.fitLabel} title={props.fitLabel} onClick={() => props.previewOnly ? host.current?.querySelector('canvas')?.dispatchEvent(new Event('nri-fit-preview')) : window.dispatchEvent(new Event('nri-fit-scene'))}><InstrumentIcon name="expand" /></button></div>{(props.rulerActive || props.selectionMode || props.pointerActive) && <span className="ruler-hint">{props.pointerActive ? props.pointerLabel : props.selectionMode ? props.selectionLabel : props.rulerLabel}</span>}</div>;
 }

@@ -1,5 +1,9 @@
 # NRI Platform
 
+Map Studio V0.7.1 lets an author reopen and edit saved elements with canvas handles or the inspector in either projection. Rooms retain their walls and openings, roads keep editable points, and exported projects carry their artwork. Authors can preview changes before updating a draft scene. [Report and walkthrough](docs/releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md)
+
+The Map Studio branch adds 2D and 2.5D map editing, revision history and publication as an independent campaign scene. [Guide](docs/design/MAP_STUDIO.md) · [Status and verification](docs/releases/MAP_STUDIO_FOUNDATION_REPORT.md)
+
 Authors can build sheets and actions in Homebrew Studio, try them in a sandbox, and publish versioned systems to their personal library. Campaigns pin a published edition and players run its actions at the table. [Walkthrough and screenshots](docs/releases/V0.4_RULES_ENGINE_HOMEBREW_REPORT.md)
 
 On 4 December 2026 the owner accepted eight Hearth user-experience criteria on build `0481e4f`, including a complete two-player session. Fog P95 and Windows Recovery remain open engineering criteria. [Owner decision](docs/releases/OWNER_ACCEPTANCE_2026-12-04.md)

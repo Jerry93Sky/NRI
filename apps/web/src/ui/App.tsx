@@ -24,6 +24,7 @@ import type { CharacterPackagePin } from '@nri/contracts/characters';
 
 type GroupPatch = Partial<Pick<PublicToken, 'x' | 'y' | 'color' | 'hidden' | 'locked' | 'showName' | 'opacity' | 'zIndex'>>;
 const RulesetLibrary = lazy(() => import('../features/rules/RulesetLibrary').then(({ RulesetLibrary: component }) => ({ default: component })));
+const MapStudio = lazy(() => import('../features/map-studio/MapStudio').then(({ MapStudio: component }) => ({ default: component })));
 const TableCanvas = lazy(() => import('./TableCanvas').then(({ TableCanvas: component }) => ({ default: component })));
 const CharacterStudio = lazy(() => import('../features/characters/CharacterStudio').then(({ CharacterStudio: component }) => ({ default: component })));
 const TokenCharacterActions = lazy(() => import('../features/characters/TokenCharacterActions').then(({ TokenCharacterActions: component }) => ({ default: component })));
@@ -43,22 +44,38 @@ function libraryRoute() {
   return match ? { open: true, id: match[1] } : { open: false, id: undefined };
 }
 
+function studioRoute() {
+  const match = /^#maps(?:\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}))?$/.exec(window.location.hash);
+  return match ? { id: match[1] ?? null } : null;
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const experience = useExperienceCopy();
   const [user, setUser] = useState<User | null>(null);
   const [library, setLibrary] = useState(libraryRoute);
+  const [studio, setStudio] = useState(studioRoute);
+  const [mapScene, setMapScene] = useState<{ campaignId: string; sceneId: string } | null>(null);
   const libraryOpen = library.open;
+  function navigateStudio(open: boolean, id: string | null = null) {
+    const url = new URL(window.location.href);
+    url.hash = open ? id ? 'maps/' + id : 'maps' : '';
+    window.history.pushState(null, '', url);
+    setStudio(studioRoute());
+    setLibrary(libraryRoute());
+  }
   function setLibraryOpen(open: boolean) {
     const url = new URL(window.location.href);
     url.hash = open ? 'rulesets' : '';
     window.history.pushState(null, '', url);
     setLibrary(libraryRoute());
+    setStudio(studioRoute());
   }
   useEffect(() => {
     const sync = () => {
       const route = libraryRoute();
-      if (route.open) {
+      const mapRoute = studioRoute();
+      if (route.open || mapRoute) {
         clearRecoverableRequests();
         setCampaign(null);
         setCreationPin(null);
@@ -66,6 +83,7 @@ export function App() {
         setCharacterStudioScope('');
       }
       setLibrary(route);
+      setStudio(mapRoute);
     };
     window.addEventListener('popstate', sync);
     window.addEventListener('hashchange', sync);
@@ -195,6 +213,13 @@ export function App() {
     user, campaign, socket, setCampaign, setCampaigns, setError, setUser,
   });
   const defaultTokenRequest = useRef<{ sceneId: string; body: string; sending: boolean } | null>(null);
+  useEffect(() => {
+    if (!mapScene || mapScene.campaignId !== campaign?.campaign.id) return;
+    const target = scenes.find(entry => entry.id === mapScene.sceneId);
+    if (!target) return;
+    setMapScene(null);
+    void openScene(target);
+  }, [mapScene, campaign?.campaign.id, scenes, openScene]);
   useEffect(() => { clearRecoverableRequests(); }, [user?.id, campaign?.campaign.id, campaign?.role]);
   useEffect(() => {
     clearRecoverableRequests('scene');
@@ -353,12 +378,15 @@ export function App() {
   }
   function leaveCampaign() {
     if (libraryOpen) setLibraryOpen(false);
+    if (studio) navigateStudio(false);
+    setMapScene(null);
     setCreationPin(null);
     clearRecoverableRequests();
     setTableCampaignId('');
     setCampaign(null);
   }
   function returnToLobby() {
+    setMapScene(null);
     setGeometryMode(null);
     setSceneMenu(null);
     setSceneDialog(null);
@@ -1055,7 +1083,10 @@ export function App() {
       <button className="brand wordmark" onClick={leaveCampaign}><DoorMark /><span>EVERDOOR</span></button>
       <div className="topbar-right">
         {atTable && <span className={`live-status ${connected ? 'online' : ''}`}><i />{t(connected ? 'connection' : 'offline')}</span>}
-        {!campaign && !libraryOpen && <button className="button secondary" onClick={() => setLibraryOpen(true)}>
+        {!campaign && !libraryOpen && !studio && <button className="button secondary" onClick={() => navigateStudio(true)}>
+          {i18n.language.startsWith('ru') ? 'Мастерская карт' : 'Map Studio'}
+        </button>}
+        {!campaign && !libraryOpen && !studio && <button className="button secondary" onClick={() => setLibraryOpen(true)}>
           {i18n.language.startsWith('ru') ? 'Библиотека правил' : 'Ruleset Library'}
         </button>}
         <span className="user-chip">{user.displayName}</span>
@@ -1078,7 +1109,14 @@ export function App() {
         })}>{t('signOut')}</button>
       </div>
     </header>
-    {!campaign && libraryOpen ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
+    {!campaign && studio ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
+      <MapStudio key={user.id} ownerId={user.id} id={studio.id} language={i18n.language.startsWith('ru') ? 'ru' : 'en'} campaigns={campaigns}
+        onOpen={id => navigateStudio(true, id)} onClose={() => navigateStudio(false)} onScene={(campaignId, sceneId) => {
+          const entry = campaigns.find(value => value.campaign.id === campaignId && value.role !== 'PLAYER');
+          if (!entry) return;
+          navigateStudio(false); setMapScene({ campaignId, sceneId }); setCampaign(entry); setTableCampaignId(campaignId);
+        }} />
+    </Suspense> : !campaign && libraryOpen ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <RulesetLibrary {...(library.id && { initialRulesetId: library.id })} language={i18n.language.startsWith('ru') ? 'ru' : 'en'} onClose={() => setLibraryOpen(false)}
         onUseRuleset={(pin) => { setCreationPin(pin); setLibraryOpen(false); }} />
     </Suspense> : !campaign ? <CampaignDoors initialPin={creationPin} onCancelCreation={() => setCreationPin(null)} campaigns={campaigns} archived={archivedCampaigns} busy={busy} loading={loadingCampaigns}
@@ -1132,7 +1170,7 @@ export function App() {
             sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-              <TableCanvas geometry={geometry.canvas} interactionScope={[user.id, campaign.campaign.id, role, scene.id].join(':')} connected={connected} tokens={tokens} objects={objects} canManage={canManage} selectedTokenIds={selectedTokenIds} onMoveGroup={moveTokenGroup} activeLayerId={activeLayerId} layerSortOrder={layerSortOrder} canEditObject={canEditObject} onEditObject={(id, patch) => { const object = objects.find((item) => item.id === id); if (object) void updateSceneObject(object, patch); }} gridSize={scene.gridSize} gridColor={scene.gridColor} gridOpacity={scene.gridOpacity} gridOffsetX={scene.gridOffsetX} gridOffsetY={scene.gridOffsetY} gridEnabled={scene.gridEnabled} snapToGrid={scene.snapToGrid} backgroundUrl={fogSceneId ? fogBackground : scene.backgroundAssetId ? '/api/assets/' + scene.backgroundAssetId : undefined} sceneId={scene.id} sceneWidth={scene.width} sceneHeight={scene.height} cameraX={scene.cameraX} cameraY={scene.cameraY} cameraZoom={scene.cameraZoom} unitsPerCell={scene.unitsPerCell} unitLabel={scene.unitLabel} onMove={moveToken} fitLabel={t('fitScene')} rulerActive={rulerActive} rulerLabel={t(rulerActive ? 'finishRuler' : 'measureDistance')} selectionMode={canManage && selectionMode} selectionLabel={t(selectionMode ? 'finishSelection' : 'selectArea')} onSelectTokens={setSelectedTokenIds} pointerActive={pointerActive} pointerLabel={t(pointerActive ? 'stopPointer' : 'sharePointer')} onSharePointer={(x, y) => { if (scene) socket.emit('scene:pointer', { campaignId: scene.campaignId, sceneId: scene.id, x, y }); }} calibrationActive={calibrationActive} gridPreviewSize={gridPreviewSize} gridPreviewOffsetX={gridPreviewOffsetX} gridPreviewOffsetY={gridPreviewOffsetY} onCalibrationComplete={finishGridCalibration} onRendererError={() => setError(t('rendererFailed'))} drawMode={canDraw && drawMode && drawingLayer?.kind === 'OBJECTS' && !drawingLayer.locked && drawingLayer.visibleToPlayers} onCreateDrawing={(points) => void addFreehandDrawing(points)} canEdit={(token) => canManage || token.ownerUserId === user.id} onDropTokenAsset={dropTokenAsset} />
+              <TableCanvas projection={scene.projection} viewAsUserId={user.id} geometry={geometry.canvas} interactionScope={[user.id, campaign.campaign.id, role, scene.id].join(':')} connected={connected} tokens={tokens} objects={objects} canManage={canManage} selectedTokenIds={selectedTokenIds} onMoveGroup={moveTokenGroup} activeLayerId={activeLayerId} layerSortOrder={layerSortOrder} canEditObject={canEditObject} onEditObject={(id, patch) => { const object = objects.find((item) => item.id === id); if (object) void updateSceneObject(object, patch); }} gridSize={scene.gridSize} gridColor={scene.gridColor} gridOpacity={scene.gridOpacity} gridOffsetX={scene.gridOffsetX} gridOffsetY={scene.gridOffsetY} gridEnabled={scene.gridEnabled} snapToGrid={scene.snapToGrid} backgroundUrl={fogSceneId ? fogBackground : scene.backgroundAssetId ? '/api/assets/' + scene.backgroundAssetId : undefined} sceneId={scene.id} sceneWidth={scene.width} sceneHeight={scene.height} cameraX={scene.cameraX} cameraY={scene.cameraY} cameraZoom={scene.cameraZoom} unitsPerCell={scene.unitsPerCell} unitLabel={scene.unitLabel} onMove={moveToken} fitLabel={t('fitScene')} rulerActive={rulerActive} rulerLabel={t(rulerActive ? 'finishRuler' : 'measureDistance')} selectionMode={canManage && selectionMode} selectionLabel={t(selectionMode ? 'finishSelection' : 'selectArea')} onSelectTokens={setSelectedTokenIds} pointerActive={pointerActive} pointerLabel={t(pointerActive ? 'stopPointer' : 'sharePointer')} onSharePointer={(x, y) => { if (scene) socket.emit('scene:pointer', { campaignId: scene.campaignId, sceneId: scene.id, x, y }); }} calibrationActive={calibrationActive} gridPreviewSize={gridPreviewSize} gridPreviewOffsetX={gridPreviewOffsetX} gridPreviewOffsetY={gridPreviewOffsetY} onCalibrationComplete={finishGridCalibration} onRendererError={() => setError(t('rendererFailed'))} drawMode={canDraw && drawMode && drawingLayer?.kind === 'OBJECTS' && !drawingLayer.locked && drawingLayer.visibleToPlayers} onCreateDrawing={(points) => void addFreehandDrawing(points)} canEdit={(token) => canManage || token.ownerUserId === user.id} onDropTokenAsset={dropTokenAsset} />
             </Suspense>
           ) : (
             <div className="empty-table"><div className="brand-mark">✳</div><h2>{t('guide')}</h2><p>{canManage ? t('guideText') : experience.waitingForScene}</p>{canManage && <button className="button primary" onClick={openSceneCreator}>{t('addScene')}</button>}</div>

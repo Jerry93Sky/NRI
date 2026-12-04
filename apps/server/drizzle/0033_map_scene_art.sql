@@ -1,0 +1,1 @@
+ALTER TABLE "scene_objects" ADD COLUMN "map_appearance" jsonb;

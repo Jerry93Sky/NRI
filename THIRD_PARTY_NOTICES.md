@@ -2,6 +2,10 @@
 
 Record new third-party dependencies and assets with their source, license and required attribution in this file or the relevant generated license inventory.
 
+## Map Studio materials
+
+The starter maps, material patterns and paired props are original procedural EVERDOOR artwork. The catalog uses local code and contains no third-party art or font files. See the [asset manifest](docs/demo/MAP_STUDIO_ASSET_MANIFEST.json).
+
 ## Hearth and Private Alpha materials
 
 | Material | Origin | Distribution |
@@ -36,3 +40,5 @@ The shared prompt was followed by the subject in each row.
 The horizontal, compact, monochrome, app and favicon variants under `apps/web/public/everdoor/brand` use project-authored SVG paths. The 180 px touch icon is rasterized from the app variant. The light-surface horizontal and compact editions use dark bronze. The working horizontal wordmark references system Georgia. The owner chooses the final identity. [Compare the five formats on both surfaces](docs/releases/visual-production/brand-studies.webp)
 
 The cartographer’s table and both character journal covers were generated for this release. The product uses original tool icons. [Session artwork inventory, prompts and provenance](docs/design/SESSION_SPACES_PRODUCTION.md)
+
+The Map Studio advanced catalog includes original paired illustrations generated for EVERDOOR with ImageGen. Source atlases and checksums are listed in the [asset manifest](docs/demo/MAP_STUDIO_ASSET_MANIFEST.json).
