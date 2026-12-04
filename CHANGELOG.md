@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Map Studio V0.7.1
+
+- Edit saved elements in both projections with a shared selection, transform handles, contextual properties, grouping and undo.
+- Edit room boundaries, attached openings, terrain strokes, roads, water and lights. Place editable buildings from five kits.
+- Import project-owned raster artwork, apply materials to individual instances and export a checksummed project. Compare published revisions and apply compatible cosmetic changes to inactive draft scenes.
+- Add paired illustrations, camera cutaway, browser evidence and rollback instructions. [Report](docs/releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md)
+
 ## Unreleased — Map Studio Foundation
 
 - Add a personal map library, revisioned drafts, layered 2D and 2.5D editing, and four editable examples.
