@@ -50,7 +50,7 @@ export function pasteSelection(doc: MapDocument, clip: MapClipboard, at?: MapPoi
   const next = { ...doc, ...(resources.length ? { resources } : {}), lighting: { ...doc.lighting, lights: [...doc.lighting.lights, ...lights] }, elements: [...doc.elements, ...copies] };
   const frame = at && at !== 'original' ? selectionFrame(copies, lights) : null;
   const delta = at && at !== 'original' && frame ? { x: at.x - frame.center.x, y: at.y - frame.center.y } : { x: doc.grid.size / 2, y: doc.grid.size / 2 };
-  const fixedIds = new Set(copies.filter(e => e.locked).map(e => e.id));
+  const fixedIds = new Set<string>(copies.filter(e => e.locked).map(e => e.id));
   const movable = fixedIds.size ? { ...next, elements: next.elements.map(e => fixedIds.has(e.id) ? { ...e, locked: false } : e) } : next;
   const moved = at === 'original' ? movable : moveElements(movable, ids, delta.x, delta.y);
   const displaced = fixedIds.size ? { ...moved, elements: moved.elements.map(e => fixedIds.has(e.id) ? { ...e, locked: true } : e) } : moved;
