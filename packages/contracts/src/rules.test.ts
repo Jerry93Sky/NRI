@@ -168,6 +168,43 @@ describe('private inputs and projected sheets', () => {
     d.states[0]!.read = 'manager';
     expect(code(compileRuleset(d))).toBe('PRIVATE_DEPENDENCY');
   });
+  it('keeps a private difficulty out of field updates, including an outcome selected by its score', () => {
+    const definition = custom();
+    const action = definition.actions[0]!;
+    const field = definition.forms[0]!.fields.find(field => field.id === 'resolve')!;
+    action.costs = [];
+    action.audience = 'manager';
+    action.check = literal(1);
+    field.read = 'public';
+    action.outcomes = [{ id: 'apply', label: 'Apply', effects: [{ type: 'set', fieldId: field.id, value: { op: 'difficulty' } }] }];
+    expect(code(compileRuleset(definition))).toBe('PRIVATE_DEPENDENCY');
+    action.check = { op: 'difficulty' };
+    action.outcomes = [
+      { id: 'apply', label: 'Apply', when: op('gt', { op: 'score' }, literal(2)), effects: [{ type: 'set', fieldId: field.id, value: literal(1) }] },
+      { id: 'skip', label: 'Skip', effects: [] },
+    ];
+    field.read = 'owner';
+    expect(code(compileRuleset(definition))).toBe('PRIVATE_DEPENDENCY');
+    action.audience = 'owner';
+    expect(compileRuleset(definition).ok).toBe(true);
+  });
+  it.each(['addState', 'removeState'] as const)('protects visible states and costs controlled by a manager difficulty (%s)', type => {
+    const definition = custom();
+    const action = definition.actions[0]!;
+    definition.actions = [action];
+    action.audience = 'manager';
+    action.costs = [];
+    action.check = literal(1);
+    action.available = op('gt', { op: 'difficulty' }, literal(2));
+    const state = definition.states[0]!;
+    state.read = 'public';
+    action.outcomes = [{ id: 'apply', label: 'Apply', effects: [{ type, stateId: state.id }] }];
+    expect(code(compileRuleset(definition))).toBe('PRIVATE_DEPENDENCY');
+    state.read = 'manager';
+    expect(compileRuleset(definition).ok).toBe(true);
+    action.costs = [{ fieldId: 'embers', amount: 1 }];
+    expect(code(compileRuleset(definition))).toBe('PRIVATE_DEPENDENCY');
+  });
   it('requires an explicitly allowed public numeric target field', () => {
     const d = custom(),
       action = d.actions[0]!;

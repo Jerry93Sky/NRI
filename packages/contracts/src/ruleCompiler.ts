@@ -121,6 +121,7 @@ type TypeContext = {
   fields: Map<string, RuleField>;
   states: RulesetDefinition['states'];
   phase: 'derived' | 'available' | 'check' | 'outcome';
+  difficultyAudience: RuleAudience;
   sensitivity: number;
   dependencies: Set<string>;
   budget: { nodes: number };
@@ -152,8 +153,11 @@ function inspect(expr: RuleExpr, c: TypeContext, path: RulePath, depth = 1): Val
       if (c.phase !== 'outcome') fail('INVALID_CONTEXT', path, 'Score is available after the check.');
       return 'number';
     case 'difficulty':
+      if (c.phase === 'derived') fail('INVALID_CONTEXT', path, 'Action context is unavailable.');
+      c.sensitivity = Math.max(c.sensitivity, audienceRank[c.difficultyAudience]);
+      return 'number';
     case 'target':
-      if (c.phase === 'derived' || (expr.op === 'target' && !c.targetField))
+      if (c.phase === 'derived' || !c.targetField)
         fail('INVALID_CONTEXT', path, 'Action context is unavailable.');
       return 'number';
     case 'dice': {
@@ -212,6 +216,7 @@ function inspectForm(form: RuleForm, p: RulePath, budget: { nodes: number }) {
       fields,
       states: [],
       phase: 'derived',
+      difficultyAudience: 'public',
       budget,
       sensitivity: 0,
       dependencies: new Set(),
@@ -260,6 +265,8 @@ function inspectAction(action: RuleAction, definition: RulesetDefinition, path: 
     fields,
     states: definition.states,
     phase: 'available',
+    // A manager action may read the campaign's private difficulty or a private per-command override.
+    difficultyAudience: action.audience === 'manager' ? 'manager' : 'public',
     sensitivity: 0,
     dependencies: new Set(),
     rolls: 0,
