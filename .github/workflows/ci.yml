@@ -320,23 +320,6 @@ jobs:
           NRI_OPS_ORIGIN: https://127.0.0.1:35443
           NRI_OPS_DB_CONTAINER: nri-acceptance-ci-db-1
           NRI_OPS_API_CONTAINER: nri-acceptance-ci-api-1
-      - name: Start fresh API for browser tests
-        run: |
-          cd apps/server
-          node dist/index.js > /tmp/nri-browser-server.log 2>&1 &
-          for attempt in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:3001/api/ready; then exit 0; fi
-            sleep 1
-          done
-          cat /tmp/nri-browser-server.log
-          exit 1
-        env:
-          NODE_ENV: test
-          PORT: 3001
-          HOST: 127.0.0.1
-          WEB_ORIGIN: http://127.0.0.1:4175
-          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_test
-          SESSION_SECRET: ci-secret-is-not-for-deployment
       - name: Install Playwright Chromium
         run: pnpm --filter @nri/web exec playwright install --with-deps chromium
       - name: Smoke-test the built Pixi renderer
@@ -387,9 +370,38 @@ jobs:
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_map_studio_browser_test
           SESSION_SECRET: ci-secret-is-not-for-deployment
       - name: Run browser integration and privacy scenarios
-        run: pnpm --filter @nri/web e2e --grep-invert 'rest-retry-recovery\.spec\.ts|Map advanced|Map Studio creates, edits and publishes a board in both projections|GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries|Homebrew author publishes|a rules author builds|Russian library respects light theme'
+        run: |
+          cd apps/web
+          pnpm exec playwright test --list --reporter=json --grep-invert 'rest-retry-recovery\.spec\.ts|Map advanced|Map Studio creates, edits and publishes a board in both projections|GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries|Homebrew author publishes|a rules author builds|Russian library respects light theme' > /tmp/nri-browser-cases.json
+          node --input-type=module <<'JS' > /tmp/nri-browser-cases
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('/tmp/nri-browser-cases.json', 'utf8'));
+          function emit(suite) {
+            for (const spec of suite.specs ?? []) console.log(spec.file + ':' + spec.line);
+            for (const child of suite.suites ?? []) emit(child);
+          }
+          emit(report);
+          JS
+          test -s /tmp/nri-browser-cases
+          trap 'if [[ -n "${api_pid:-}" ]]; then kill "$api_pid" 2>/dev/null || true; fi' EXIT
+          # Each scenario drives several users behind one loopback address.
+          # Give it an independent request budget using the unchanged API configuration.
+          while IFS= read -r scenario; do
+            (cd ../server && exec node dist/index.js) > /tmp/nri-browser-server.log 2>&1 &
+            api_pid=$!
+            for attempt in {1..30}; do
+              if curl --fail --silent "$API_PROXY_TARGET/api/ready" > /dev/null; then break; fi
+              sleep 1
+            done
+            curl --fail --silent "$API_PROXY_TARGET/api/ready" > /dev/null
+            pnpm exec playwright test "$scenario" < /dev/null
+            kill "$api_pid"
+            wait "$api_pid" || true
+            unset api_pid
+          done < /tmp/nri-browser-cases
         env:
           CI: true
+          NRI_E2E_PREVIEW: "true"
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4175
           API_PROXY_TARGET: http://127.0.0.1:3001
           NODE_ENV: test
