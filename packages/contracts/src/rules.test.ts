@@ -194,6 +194,23 @@ describe('private inputs and projected sheets', () => {
 });
 
 describe('semantics 2 expressions and budgets', () => {
+  it('uses a bounded fractional derived value as an authorized target and rejects excess precision', () => {
+    const definition = custom();
+    const form = definition.forms[0]!;
+    const derived = form.fields.find(field => field.kind === 'derived')!;
+    derived.formula = op('div', literal(5), literal(4));
+    derived.read = 'public';
+    const action = definition.actions[0]!;
+    action.targetFieldId = derived.id;
+    action.check = { op: 'target' };
+    const input = inputFor(definition);
+    const target = success(evaluateRuleFields(definition, form.id, input.values))[derived.id];
+    expect(target).toBe(1.25);
+    expect(success(executeRuleAction(definition, { ...input, target }, () => 1)).score).toBe(1.25);
+    expect(code(executeRuleAction(definition, { ...input, target: 1.2501 }, () => 1))).toBe('MISSING_TARGET');
+    input.values.embers = 1.25;
+    expect(code(evaluateRuleFields(definition, form.id, input.values))).toBe('INVALID_VALUE');
+  });
   it('lists only affordable actions and defers target-dependent conditions until selection', () => {
     const definition = custom();
     const action = definition.actions[0]!;

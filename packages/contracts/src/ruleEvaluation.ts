@@ -187,7 +187,7 @@ export function evaluateFields(form: RuleForm, values: RuleValues, ctx: Context)
       fail(diagnostic.code, diagnostic.path.length ? diagnostic.path : ['derived', id], diagnostic.message);
     }
     const value = result.value;
-    if (!validFieldValue(f, value)) fail('DERIVED_OUT_OF_RANGE', ['derived', id], 'Expected a bounded integer result.');
+    if (!validFieldValue(f, value)) fail('DERIVED_OUT_OF_RANGE', ['derived', id], 'Expected a bounded fixed-point result.');
     derived.set(id, value);
     visiting.delete(id);
     return value;

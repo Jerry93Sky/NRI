@@ -23,7 +23,10 @@ export function checked<T>(body: () => T): RuleResult<T> {
 }
 
 export function validFieldValue(f: RuleField, v: unknown): boolean {
-  if ('min' in f) return typeof v === 'number' && Number.isInteger(v) && v >= f.min && v <= f.max;
+  if ('min' in f) {
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < f.min || v > f.max) return false;
+    return f.kind === 'derived' ? Math.round(v * 1000) / 1000 === v : Number.isInteger(v);
+  }
   if (f.valueType === 'boolean') return typeof v === 'boolean';
   if (f.valueType === 'choice') return f.options.some((o) => o.id === v);
   return typeof v === 'string' && v.length <= f.maxLength && !/[\u0000\uD800-\uDFFF]/u.test(v);
