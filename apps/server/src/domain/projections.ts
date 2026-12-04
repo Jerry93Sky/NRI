@@ -2,8 +2,8 @@ import { sceneObjects, scenes, tokens } from '../db/schema.js';
 import { type CampaignSceneRole } from '../domain/sceneAccess.js';
 
 export function publicToken(token: typeof tokens.$inferSelect, includeHidden = false, viewerUserId?: string) {
-  const { hidden: _hidden, resources: _resources, gmNote: _gmNote, ownerNote: _ownerNote, visionRadius, id, sceneId, name, x, y, color, imageAssetId, width, height, rotation, opacity, borderColor, zIndex, locked, showName, version, ownerUserId } = token;
-  const result = { id, sceneId, name, x, y, color, imageAssetId, width, height, rotation, opacity, borderColor, zIndex, locked, showName, version, ownerUserId };
+  const { marker,auraRadius,hidden: _hidden, resources: _resources, gmNote: _gmNote, ownerNote: _ownerNote, visionRadius, id, sceneId, name, x, y, color, imageAssetId, width, height, rotation, opacity, borderColor, zIndex, locked, showName, version, ownerUserId } = token;
+  const result = { marker,auraRadius,id, sceneId, name, x, y, color, imageAssetId, width, height, rotation, opacity, borderColor, zIndex, locked, showName, version, ownerUserId };
   const resources = token.characterId ? [null, null] : includeHidden ? token.resources : token.resources.map((resource) =>
     resource.visible ? { label: resource.label, current: resource.current, maximum: resource.maximum } : null);
   if (includeHidden) return { ...result, resources, visionRadius, hidden: token.hidden, gmNote: token.gmNote, ownerNote: token.ownerNote };

@@ -1,5 +1,12 @@
 # Changelog
 
+## Tabletop Professional · MANUAL_ACCEPTANCE_PENDING
+
+- Added searchable adventure transitions and distinct paths between the same nodes. The owner fixture includes a 36-node coastal adventure.
+- Added a token context HUD, overlapping-token selection, named markers, auras, local appearance presets and on-table linked character actions.
+- Added multi-point movement with transactional collision checks, five area shapes with versioned target preview, token transfer and party camera centering. Migration 0038 stores token appearance and permits the new area kinds.
+- Corrected scene grid inputs that rejected valid existing opacity and distance values. Captured a previous-build comparison, two-player fog profiles and actual session recordings. [Evidence and owner review](docs/releases/TABLETOP_PROFESSIONAL_REPORT.md)
+
 ## V0.5.1 · Product Maturity
 
 - Added independent return paths to the adventure graph and routed backward links around adjacent cards. Added a measured browser scenario and the permanent [Competitive Depth Gate](docs/product/COMPETITIVE_FEATURE_MATRIX.md).

@@ -5,7 +5,7 @@ import { playerSceneVisibility, publicScene } from '../domain/projections.js';
 import { readGeometrySettings } from '../modules/geometry/service.js';
 import { withCampaignAudience } from './campaignAudience.js';
 
-export async function publishSceneUpdate(io: Server, campaignId: string, sceneId: string, expectedVersion: number, geometryChanged = false) {
+export async function publishSceneUpdate(io: Server, campaignId: string, sceneId: string, expectedVersion: number, geometryChanged = false,focusCamera=false) {
   await withCampaignAudience(io, campaignId, async (tx, audience) => {
     const [scene] = await tx.select().from(scenes).where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, campaignId),
       isNull(scenes.archivedAt), eq(scenes.isActive, true))).for('share').limit(1);
@@ -15,7 +15,7 @@ export async function publishSceneUpdate(io: Server, campaignId: string, sceneId
     const playerView = playerSceneVisibility(sceneView, visibility);
     for (const recipient of audience.recipients) {
       if (!audience.canSend(recipient)) continue;
-      recipient.socket.emit('scene:updated', { scene: recipient.role === 'PLAYER' ? playerView : sceneView });
+      recipient.socket.emit('scene:updated', { scene: recipient.role === 'PLAYER' ? playerView : sceneView,...(focusCamera&&{focusCamera:true}) });
       if (geometryChanged && recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });
     }
   });

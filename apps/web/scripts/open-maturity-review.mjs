@@ -42,6 +42,39 @@ try {
   const second=await post('/api/adventures',{id:randomUUID(),document:doc});
   await post('/api/adventures/'+second.project.id+'/publish',{expectedRevision:1});
   async function tab(hash){const p=await session.newPage();await p.goto('/'+hash);return p;}
+  // A populated, independent project for reviewing search, parallel conditions and group movement.
+  const coast=blankAdventure('Огни Северного берега');
+  const chapters=['Отплытие','Туманные острова','Сломанный маяк','Возвращение'];
+  const stations=[
+    ['Запечатанное письмо','Ночная пристань','Смотритель лодок','Таможня','Солёный склад','Тихая заводь','Песчаная коса','Устье реки','Красный буй'],
+    ['Брошенный паром','Лесной берег','Каменная арка','Старая мельница','Затопленная дорога','Остров чаек','Ржавый колокол','Дальний пролив','Белая скала'],
+    ['Дом смотрителя','Сад под стеклом','Потайной причал','Колодец','Мастерская линз','Наружная лестница','Медная дверь','Фонарная палата','Сигнал в тумане'],
+    ['Первый ответ','Спасательная лодка','Пропавший штурман','Обратное течение','Край отмели','Огни гавани','Встреча на молу','Последняя запись','Домой']
+  ];
+  coast.author='EVERDOOR';coast.cover='tide';coast.players='2–4';coast.duration='2–3 часа';
+  coast.description='До рассвета нужно провести пропавшую баржу через туман. У Миры есть сигнальный код, у таможни — карта отмелей, у старого маяка — разбитая линза.';
+  const leads=[
+    ['Найдите судовой журнал и узнайте, кто погасил огни.', 'Таможенник выдаст пропуск в обмен на запись о последнем рейсе. Отлив откроет обход.'],
+    ['Проследите путь баржи по меткам бакенщика.', 'Три насечки означают безопасную воду. Одну метку развернуло течением.'],
+    ['Восстановите свет маяка и отправьте условный сигнал.', 'Мира узнаёт код. Без линзы сигнал можно передать колоколом, но ответ услышит и береговая стража.'],
+    ['Верните команду в порт и решите судьбу судового журнала.', 'Если подать два коротких сигнала, штурман назовёт место спасения последнего матроса.']
+  ];
+  for(const [chapter,names] of stations.entries())for(const [index,name] of names.entries()){
+    const n=createAdventureNode(name,coast.nodes.length,index===8&&chapter===3?'ENDING':index===4?'CHOICE':'SCENE');
+    n.chapter=chapters[chapter];n.x=64+index*250;n.y=80+chapter*205;
+    n.publicText=index===8&&chapter===3?'Баржа швартуется. Кому вы передадите журнал и чьё имя останется в хронике?':leads[chapter][0]+' Следующая остановка — '+name+'.';
+    n.gmNotes=leads[chapter][1];
+    if(index===0)n.materials=[witness];
+    if(index===4)n.materials=[task];
+    if(index===8)n.materials=[log];
+    coast.nodes.push(n);
+  }
+  coast.startNodeId=coast.nodes[0].id;
+  function passage(from,to,title,condition=''){coast.edges.push({id:randomUUID(),from:coast.nodes[from].id,to:coast.nodes[to].id,title,condition,description:'',gmNotes:''});}
+  for(let i=1;i<coast.nodes.length;i++)passage(i-1,i,'К месту «'+coast.nodes[i].title+'»');
+  passage(3,4,'Через проходную','Есть пропуск');passage(3,4,'По настилу','Начался отлив');passage(4,3,'Вернуться в таможню','Пока открыты ворота');
+  const {project:chart}=await post('/api/adventures',{id:randomUUID(),document:coast});
+  const chartTab=await tab('#adventures/'+chart.id);await expect(chartTab.locator('[data-workspace-title]')).toHaveText(coast.title);
   const master=await tab('#master-studio');await expect(master.getByRole('heading',{name:'Мастерская ведущего',exact:true}).first()).toBeVisible();
   const character=await tab('#master-studio/'+npc.id);await expect(character.locator('[data-workspace-title]')).toHaveText(npc.title);
   const adventure=await tab('#adventures/'+project.id);await expect(adventure.locator('[data-workspace-title]')).toContainText(project.document.title);
@@ -50,6 +83,6 @@ try {
   await game.getByRole('button',{name:'Режиссёр приключения',exact:true}).click();
   await expect(game.getByTestId('adventure-director')).toBeVisible();
   await master.bringToFront();
-  console.log('READY: five workspaces, two editable published adventures, populated library and independent live campaign.');
+  console.log('READY: six review tabs, a 36-node coastal adventure, two published adventures and an independent live campaign.');
   await once(browser,'disconnected');
 }finally{await browser.close();}

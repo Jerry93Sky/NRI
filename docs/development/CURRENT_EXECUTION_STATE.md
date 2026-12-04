@@ -1,5 +1,7 @@
 # Current execution state
 
+**Tabletop Professional · MANUAL_ACCEPTANCE_PENDING.** PR #7 is stacked on the published Product Maturity head `d7a7981`. Its review installation contains six authenticated views, three populated adventures and an independent campaign. The game loop covers multi-point movement, character actions from a token, private area previews and transfer between scenes. The local mixed-movement fog run on a 2048-square scene measured 394.7 ms at HTTP P95 against the historical 350 ms target. The owner decides PR #6 separately. [Walkthrough, regression evidence and outstanding limits](../releases/TABLETOP_PROFESSIONAL_REPORT.md) · [PR checks](https://github.com/Jerry93Sky/NRI/pull/7/checks)
+
 The Product Maturity branch now includes an independently editable return path in Adventure Builder. The owner review remains pending. Future slices use the [competitive matrix](../product/COMPETITIVE_FEATURE_MATRIX.md) and its lifecycle requirements. [Measured workflow and manual review](../releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
 
 **V0.5.1 Product Maturity · MANUAL_ACCEPTANCE_PENDING.** Continued on the existing PR #6 over `3a0bf5ed02616d08f273eba8979c4a837b3720df`. The owner requested more depth after reviewing Foundation. Rehearsed the 38th migration on a restored database. The review environment includes populated English/Russian-capable tools and two Russian demo adventures. [Audit](../audits/PRODUCT_MATURITY_AUDIT.md) · [Verification and walkthrough](../releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)

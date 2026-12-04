@@ -267,6 +267,13 @@
       "when": 1796379000037,
       "tag": "0037_campaign_preparation",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796379000038,
+      "tag": "0038_area_templates",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ import type {MapProjectRow} from '@nri/contracts/map-studio';
 import type {CharacterPackagePin} from '@nri/contracts/characters';
 import {api} from '../../services/api';
 import {AdventureGraph,type GraphAction} from './AdventureGraph';
+import {StoryIndex} from './StoryIndex';
 import {assetKind,fragment,materialArt,nodeKindName,pasteNodes,type Point,type StoryAsset,type StorySelection,type Translate} from './graphModel';
 import {AdventureLibrary} from './AdventureLibrary';
 import {VersionCompare} from './VersionCompare';
@@ -262,7 +263,7 @@ function Editor({initial,ownerId,t,onBack,onCopy,onCampaign}:{initial:AdventureP
     <aside className="adv-structure"><nav className="adv-tabs"><button onClick={()=>setLeft('structure')} aria-pressed={left==='structure'}>{t('Structure','Структура')}</button>
       <button onClick={()=>setLeft('library')} aria-pressed={left==='library'}>{t('Library','Библиотека')}</button></nav>
       <button onClick={()=>addNode()} disabled={doc.nodes.length>=adventureLimits.nodes}>＋ {t('Add node','Добавить узел')}</button>
-      {left==='library'?<AdventureLibrary assets={assets} t={t} attach={key=>void task(()=>attachAsset(key,selected))}/>:doc.nodes.map((n,i)=><div key={n.id}>{n.chapter&&doc.nodes[i-1]?.chapter!==n.chapter&&<small>{n.chapter}</small>}<button aria-pressed={selection.nodes.includes(n.id)} onClick={()=>choose(n.id)}>{n.title||'…'}</button></div>)}
+      {left==='library'?<AdventureLibrary assets={assets} t={t} attach={key=>void task(()=>attachAsset(key,selected))}/>:<StoryIndex doc={doc} selection={selection} onSelect={select} t={t}/>}
     </aside>
     <section className="adv-center"><nav className="adv-tabs">{(['graph','outline','preview'] as const).map((v,i)=><button key={v} aria-pressed={tab===v} onClick={()=>setTab(v)}>{[t('Graph','Граф'),t('Outline','Список'),t('Preview','Предпросмотр')][i]}</button>)}</nav>
       {tab==='graph'?<AdventureGraph doc={doc} selection={selection} materials={materials} viewKey={viewKey+'.camera'} onSelect={select} onMove={move} onConnect={connect}

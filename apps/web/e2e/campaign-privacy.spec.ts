@@ -523,7 +523,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     const draftResponse = await draftResponsePromise;
     const { scene: draftScene } = await draftResponse.json() as { scene: { id: string; campaignId: string; isActive: boolean } };
     expect(draftScene.isActive).toBe(false);
-    await expect(gmPage.getByText(draftTitle, { exact: true })).toBeVisible();
+    await expect(gmPage.locator('.scene-tab-wrap.selected .scene-tab').filter({ hasText: draftTitle })).toBeVisible();
     await expect(playerPage.getByText(draftTitle, { exact: true })).toHaveCount(0);
     const stillPrivateScenes = await requestJson(playerPage, `/api/campaigns/${draftScene.campaignId}/scenes`);
     expect((stillPrivateScenes.body as Array<{ id: string }>).map((scene) => scene.id)).toEqual([activeScene.id]);

@@ -24,6 +24,15 @@ export function AdventureGraph({doc,selection,materials,viewKey,t,onSelect,onMov
   const [clip,setClip]=useState<Clip|null>(null),clipCache=useRef<Clip|null>(null);
   const count=useRef(doc.nodes.length);count.current=doc.nodes.length;
   const byId=useMemo(()=>new Map(doc.nodes.map(n=>[n.id,n])),[doc.nodes]);
+  const lanes=useMemo(()=>{
+    const counts=new Map<string,number>();
+    return new Map(doc.edges.map(edge=>{
+      const pair=edge.from+'/'+edge.to;
+      const lane=counts.get(pair)??0;
+      counts.set(pair,lane+1);
+      return [edge.id,lane] as const;
+    }));
+  },[doc.edges]);
   const rows=useMemo(()=>new Map(materials.map(r=>[r.id,r])),[materials]);
   const bounds=useMemo(()=>nodeBounds(doc.nodes),[doc.nodes]);
   const groups=useMemo(()=>{const result=new Map<string,AdventureNode[]>();for(const n of doc.nodes)if(n.chapter){
@@ -93,7 +102,7 @@ export function AdventureGraph({doc,selection,materials,viewKey,t,onSelect,onMov
     for(const id of moving){const el=moveRefs.current.get(id);if(el)el.style.transform=clear?'':'translate('+d.x+'px,'+d.y+'px)';}
     for(const e of doc.edges)if(moving.has(e.from)||moving.has(e.to)){
       const a=byId.get(e.from)!,b=byId.get(e.to)!;const shifted=(v:AdventureNode)=>moving.has(v.id)?{x:v.x+d.x,y:v.y+d.y}:v;
-      const shape=edgePath(shifted(a),shifted(b),e.from===e.to);for(const path of paths.current.get(e.id)?.children??[])if(path.tagName==='path')path.setAttribute('d',shape);
+      const shape=edgePath(shifted(a),shifted(b),e.from===e.to,lanes.get(e.id));for(const path of paths.current.get(e.id)?.children??[])if(path.tagName==='path')path.setAttribute('d',shape);
     }
   }
   function moving(e:ReactPointerEvent<HTMLDivElement>){const g=gesture.current;if(!g||g.id!==e.pointerId)return;const p=local(e.clientX,e.clientY);
@@ -136,8 +145,9 @@ export function AdventureGraph({doc,selection,materials,viewKey,t,onSelect,onMov
           <button type="button" data-chapter={g.title} title={t('Move chapter','Переместить главу')} onKeyDown={e=>{if(e.key==='Enter')onSelect({nodes:g.nodes.map(n=>n.id),edge:null});}}>{g.title} <small>{g.nodes.length}</small></button></div>)}
         <svg className="adv-wires" width="1" height="1" aria-label={t('Transitions','Переходы')}><defs><marker id="adv-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8" fill="var(--sage)"/></marker></defs>
           {doc.edges.map(e=>{const a=byId.get(e.from)!,b=byId.get(e.to)!;
-            if(!intersects(Math.min(a.x,b.x)-115,Math.min(a.y,b.y)-80,Math.max(a.x,b.x)+nodeWidth+115,Math.max(a.y,b.y)+nodeHeight+28))return null;
-            const d=edgePath(a,b,a.id===b.id);return <g key={e.id} ref={el=>{if(el)paths.current.set(e.id,el);else paths.current.delete(e.id);}} className={selection.edge===e.id?'chosen':''}>
+            const lane=lanes.get(e.id)??0,margin=Math.min(120,lane*24);
+            if(!intersects(Math.min(a.x,b.x)-115,Math.min(a.y,b.y)-80-margin,Math.max(a.x,b.x)+nodeWidth+115,Math.max(a.y,b.y)+nodeHeight+28+margin))return null;
+            const d=edgePath(a,b,a.id===b.id,lane);return <g key={e.id} ref={el=>{if(el)paths.current.set(e.id,el);else paths.current.delete(e.id);}} className={selection.edge===e.id?'chosen':''}>
             <path d={d} className="adv-wire-line" markerEnd="url(#adv-arrow)"/><path d={d} className="adv-wire-hit" data-story-edge={e.id} role="button" tabIndex={0} aria-label={e.title+' · '+a.title+' → '+b.title}
               onKeyDown={k=>{if(k.key==='Enter')onSelect({nodes:[],edge:e.id});}}><title>{e.title}</title></path></g>;})}
           <path ref={wire} className="adv-wire-pending"/></svg>

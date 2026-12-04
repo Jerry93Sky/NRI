@@ -1,6 +1,8 @@
 import { InstrumentIcon } from '../features/experience/InstrumentIcon';
-import { useEffect, useRef } from 'react';
-import { Application, Assets, Container, Graphics, Matrix, Sprite, Text } from 'pixi.js';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {TokenHud,type TokenPick,type BoardProjection} from '../features/tabletop/TokenHud';
+import '../features/tabletop/tokenHud.css';
+import { Application, Assets, Container, Ellipse, Graphics, Matrix, Sprite, Text } from 'pixi.js';
 import type { FederatedPointerEvent, Texture } from 'pixi.js';
 import type { PublicSceneObject, PublicToken } from '@nri/contracts';
 import { isDegenerateSegment, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
@@ -12,6 +14,8 @@ import { measureSceneDistance, selectTokenIdsInRect, zoomToPointer } from './can
 import { drawObstacles, pickObstacle } from './geometryOverlay';
 
 type Props = {
+  saveCamera?:(x:number,y:number,zoom:number)=>void; saveCameraLabel?:string;
+  tokenControls?: (token: PublicToken)=>ReactNode;
   projection?: MapProjection | undefined;
   viewAsUserId?: string | undefined;
   geometry: GeometryCanvasControls | null;
@@ -20,7 +24,7 @@ type Props = {
   previewOnly?: boolean;
   assetBase?: string;
   backgroundUrl?: string | undefined; sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
-  onMove: (token: PublicToken, x: number, y: number) => void; onMoveGroup: (tokenIds: string[], deltaX: number, deltaY: number) => void; selectedTokenIds: string[]; canEdit: (token: PublicToken) => boolean; onDropTokenAsset: (assetId: string, x: number, y: number) => void; fitLabel: string; rulerActive: boolean; rulerLabel: string; selectionMode: boolean; selectionLabel: string; onSelectTokens: (ids: string[]) => void; pointerActive: boolean; pointerLabel: string; onSharePointer: (x: number, y: number) => void; drawMode: boolean; onCreateDrawing: (points: Array<{ x: number; y: number }>) => void;
+  onMove: (token: PublicToken, x: number, y: number, via?:ScenePoint[]) => unknown; onMoveGroup: (tokenIds: string[], deltaX: number, deltaY: number) => void; selectedTokenIds: string[]; canEdit: (token: PublicToken) => boolean; onDropTokenAsset: (assetId: string, x: number, y: number) => void; fitLabel: string; rulerActive: boolean; rulerLabel: string; selectionMode: boolean; selectionLabel: string; onSelectTokens: (ids: string[]) => void; pointerActive: boolean; pointerLabel: string; onSharePointer: (x: number, y: number) => void; drawMode: boolean; onCreateDrawing: (points: Array<{ x: number; y: number }>) => void;
   calibrationActive: boolean; gridPreviewSize: number | null; gridPreviewOffsetX: number | null; gridPreviewOffsetY: number | null; onCalibrationComplete: (start: { x: number; y: number }, end: { x: number; y: number }) => void;
   onRendererError: () => void;
 };
@@ -28,6 +32,9 @@ type Props = {
 export function TableCanvas(props: Props) {
   const { tokens, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, onMove, canEdit } = props;
   const host = useRef<HTMLDivElement>(null);
+  const [pick,setPick]=useState<TokenPick|null>(null);
+  const captureCamera=useRef<()=>void>(()=>{});
+  const projection=useRef<BoardProjection|null>(null);
   const latest = useRef(props);
   latest.current = props;
 
@@ -172,8 +179,9 @@ export function TableCanvas(props: Props) {
       camera.position.set((app.screen.width - bounds.width * scale) / 2 - bounds.x * scale,
         (app.screen.height - bounds.height * scale) / 2 - bounds.y * scale);
     };
-    const restoreCamera = () => {
-      const { cameraX: x, cameraY: y, cameraZoom: zoom, sceneWidth: width, sceneHeight: height } = latest.current;
+    const restoreCamera = (target:Pick<Props,'cameraX'|'cameraY'|'cameraZoom'>=latest.current) => {
+      const {cameraX:x,cameraY:y,cameraZoom:zoom}=target;
+      const {sceneWidth:width,sceneHeight:height}=latest.current;
       if (x === 0 && y === 0) { fitScene(); return; }
       fittedToViewport = false;
       const scale = Math.max(0.25, Math.min(2.2, zoom));
@@ -227,7 +235,14 @@ export function TableCanvas(props: Props) {
         const alpha = item.opacity * (item.visible ? 1 : 0.35);
         const color = colorOf(item.color);
         const shape = new Graphics(); shape.label = item.id; shape.position.set(item.x + item.width / 2, item.y + item.height / 2); shape.rotation = item.rotation * Math.PI / 180; shape.alpha = alpha;
-        if (item.kind === 'RECTANGLE') shape.rect(-item.width / 2, -item.height / 2, item.width, item.height).fill({ color }).stroke({ color, alpha: Math.min(alpha + 0.2, 1), width: item.strokeWidth ?? 1 });
+        if (item.kind.startsWith('AREA_')) {
+          const w=item.width/2,h=item.height/2,r=Math.min(w,h);
+          if(item.kind==='AREA_CIRCLE')shape.circle(0,0,r);
+          else if(item.kind==='AREA_CONE')shape.poly([-w,0,w,-h,w,h]);
+          else if(item.kind==='AREA_SQUARE')shape.rect(-r,-r,2*r,2*r);
+          else shape.rect(-w,-h,2*w,2*h);
+          shape.fill({color,alpha:.22}).stroke({color,width:2});
+        } else if (item.kind === 'RECTANGLE') shape.rect(-item.width / 2, -item.height / 2, item.width, item.height).fill({ color }).stroke({ color, alpha: Math.min(alpha + 0.2, 1), width: item.strokeWidth ?? 1 });
         else if (item.kind === 'ELLIPSE') shape.ellipse(0, 0, item.width / 2, item.height / 2).fill({ color }).stroke({ color, alpha: Math.min(alpha + 0.2, 1), width: item.strokeWidth ?? 1 });
         else if ((item.kind === 'LINE' || item.kind === 'FREEHAND') && item.points?.length) {
           shape.moveTo(item.points[0]!.x - item.width / 2, item.points[0]!.y - item.height / 2);
@@ -281,6 +296,12 @@ export function TableCanvas(props: Props) {
           });
           const resizeHandle = new Graphics().rect(-6, -6, 12, 12).fill({ color: 0xf3c78b }).stroke({ color: 0x342a24, width: 1 });
           resizeHandle.position.set(item.width / 2, item.height / 2); resizeHandle.eventMode = 'static'; resizeHandle.cursor = 'nwse-resize';
+          // Keep the grab target usable when the whole scene is fitted into a small viewport.
+          resizeHandle.hitArea = { contains(x, y) {
+            const radius = Math.max(6, 6 / camera.scale.x);
+            return Math.abs(x) <= Math.min(radius, Math.max(6, item.width / 4))
+              && Math.abs(y) <= Math.min(radius, Math.max(6, item.height / 4));
+          } };
           resizeHandle.on('pointerdown', (event) => {
             if (latest.current.geometry) return;
             if (latest.current.pointerActive) { event.stopPropagation(); return; }
@@ -382,7 +403,7 @@ export function TableCanvas(props: Props) {
       tokens.toSorted((a, b) => a.zIndex - b.zIndex || a.y - b.y || a.x - b.x).forEach((token, index) => {
         const tokenId = token.id;
         const dimetric = latest.current.projection === 'DIMETRIC';
-        const key = JSON.stringify([dimetric, size, token.width, token.height, token.color, token.borderColor, token.imageAssetId, token.showName, token.name, token.resources]);
+        const key = JSON.stringify([dimetric, size, token.width, token.height, token.color, token.borderColor, token.imageAssetId, token.showName, token.name, token.resources,token.marker,token.auraRadius]);
         const currentTexture = token.imageAssetId ? tokenTextures.get(token.imageAssetId) : undefined;
         const entry = tokenNodes.get(tokenId);
         if (entry?.key === key && entry.texture === currentTexture) {
@@ -404,6 +425,16 @@ export function TableCanvas(props: Props) {
         const node = new Container(); node.position.set(token.x * size, token.y * size); node.rotation = token.rotation * Math.PI / 180; node.alpha = token.opacity;
         node.zIndex = latest.current.projection === 'DIMETRIC' ? node.x + node.y + token.zIndex : index;
         const width = size * token.width; const height = size * token.height;
+        if(token.auraRadius){
+          const radius=token.auraRadius*size;
+          const aura=new Graphics().circle(0,0,radius).fill({color:token.color,alpha:.09}).stroke({color:token.color,alpha:.55,width:1});
+          aura.eventMode='none';node.addChild(aura);
+          node.hitArea=new Ellipse(0,0,width/2,height/2);
+        }
+        if(token.marker){
+          const badge=new Text({text:token.marker,style:{fontFamily:'Arial',fontSize:Math.max(11,size*.22),fill:0xffe6ae,stroke:{color:0x241d19,width:3}}});
+          badge.anchor.set(.5,1);badge.y=-height*.47;node.addChild(badge);
+        }
         const halo = new Graphics().ellipse(0, 0, width * .50, height * .50)
           .stroke({ color: 0x23170e, alpha: .9, width: Math.max(3, size * .08) })
           .ellipse(0, 0, width * .50, height * .50).stroke({ color: 0xffdd94, width: Math.max(1.5, size * .035) });
@@ -448,6 +479,7 @@ export function TableCanvas(props: Props) {
         }
         node.eventMode = 'static'; node.cursor = latest.current.canEdit(token) && !token.locked ? 'grab' : 'default';
         node.on('pointerdown', (event) => {
+          if(event.button!==0)return;
           if (latest.current.geometry) return;
           const token = latest.current.tokens.find((item) => item.id === tokenId);
           if (!token) return;
@@ -574,6 +606,7 @@ export function TableCanvas(props: Props) {
       priorProps = props;
       releaseUnusedAssetTextures();
     };
+    const focusCamera=(e:Event)=>{const s=(e as CustomEvent).detail;if(s?.id===latest.current.sceneId){restoreCamera(s);redrawObstacleHandles();requestFrame();}};
     const fit = () => { fitScene(); redrawObstacleHandles(); requestFrame(); };
     const geometryPoint = (point: ScenePoint) => {
       const { gridEnabled, snapToGrid, gridSize, gridOffsetX, gridOffsetY, sceneWidth, sceneHeight } = latest.current;
@@ -714,6 +747,9 @@ export function TableCanvas(props: Props) {
         window.addEventListener('nri-shared-pointer', receiveSharedPointer);
         window.addEventListener('nri-drop-token-asset', onDropTokenAsset);
         window.addEventListener('nri-fit-scene', fit);
+        window.addEventListener('nri-focus-camera',focusCamera);
+        captureCamera.current=()=>{const p=world.toLocal({x:app.screen.width/2,y:app.screen.height/2});
+          latest.current.saveCamera?.(Math.round(p.x),Math.round(p.y),Math.max(.25,Math.min(4,camera.scale.x)));};
       }
       app.canvas.addEventListener('wheel', (event) => {
         event.preventDefault(); const bounds = app.canvas.getBoundingClientRect();
@@ -724,7 +760,11 @@ export function TableCanvas(props: Props) {
         redrawObstacleHandles();
         requestFrame();
       }, { passive: false });
+      projection.current={world:p=>world.toLocal(p),screen:p=>world.toGlobal(p)};
+      let contextStart:ScenePoint|null=null;
       app.canvas.addEventListener('pointerdown', (event) => {
+        setPick(null);
+        contextStart=event.button===2?{x:event.clientX,y:event.clientY}:null;
         if (event.button !== 1 && event.button !== 2) return;
         fittedToViewport = false;
         const ox = event.clientX - camera.x; const oy = event.clientY - camera.y;
@@ -732,7 +772,19 @@ export function TableCanvas(props: Props) {
         const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
       });
-      app.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+      app.canvas.addEventListener('contextmenu',event=>event.preventDefault());
+      app.canvas.addEventListener('pointerup',event=>{
+        const state=latest.current;
+        if(event.button!==2||!contextStart||Math.hypot(contextStart.x-event.clientX,contextStart.y-event.clientY)>5||state.previewOnly||!state.connected)return;
+        const bounds=app.canvas.getBoundingClientRect(),x=event.clientX-bounds.left,y=event.clientY-bounds.top;
+        const point=world.toLocal({x,y});
+        const hits=[...state.tokens].sort((a,b)=>b.zIndex-a.zIndex).filter(token=>{
+          const dx=point.x/state.gridSize-token.x,dy=point.y/state.gridSize-token.y,r=-token.rotation*Math.PI/180;
+          const localX=dx*Math.cos(r)-dy*Math.sin(r),localY=dx*Math.sin(r)+dy*Math.cos(r);
+          return (localX/(token.width*.5))**2+(localY/(token.height*.5))**2<=1;
+        });
+        if(hits.length)setPick({scope:state.interactionScope,ids:hits.map(t=>t.id),x:Math.max(4,Math.min(x+8,bounds.width-244)),y:Math.max(4,Math.min(y+8,bounds.height-205))});
+      });
     };
     void start().catch(() => { if (!cancelled) latest.current.onRendererError(); });
     return () => {
@@ -744,6 +796,7 @@ export function TableCanvas(props: Props) {
       window.removeEventListener('keydown', onGestureKey);
       window.removeEventListener('blur', cancelGesture);
       window.removeEventListener('nri-fit-scene', fit);
+      window.removeEventListener('nri-focus-camera',focusCamera);
       window.removeEventListener('nri-shared-pointer', receiveSharedPointer);
       window.removeEventListener('nri-drop-token-asset', onDropTokenAsset);
       canvas?.removeEventListener('nri-refresh', update);
@@ -762,5 +815,5 @@ export function TableCanvas(props: Props) {
     if (canvas) canvas.dispatchEvent(new Event('nri-refresh'));
   }, [tokens, props.selectedTokenIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
 
-  return <div className={`table-canvas ${props.pointerActive ? 'pointer-active' : ''}`} ref={host}><div className="canvas-controls">{!props.previewOnly && <>{props.canManage && <button title={props.selectionLabel} aria-label={props.selectionLabel} aria-pressed={props.selectionMode} onClick={() => window.dispatchEvent(new Event('nri-toggle-selection'))}><InstrumentIcon name="layout" /></button>}<button title={props.pointerLabel} aria-label={props.pointerLabel} aria-pressed={props.pointerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-pointer'))}><InstrumentIcon name="hand" /></button><button title={props.rulerLabel} aria-label={props.rulerLabel} aria-pressed={props.rulerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-ruler'))}><InstrumentIcon name="map" /></button></>}<button aria-label={props.fitLabel} title={props.fitLabel} onClick={() => props.previewOnly ? host.current?.querySelector('canvas')?.dispatchEvent(new Event('nri-fit-preview')) : window.dispatchEvent(new Event('nri-fit-scene'))}><InstrumentIcon name="expand" /></button></div>{(props.rulerActive || props.selectionMode || props.pointerActive) && <span className="ruler-hint">{props.pointerActive ? props.pointerLabel : props.selectionMode ? props.selectionLabel : props.rulerLabel}</span>}</div>;
+  return <div className={`table-canvas ${props.pointerActive ? 'pointer-active' : ''}`} ref={host}>{pick&&pick.scope===props.interactionScope&&props.connected&&!props.previewOnly&&projection.current&&<TokenHud key={pick.scope+pick.ids.join(',')} pick={pick} tokens={tokens} grid={gridSize} snap={snapToGrid} units={props.unitsPerCell} label={props.unitLabel} projection={projection.current} editable={canEdit} manage={props.canManage} move={onMove} close={()=>setPick(null)} {...(props.tokenControls&&{controls:props.tokenControls})}/>}<div className="canvas-controls">{props.saveCamera&&<button title={props.saveCameraLabel} aria-label={props.saveCameraLabel} onClick={()=>captureCamera.current()}><InstrumentIcon name="compass"/></button>}{!props.previewOnly && <>{props.canManage && <button title={props.selectionLabel} aria-label={props.selectionLabel} aria-pressed={props.selectionMode} onClick={() => window.dispatchEvent(new Event('nri-toggle-selection'))}><InstrumentIcon name="layout" /></button>}<button title={props.pointerLabel} aria-label={props.pointerLabel} aria-pressed={props.pointerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-pointer'))}><InstrumentIcon name="hand" /></button><button title={props.rulerLabel} aria-label={props.rulerLabel} aria-pressed={props.rulerActive} onClick={() => window.dispatchEvent(new Event('nri-toggle-ruler'))}><InstrumentIcon name="map" /></button></>}<button aria-label={props.fitLabel} title={props.fitLabel} onClick={() => props.previewOnly ? host.current?.querySelector('canvas')?.dispatchEvent(new Event('nri-fit-preview')) : window.dispatchEvent(new Event('nri-fit-scene'))}><InstrumentIcon name="expand" /></button></div>{(props.rulerActive || props.selectionMode || props.pointerActive) && <span className="ruler-hint">{props.pointerActive ? props.pointerLabel : props.selectionMode ? props.selectionLabel : props.rulerLabel}</span>}</div>;
 }
