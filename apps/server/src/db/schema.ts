@@ -273,7 +273,7 @@ export const ruleRuns = pgTable('rule_runs', {
   characterId: uuid('character_id').notNull().references(() => characters.id),
   actorId: uuid('actor_id').notNull().references(() => users.id),
   targetId: uuid('target_id').references(() => characters.id),
-  campaignId: uuid('campaign_id').notNull().references(() => campaigns.id),
+  campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
   actionId: varchar('action_id',{ length:48 }).notNull(),
   status: varchar('status',{ length:16 }).$type<'pending'|'applied'|'calculated'>().notNull(),
   expectedRevision: integer('expected_revision').notNull(),

@@ -8,6 +8,7 @@ import {
   executeRuleAction,
   evaluateRuleFields,
   type RuleAction,
+  type RuleResult,
   type RulesetDefinition,
   type RuleValues,
 } from '@nri/contracts/rules';
@@ -15,7 +16,6 @@ import type { RuleCommand, RuleRun } from '@nri/contracts/rule-http';
 import type { CharacterPackagePin } from '@nri/contracts/characters';
 import { characters, messages, ruleCharacterStates, rulePolicies, ruleRuns } from '../../db/schema.js';
 import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
-import { checked } from './library.js';
 import { exactPin, publishedPackage, RulesFault, ruleForm } from './packages.js';
 
 type Computed = Extract<ReturnType<typeof executeRuleAction>, { ok: true }>['value'];
@@ -35,6 +35,13 @@ export type ActionRecord = {
   initialStates: string[];
   result: Computed;
 };
+function runtimeValue<T>(ctx: CampaignContext, result: RuleResult<T>, code: string): T {
+  if (!result.ok) {
+    // The full evaluator also validates manager-only fields. Diagnostic paths belong in the manager's view.
+    throw new RulesFault(422, code, ctx.manager ? result.diagnostics : undefined);
+  }
+  return result.value;
+}
 const defaultPolicy = { automatic: true, difficulty: 0, revision: 0 };
 export async function readPolicy(ctx: CampaignContext) {
   const [row] = await ctx.tx
@@ -195,7 +202,7 @@ async function targetValue(
   if (target.archivedAt || target.digest !== row.digest || target.formId !== row.formId)
     throw new RulesFault(404, 'NOT_FOUND');
   if (target.revision !== revision) fail(409, 'REVISION_CONFLICT');
-  const derived = checked(evaluateRuleFields(d, target.formId, target.values), 'INVALID_CHARACTER_STATE');
+  const derived = runtimeValue(ctx, evaluateRuleFields(d, target.formId, target.values), 'INVALID_CHARACTER_STATE');
   const value = derived[action.targetFieldId] ?? target.values[action.targetFieldId];
   if (typeof value !== 'number') throw new RulesFault(422, 'INVALID_TARGET');
   return value;
@@ -253,7 +260,8 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
           ? (policy.difficulty ?? action.difficulty)
           : action.difficulty);
       const states = await currentStates(ctx, id);
-      const result = checked(
+      const result = runtimeValue(
+        ctx,
         executeRuleAction(
           def,
           {

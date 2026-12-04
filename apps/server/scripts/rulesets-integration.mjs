@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { io } from 'socket.io-client';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +18,22 @@ const { db, pool } = await import('../dist/db/index.js');
 await migrate(db, { migrationsFolder: './drizzle' });
 const { createApp } = await import('../dist/app.js');
 const app = await createApp();
-await app.ready();
+const listenUrl = await app.listen({ host: '127.0.0.1', port: 0 });
+const sockets = [];
+async function observe(user, campaignId) {
+  const socket = io(listenUrl, {
+    transports: ['websocket'],
+    extraHeaders: { cookie: user.cookie },
+    autoConnect: false,
+    reconnection: false,
+  });
+  sockets.push(socket);
+  const connected = once(socket, 'connect', { signal: AbortSignal.timeout(5000) });
+  socket.connect();
+  await connected;
+  assert.equal((await socket.timeout(5000).emitWithAck('campaign:join', campaignId)).ok, true);
+  return socket;
+}
 const uid = randomUUID(),
   pass = () => console.log('PASS ' + step);
 let step = 'setup';
@@ -102,6 +119,7 @@ try {
     check: { op: 'dice', count: 1, sides: 6 },
     outcomes: [{ id: 'heard', label: 'Signal heard', effects: [] }],
   });
+  definition.actions.push({ ...structuredClone(definition.actions.at(-1)), id: 'gm-review', audience: 'manager' });
   definition.forms.push({ ...structuredClone(form), id: 'alternate', label: 'Alternate' });
   const first = (requested) =>
     Object.fromEntries(Object.entries(defaultRuleValues(form)).filter(([k]) => k !== 'secret' || requested));
@@ -289,8 +307,42 @@ try {
   );
   assert.ok((await req(gm, '/campaigns', 'POST', { title: 'Archived package denied', rulesPin: pin })).status >= 400);
   assert.equal((await status(200, gm, '/character-packages')).items.length, 2);
+  const current = (await status(200, gm, sheetPath)).character;
+  const gmSocket = await observe(gm, campaign.id);
+  const playerSocket = await observe(player, campaign.id);
+  const playerChanges = [];
+  playerSocket.on('character:changed', (message) => playerChanges.push(message));
+  const privateObserved = once(gmSocket, 'character:changed', { signal: AbortSignal.timeout(5000) });
+  await status(201, gm, act, 'POST', { actionId: 'gm-review', expectedRevision: current.revision, mode: 'calculate' });
+  await privateObserved;
+  const publicObserved = once(playerSocket, 'character:changed', { signal: AbortSignal.timeout(5000) });
+  await status(201, gm, act, 'POST', { actionId: 'announce', expectedRevision: current.revision, mode: 'calculate' });
+  await publicObserved;
+  assert.deepEqual(playerChanges, [{ campaignId: campaign.id }]);
+  for (const socket of sockets) socket.disconnect();
+  const empty = (
+    await status(200, gm, sheetPath, 'PATCH', { expectedRevision: current.revision, values: { [resource.id]: 0 } })
+  ).character;
+  const denied = await status(422, player, act, 'POST', {
+    actionId: action.id,
+    mode: 'calculate',
+    expectedRevision: empty.revision,
+  });
+  assert.deepEqual(denied, { error: 'RULE_ACTION_FAILED' });
+  const gmDenied = await status(422, gm, act, 'POST', {
+    actionId: action.id,
+    mode: 'calculate',
+    expectedRevision: empty.revision,
+  });
+  assert.ok(gmDenied.diagnostics.some((d) => d.code === 'INSUFFICIENT_RESOURCE'));
+  // An explicit physical removal cascades only campaign data, including runs and their target references.
+  await pool.query('DELETE FROM campaigns WHERE id=$1', [campaign.id]);
+  assert.equal((await pool.query('SELECT id FROM rule_runs WHERE campaign_id=$1', [campaign.id])).rowCount, 0);
+  assert.deepEqual((await status(200, gm, base + '/versions/' + pin.version + '/export')).pin, pin);
+  assert.equal((await status(200, gm, '/campaigns/' + c2.id + '/rules-lock')).rulesLock.pin.digest, next.digest);
   pass();
 } finally {
+  for (const socket of sockets) socket.disconnect();
   await app.close();
   await rm(uploads, { recursive: true, force: true });
 }

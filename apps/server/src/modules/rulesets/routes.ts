@@ -181,8 +181,8 @@ export function registerRulesRoutes(app: FastifyInstance, io: Server) {
       ),
     ),
   );
-  async function notify(campaignId: string, characterId: string, runId: string) {
-    await publishCharacterChanged(io, campaignId, characterId);
+  async function notify(campaignId: string, characterId: string, runId: string, applied: boolean) {
+    await publishCharacterChanged(io, campaignId, characterId, undefined, applied ? undefined : runId);
     const [row] = await db
       .select({ msg: messages, name: users.displayName })
       .from(messages)
@@ -200,7 +200,9 @@ export function registerRulesRoutes(app: FastifyInstance, io: Server) {
       execute(ctx, command(r), id, parse(ruleCommandSchema, r.body)),
     );
     if (result.id)
-      void notify(campaignId, id, result.id).catch(() => r.log.error('Committed rule action could not be published'));
+      void notify(campaignId, id, result.id, result.data.run.status === 'applied').catch(() =>
+        r.log.error('Committed rule action could not be published'),
+      );
     return reply.code(result.status).send(ruleRunResponseSchema.parse(result.data));
   });
   app.post(actions + '/:runId/confirm', async (r, reply) => {
@@ -210,7 +212,9 @@ export function registerRulesRoutes(app: FastifyInstance, io: Server) {
       confirm(ctx, command(r), id, param(r, 'runId'), parse(confirmRuleSchema, r.body).expectedRevision),
     );
     if (result.id)
-      void notify(campaignId, id, result.id).catch(() => r.log.error('Committed rule action could not be published'));
+      void notify(campaignId, id, result.id, result.data.run.status === 'applied').catch(() =>
+        r.log.error('Committed rule action could not be published'),
+      );
     return reply.code(result.status).send(ruleRunResponseSchema.parse(result.data));
   });
 }

@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Server } from 'socket.io';
-import { characters, tokens } from '../db/schema.js';
+import { characters, ruleRuns, tokens } from '../db/schema.js';
 import { withCampaignAudience, withSceneAudience } from './campaignAudience.js';
 
 type Audience = Parameters<Parameters<typeof withCampaignAudience>[2]>[1];
@@ -13,13 +13,21 @@ function invalidate(campaignId: string, scope: Audience, playerIds: Set<string>)
   }
 }
 
-export async function publishCharacterChanged(io: Server, campaignId: string, characterId: string, previousOwnerId?: string | null) {
+export async function publishCharacterChanged(io: Server, campaignId: string, characterId: string, previousOwnerId?: string | null, journalRunId?: string) {
   await withCampaignAudience(io, campaignId, async (tx, scope) => {
     const [row] = await tx.select({ ownerUserId: characters.ownerUserId, archivedAt: characters.archivedAt })
       .from(characters).where(and(eq(characters.campaignId, campaignId), eq(characters.id, characterId))).limit(1);
     if (!row) return;
     const players = new Set<string>();
-    if (row.ownerUserId && !row.archivedAt) players.add(row.ownerUserId);
+    if (row.ownerUserId && !row.archivedAt) {
+      // A calculated or pending check changes only the journal. Keep its existence in its original audience.
+      const ownerCanRead = !journalRunId || (await tx.select({ id: ruleRuns.id }).from(ruleRuns)
+        .where(and(eq(ruleRuns.id, journalRunId), eq(ruleRuns.characterId, characterId), eq(ruleRuns.campaignId, campaignId),
+          sql`(${ruleRuns.record}->>'audience' = 'public' OR
+            (${ruleRuns.record}->>'audience' = 'owner' AND ${ruleRuns.record}->>'ownerAtExecution' = ${row.ownerUserId}))`))
+        .limit(1)).length > 0;
+      if (ownerCanRead) players.add(row.ownerUserId);
+    }
     // A previous owner must invalidate a displayed sheet after an archive or reassignment.
     if (previousOwnerId) players.add(previousOwnerId);
     invalidate(campaignId, scope, players);
