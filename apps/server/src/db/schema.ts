@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
 import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
+import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(), email: varchar('email', { length: 254 }).notNull().unique(),
@@ -51,7 +52,33 @@ export const scenes = pgTable('scenes', {
   gridColor: varchar('grid_color', { length: 7 }).notNull().default('#44453e'), gridOpacity: doublePrecision('grid_opacity').notNull().default(0.38), gridOffsetX: doublePrecision('grid_offset_x').notNull().default(0), gridOffsetY: doublePrecision('grid_offset_y').notNull().default(0), gridEnabled: boolean('grid_enabled').notNull().default(true), snapToGrid: boolean('snap_to_grid').notNull().default(true), unitsPerCell: doublePrecision('units_per_cell').notNull().default(5), unitLabel: varchar('unit_label', { length: 24 }).notNull().default('ft'),
   sortOrder: integer('sort_order').notNull().default(0), isActive: boolean('is_active').notNull().default(false), published: boolean('published').notNull().default(false), cameraX: doublePrecision('camera_x').notNull().default(0), cameraY: doublePrecision('camera_y').notNull().default(0), cameraZoom: doublePrecision('camera_zoom').notNull().default(1),
   archivedAt: timestamp('archived_at', { withTimezone: true }), version: integer('version').notNull().default(1),
-}, (t) => [index('scenes_campaign_idx').on(t.campaignId), uniqueIndex('scenes_one_active_per_campaign_idx').on(t.campaignId).where(sql`${t.isActive} = true`)]);
+  projection: varchar('projection', { length: 16 }).$type<MapProjection>().notNull().default('TOP_DOWN'),
+}, (t) => [index('scenes_campaign_idx').on(t.campaignId), uniqueIndex('scenes_one_active_per_campaign_idx').on(t.campaignId).where(sql`${t.isActive} = true`),
+  check('scenes_projection_check', sql`${t.projection} IN ('TOP_DOWN', 'DIMETRIC')`)]);
+
+export const mapProjects = pgTable('map_projects', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: varchar('title', { length: 80 }).notNull(),
+  revision: integer('revision').notNull().default(1),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('map_projects_owner_updated_idx').on(t.ownerId, t.updatedAt)]);
+
+export const mapRevisions = pgTable('map_revisions', {
+  projectId: uuid('project_id').notNull().references(() => mapProjects.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  document: jsonb('document').$type<MapDocument>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.projectId, t.revision] })]);
+
+export const mapPublications = pgTable('map_publications', {
+  sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').notNull(),
+  revision: integer('revision').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [foreignKey({ name: 'map_publications_revision_fk', columns: [t.projectId, t.revision], foreignColumns: [mapRevisions.projectId, mapRevisions.revision] }).onDelete('cascade'),
+  index('map_publications_project_idx').on(t.projectId, t.revision)]);
 export const sceneGeometry = pgTable('scene_geometry', {
   sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull().default(0),
@@ -103,6 +130,7 @@ export const sceneObjects = pgTable('scene_objects', {
   rotation: doublePrecision('rotation').notNull().default(0), opacity: doublePrecision('opacity').notNull().default(1), zIndex: integer('z_index').notNull().default(0),
   assetId: uuid('asset_id').references(() => assets.id, { onDelete: 'restrict' }), color: varchar('color', { length: 7 }), strokeWidth: doublePrecision('stroke_width'), points: jsonb('points').$type<Array<{ x: number; y: number }>>(), text: varchar('text', { length: 500 }),
   visible: boolean('visible').notNull().default(true), locked: boolean('locked').notNull().default(false),
+  mapAppearance: jsonb('map_appearance').$type<MapSceneAppearance>(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }), version: integer('version').notNull().default(1),
 }, (t) => [index('scene_objects_scene_layer_z_idx').on(t.sceneId, t.layerId, t.zIndex), index('scene_objects_creator_idx').on(t.createdBy), check('scene_objects_kind_check', sql`${t.kind} IN ('IMAGE', 'LINE', 'FREEHAND', 'RECTANGLE', 'ELLIPSE', 'TEXT')`), check('scene_objects_dimensions_check', sql`${t.width} > 0 AND ${t.height} > 0 AND ${t.opacity} BETWEEN 0 AND 1 AND ${t.rotation} BETWEEN -360000 AND 360000`)]);
 export const tokens = pgTable('tokens', {

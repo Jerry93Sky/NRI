@@ -11,7 +11,7 @@ type Snapshot = { scene: Scene; layers: PublicSceneLayer[]; objects: PublicScene
 const ignore = () => {};
 const deny = () => false;
 
-function ProjectedMap({ endpoint, ru }: { endpoint: string; ru: boolean }) {
+function ProjectedMap({ endpoint, ru, playerId }: { endpoint: string; ru: boolean; playerId: string }) {
   const [data, setData] = useState<{ snapshot: Snapshot; map?: string }>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -41,7 +41,7 @@ function ProjectedMap({ endpoint, ru }: { endpoint: string; ru: boolean }) {
   if (failed) return <p role="alert">{ru ? 'Не удалось получить обзор. Обновите снимок.' : 'View unavailable. Refresh the snapshot.'}</p>;
   if (!data) return <p role="status">{ru ? 'Загрузка обзора…' : 'Loading player view…'}</p>;
   const { scene, layers, tokens, objects } = data.snapshot;
-  return <div className="preview-map"><Suspense fallback={<p role="status">{ru ? 'Загрузка карты…' : 'Loading map…'}</p>}><TableCanvas previewOnly geometry={null} connected interactionScope={endpoint} sceneId={scene.id}
+  return <div className="preview-map"><Suspense fallback={<p role="status">{ru ? 'Загрузка карты…' : 'Loading map…'}</p>}><TableCanvas previewOnly geometry={null} connected interactionScope={endpoint} sceneId={scene.id} projection={scene.projection} viewAsUserId={playerId}
     tokens={tokens} objects={objects} canManage={false} activeLayerId="" layerSortOrder={Object.fromEntries(layers.map(l => [l.id, l.sortOrder]))}
     assetBase={endpoint + '/assets'} sceneWidth={scene.width} sceneHeight={scene.height} gridSize={scene.gridSize}
     gridColor={scene.gridColor} gridOpacity={scene.gridOpacity} gridOffsetX={scene.gridOffsetX} gridOffsetY={scene.gridOffsetY}
@@ -76,7 +76,7 @@ export function PlayerView({ sceneId, members }: { sceneId: string; members: Mem
         <label>{ru ? 'Участник' : 'Player'} <select value={player.userId} onChange={event => select(event.target.value)}>
           {players.map(m => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select></label>
         <button type="button" onClick={() => refresh(v => v + 1)}>{ru ? 'Обновить снимок' : 'Refresh snapshot'}</button>
-      </div><ProjectedMap key={[sceneId, player.userId, version].join('/')} endpoint={'/api/scenes/' + sceneId + '/player-view/' + player.userId} ru={ru} /></>
+      </div><ProjectedMap key={[sceneId, player.userId, version].join('/')} endpoint={'/api/scenes/' + sceneId + '/player-view/' + player.userId} ru={ru} playerId={player.userId} /></>
       : <p>{ru ? 'Пригласите игрока в кампанию для просмотра его карты.' : 'Invite a player to see their map.'}</p>}
     </dialog>}</>;
 }

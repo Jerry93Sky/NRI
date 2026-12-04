@@ -37,7 +37,7 @@ export async function readMovementObstacles(tx: Transaction, sceneId: string) {
   return rows.map(({ kind, doorState, blocksMovement, ...coords }) => ({ kind, doorState, blocksMovement, ...obstacleSegment(coords) }));
 }
 
-function obstacleValues({ start, end, ...fields }: ObstacleFields) {
+export function obstacleValues({ start, end, ...fields }: ObstacleFields) {
   return { ...fields,
     startX: Math.round(start.x * sceneGeometryScale), startY: Math.round(start.y * sceneGeometryScale),
     endX: Math.round(end.x * sceneGeometryScale), endY: Math.round(end.y * sceneGeometryScale),

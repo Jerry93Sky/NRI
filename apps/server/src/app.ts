@@ -15,6 +15,7 @@ import { registerMembershipRoutes } from './modules/memberships/routes.js';
 import { registerChatRoutes } from './modules/chat/routes.js';
 import { registerInitiativeRoutes } from './modules/initiative/routes.js';
 import { registerSceneRoutes } from './modules/scenes/routes.js';
+import { registerMapStudioRoutes } from './modules/map-studio/routes.js';
 import { registerGeometryRoutes } from './modules/geometry/routes.js';
 import { registerLightingRoutes } from './modules/geometry/lightingRoutes.js';
 import { registerPlayerView } from './modules/visibility/preview.js';
@@ -95,6 +96,7 @@ export async function createApp() {
   registerChatRoutes(app);
   registerInitiativeRoutes(app, io);
   registerSceneRoutes(app, io);
+  registerMapStudioRoutes(app);
   registerGeometryRoutes(app, io);
   registerLightingRoutes(app, io);
   registerFogRoutes(app, io);

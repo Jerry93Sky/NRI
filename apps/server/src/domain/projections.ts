@@ -11,7 +11,8 @@ export function publicToken(token: typeof tokens.$inferSelect, includeHidden = f
 }
 
 export function sceneObjectProjection(object: typeof sceneObjects.$inferSelect, role: CampaignSceneRole, viewerUserId?: string) {
-  const { deletedAt: _deletedAt, ...projection } = object;
+  const { deletedAt: _deletedAt, mapAppearance, ...fields } = object;
+  const projection = { ...fields, ...(mapAppearance ? { mapAppearance } : {}) };
   if (role === 'PLAYER') {
     const { createdBy: _createdBy, ...visibleObject } = projection;
     return { ...visibleObject, ownedByMe: Boolean(viewerUserId && object.createdBy === viewerUserId) };
@@ -19,7 +20,7 @@ export function sceneObjectProjection(object: typeof sceneObjects.$inferSelect, 
   return projection;
 }
 
-export const publicScene = (scene: typeof scenes.$inferSelect) => ({ id: scene.id, campaignId: scene.campaignId, title: scene.title, gridSize: scene.gridSize, width: scene.width, height: scene.height, gridColor: scene.gridColor, gridOpacity: scene.gridOpacity, gridOffsetX: scene.gridOffsetX, gridOffsetY: scene.gridOffsetY, gridEnabled: scene.gridEnabled, snapToGrid: scene.snapToGrid, unitsPerCell: scene.unitsPerCell, unitLabel: scene.unitLabel, backgroundAssetId: scene.backgroundAssetId, cameraX: scene.cameraX, cameraY: scene.cameraY, cameraZoom: scene.cameraZoom, version: scene.version });
+export const publicScene = (scene: typeof scenes.$inferSelect) => ({ id: scene.id, campaignId: scene.campaignId, title: scene.title, projection: scene.projection, gridSize: scene.gridSize, width: scene.width, height: scene.height, gridColor: scene.gridColor, gridOpacity: scene.gridOpacity, gridOffsetX: scene.gridOffsetX, gridOffsetY: scene.gridOffsetY, gridEnabled: scene.gridEnabled, snapToGrid: scene.snapToGrid, unitsPerCell: scene.unitsPerCell, unitLabel: scene.unitLabel, backgroundAssetId: scene.backgroundAssetId, cameraX: scene.cameraX, cameraY: scene.cameraY, cameraZoom: scene.cameraZoom, version: scene.version });
 
 export function playerSceneVisibility<T extends { backgroundAssetId: string | null }>(scene: T,
   settings: { tacticalVisibilityEnabled: boolean; backgroundMapPublic: boolean }) {
