@@ -1,5 +1,7 @@
 # NRI Platform
 
+**Tabletop Professional · owner review.** Right-click a token to pick a character from a stack, open its sheet or plan a multi-point route. GMs can place an area, preview permitted targets and transfer the same character to another scene. Adventure Builder can search for a transition by its condition. The review build includes a four-chapter coastal mystery. [Measurements, videos and walkthrough](docs/releases/TABLETOP_PROFESSIONAL_REPORT.md) · [PR #7](https://github.com/Jerry93Sky/NRI/pull/7)
+
 In Adventure Builder, select a transition and choose **Add return path**. Each direction has its own condition and GM notes. [Walkthrough and previous-build measurement](docs/releases/V0.5.1_PRODUCT_MATURITY_REPORT.md) · [Competitive feature matrix](docs/product/COMPETITIVE_FEATURE_MATRIX.md)
 
 **V0.5.1 · GM workspace.** Open Workspaces in the top bar. Select multiple materials in the library, open an NPC dossier, drag material onto an adventure node, or connect two nodes with the pointer. During a session the Director sits beside the map. The review workspace contains The Vanishing Caravan and a second coastal mystery. The owner endorsed the concept and requested deeper interactions. Owner acceptance remains pending. [Changes, evidence and walkthrough](docs/releases/V0.5.1_PRODUCT_MATURITY_REPORT.md)
