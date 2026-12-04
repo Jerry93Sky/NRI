@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {adventureKinds,type AdventureDocument,type AdventureEdge,type AdventureNode} from '@nri/contracts/adventures';
+import {adventureKinds,adventureLimits,type AdventureDocument,type AdventureEdge,type AdventureNode} from '@nri/contracts/adventures';
 import type {MaterialRow} from '@nri/contracts/master-studio';
 import {nodeKindName,type Translate} from './AdventureGraph';
 export function NodeInspector({doc,node,materials,edit,copy,remove,t}:{doc:AdventureDocument;node:AdventureNode;materials:MaterialRow[];
@@ -13,12 +13,14 @@ export function NodeInspector({doc,node,materials,edit,copy,remove,t}:{doc:Adven
     <label>{t('Node type','Тип узла')}<select aria-label={t('Node type','Тип узла')} value={node.kind} onChange={e=>change({kind:e.target.value as AdventureNode['kind']})}>{adventureKinds.map(k=><option key={k} value={k}>{nodeKindName(k,t)}</option>)}</select></label>
     <label>{t('Chapter or group','Глава или группа')}<input list="adv-chapters" maxLength={80} value={node.chapter} onChange={e=>change({chapter:e.target.value})}/></label>
     <datalist id="adv-chapters">{[...new Set(doc.nodes.map(n=>n.chapter).filter(Boolean))].map(s=><option key={s}>{s}</option>)}</datalist>
-    <label>{t('Public description','Публичное описание')}<textarea maxLength={4000} value={node.publicText} onChange={e=>change({publicText:e.target.value})}/></label>
-    <label>{t('GM notes','Заметки ведущего')}<textarea maxLength={4000} value={node.gmNotes} onChange={e=>change({gmNotes:e.target.value})}/></label>
+    <label>{t('Scene visibility','Видимость сцены')}<select aria-label={t('Scene visibility','Видимость сцены')} value={node.visibility} onChange={e=>change({visibility:e.target.value as AdventureNode['visibility']})}>
+      <option value="PUBLIC">{t('Public description on the table','Публичное описание на столе')}</option><option value="GM_ONLY">{t('GM only · hide scene description','Ведущему · скрыть описание сцены')}</option></select></label>
+    <label>{t('Public description','Публичное описание')}<textarea aria-label={t('Public description','Публичное описание')} maxLength={4000} value={node.publicText} onChange={e=>change({publicText:e.target.value})}/></label>
+    <label>{t('GM notes','Заметки ведущего')}<textarea aria-label={t('GM notes','Заметки ведущего')} maxLength={4000} value={node.gmNotes} onChange={e=>change({gmNotes:e.target.value})}/></label>
     <div className="adv-btns"><button disabled={doc.startNodeId===node.id} onClick={()=>edit({...doc,startNodeId:node.id})}>{t('Set as start','Начать отсюда')}</button>
-      <button onClick={copy} disabled={doc.nodes.length>=96}>{t('Copy node','Копировать узел')}</button><button onClick={remove}>{t('Delete node','Удалить узел')}</button></div>
+      <button onClick={copy} disabled={doc.nodes.length>=adventureLimits.nodes}>{t('Copy node','Копировать узел')}</button><button onClick={remove}>{t('Delete node','Удалить узел')}</button></div>
     <section><h3>{t('Pinned materials','Закреплённые материалы')}</h3>{node.materials.map(pin=>{
-      const row=materials.find(m=>m.id===pin.id);return <div key={pin.id} className="adv-pin"><span>{row?.title??t('Pinned material','Закреплённый материал')} · r{pin.revision}</span>
+      const row=materials.find(m=>m.id===pin.id);return <div key={pin.id} className="adv-pin">{row?<a href={'#master-studio/'+row.id}>{row.title} · r{pin.revision}</a>:<span>{t('Unavailable material','Недоступный материал')} · r{pin.revision}</span>}
         {row&&row.revision!==pin.revision&&<button onClick={()=>change({materials:node.materials.map(p=>p.id===pin.id?{id:row.id,revision:row.revision}:p)})}>{t('Pin','Закрепить')} r{row.revision}</button>}
         <button aria-label={t('Remove material','Убрать материал')+' '+(row?.title??'')} onClick={()=>change({materials:node.materials.filter(p=>p.id!==pin.id)})}>×</button></div>;
     })}<label>{t('Library material','Материал библиотеки')}<select aria-label={t('Library material','Материал библиотеки')} value={material} onChange={e=>setMaterial(e.target.value)}>
@@ -32,7 +34,7 @@ export function NodeInspector({doc,node,materials,edit,copy,remove,t}:{doc:Adven
         <button onClick={()=>edit({...doc,edges:doc.edges.filter(e=>e.id!==edge.id)})}>{t('Delete transition','Удалить переход')}</button></div></details>)}
       <label>{t('Destination','Назначение')}<select aria-label={t('Destination','Назначение')} value={destination} onChange={e=>setDestination(e.target.value)}><option value="">{t('Choose node','Выберите узел')}</option>{doc.nodes.map(n=><option key={n.id} value={n.id}>{n.title}</option>)}</select></label>
       <label>{t('Transition label','Название перехода')}<input maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
-      <button disabled={!destination||!name.trim()||doc.edges.length>=256} onClick={()=>{edit({...doc,edges:[...doc.edges,{id:crypto.randomUUID(),from:node.id,to:destination,title:name.trim(),condition:'',description:'',gmNotes:''}]});setName('');setDestination('');}}>{t('Add transition','Добавить переход')}</button>
+      <button disabled={!destination||!name.trim()||doc.edges.length>=adventureLimits.edges} onClick={()=>{edit({...doc,edges:[...doc.edges,{id:crypto.randomUUID(),from:node.id,to:destination,title:name.trim(),condition:'',description:'',gmNotes:''}]});setName('');setDestination('');}}>{t('Add transition','Добавить переход')}</button>
     </section>
   </div>;
 }

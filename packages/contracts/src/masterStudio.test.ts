@@ -23,4 +23,20 @@ describe('pinned master material revisions',()=>{
       expect(materialDocumentSchema.safeParse({...d,...extra}).success).toBe(false);
     }
   });
+  it('round-trips decorative markers and validates their authored orientation, scale and allegiance',()=>{
+    const marker={id,label:'Banner',kind:'DECOR',x:10,y:15,npc:null,rotation:90,scale:1.75,allegiance:'ALLY'};
+    const doc={kind:'ENCOUNTER',title:'Watchtower',mapPins:[{...pin,projection:'TOP_DOWN'}],placements:[marker]};
+    expect(materialDocumentSchema.parse(doc).placements[0]).toMatchObject(marker);
+    for(const patch of [{scale:0},{scale:4},{rotation:360},{npc:pin},{allegiance:'UNKNOWN'}]) {
+      expect(materialDocumentSchema.safeParse({...doc,placements:[{...marker,...patch}]}).success).toBe(false);
+    }
+  });
+  it('accepts a legacy document, safe template choices and a narrative dossier without a sheet',()=>{
+    const text={kind:'DOCUMENT',title:'Dispatch',publicText:'# Dispatch\n\n- Cargo'};
+    expect(materialDocumentSchema.parse(text).documentTemplate).toBeUndefined();
+    expect(materialDocumentSchema.parse({...text,documentTemplate:'TECHNICAL'}).publicText).toBe(text.publicText);
+    expect(materialDocumentSchema.safeParse({...text,documentTemplate:'<script>'}).success).toBe(false);
+    const npc=materialDocumentSchema.parse({kind:'NPC',title:'Rada',appearance:'Grey coat',biography:'Cartographer',relationships:'Knows the ferryman'});
+    expect(npc.characterPin).toBeNull();expect(npc.biography).toBe('Cartographer');
+  });
 });

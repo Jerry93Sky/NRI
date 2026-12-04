@@ -72,7 +72,7 @@ test('Master library authors, edits and pins personal materials on a saved map',
   const other=await browser.newContext({baseURL:new URL(page.url()).origin});
   try {
     expect((await other.request.post('/api/auth/register',{data:{displayName:'Другой автор',email:crypto.randomUUID()+'@example.test',password:crypto.randomUUID()}})).status()).toBe(201);
-    for(const suffix of ['', '/revisions/1','/revisions','/usage','/image']) expect((await other.request.get(base+'/'+handout.id+suffix)).status()).toBe(404);
+    for(const suffix of ['', '/revisions/1','/revisions','/usage','/image','/image?revision=1','/cover?revision=1']) expect((await other.request.get(base+'/'+handout.id+suffix)).status()).toBe(404);
     expect((await other.request.get(base+'/'+location.id+'/thumbnail')).status()).toBe(404);
     expect((await other.request.get(base)).ok()).toBe(true);
     expect((await (await other.request.get(base)).json()).materials).toEqual([]);
@@ -90,4 +90,106 @@ test('Master library authors, edits and pins personal materials on a saved map',
     expect(competing.map(r=>r.status()).sort()).toEqual([200,409]);
     expect((await (await other.request.get(base+'/'+racingId+'/revisions/1')).json()).material.title).toBe('Dispatch');
   } finally {await other.close()}
+});
+
+test.describe('Product maturity',()=>{
+  const base='/api/master-studio/materials';
+  test.beforeEach(async({page},info)=>{
+    if(info.title.startsWith('A —')){
+      await page.goto('/');await page.locator('.hearth-auth-form .link-button').click();
+      await page.locator('input[name=displayName]').fill('Автор путевого журнала');
+      await page.locator('input[name=email]').fill(crypto.randomUUID()+'@example.test');
+      await page.locator('input[name=password]').fill(crypto.randomUUID());
+      const registered=page.waitForResponse(r=>r.url().endsWith('/api/auth/register'));
+      await page.locator('.hearth-submit').click();expect((await registered).status()).toBe(201);
+      await page.getByRole('button',{name:'Мастерская ведущего',exact:true}).first().click();
+      return;
+    }
+    const signup=await page.request.post('/api/auth/register',{data:{displayName:'Автор путевого журнала',email:crypto.randomUUID()+'@example.test',password:crypto.randomUUID()}});
+    expect(signup.status()).toBe(201);
+    await page.goto('/#master-studio');
+  });
+  test('A — create and reopen a dossier, navigate linked places and organize the library',async({page},info)=>{
+    const button=(name:string)=>page.getByRole('button',{name,exact:true});
+    const field=(name:string)=>page.getByLabel(name,{exact:true});
+    async function create(kind:MaterialKind,title:string) {
+      await button('Создать материал').click();await field('Тип материала').selectOption(kind);await field('Название').fill(title);
+    }
+    const save=async()=>{
+      const reply=page.waitForResponse(r=>r.url().includes(base)&&['POST','PUT'].includes(r.request().method()));
+      await button('Сохранить материал').click();const r=await reply;expect(r.ok()).toBe(true);
+      await expect(page.getByRole('status')).toContainText('Сохранена версия');return (await r.json()).material as Material;
+    };
+    await create('LOCATION','Причал у мельницы');await field('Публичное описание').fill('Смоляная пристань у мельницы.');const site=await save();
+    await button('К библиотеке').click();await create('NPC','Кира Ясень');await field('Роль').fill('Хозяйка пристани');
+    await field('Характер').fill('Взвешивает каждое обещание.');await field('Биография').fill('Три зимы сопровождала почту.');
+    await field('Материал').selectOption(site.id);await button('Связать').click();await save();
+    await page.reload();await expect(field('Характер')).toHaveValue('Взвешивает каждое обещание.');
+    await page.getByRole('link',{name:/Причал у мельницы/}).click();await expect(field('Название')).toHaveValue('Причал у мельницы');
+    await button('К библиотеке').click();await button('Список').click();await button('Просмотр Кира Ясень').click();
+    await expect(page.getByRole('complementary',{name:'Предпросмотр материала'})).toContainText('Хозяйка пристани');
+    await button('Закрыть просмотр').click();await button('Выбрать несколько').click();await button('Выбрать до 100').click();
+    await field('Папка для выбранных').fill('Мельничный тракт');await button('Переместить').click();
+    await expect(page.locator('.ms-card').filter({hasText:'Мельничный тракт'})).toHaveCount(2);
+    await button('Подробно').click();await expect(page.locator('.ms-view-detail')).toContainText('Смоляная пристань');
+    if(process.env.NRI_MASTER_EVIDENCE==='1'){
+      for(const [width,height] of [[1366,768],[1920,1080],[2560,1440]] as const){
+        await page.setViewportSize({width,height});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+        await page.screenshot({path:info.outputPath('library-detail-'+width+'.png')});
+      }
+    }
+    await page.getByRole('button',{name:'Конструктор приключений →',exact:true}).click();
+    await field('Название приключения').fill('Дозор на Мельничном тракте');await button('Создать приключение').click();
+    await expect(page.getByRole('heading',{name:'Дозор на Мельничном тракте',exact:true})).toBeVisible();
+  });
+  test('B — drag a group, move a marker, change sides and projection, undo then reopen',async({page},info)=>{
+    const button=(name:string)=>page.getByRole('button',{name,exact:true}),field=(name:string)=>page.getByLabel(name,{exact:true});
+    await page.goto('/#maps');await button('Открыть пример: Старая лесная дорога').click();
+    await expect(page.getByRole('heading',{name:'Старая лесная дорога',exact:true})).toBeVisible();
+    const mapId=new URL(page.url()).hash.split('/')[1]!;
+    async function seed(doc:object){const res=await page.request.post(base,{data:{id:crypto.randomUUID(),document:doc}});expect(res.status()).toBe(201);return (await res.json()).material as Material}
+    const npc=await seed({kind:'NPC',title:'Рада'});
+    await seed({kind:'NPC_GROUP',title:'Стражи каравана',links:[{id:npc.id,revision:npc.revision}]});
+    await page.goto('/#master-studio');await button('Создать материал').click();await field('Тип материала').selectOption('ENCOUNTER');await field('Название').fill('У мостовой башни');
+    await field('Проект Map Studio').selectOption(mapId);await button('Закрепить карту').click();
+    const canvas=page.getByTestId('encounter-canvas');await expect(canvas).toBeVisible();
+    await page.locator('.ms-palette').getByRole('button',{name:'Стражи каравана'}).dragTo(canvas);
+    const marker=canvas.locator('[data-marker]').first();await expect(marker).toBeVisible();
+    const start=await field('X').inputValue();await marker.scrollIntoViewIfNeeded();
+    const box=await marker.boundingBox();if(!box)throw Error('Missing marker bounds');
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+45,box.y+box.height/2+10,{steps:6});await page.mouse.up();
+    await expect(field('X')).not.toHaveValue(start);await button('Отменить').click();await expect(field('X')).toHaveValue(start);
+    await field('Сторона').selectOption('HOSTILE');await field('Скрыт от игроков').check();
+    await button('Дублировать метку').click();await expect(canvas.locator('[data-marker]')).toHaveCount(2);
+    await button('Вид игроков').click();await expect(canvas.locator('[data-marker]')).toHaveCount(0);await button('Вид игроков').click();
+    await button('2D → 2.5D').click();await button('Увеличить').click();await expect(button('125%')).toBeVisible();
+    await page.locator('.ms-palette').getByRole('button',{name:'Декорация'}).dragTo(canvas);await field('Имя метки').fill('Знамя дозора');
+    const saved=page.waitForResponse(r=>r.url().endsWith(base)&&r.request().method()==='POST');await button('Сохранить материал').click();
+    const receipt=await saved;expect(receipt.status()).toBe(201);const m=(await receipt.json()).material as Material;
+    expect(m.placements.filter(p=>p.hidden&&p.allegiance==='HOSTILE')).toHaveLength(2);expect(m.placements.some(p=>p.kind==='DECOR'&&p.label==='Знамя дозора')).toBe(true);
+    await page.reload();await expect(canvas.locator('[data-marker]')).toHaveCount(3);
+    await canvas.scrollIntoViewIfNeeded();if(process.env.NRI_MASTER_EVIDENCE==='1')await page.screenshot({path:info.outputPath('encounter-live.png')});
+  });
+  test('E — format a handout, retain offline edits through reload and resolve a real conflict as a copy',async({page,context},info)=>{
+    const button=(name:string)=>page.getByRole('button',{name,exact:true}),field=(name:string)=>page.getByLabel(name,{exact:true});
+    await button('Создать материал').click();await field('Тип материала').selectOption('DOCUMENT');await field('Название').fill('Реестр переправы');
+    await field('Шаблон документа').selectOption('TECHNICAL');await field('Публичное описание').fill('Склад\n\n- Медная печать\n- Две верёвки\n\n<script>нет</script>');
+    await field('Публичное описание').focus();await field('Публичное описание').press('Control+Home');await button('Заголовок').click();
+    await expect(page.locator('.ms-handout h3')).toHaveText('Склад');await expect(page.locator('.ms-handout li')).toHaveCount(2);
+    await expect(page.locator('.ms-handout script')).toHaveCount(0);
+    const created=page.waitForResponse(r=>r.url().endsWith(base)&&r.request().method()==='POST');await button('Сохранить материал').click();const original=(await (await created).json()).material as Material;
+    await expect(page.getByRole('status')).toContainText('Сохранена версия');
+    await field('Публичное описание').fill('# Груз принят\n\n- Один фонарь');await context.setOffline(true);
+    await button('Сохранить материал').click();await expect(page.getByRole('alert')).toBeVisible();
+    await context.setOffline(false);page.once('dialog',dialog=>dialog.accept());await page.reload();
+    await expect(field('Публичное описание')).toHaveValue('# Груз принят\n\n- Один фонарь');
+    const {id,revision,characterSnapshot:_snapshot,...doc}=original;
+    const external=await page.request.put(base+'/'+id,{data:{expectedRevision:revision,document:{...doc,publicText:'Правка из другой вкладки'}}});
+    expect(external.status()).toBe(200);await button('Сохранить материал').click();await expect(page.getByRole('alert')).toContainText('Версия изменилась');
+    await button('Сохранить черновик отдельной копией').click();await expect(field('Название')).toHaveValue('Реестр переправы (копия)');
+    await expect(field('Публичное описание')).toHaveValue('# Груз принят\n\n- Один фонарь');
+    const originalAgain=await page.request.get(base+'/'+id);expect((await originalAgain.json()).material.publicText).toBe('Правка из другой вкладки');
+    await field('Шаблон документа').scrollIntoViewIfNeeded();if(process.env.NRI_MASTER_EVIDENCE==='1')await page.screenshot({path:info.outputPath('document-edit.png')});
+    await page.goto('/#master-studio/'+crypto.randomUUID());await expect(page.getByRole('alert')).toContainText('недоступен');
+  });
 });

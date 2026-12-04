@@ -1,0 +1,9 @@
+.ms-handout{background:#eee3c9;color:#352b25;border:1px solid #c3ad8b;box-shadow:0 6px 21px #0003;padding:clamp(20px,4vw,48px);font:1rem/1.65 Georgia,serif;overflow-wrap:anywhere;min-width:0}
+.ms-handout h2{color:inherit;font:600 clamp(1.45rem,2.4vw,2.25rem)/1.15 Georgia,serif;margin:0 0 .75em}
+.ms-handout h3,.ms-handout h4{color:inherit;margin:1.2em 0 .3em;font-family:inherit}.ms-handout p,.ms-handout ul{color:inherit;margin:.7em 0}
+.ms-handout img{display:block;max-height:230px;max-width:100%;margin:12px auto;object-fit:contain}
+.ms-handout.sheet-letter{border-top:5px solid #865047;background:linear-gradient(135deg,#fcf4dd,#e9d8bd)}
+.ms-handout.sheet-diary{border-left:11px solid #704f46;background:repeating-linear-gradient(#f3ead4 0 25px,#ded4bb 26px);font-style:italic}
+.ms-handout.sheet-notice{border:6px double #373d35;background:#e6e5d7}.ms-handout.sheet-notice h2{text-align:center;text-transform:uppercase;letter-spacing:.07em}
+.ms-handout.sheet-scroll{border-inline:9px solid #ae8053;border-radius:12px;background:linear-gradient(90deg,#d0af79,#f1ddb1 9%,#f2dfb6 91%,#d0af79)}
+.ms-handout.sheet-technical{background:#e2ebec;color:#193946;border-top:5px solid #346171;font-family:ui-monospace,monospace}.ms-handout.sheet-technical h2{font-family:inherit}

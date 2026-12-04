@@ -46,3 +46,5 @@ The Map Studio advanced catalog includes original paired illustrations generated
 ## The Vanishing Caravan
 
 The cover in `apps/web/public/art/caravan-road.webp` is an original ImageGen illustration commissioned for EVERDOOR on 4 December 2026. It depicts the missing caravan on a forest road. The demo maps reuse the original assets documented in the [Map Studio art manifest](docs/demo/MAP_STUDIO_ASSET_MANIFEST.json).
+
+The six WebP illustrations in `apps/server/assets/caravan/` were generated for EVERDOOR with OpenAI ImageGen. They depict original characters and locations in The Vanishing Caravan. The demo copies them into owner-scoped material revisions.

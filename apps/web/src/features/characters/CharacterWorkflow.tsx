@@ -142,9 +142,9 @@ function PersonalTemplateEditor({ template, starters, rules, canManage, copy, ca
     </label>}
     <Feedback error={action.error} status={status} copy={copy} />
     {!starter && template && <p className="muted">{copy.unavailable}</p>}
-    {starter && <form className="character-studio-sheet" onSubmit={save} key={template?.revision ?? starter.pin.digest + ':' + starter.form.id}
+    {starter && <form className="character-studio-sheet" data-workspace-dirty={dirty} onSubmit={save} key={template?.revision ?? starter.pin.digest + ':' + starter.form.id}
       onChange={() => { setDirty(true); setStatus(''); }}>
-      <div className="character-studio-caption"><h3>{template?.name ?? copy.newTemplate}</h3>
+      <div className="character-studio-caption"><h3 data-workspace-id={template?.id} data-workspace-title={template ? true : undefined}>{template?.name ?? copy.newTemplate}</h3>
         <span>{starter.label} · {starter.form.label}</span></div>
       <fieldset disabled={locked}>
         <label className="character-studio-name">{copy.name}
@@ -170,13 +170,16 @@ function PersonalTemplateEditor({ template, starters, rules, canManage, copy, ca
   </>;
 }
 
-export function PersonalTemplates({ campaignId, canManage, copy }: Props) {
-  const [selection, select] = useState<string | 'new' | null>(null);
+export function PersonalTemplates({ campaignId, canManage, copy, initialId, onSelect }: Props & {
+  initialId?:string|null; onSelect?:(id:string|null)=>void;
+}) {
+  const [selection, setSelection] = useState<string | 'new' | null>(initialId ?? null);
+  const select = (value:string|null) => {setSelection(value); if(value!=='new')onSelect?.(value);};
   const [saved, setSaved] = useState<Template | null>(null);
   const page = useCursor(templatePath);
   const templates = useCharacterResource(selection ? null : page.path, responses.templates.parse);
   const template = useCharacterResource(selection && selection !== 'new' && selection !== saved?.id ? templatePath + '/' + selection : null, responses.template.parse);
-  const starters = useCharacterResource('/api/campaigns/' + campaignId + '/character-starters', responses.starters.parse);
+  const starters = useCharacterResource(campaignId ? '/api/campaigns/' + campaignId + '/character-starters' : '/api/rulesets/starters', responses.starters.parse);
   const rulesLock = useCharacterResource(!canManage && selection ? '/api/campaigns/' + campaignId + '/rules-lock' : null, responses.rulesLock.parse);
   const current = saved?.id === selection ? saved : template.value?.template;
   const error = templates.error || template.error || starters.error || rulesLock.error;

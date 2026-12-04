@@ -9,7 +9,7 @@ import { lockCampaignActor,lockCommandSession,commandSessionIsActive,type Transa
 import { lockOperationReceipt,saveOperationReceipt } from '../../security/operationReceipts.js';
 import { assertSelectablePin } from '../characters/persistence.js';
 import { readOwnedRelease } from '../adventures/publication.js';
-import { instantiate,instances,fault,type InstanceState } from './model.js';
+import { attachPreparedWorkspace,instantiate,instances,fault,type InstanceState } from './model.js';
 import { cleanRolledBackMedia,createAdventureScenes,createNpcPortraits } from './maps.js';
 
 function samePin(a:{packageId:string;version:string;formatVersion:number;semanticsVersion:number;digest:string},b:CharacterPackagePin) {
@@ -74,9 +74,11 @@ export async function deployAdventure(hash:string,id:string,revision:number,inpu
       const state=instantiate(release.document,release.materials);
       state.deployment={actorId:ownerId,requestId:input.requestId,digest:receipt.payloadDigest};
       let campaignId=input.campaignId;
+      let preparation:typeof instances.$inferSelect|undefined;
       if(campaignId){
-        const [existing]=await tx.select({id:instances.campaignId}).from(instances).where(eq(instances.campaignId,campaignId));
-        if(existing)fault('ADVENTURE_ALREADY_INSTALLED');
+        const [existing]=await tx.select().from(instances).where(eq(instances.campaignId,campaignId));
+        if(existing?.publicationId)fault('ADVENTURE_ALREADY_INSTALLED');
+        preparation=existing;
       }else{
         const [row]=await tx.insert(campaigns).values({ownerId,title:(input.title??state.title).slice(0,80)}).returning({id:campaigns.id});
         campaignId=row!.id;
@@ -89,7 +91,11 @@ export async function deployAdventure(hash:string,id:string,revision:number,inpu
       const start=state.nodes.find(n=>n.id===state.currentNodeId)?.sceneId;
       if(start&&!active)await tx.update(scenes).set({isActive:true,published:true}).where(eq(scenes.id,start));
       if(!await commandSessionIsActive(tx,hash))fault('UNAUTHENTICATED',401);
-      await tx.insert(instances).values({campaignId,publicationId:release.id,adventureId:id,revision,state});
+      const installed={publicationId:release.id,adventureId:id,revision,state};
+      if(preparation){
+        attachPreparedWorkspace(state,preparation.state);
+        await tx.update(instances).set({...installed,version:preparation.version+1}).where(eq(instances.campaignId,campaignId));
+      }else await tx.insert(instances).values({campaignId,...installed});
       await tx.insert(auditEvents).values({campaignId,actorId:ownerId,action:'adventure.deployed',targetId:release.id});
       await saveOperationReceipt(tx,receipt,[campaignId]);
       return {campaignId,replayed:false};

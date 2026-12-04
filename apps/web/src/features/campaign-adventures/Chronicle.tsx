@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import type { CampaignAdventureView,ChronicleEntry,DirectorView } from '@nri/contracts/campaign-adventures';
+import { LayoutFields } from './MaterialEditor';
+import { DocumentPreview } from '../master-studio/DocumentPreview';
 import { AudiencePicker,validAudience,type DraftAudience } from './AudiencePicker';
 import type { Edit,Translate } from './labels';
 function EntryForm({initial,view,edit,close,t}:{initial:ChronicleEntry;view:DirectorView;edit:Edit;close:()=>void;t:Translate}){
@@ -25,8 +27,11 @@ function EntryForm({initial,view,edit,close,t}:{initial:ChronicleEntry;view:Dire
     <div className="adv-row"><button type="submit" disabled={!target}>{t('Save entry','Сохранить запись')}</button><button type="button" onClick={close}>{t('Cancel','Отмена')}</button></div>
   </form>;
 }
-export function Chronicle({view,edit,t}:{view:CampaignAdventureView;edit:Edit;t:Translate}){
+export function Chronicle({view,edit,t,entryId,front}:{front:number;entryId:string;view:CampaignAdventureView;edit:Edit;t:Translate}){
   const [query,setQuery]=useState(''),[mode,setMode]=useState('all'),[active,setActive]=useState<ChronicleEntry|null>(null);
+  useEffect(()=>{
+    if(entryId)document.getElementById('adv-chronicle-'+entryId)?.scrollIntoView({block:'nearest'});
+  },[entryId]);
   const rows=view.chronicle.filter(e=>(e.title+' '+e.body+' '+e.gameDate+' '+e.session).toLocaleLowerCase().includes(query.toLocaleLowerCase())
     && (mode==='all'||!('published' in e)||e.published===(mode==='published')));
   return <section data-testid="adventure-chronicle"><div className="adv-row">
@@ -38,9 +43,10 @@ export function Chronicle({view,edit,t}:{view:CampaignAdventureView;edit:Edit;t:
   </div>
     {active&&view.view==='DIRECTOR'&&<EntryForm key={active.id} initial={active} view={view} edit={edit} close={()=>setActive(null)} t={t}/>}
     {rows.length===0&&!active&&<p>{t('No entries match this view.','В этом представлении пока нет записей.')}</p>}
-    {[...rows].reverse().map(e=><article className="adv-sheet" key={e.id}>
+    {[...rows].reverse().map(e=><article className="adv-sheet" id={'adv-chronicle-'+e.id} key={e.id}>
       <small>{t('Session','Сессия')} {e.session} · {e.gameDate}{'published' in e && !e.published?' · '+t('Draft','Черновик'):''}</small>
-      <h3>{e.title}</h3><p>{e.body}</p>
+      <DocumentPreview title={e.title} text={e.body} template="DIARY"/>
+      {view.view==='DIRECTOR'&&<LayoutFields front={front} layout={e.layout??null} onSave={layout=>void edit({type:'ENTRY_LAYOUT',entryId:e.id,layout})} t={t}/>}
       {'gmNotes' in e&&typeof e.gmNotes==='string'&&<><aside>{e.gmNotes}</aside><button onClick={()=>setActive(e as ChronicleEntry)}>{t('Edit entry','Изменить запись')}</button></>}
     </article>)}
   </section>;

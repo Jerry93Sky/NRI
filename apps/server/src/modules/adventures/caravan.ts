@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { blankAdventure,createAdventureNode,adventureDocumentSchema,type AdventurePin } from '@nri/contracts/adventures';
@@ -51,6 +52,10 @@ function caravanMap(title:string,index:number){
 export async function createCaravanDemo(tx:Transaction,owner:string,language:'ru'|'en'){
   const t=(ru:string,en:string)=>language==='ru'?ru:en;
   const title=t('Исчезновение торгового каравана','The Vanishing Caravan');
+  const illustrations = await Promise.all(['ada','ruta','il','alder-ford','copper-cup','salt-vault'].map(async name => {
+    const bytes = await readFile(new URL('../../../assets/caravan/' + name + '.webp', import.meta.url));
+    return 'data:image/webp;base64,' + bytes.toString('base64');
+  }));
   const sites=[
     [t('Ольховый брод','Alder Ford'),t('На столбе у колодца три дня висит нераспечатанная ведомость.','A sealed ledger has hung by the village well for three days.')],
     [t('Тракт семи межей','Seven-Marker Road'),t('Старые межевые камни измазаны синей глиной.','Blue clay stains the old boundary stones.')],
@@ -77,7 +82,7 @@ export async function createCaravanDemo(tx:Transaction,owner:string,language:'ru
     t('Ищет следы большой воды.','Follow the flood marks.'),t('Опознаёт глину из подвала.','Recognise clay from the vault.'),
     t('Увела обоз от паводка.','Led the wagons away from a flood.'),t('Не пускает незнакомцев к больным.','Keep strangers away from the sick.'),
     t('Знает тайный водосток.','Knows a hidden drain.'),t('Слышал, как закрылась решётка.','Heard the grate fall.')];
-  const npcs=[];for(const [i,name] of names.entries())npcs.push(await write('NPC',name,name,{motivation:motives[i]!,gmNotes:motives[i]!}));
+  const npcs=[];for(const [i,name] of names.entries())npcs.push(await write('NPC',name,name,{motivation:motives[i]!,gmNotes:motives[i]!,image:i===0?illustrations[0]!:i===2?illustrations[1]!:i===4?illustrations[2]!:null}));
   const groups=[await write('NPC_GROUP',t('Дорожный дозор','Road wardens'),t('Двое проверяют путников.','Two wardens question travellers.'),{links:[npcs[2]!,npcs[5]!]}),
     await write('NPC_GROUP',t('Люди каравана','Caravan hands'),t('Охраняют последнее сухое зерно.','They guard the last dry grain.'),{links:[npcs[1]!,npcs[4]!]})];
   const quests=[];for(const [name,goal] of [[t('Найти караван','Find the caravan'),t('Установить, где свернули повозки.','Find where the wagons turned.')],
@@ -85,7 +90,7 @@ export async function createCaravanDemo(tx:Transaction,owner:string,language:'ru
     quests.push(await write('QUEST',name!,goal!,{goals:[goal!]}));
   }
   const letter=await write('DOCUMENT',t('Письмо с синей нитью','Letter with a blue thread'),t('Ада, если река встанет у седьмого камня, ищи нас у старого соляного двора. Иль.','Ada, if the water reaches the seventh stone, look for us at the old salt yard. Il.'));
-  const clue=await write('CLUE',t('Оттиск медной чаши','Copper cup impression'),t('На глине виден знак водостока и стрелка на восток.','The clay bears a drain mark and an arrow pointing east.'),{gmNotes:t('Открывает путь мимо сторожей.','Opens a way around the wardens.')});
+  const clue=await write('CLUE',t('Оттиск медной чаши','Copper cup impression'),t('На глине виден знак водостока и стрелка на восток.','The clay bears a drain mark and an arrow pointing east.'),{image:illustrations[4]!,gmNotes:t('Открывает путь мимо сторожей.','Opens a way around the wardens.')});
   const encounters=[];for(const [n,site] of [2,5].entries()){
     const persons=n===0?[npcs[2]!,npcs[5]!]:[npcs[1]!,npcs[4]!];
     encounters.push(await write('ENCOUNTER',t(n===0?'Дозор на развилке':'Подъём решётки',n===0?'Wardens at the fork':'Lift the grate'),sites[site]![1],{
@@ -98,7 +103,7 @@ export async function createCaravanDemo(tx:Transaction,owner:string,language:'ru
   doc.tags=[t('поиски','mystery'),t('путешествие','travel')];doc.description=t('Обоз пропал в ночь перед паводком. На дороге остались целые тюки, медная чаша и письмо, которого никто не ждал.','A caravan vanished the night before a flood. Intact bundles, a copper cup and an unexpected letter remain.');
   const companions=[[npcs[0]!,quests[0]!],[npcs[2]!,npcs[3]!],[npcs[1]!,encounters[0]!,clue],[npcs[6]!,quests[1]!,letter],[npcs[5]!,npcs[7]!,groups[1]!],[npcs[4]!,encounters[1]!,quests[2]!]];
   for(const [i,[name,description]] of sites.entries()){
-    const pins=companions[i]!,location=await write('LOCATION',name,description,{mapPins:[maps[i]!],links:pins});
+    const pins=companions[i]!,location=await write('LOCATION',name,description,{mapPins:[maps[i]!],links:pins,image:i===0?illustrations[3]!:i===3?illustrations[4]!:i===5?illustrations[5]!:null});
     const node=createAdventureNode(name,i,'LOCATION');node.x=40+(i<3?i:i-3)*245;node.y=i<3?60:245;
     node.publicText=[name,description].join('\n');node.gmNotes=motives[[0,2,1,6,5,4][i]!]!;
     node.chapter=i<3?t('По следам обоза','Following the wagons'):t('До паводка','Before the flood');node.materials=[location,...pins];doc.nodes.push(node);

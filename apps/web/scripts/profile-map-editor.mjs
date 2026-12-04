@@ -70,6 +70,26 @@ async function fromEvent(event, action, verify) {
     return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now()-window.mapBenchmarkStart))));
   });
 }
+// Opt-in traces contain only aggregate durations. Raw Chrome events can include local URLs.
+async function traceDrag() {
+  const cdp=await context.newCDPSession(page);
+  const names=new Set(['Paint','PrePaint','Layout','UpdateLayoutTree','RasterTask','Decode Image','EventDispatch','FireAnimationFrame','FunctionCall']);
+  const totals={};
+  cdp.on('Tracing.dataCollected',({value})=>{
+    for(const event of value){
+      if(event.ph!=='X'||!names.has(event.name)||!Number.isFinite(event.dur))continue;
+      const row=totals[event.name]??={count:0,totalMs:0,maxMs:0};
+      row.count++;row.totalMs+=event.dur/1000;row.maxMs=Math.max(row.maxMs,event.dur/1000);
+    }
+  });
+  await cdp.send('Tracing.start',{categories:'devtools.timeline,disabled-by-default-devtools.timeline',transferMode:'ReportEvents'});
+  return async()=>{
+    const finished=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
+    await cdp.send('Tracing.end');await finished;await cdp.detach();
+    return Object.fromEntries(Object.entries(totals).map(([name,v])=>[name,{...v,totalMs:ms(v.totalMs),maxMs:ms(v.maxMs)}]));
+  };
+}
+
 async function watchFrames() {
   await page.evaluate(() => {
     window.mapBenchFrames={previous:performance.now(), intervals:[], active:true};
@@ -273,11 +293,13 @@ try {
         s.select.push(await fromEvent('pointerdown',()=>page.mouse.click(at.x,at.y),()=>page.getByTestId('map-handle-width').waitFor()));
         const shift=(i%2===0 ? 1 : -1)*(iso ? 1 : -1)*cells*2;
         const to=await cursorAt(x+shift,y+shift,iso);
+        const stopTrace=process.env.MAP_BENCH_TRACES==='1' && cells===80 && i===runs-1?await traceDrag():null;
         await page.mouse.move(at.x,at.y); await watchFrames();
         s.drag.push(await fromEvent('pointerdown',async()=>{
           await page.mouse.down(); await page.mouse.move(to.x,to.y,{steps:10}); await page.mouse.up();
         }));
         s.frames.push(...await stopFrames());
+        if(stopTrace){profile.trace??={};profile.trace[key]=await stopTrace();}
         const inspectorX=Number(await page.getByLabel('X',{exact:true}).inputValue());
         const inspectorY=Number(await page.getByLabel('Y',{exact:true}).inputValue());
         if (Math.abs(inspectorX-x-shift)>2 || Math.abs(inspectorY-y-shift)>2) throw new Error('Drag missed target: '+[cells,key,i,x,y,inspectorX,inspectorY]);

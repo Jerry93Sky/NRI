@@ -256,6 +256,14 @@ function barrier(value: Extract<MapElement, { kind: 'BARRIER' }>, projection: Ma
     (rise > 20 ? line(projectionPoint(start, rise * .54), projectionPoint(end, rise * .54), '#4a4b41', 1) : '');
 }
 
+export function orderedMapFigures(items: MapElement[], layers: MapDocument['layers'], projection: MapProjection) {
+  const ranks = new Map(layers.map((layer,index) => [layer.id,index]));
+  const sortDepth = (item: MapElement) => item.kind === 'PROP' ? item.at.x + item.at.y + item.order :
+    item.kind === 'BARRIER' ? Math.max(item.obstacle.start.x + item.obstacle.start.y, item.obstacle.end.x + item.obstacle.end.y) : 0;
+  return items.sort((a,b) => (projection === 'DIMETRIC' ? sortDepth(a) - sortDepth(b) : 0)
+    || (ranks.get(a.layer) ?? 0) - (ranks.get(b.layer) ?? 0));
+}
+
 export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
   const { projection, studio = false, lighting = false, grid = false, roofs = true, standalone = false, props = true } = options;
   const bounds = projectedMapBounds(doc.width, doc.height, projection);
@@ -291,16 +299,13 @@ export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
     return flat + (soft ? stroke(materialArt[material][0], width, .2 * alpha) : '') +
       (item.kind === 'PATH' ? stroke(materialArt[material][2], width + 5, .61) : '') + stroke(surfacePaint(item), soft ? width * .86 : width, alpha) + '</g>';
   };
-  const sortDepth = (item: MapElement) => item.kind === 'PROP' ? item.at.x + item.at.y + item.order :
-    item.kind === 'BARRIER' ? Math.max(item.obstacle.start.x + item.obstacle.start.y, item.obstacle.end.x + item.obstacle.end.y) : 0;
   const eligible = doc.elements.filter(item => {
     const layer = layers.get(item.layer);
     return layer?.visible && (studio || (!layer.private && !item.gmOnly)) && (item.kind !== 'PROP' || props && (roofs || item.asset !== 'roof'));
   });
   const drawable = (item: MapElement) => item.kind === 'PROP' || item.kind === 'BARRIER';
   const sorted = (items: MapElement[]) => items.sort((a, b) => (layers.get(a.layer)?.index ?? 0) - (layers.get(b.layer)?.index ?? 0));
-  const vertical = sorted(eligible.filter(drawable));
-  if (projection === 'DIMETRIC') vertical.sort((a, b) => sortDepth(a) - sortDepth(b));
+  const vertical = orderedMapFigures(eligible.filter(drawable), doc.layers, projection);
   const paint = (item: MapElement, svg: string) => '<g opacity="' + (layers.get(item.layer)?.opacity ?? 1) * (item.kind === 'PROP' ? item.opacity ?? 1 : 1) + '">' + svg + '</g>';
   const floor = options.overlay ? '' : flat + '<rect width="' + doc.width + '" height="' + doc.height + '" fill="' + fillMaterial(doc.ground) + '"/></g>';
   const clip = '<clipPath id="map-frame">' + polygon(rect(doc.width, doc.height).map(p => mapProjectPoint(p, projection)), '#fff') + '</clipPath>';

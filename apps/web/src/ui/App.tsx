@@ -1,3 +1,4 @@
+import { WorkspaceMenu, leaveWorkspace } from '../features/experience/WorkspaceMenu';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { io, type Socket } from 'socket.io-client';
@@ -24,6 +25,7 @@ import type { CharacterPackagePin } from '@nri/contracts/characters';
 
 type GroupPatch = Partial<Pick<PublicToken, 'x' | 'y' | 'color' | 'hidden' | 'locked' | 'showName' | 'opacity' | 'zIndex'>>;
 const RulesetLibrary = lazy(() => import('../features/rules/RulesetLibrary').then(({ RulesetLibrary: component }) => ({ default: component })));
+const PersonalSheets = lazy(() => import('../features/characters/PersonalSheets'));
 const MasterStudio = lazy(() => import('../features/master-studio/MasterStudio').then(m => ({ default: m.MasterStudio })));
 const AdventureBuilder = lazy(() => import('../features/adventures/AdventureBuilder').then(m => ({ default: m.AdventureBuilder })));
 const CampaignAdventure = lazy(() => import('../features/campaign-adventures/CampaignAdventure').then(m => ({ default: m.CampaignAdventure })));
@@ -64,16 +66,18 @@ export function App() {
   const [library, setLibrary] = useState(libraryRoute);
   const [studio, setStudio] = useState(studioRoute);
   const [authoring, setAuthoring] = useState(authoringRoute);
-  const [chooseCharacterCampaign, setChooseCharacterCampaign] = useState(false);
+  const [workspacePath,setWorkspacePath]=useState(()=>location.hash);
+  const personalRoute=/^#characters(?:\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))?$/.exec(workspacePath);
+  const campaignLink=/^#campaigns\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/(table|characters))?$/.exec(workspacePath);
   const language = i18n.language.startsWith('ru') ? 'ru' : 'en';
   function navigateAuthoring(section: ReturnType<typeof authoringRoute>) {
     const url = new URL(window.location.href);
     url.hash = section ?? '';
     window.history.pushState(null, '', url);
+    setWorkspacePath(url.hash);
     setAuthoring(section);
     setLibrary(libraryRoute());
     setStudio(studioRoute());
-    setChooseCharacterCampaign(false);
   }
   const [mapScene, setMapScene] = useState<{ campaignId: string; sceneId: string } | null>(null);
   const libraryOpen = library.open;
@@ -81,6 +85,7 @@ export function App() {
     const url = new URL(window.location.href);
     url.hash = open ? id ? 'maps/' + id : 'maps' : '';
     window.history.pushState(null, '', url);
+    setWorkspacePath(url.hash);
     setStudio(studioRoute());
     setAuthoring(authoringRoute());
     setLibrary(libraryRoute());
@@ -89,17 +94,18 @@ export function App() {
     const url = new URL(window.location.href);
     url.hash = open ? 'rulesets' : '';
     window.history.pushState(null, '', url);
+    setWorkspacePath(url.hash);
     setLibrary(libraryRoute());
     setStudio(studioRoute());
     setAuthoring(authoringRoute());
   }
   useEffect(() => {
     const sync = () => {
+      setWorkspacePath(location.hash);
       const route = libraryRoute();
       const mapRoute = studioRoute();
       setAuthoring(authoringRoute());
-      setChooseCharacterCampaign(false);
-      if (route.open || mapRoute || authoringRoute()) {
+        if (route.open || mapRoute || authoringRoute() || /^#(?:characters|campaigns)(?:\/|$)/.test(location.hash) || !location.hash) {
         clearRecoverableRequests();
         setCampaign(null);
         setCreationPin(null);
@@ -134,6 +140,31 @@ export function App() {
       setCharacterStudioScope('');
     }
   }, [currentCharacterStudioScope]);
+  const destinationId=campaignLink?.[1],destinationArea=campaignLink?.[2];
+  useEffect(()=>{
+    if(!destinationId||loadingCampaigns)return;
+    const entry=campaigns.find(c=>c.campaign.id===destinationId);
+    if(!entry){setError(language==='ru'?'Кампания недоступна.':'This campaign is unavailable.');return;}
+    setCampaign(entry);
+    setTableCampaignId(destinationArea==='table'?destinationId:'');
+    if(destinationArea==='characters'){
+      setCharacterStudioSheet(null);setStudioSection('characters');
+      setCharacterStudioScope([user?.id,destinationId,entry.role].join(':'));
+      setOpenCharactersOnJoin(destinationId);
+    }
+  },[destinationId,destinationArea,loadingCampaigns,campaigns,user?.id,language]);
+  useEffect(()=>{
+    const guard=(e:MouseEvent)=>{
+      if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+      const link=(e.target as Element)?.closest?.('a[href]');
+      if(!(link instanceof HTMLAnchorElement)||link.target==='_blank')return;
+      if(link.origin===location.origin && link.pathname===location.pathname && link.hash!==location.hash && !leaveWorkspace(language==='ru')){
+        e.preventDefault();e.stopImmediatePropagation();
+      }
+    };
+    document.addEventListener('click',guard,true);
+    return()=>document.removeEventListener('click',guard,true);
+  },[language]);
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
   const [assets, setAssets] = useState<CampaignAsset[]>([]);
@@ -409,6 +440,7 @@ export function App() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   function leaveCampaign() {
+    if (location.hash.startsWith('#characters') || location.hash.startsWith('#campaigns')) navigateAuthoring(null);
     if (libraryOpen) setLibraryOpen(false);
     if (studio) navigateStudio(false);
     if (authoring) navigateAuthoring(null);
@@ -419,6 +451,7 @@ export function App() {
     setCampaign(null);
   }
   function returnToLobby() {
+    if(campaignLink && campaign)location.hash='campaigns/'+campaign.campaign.id;
     setMapScene(null);
     setGeometryMode(null);
     setSceneMenu(null);
@@ -1116,16 +1149,17 @@ export function App() {
 
   return <main className="app-shell" data-theme={theme}>
     <header className="topbar">
-      <button className="brand wordmark" onClick={leaveCampaign}><DoorMark /><span>EVERDOOR</span></button>
+      <button className="brand wordmark" onClick={()=>{if(leaveWorkspace(language==='ru'))leaveCampaign();}}><DoorMark /><span>EVERDOOR</span></button>
+      <WorkspaceMenu key={user.id} ownerId={user.id} ru={language==='ru'} campaigns={campaigns} activeCampaign={campaign?.campaign.id??null} table={atTable} character={!!characterStudioScope}/>
       <div className="topbar-right">
         {atTable && <span className={`live-status ${connected ? 'online' : ''}`}><i />{t(connected ? 'connection' : 'offline')}</span>}
-        {!campaign && !libraryOpen && !studio && !authoring && <button className="button secondary" onClick={() => navigateAuthoring('master-studio')}>
+        {!campaign && !libraryOpen && !studio && !authoring && !personalRoute && <button className="button secondary" onClick={() => navigateAuthoring('master-studio')}>
           {language === 'ru' ? 'Мастерская ведущего' : 'Master Studio'}
         </button>}
-        {!campaign && !libraryOpen && !studio && !authoring && <button className="button secondary" onClick={() => navigateStudio(true)}>
+        {!campaign && !libraryOpen && !studio && !authoring && !personalRoute && <button className="button secondary" onClick={() => navigateStudio(true)}>
           {i18n.language.startsWith('ru') ? 'Мастерская карт' : 'Map Studio'}
         </button>}
-        {!campaign && !libraryOpen && !studio && !authoring && <button className="button secondary" onClick={() => setLibraryOpen(true)}>
+        {!campaign && !libraryOpen && !studio && !authoring && !personalRoute && <button className="button secondary" onClick={() => setLibraryOpen(true)}>
           {i18n.language.startsWith('ru') ? 'Библиотека правил' : 'Ruleset Library'}
         </button>}
         <span className="user-chip">{user.displayName}</span>
@@ -1135,6 +1169,7 @@ export function App() {
         </button>
         <LanguageControl />
         <button className="quiet-button" onClick={() => void api('/api/auth/logout', { method: 'POST' }).finally(() => {
+          try {localStorage.removeItem('everdoor.workspace.'+user.id);} catch {/* Private browsing. */}
           leaveCampaign();
           setCampaigns([]);
           setArchivedCampaigns([]);
@@ -1148,11 +1183,13 @@ export function App() {
         })}>{t('signOut')}</button>
       </div>
     </header>
-    {!campaign && authoring ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
-      {authoring === 'master-studio' ? <MasterStudio key={user.id} language={language} onBack={() => navigateAuthoring(null)}
-        onMaps={() => navigateStudio(true)} onRules={() => setLibraryOpen(true)} onCharacters={() => setChooseCharacterCampaign(true)}
+    {!campaign && personalRoute ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
+      <PersonalSheets key={user.id+workspacePath} language={language} id={personalRoute[1]??null}/>
+    </Suspense> : !campaign && authoring ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
+      {authoring === 'master-studio' ? <MasterStudio key={user.id} ownerId={user.id} language={language} onBack={() => navigateAuthoring(null)}
+        onMaps={() => navigateStudio(true)} onRules={() => setLibraryOpen(true)} onCharacters={()=>{if(leaveWorkspace(language==='ru'))location.hash='characters';}}
         onAdventures={() => navigateAuthoring('adventures')} /> :
-        <AdventureBuilder key={user.id} language={language} onBack={() => navigateAuthoring('master-studio')}
+        <AdventureBuilder key={user.id} ownerId={user.id} language={language} onBack={() => navigateAuthoring('master-studio')}
           onCampaign={async id => {
             try {
               const entries = await api<Campaign[]>('/api/campaigns');
@@ -1161,15 +1198,7 @@ export function App() {
               setCampaigns(entries); navigateAuthoring(null); setTableCampaignId(''); setCampaign(entry);
             } catch (cause) { setError((cause as Error).message); }
           }} />}
-      {chooseCharacterCampaign && <dialog open aria-label={t('characterStudio')} className="studio-campaign-picker">
-        <h2>{t('characterStudio')}</h2>
-        <p>{language === 'ru' ? 'Выберите кампанию, чтобы открыть её персонажей и личные шаблоны.' : 'Choose a campaign to open its characters and your personal templates.'}</p>
-        {campaigns.map(entry => <button key={entry.campaign.id} className="button secondary" onClick={() => {
-          navigateAuthoring(null); setCampaign(entry); setOpenCharactersOnJoin(entry.campaign.id);
-        }}>{entry.campaign.title}</button>)}
-        {!campaigns.length && <button onClick={() => navigateAuthoring(null)}>{language === 'ru' ? 'К созданию кампании' : 'Go to campaign creation'}</button>}
-        <button onClick={() => setChooseCharacterCampaign(false)}>{t('close')}</button>
-      </dialog>}
+
     </Suspense> : !campaign && studio ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <MapStudio key={user.id} ownerId={user.id} id={studio.id} language={i18n.language.startsWith('ru') ? 'ru' : 'en'} campaigns={campaigns}
         onOpen={id => navigateStudio(true, id)} onClose={() => navigateStudio(false)} onScene={(campaignId, sceneId) => {
@@ -1178,7 +1207,7 @@ export function App() {
           navigateStudio(false); setMapScene({ campaignId, sceneId }); setCampaign(entry); setTableCampaignId(campaignId);
         }} />
     </Suspense> : !campaign && libraryOpen ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
-      <RulesetLibrary {...(library.id && { initialRulesetId: library.id })} language={i18n.language.startsWith('ru') ? 'ru' : 'en'} onClose={() => setLibraryOpen(false)}
+      <RulesetLibrary key={library.id??'library'} onProject={id=>{location.hash=id?'rulesets/'+id:'rulesets';}} {...(library.id && { initialRulesetId: library.id })} language={i18n.language.startsWith('ru') ? 'ru' : 'en'} onClose={() => setLibraryOpen(false)}
         onUseRuleset={(pin) => { setCreationPin(pin); setLibraryOpen(false); }} />
     </Suspense> : !campaign ? <CampaignDoors initialPin={creationPin} onCancelCreation={() => setCreationPin(null)} campaigns={campaigns} archived={archivedCampaigns} busy={busy} loading={loadingCampaigns}
       onOpen={(entry) => { clearRecoverableRequests(); setTableCampaignId(''); setCampaign(entry); }}
@@ -1186,7 +1215,7 @@ export function App() {
       onArchive={(entry) => void updateCampaignArchive(entry, true)} onRestore={(entry) => void updateCampaignArchive(entry, false)}
       onLoadArchived={() => void loadArchivedCampaigns()} />
       : !atTable ? <CampaignLobby key={currentCharacterStudioScope} campaign={campaign} userId={user.id} socket={socket} members={members} scene={scenes.find((item) => item.isActive) ?? null}
-        connected={connected} busy={busy} onBack={leaveCampaign} onEnter={() => setTableCampaignId(campaign.campaign.id)}
+        connected={connected} busy={busy} onBack={leaveCampaign} onEnter={() => {setTableCampaignId(campaign.campaign.id);if(campaignLink)location.hash='campaigns/'+campaign.campaign.id+'/table';}}
         onCharacters={() => openCharacters()} onApplications={() => openCharacters('admissions')} onInvite={() => void invite()} chat={campaignChat} adventure={adventurePanel} />
       : <section className={`table-layout ${canManage ? 'gm-workspace' : 'player-workspace'}`}>
       <header className="table-heading">

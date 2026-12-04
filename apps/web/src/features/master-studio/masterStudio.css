@@ -51,3 +51,42 @@
 .ms-history button {display:block;margin:5px 0}
 .ms-error,.ms-notice {padding:8px 12px;border-left:3px solid #a87b4a}.ms-error {border-color:#b25e49}
 @media(max-width:850px){.ms-workspace{grid-template-columns:1fr}.ms-shelf{display:flex;align-items:center;gap:5px;flex-wrap:wrap;border:0}.ms-shelf h2{flex-basis:100%}.ms-shelf button{width:auto}.ms-two{grid-template-columns:1fr}.ms-shelf button span{margin-left:5px}}
+
+.ms-side-link{display:block;color:var(--muted);padding:4px 10px;text-decoration:none}
+.ms-selection,.ms-recent,.ms-format,.ms-palette{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0}
+.ms-selection{font-size:.82rem}.ms-selection input:not([type=checkbox]){width:12em}.ms-recent{border-block:1px solid var(--ms-edge);padding:9px 0;margin:0 0 15px}
+.ms-recent strong{margin-right:5px}.ms-recent button,.ms-format button,.ms-palette button{padding:4px 9px}
+.ms-item{position:relative;display:grid;grid-template-rows:1fr auto;border:1px solid var(--ms-edge);border-radius:8px;overflow:hidden;background:var(--panel2)}
+.ms-item.selected{outline:2px solid #deb079}.ms-item .ms-card{width:100%;border:0;border-radius:0;background:transparent}
+.ms-item footer,.ms-inspect>div,.ms-encounter>header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ms-item footer{padding:4px 10px 8px;font-size:.78rem;color:var(--muted)}
+.ms-item footer button{background:transparent;border:0;padding:3px;color:var(--cream)}
+.ms-pick{position:absolute;top:8px;left:8px;width:20px;height:20px;z-index:1;accent-color:#c69159}
+.ms-view-list,.ms-view-detail{grid-template-columns:1fr;gap:6px}
+.ms-view-list .ms-item,.ms-view-detail .ms-item{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;align-items:center}
+.ms-view-list .ms-card,.ms-view-detail .ms-card{display:flex;align-items:center;gap:10px}
+.ms-view-list .ms-card>img,.ms-view-list .ms-card>.ms-symbol{width:49px;height:49px;flex:none;font-size:1.75rem}
+.ms-view-detail .ms-card>img,.ms-view-detail .ms-card>.ms-symbol{width:105px;height:100%;min-height:84px;flex:none;font-size:2.5rem}
+.ms-view-list .ms-card-text{display:flex;flex-wrap:wrap;align-items:center;padding:5px}.ms-view-list .ms-card-text strong{font-size:1rem}
+.ms-inspect{margin:12px 0;padding:14px;display:grid;gap:10px;border:1px solid var(--ms-edge);border-radius:8px;background:var(--panel)}
+.ms-inspect .ms-handout{max-height:300px;overflow:auto;padding:16px 22px}.ms-inspect a,.ms-dossier a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.ms-editor{max-width:1320px}.ms-editor-head{gap:15px}.ms-editor-head .ms-actions{gap:6px}.ms-actions small{color:var(--muted)}
+.ms-dossier{display:grid;grid-template-columns:minmax(160px,210px) minmax(0,1fr);gap:clamp(16px,2.4vw,36px);align-items:start}
+.ms-dossier-aside{display:grid;gap:5px;position:sticky;top:12px;border:1px solid var(--ms-edge);border-radius:8px;padding:12px;background:var(--panel2);overflow:hidden}
+.ms-dossier-aside .ms-symbol,.ms-identity-art{display:grid;width:100%;height:150px;object-fit:cover;border-radius:4px;font-size:4rem;margin-bottom:8px}
+.ms-dossier-aside>strong{font:600 1.25rem Georgia,serif;overflow-wrap:anywhere}.ms-dossier-aside>small{color:var(--muted);margin-bottom:7px}
+.ms-dossier-aside button{border:0;background:transparent;text-align:left;border-top:1px solid var(--ms-edge);border-radius:0}
+.ms-dossier-main{display:grid;gap:16px;min-width:0}.ms-dossier-main>*{scroll-margin:18px}
+.ms-map-picker{display:flex;gap:8px;overflow:auto;max-height:200px;margin:10px 0}.ms-map-picker button{display:grid;gap:5px;min-width:115px;max-width:175px;text-align:left;font-size:.8rem}
+.ms-map-picker img{width:100%;height:56px;object-fit:cover}.ms-pin a{flex:1}
+.ms-writing-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}.ms-writing-pair>div{min-width:0}.ms-secrets{padding:12px;background:color-mix(in srgb,#8a6054 14%,transparent);border-left:3px solid #936658}
+.ms-encounter{border:1px solid var(--ms-edge);border-radius:8px;background:var(--panel2)}
+.ms-form .ms-encounter{padding:12px}.ms-encounter>header h3{margin:0}.ms-encounter .ms-actions{gap:5px}
+.ms-encounter svg{height:clamp(360px,61vh,860px);touch-action:none;background:#171c1b}.ms-encounter svg g[data-marker]{cursor:grab}
+.ms-marker-inspector{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:8px;margin-top:10px;align-items:end}
+.ms-palette{max-height:88px;overflow:auto}.ms-palette button{font-size:.84rem;cursor:grab}
+@media(min-width:1700px){.master-studio{max-width:1780px}.ms-editor{max-width:1510px}.ms-grid:not(.ms-view-list):not(.ms-view-detail){grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}}
+@media(max-width:850px){.ms-dossier{grid-template-columns:1fr}.ms-dossier-aside{position:static;display:flex;align-items:center;flex-wrap:wrap}.ms-dossier-aside .ms-symbol,.ms-dossier-aside img{width:45px;height:45px;font-size:1.8rem;margin:0}.ms-writing-pair{grid-template-columns:1fr}}
+.ms-map-pin img{height:44px;width:72px;object-fit:cover;border-radius:4px}
+.ms-place-cover{height:clamp(120px,24vh,280px);width:100%;object-fit:cover;border-radius:8px}
+.ms-palette button{touch-action:none;user-select:none}.ms-drag-badge{pointer-events:none;position:fixed;z-index:90;background:#e4c39f;color:#31271f;border-radius:4px;padding:4px 9px}

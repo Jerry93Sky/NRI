@@ -87,7 +87,7 @@ export async function createAdventureScenes(tx:Transaction,campaignId:string,own
     const pin=pins[0];
     const kind=document.nodes[index]!.kind;
     if(!pin && node.id!==state.currentNodeId && !['SCENE','LOCATION','ENCOUNTER'].includes(kind))continue;
-    const name=node.publicText.trim().split('\n')[0]?.slice(0,80) || 'Scene '+(index+1);
+    const name=document.nodes[index]?.visibility==='GM_ONLY'?'Scene '+(index+1):node.publicText.trim().split('\n')[0]?.slice(0,80) || 'Scene '+(index+1);
     if(!pin)node.sceneId=await create(undefined,name);
     for(const [boardIndex,map] of pins.entries()){
       const id=await create(map,boardIndex===0?name:'Map '+(ordinal+1));
@@ -104,6 +104,6 @@ export async function createAdventureScenes(tx:Transaction,campaignId:string,own
   }
   for(const material of state.materials) {
     if(material.source.kind==='ENCOUNTER' && !material.encounterSceneId)
-      material.encounterSceneId=await create(material.source.mapPins[0],material.source.publicText.trim().slice(0,80) || 'Encounter '+(ordinal+1));
+      material.encounterSceneId=await create(material.source.mapPins[0],'Encounter '+(ordinal+1));
   }
 }

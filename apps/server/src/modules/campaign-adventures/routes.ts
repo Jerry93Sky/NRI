@@ -5,16 +5,17 @@ import { z } from 'zod';
 import { adventureDeploySchema,directorCommandSchema,type AdventureAudience } from '@nri/contracts/campaign-adventures';
 import { cookieName } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
-import { memberships,users } from '../../db/schema.js';
+import { campaigns,memberships,users } from '../../db/schema.js';
 import { lockCampaignActor } from '../../security/commandAccess.js';
 import { digest,parseBody } from '../../security/access.js';
 import { withCampaignAudience } from '../../realtime/campaignAudience.js';
 import { publishInitiative } from '../../realtime/initiativeEvents.js';
 import { publishSceneActivation } from '../../realtime/sceneEvents.js';
 import { publishTokenState } from '../../realtime/tokenEvents.js';
+import { previewCampaignRelease } from './preview.js';
 import { deployAdventure } from './deploy.js';
 import { runDirectorCommand,mayRefresh } from './director.js';
-import { fault,instances,projectAdventure } from './model.js';
+import { emptyCampaignWorkspace,fault,instances,projectAdventure } from './model.js';
 
 const path=z.object({campaignId:z.uuid()});
 const campaignRoute='/api/campaigns/:campaignId/adventure';
@@ -47,13 +48,41 @@ export function registerCampaignAdventureRoutes(app:FastifyInstance,io:Server) {
       const actor=await lockCampaignActor(tx,hash,campaignId);
       if('error' in actor)fault(actor.error,actor.error==='UNAUTHENTICATED'?401:403);
       const [row]=await tx.select().from(instances).where(eq(instances.campaignId,campaignId));
-      if(!row)return null;
+      if(!row){
+        if(actor.role==='PLAYER')return null;
+        const [campaign]=await tx.select({title:campaigns.title}).from(campaigns).where(eq(campaigns.id,campaignId));
+        return projectAdventure({campaignId,adventureId:null,publicationId:null,revision:null,version:1,state:emptyCampaignWorkspace(campaign!.title)},true,actor.userId,[]);
+      }
       const manager=actor.role!=='PLAYER';
       const members=manager?await tx.select({id:memberships.userId,name:users.displayName}).from(memberships)
         .innerJoin(users,eq(memberships.userId,users.id)).where(and(eq(memberships.campaignId,campaignId),eq(memberships.role,'PLAYER'))):[];
       return projectAdventure(row,manager,actor.userId,members);
     });
     return {adventure};
+  });
+  app.get(campaignRoute+'/materials/:materialId/history',async(request,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    const hash=sessionHash(request);
+    const {campaignId,materialId}=parseBody(path.extend({materialId:z.uuid()}),request.params);
+    return db.transaction(async tx=>{
+      const actor=await lockCampaignActor(tx,hash,campaignId);
+      if('error' in actor||actor.role==='PLAYER')fault('FORBIDDEN',403);
+      const [row]=await tx.select().from(instances).where(eq(instances.campaignId,campaignId));
+      const m=row?.state.materials.find(m=>m.id===materialId);
+      if(!m)fault('NOT_FOUND',404);
+      return {history:m.history??[]};
+    });
+  });
+  app.get(campaignRoute+'/release-preview',async(request,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    const hash=sessionHash(request);
+    const {campaignId}=parseBody(path,request.params);
+    const {revision}=parseBody(z.strictObject({revision:z.coerce.number().int().positive().max(2147483646).optional()}),request.query);
+    return db.transaction(async tx=>{
+      const actor=await lockCampaignActor(tx,hash,campaignId);
+      if('error' in actor||actor.role==='PLAYER')fault('FORBIDDEN',403);
+      return previewCampaignRelease(tx,campaignId,actor.userId,revision);
+    });
   });
   app.post(campaignRoute+'/commands',{bodyLimit:160*1024},async (request)=>{
     const hash=sessionHash(request);

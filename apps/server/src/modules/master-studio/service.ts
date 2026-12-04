@@ -23,6 +23,7 @@ export async function readMasterMaterial(tx: Transaction, ownerId: string, id: s
 
 async function resolvePins(tx:Transaction, ownerId:string, id:string, document:MaterialDocument, previous?:Material | null) {
   if (document.image && document.image !== previous?.image) await verifyImage(document.image);
+  if (document.coverImage && document.coverImage !== previous?.coverImage) await verifyImage(document.coverImage);
   const links = [...document.links.map(pin=>({...pin,npc:false})), ...document.placements.flatMap(row=>row.npc ? [{...row.npc,npc:true}] : [])];
   if (links.length) {
     if (links.some(link=>link.id===id)) materialError('INVALID_REFERENCE');

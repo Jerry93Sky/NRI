@@ -1,3 +1,4 @@
+import {waitForFordArtwork} from './support/rendered-ford';
 import { expect, test, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -39,29 +40,6 @@ async function moveScout(page:Page,gm:Page,campaignId:string,destination?:{x:num
   await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:8});await page.mouse.up();
   await expect.poll(read).toMatchObject({id:token!.id,x,y,ownerUserId:token!.ownerUserId});
   return {url,sceneId:board!.id,id:token!.id,x,y};
-}
-
-async function waitForFordArtwork(page:Page) {
-  const canvas=page.locator('.table-canvas canvas');
-  await expect.poll(async()=>{
-    const png=(await canvas.screenshot()).toString('base64');
-    return page.evaluate(async data=>{
-      const picture=new Image();
-      picture.src='data:image/png;base64,'+data;
-      await picture.decode();
-      const sample=document.createElement('canvas');
-      sample.width=40;sample.height=40;
-      const context=sample.getContext('2d')!;
-      context.drawImage(picture,0,0,40,40);
-      const pixels=context.getImageData(0,0,40,40).data;
-      let grass=0;
-      for(let i=0;i<pixels.length;i+=4) {
-        const [red,green,blue]=[pixels[i]!,pixels[i+1]!,pixels[i+2]!];
-        if(red>80 && green>65 && green-blue>18 && red>=green)grass++;
-      }
-      return grass/(40*40);
-    },png);
-  },{message:'The dry-grass floor of Alder Ford has rendered',timeout:20000}).toBeGreaterThan(.15);
 }
 
 async function register(page: Page, name: string, url = '/') {

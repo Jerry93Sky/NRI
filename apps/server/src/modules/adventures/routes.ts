@@ -10,6 +10,8 @@ import { digest,parseBody } from '../../security/access.js';
 import { commandSessionIsActive,lockCommandSession,type Transaction } from '../../security/commandAccess.js';
 import { adventureFault,collectAdventureMaterials,readOwnedRelease } from './publication.js';
 import { createCaravanDemo } from './caravan.js';
+import { createMasterMaterial } from '../master-studio/service.js';
+import { materialDocumentSchema } from '@nri/contracts/master-studio';
 
 const base='/api/adventures';
 const idPath=z.strictObject({id:z.uuid()});
@@ -48,7 +50,7 @@ async function create(tx:Transaction,owner:string,id:string,make:()=>Promise<Adv
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('adventures:' || ${owner},0))`);
   const existing=await tx.execute(sql`select r.document from adventure_projects p join adventure_revisions r on r.adventure_id=p.id and r.revision=1 where p.id=${id} and p.owner_id=${owner}`);
   if(existing.rows.length){
-    if(input && !isDeepStrictEqual(existing.rows[0]!.document,input))adventureFault(409,'CONFLICT');
+    if(input && !isDeepStrictEqual(adventureDocumentSchema.parse(existing.rows[0]!.document),input))adventureFault(409,'CONFLICT');
     return {project:await project(tx,owner,id)};
   }
   const count=await tx.execute(sql`select count(*)::int as n from adventure_projects where owner_id=${owner}`);
@@ -65,6 +67,22 @@ export function registerAdventureRoutes(app:FastifyInstance){
     from adventure_projects p join adventure_revisions r on r.adventure_id=p.id and r.revision=p.revision
     where p.owner_id=${owner} order by p.updated_at desc,p.id`)).rows})));
   app.get(base+'/:id',(req,rep)=>own(req,rep,async(tx,owner)=>({project:await project(tx,owner,idOf(req))})));
+  app.post(base+'/:id/map-material',(req,rep)=>own(req,rep,async(tx,owner)=>{
+    await project(tx,owner,idOf(req));
+    const {mapId,revision}=parseBody(z.strictObject({mapId:z.uuid(),revision:z.int().positive()}),req.body);
+    const map=await tx.execute<{title:string;projection:'TOP_DOWN'|'DIMETRIC'}>(sql`SELECT r.document->>'title' AS title,r.document->>'projection' AS projection
+      FROM map_projects p JOIN map_revisions r ON r.project_id=p.id AND r.revision=${revision}
+      WHERE p.id=${mapId} AND p.owner_id=${owner} AND p.archived_at IS NULL`);
+    const source=map.rows[0];if(!source)adventureFault(404,'MAP_UNAVAILABLE');
+    const mapPin={id:mapId,revision,projection:source.projection};
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('master-library:' || ${owner},0))`);
+    const matches=await tx.execute<{id:string;revision:number;title:string}>(sql`SELECT m.id,m.revision,r.document->>'title' AS title FROM master_materials m
+      JOIN master_material_revisions r ON r.material_id=m.id AND r.revision=m.revision
+      WHERE m.owner_id=${owner} AND r.document->>'kind'='MAP' AND r.document->>'archived'='false'
+      AND r.document->'mapPins'=${JSON.stringify([mapPin])}::jsonb ORDER BY m.id LIMIT 1`);
+    const material=matches.rows[0]??await createMasterMaterial(tx,owner,materialDocumentSchema.parse({kind:'MAP',title:source.title,mapPins:[mapPin]}));
+    return {pin:{id:material.id,revision:material.revision},title:material.title};
+  }));
   app.get(base+'/:id/revisions/:revision',(req,rep)=>own(req,rep,async(tx,owner)=>{
     const {id,revision}=parseBody(revPath,req.params);
     const result=await tx.execute(sql`select r.document from adventure_revisions r join adventure_projects p on p.id=r.adventure_id where p.owner_id=${owner} and p.id=${id} and r.revision=${revision}`);
