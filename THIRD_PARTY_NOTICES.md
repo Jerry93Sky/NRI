@@ -2,6 +2,10 @@
 
 Record new third-party dependencies and assets with their source, license and required attribution in this file or the relevant generated license inventory.
 
+## Map Studio materials
+
+The starter maps, material patterns and paired props are original procedural EVERDOOR artwork. The catalog uses local code and contains no third-party art or font files. See the [asset manifest](docs/demo/MAP_STUDIO_ASSET_MANIFEST.json).
+
 ## Hearth and Private Alpha materials
 
 | Material | Origin | Distribution |

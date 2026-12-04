@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "artwork": "packages/contracts/src/mapArt.ts",
+  "origin": "Original procedural artwork authored for EVERDOOR, without external imagery",
+  "distribution": "Built into EVERDOOR and included in rendered map exports",
+  "catalog": {
+    "materials": ["grass", "dryGrass", "earth", "mud", "sand", "stone", "gravel", "snow", "marsh", "litter", "shallows", "deepWater", "wood", "tile"],
+    "nature": ["oak", "pine", "shrub", "boulder", "stump", "log", "flowers", "mushrooms"],
+    "construction": ["bridge", "fence", "column", "steps", "roof", "well"],
+    "interior": ["table", "chair", "bed", "chest", "barrel", "crate"],
+    "camp": ["tent", "cart"],
+    "lighting": ["campfire", "lantern"]
+  },
+  "projections": ["TOP_DOWN", "DIMETRIC"],
+  "geometry": "Decorations use a centered footprint. Combat geometry is authored as separate, explicit barriers.",
+  "licenseNotice": "No third-party asset licenses are used by this catalog. Project licensing decisions are reserved for the owner."
+}

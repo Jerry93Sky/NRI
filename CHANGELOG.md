@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Map Studio Foundation
+
+- Add a personal map library, revisioned drafts, layered 2D and 2.5D editing, and four editable examples.
+- Publish independent scenes using the existing collision, door, lighting and visibility systems.
+- Add original procedural map materials and objects with depth sorting and token-aware roof cutaway.
+
 ## Universal Rules Engine & Homebrew Studio · 2026-12-04
 
 - Added typed rules, server-authoritative actions with recorded draws, transactional costs and effects, and replay for the GM.

@@ -2,6 +2,8 @@
 
 Updated: 2026-12-04
 
+Map Studio Foundation is in progress on the separate branch codex/map-studio-foundation, based on integration revision 8abc507. Dual projection authoring and independent scene publication are available for the test profile. The Map Studio report records the local upgrade rehearsal and the remaining acceptance gates. [Map Studio](../releases/MAP_STUDIO_FOUNDATION_REPORT.md) · [GitHub publication](../releases/GITHUB_PUBLICATION_MANIFEST.md)
+
 ## Objective
 
 On 4 December 2026 the owner accepted eight Hearth user-experience criteria on build `0481e4f`, including a complete two-player session. Fog P95 and Windows Recovery remain open engineering criteria. [Owner acceptance](../releases/OWNER_ACCEPTANCE_2026-12-04.md).

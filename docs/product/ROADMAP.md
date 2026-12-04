@@ -28,7 +28,7 @@ The planned product designs cover [Inventory & Equipment](../design/INVENTORY_EQ
 | V1.0 | Commercial Release | V0.9 exit and owner sign-off | Reliability, accessibility, legal and support gates meet agreed targets |
 | V1.1+ | Marketplace and ecosystem | V1.0 and separate commerce/provenance approval | Catalog, publication, entitlements and takedown tested end to end |
 
-V0.3 introduces a small built-in package format and the evaluation contract needed for schema-derived sheets. V0.4 extends that contract, V0.4.1 opens the registry to approved imports, and V0.4.2 adds visual authoring. Map Studio follows a later product release even though V0.2 must define reusable geometry. The World Core runs with reference laws before the World Rules Studio UI exists. Political and economic models remain separately optional at runtime.
+V0.3 introduces the built-in package format and evaluation contract for schema-derived sheets. V0.4, V0.4.1 and V0.4.2 are implemented on the integration branch and await owner review. At the owner's direction, the Map Studio foundation starts ahead of the V0.5 and V0.6 cycles and uses the existing V0.2 geometry. Full V0.7 remains a separate release. [Map Studio implementation plan](../releases/MAP_STUDIO_IMPLEMENTATION_PLAN.md)
 
 ## Proposed placement of product concepts
 
