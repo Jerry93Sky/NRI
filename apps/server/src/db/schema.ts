@@ -1,6 +1,7 @@
 import { boolean, check, customType, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { CharacterState } from '@nri/contracts/characters';
+import type { CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
+import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
 
 export const users = pgTable('users', {
@@ -240,3 +241,43 @@ export const characters = pgTable('characters', {
   check('characters_kind_check', sql`(${t.kind} = 'PC' AND ${t.admissionId} IS NOT NULL AND ${t.originTemplateId} IS NOT NULL)
     OR (${t.kind} = 'NPC' AND ${t.admissionId} IS NULL AND ${t.originTemplateId} IS NULL AND ${t.ownerUserId} IS NULL)`),
 ]);
+export const rulesetProjects = pgTable('ruleset_projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id),
+  packageId: varchar('package_id', { length: 97 }).notNull().unique(),
+  importedFrom: jsonb('imported_from').$type<CharacterPackagePin>(),
+  definition: jsonb('definition').$type<RulesetDefinition>().notNull(),
+  revision: integer('revision').notNull().default(1),
+  archived: boolean('archived').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('ruleset_projects_owner_idx').on(t.ownerId, t.id)]);
+export const rulesetVersions = pgTable('ruleset_versions', {
+  projectId: uuid('project_id').notNull().references(() => rulesetProjects.id),
+  version: varchar('version', { length: 32 }).notNull(),
+  digest: varchar('digest', { length: 64 }).notNull(),
+  definition: jsonb('definition').$type<RulesetDefinition>().notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.projectId, t.version] })]);
+export const rulePolicies = pgTable('rule_policies', {
+  campaignId: uuid('campaign_id').primaryKey().references(() => campaigns.id, { onDelete: 'cascade' }),
+  automatic: boolean('automatic').notNull(),
+  difficulty: integer('difficulty').notNull(),
+  revision: integer('revision').notNull(),
+});
+export const ruleCharacterStates = pgTable('rule_character_states', {
+  characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+  states: jsonb('states').$type<string[]>().notNull(),
+});
+export const ruleRuns = pgTable('rule_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  characterId: uuid('character_id').notNull().references(() => characters.id),
+  actorId: uuid('actor_id').notNull().references(() => users.id),
+  targetId: uuid('target_id').references(() => characters.id),
+  campaignId: uuid('campaign_id').notNull().references(() => campaigns.id),
+  actionId: varchar('action_id',{ length:48 }).notNull(),
+  status: varchar('status',{ length:16 }).$type<'pending'|'applied'|'calculated'>().notNull(),
+  expectedRevision: integer('expected_revision').notNull(),
+  targetRevision: integer('target_revision'),
+  record: jsonb('record').$type<import('../modules/rulesets/actions.js').ActionRecord>().notNull(),
+  createdAt: timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
+}, t => [index('rule_runs_history_idx').on(t.campaignId,t.characterId,t.createdAt)]);

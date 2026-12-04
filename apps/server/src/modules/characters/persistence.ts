@@ -1,10 +1,12 @@
+import { exactPin, officialVersions, publishedPin, publishedPackage, ruleForm, startingValues, validateRulesState, visibleForm, visibleValues } from '../rulesets/packages.js';
+import { defaultRuleValues } from '@nri/contracts/rules';
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { CharacterDiagnostic, CharacterField, CharacterForm, CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
 import type {
   AdjustLinkedCharacterResource, BindTokenCharacter, CharacterPersistenceError, CharacterSheetView, CharacterStarter, UpdateCharacterSheet,
 } from '@nri/contracts/character-persistence';
 import { db } from '../../db/index.js';
-import { auditEvents, campaignRulesLocks, characterAdmissions, characters, characterTemplates, scenes, tokens } from '../../db/schema.js';
+import { auditEvents, campaignRulesLocks, rulesetProjects, rulesetVersions, characterAdmissions, characters, characterTemplates, scenes, tokens } from '../../db/schema.js';
 import {
   commandSessionIsActive, lockCampaign, lockCampaignRoles, lockCommandSession, type Transaction,
 } from '../../security/commandAccess.js';
@@ -25,8 +27,8 @@ const builtIns = loadBuiltInCharacterPackages();
 if (!builtIns.ok) throw new Error('Built-in character package validation failed');
 const catalog = builtIns.value;
 
-type Context = { tx: Transaction; userId: string; campaignId: string | null; manager: boolean; members: ReadonlyMap<string, string> };
-type CampaignContext = Context & { campaignId: string; tokenHash: string };
+export type Context = { tx: Transaction; userId: string; campaignId: string | null; manager: boolean; members: ReadonlyMap<string, string> };
+export type CampaignContext = Context & { campaignId: string; tokenHash: string };
 type Page = { cursor?: string | undefined; limit?: number | undefined };
 type PinColumns = { [K in keyof CharacterPackagePin]: K extends 'formatVersion' | 'semanticsVersion' ? number : string };
 type Template = typeof characterTemplates.$inferSelect;
@@ -48,13 +50,28 @@ function resolve(pin: PinColumns, stored: boolean) {
   return result.value;
 }
 
-function validate(pin: PinColumns, state: CharacterState, stored: boolean, storedState = stored) {
+export async function assertSelectablePin(tx:Transaction,userId:string,pin:PinColumns,allowMember=false) {
+  if(pin.formatVersion===2) await publishedPackage(tx,pin,{owner:userId,allowMember});
+  else resolve(pin,false);
+}
+
+async function validate(ctx:Context,pin:PinColumns,state:CharacterState,stored:boolean,storedState=stored) {
+  if(pin.formatVersion===2) {
+    const def=await publishedPackage(ctx.tx,pin);
+    return validateRulesState(def,{formId:state.formId,values:state.values},storedState);
+  }
   const result = resolve(pin, stored).evaluate({ formId: state.formId, values: state.values });
   if (!result.ok) {
     if (storedState) fail(503, 'PINNED_PACKAGE_UNAVAILABLE');
     fail(422, 'INVALID_CHARACTER_STATE', result.diagnostics);
   }
   return result.value;
+}
+
+async function projectValues(ctx:Context,pin:PinColumns,state:CharacterState,values=state.values) {
+  if(pin.formatVersion!==2) return values;
+  const form=ruleForm(await publishedPackage(ctx.tx,pin),state.formId);
+  return visibleValues(values,form,ctx.manager);
 }
 
 function samePin(left: PinColumns, right: PinColumns) {
@@ -72,16 +89,16 @@ function stamp(row: { revision: number; createdAt: Date; updatedAt: Date }) {
 }
 
 function templateCard(row: Template) {
-  return { id: row.id, name: row.name, pin: resolve(row, true).pin, ...stamp(row) };
+  return { id: row.id, name: row.name, pin: (row.formatVersion===2 ? exactPin(row) : resolve(row, true).pin), ...stamp(row) };
 }
 
-function templateView(row: Template) {
-  validate(row, row, true);
-  return { ...templateCard(row), formId: row.formId, values: row.values };
+async function templateView(ctx:Context,row: Template) {
+  await validate(ctx,row, row, true);
+  return { ...templateCard(row), formId: row.formId, values: await projectValues(ctx,row,row) };
 }
 
 function rulesView(row: RulesLock) {
-  return { campaignId: row.campaignId, setByUserId: row.setByUserId, pin: resolve(row, true).pin, ...stamp(row) };
+  return { campaignId: row.campaignId, setByUserId: row.setByUserId, pin: (row.formatVersion===2 ? exactPin(row) : resolve(row, true).pin), ...stamp(row) };
 }
 
 function characterCard(row: Character) {
@@ -89,19 +106,23 @@ function characterCard(row: Character) {
     ownerUserId: row.ownerUserId, archivedAt: row.archivedAt?.toISOString() ?? null, ...stamp(row) };
 }
 
-function characterView(row: Character) {
-  const sheet = validate(row, row, true);
-  return { ...characterCard(row), pin: sheet.pin, ...sheet.state, derived: sheet.derived,
+async function characterView(ctx:CampaignContext,row: Character) {
+  const sheet = await validate(ctx,row, row, true);
+  const values=await projectValues(ctx,row,sheet.state);
+  const visible=await projectValues(ctx,row,sheet.state,sheet.derived);
+  const derived=Object.fromEntries(Object.entries(sheet.derived).filter(([id])=>Object.hasOwn(visible,id)));
+  return { ...characterCard(row), pin: sheet.pin, formId:row.formId,values,derived,
     originTemplateId: row.originTemplateId, admissionId: row.admissionId };
 }
 
-function storedForm(row: Character) {
+async function storedForm(ctx:CampaignContext,row: Character) {
+  if(row.formatVersion===2) return visibleForm(ruleForm(await publishedPackage(ctx.tx,row),row.formId),ctx.manager,!row.archivedAt);
   const form = resolve(row, true).getForm(row.formId);
   if (!form) fail(503, 'PINNED_PACKAGE_UNAVAILABLE');
-  return form;
+  return formView(form,f=>!row.archivedAt && isFieldEditable(f,ctx));
 }
 
-function isFieldEditable(field: CharacterField, ctx: CampaignContext) {
+function isFieldEditable(field: Pick<CharacterField,'edit'>, ctx: CampaignContext) {
   return field.edit === 'owner' || (field.edit === 'manager' && ctx.manager);
 }
 
@@ -127,7 +148,7 @@ export async function listCharacterStarters(): Promise<{ items: CharacterStarter
 function admissionCard(row: Admission, characterId: string | null) {
   return { id: row.id, campaignId: row.campaignId, applicantUserId: row.applicantUserId,
     originTemplateId: row.originTemplateId, originTemplateRevision: row.originTemplateRevision,
-    name: row.name, pin: resolve(row, true).pin, status: row.status, ...stamp(row),
+    name: row.name, pin: (row.formatVersion===2 ? exactPin(row) : resolve(row, true).pin), status: row.status, ...stamp(row),
     decidedAt: row.decidedAt?.toISOString() ?? null, decidedByUserId: row.decidedByUserId,
     decisionReason: row.decisionReason, ...(characterId && { characterId }) };
 }
@@ -168,9 +189,9 @@ function requireManager(ctx: CampaignContext) {
   if (!ctx.manager) fail(403, 'FORBIDDEN');
 }
 
-async function mutate<T>(
+export async function mutate<T>(
   ctx: Context, key: string, operation: string, payload: unknown, status: number,
-  apply: () => Promise<{ id: string; data: T; detail?: string }>, read: (id: string) => Promise<T>,
+  apply: () => Promise<{ id: string; data: T; detail?: string; receiptRef?: string }>, read: (id: string, receiptRef?: string) => Promise<T>,
 ) {
   const receipt = await lockOperationReceipt(ctx.tx, {
     actorId: ctx.userId, campaignId: ctx.campaignId, operationType: operation, requestId: key,
@@ -180,13 +201,13 @@ async function mutate<T>(
   if (receipt.kind === 'replay') {
     const id = receipt.resultIds[0];
     if (!id) fail(409, 'RESULT_UNAVAILABLE');
-    return { status: 200, data: await read(id) };
+    return { status: 200, data: await read(id,receipt.resultIds[1]) };
   }
-  const { id, data, detail = '' } = await apply();
+  const { id, data, detail = '', receiptRef } = await apply();
   if (ctx.campaignId) {
     await ctx.tx.insert(auditEvents).values({ campaignId: ctx.campaignId, actorId: ctx.userId, action: operation, targetId: id, detail });
   }
-  await saveOperationReceipt(ctx.tx, receipt, [id]);
+  await saveOperationReceipt(ctx.tx, receipt, receiptRef ? [id,receiptRef] : [id]);
   return { status, data, id, actorId: ctx.userId };
 }
 
@@ -212,7 +233,7 @@ async function getTemplate(ctx: Context, id: string, lock = false) {
 }
 
 export async function readTemplate(ctx: Context, id: string) {
-  return { template: templateView(await getTemplate(ctx, id)) };
+  return { template: await templateView(ctx,await getTemplate(ctx, id)) };
 }
 
 export async function listTemplates(ctx: Context, page: Page) {
@@ -224,10 +245,12 @@ export async function listTemplates(ctx: Context, page: Page) {
 
 export function createTemplate(ctx: Context, key: string, input: { name: string; pin: CharacterPackagePin } & CharacterState) {
   return mutate(ctx, key, 'character.template.create', input, 201, async () => {
-    const validated = validate(input.pin, input, false);
+    await assertSelectablePin(ctx.tx,ctx.userId,input.pin,true);
+    const values=input.pin.formatVersion===2 ? startingValues(ruleForm(await publishedPackage(ctx.tx,input.pin),input.formId),input.values,false) : input.values;
+    const validated = await validate(ctx,input.pin, {...input,values}, false);
     const [row] = await ctx.tx.insert(characterTemplates).values({ ...validated.pin, ...validated.state,
       name: input.name, ownerUserId: ctx.userId }).returning();
-    return { id: row!.id, data: { template: templateView(row!) } };
+    return { id: row!.id, data: { template: await templateView(ctx,row!) } };
   }, (id) => readTemplate(ctx, id));
 }
 
@@ -238,13 +261,21 @@ export async function updateTemplate(ctx: Context, key: string, id: string, inpu
   return mutate(ctx, key, 'character.template.update', { id, ...input }, 200, async () => {
     const current = await getTemplate(ctx, id);
     checkRevision(current.revision, input.expectedRevision);
-    const values = input.values ?? current.values;
-    validate(current, { formId: current.formId, values }, true, input.values === undefined);
+    let values=input.values ?? current.values;
+    if(input.values && current.formatVersion===2) {
+      const form=ruleForm(await publishedPackage(ctx.tx,current),current.formId);
+      for(const [id,value] of Object.entries(input.values)) {
+        const f=form.fields.find(f=>f.id===id);
+        if(!f || f.read==='manager' || (f.edit!=='owner' && current.values[id]!==value)) fail(403,'FORBIDDEN');
+      }
+      values={...current.values,...input.values};
+    }
+    await validate(ctx,current,{formId:current.formId,values},true,input.values===undefined);
     const [updated] = await ctx.tx.update(characterTemplates).set({
       name: input.name ?? current.name, values, ...byRevision(current.revision),
     }).where(and(eq(characterTemplates.id, id), eq(characterTemplates.revision, current.revision))).returning();
     if (!updated) fail(409, 'REVISION_CONFLICT');
-    return { id, data: { template: templateView(updated) } };
+    return { id, data: { template: await templateView(ctx,updated) } };
   }, () => readTemplate(ctx, row.id));
 }
 
@@ -256,7 +287,8 @@ async function getRules(ctx: CampaignContext) {
 async function requireRules(ctx: CampaignContext) {
   const row = await getRules(ctx);
   if (!row) fail(409, 'RULESET_REQUIRED');
-  resolve(row, true);
+  if(row.formatVersion===2) await publishedPackage(ctx.tx,row);
+  else resolve(row,true);
   return row;
 }
 
@@ -270,7 +302,7 @@ export async function setRules(ctx: CampaignContext, key: string, input: { expec
   const existing = await getRules(ctx);
   return mutate(ctx, key, 'character.rules.set', input, existing ? 200 : 201, async () => {
     checkRevision(existing?.revision ?? null, input.expectedRevision);
-    resolve(input.pin, false);
+    await assertSelectablePin(ctx.tx,ctx.userId,input.pin);
     if (existing && samePin(existing, input.pin)) return { id: ctx.campaignId, data: { rulesLock: rulesView(existing) } };
     if (existing) {
       const [assigned] = await ctx.tx.select({ id: characters.id }).from(characters)
@@ -307,10 +339,10 @@ function admissionJoin(ctx: CampaignContext) {
 
 export async function readAdmission(ctx: CampaignContext, id: string) {
   const row = await getAdmission(ctx, id);
-  validate(row, row, true);
+  await validate(ctx,row,row,true);
   const [linked] = await ctx.tx.select({ id: characters.id }).from(characterAdmissions).innerJoin(characters, admissionJoin(ctx))
     .where(and(eq(characterAdmissions.id, id), eq(characterAdmissions.campaignId, ctx.campaignId)));
-  return { admission: { ...admissionCard(row, linked?.id ?? null), formId: row.formId, values: row.values } };
+  return { admission: { ...admissionCard(row, linked?.id ?? null), formId: row.formId, values: await projectValues(ctx,row,row) } };
 }
 
 export async function listAdmissions(ctx: CampaignContext, page: Page) {
@@ -330,7 +362,7 @@ export async function createAdmission(ctx: CampaignContext, key: string, input: 
     const rules = await requireRules(ctx);
     const template = await getTemplate(ctx, input.templateId, true);
     checkRevision(template.revision, input.expectedTemplateRevision);
-    validate(template, template, true);
+    await validate(ctx,template,template,true);
     if (!samePin(template, rules)) fail(409, 'RULESET_MISMATCH');
     const [row] = await ctx.tx.insert(characterAdmissions).values({
       campaignId: ctx.campaignId, applicantUserId: ctx.userId, originTemplateId: template.id,
@@ -368,7 +400,7 @@ export async function decideAdmission(ctx: CampaignContext, key: string, id: str
     if (status === 'APPROVED') {
       if (!ctx.members.has(row.applicantUserId)) fail(409, 'INVALID_TRANSITION');
       const rules = await requireRules(ctx);
-      validate(row, row, true);
+      await validate(ctx,row,row,true);
       if (!samePin(row, rules)) fail(409, 'RULESET_MISMATCH');
       await insertCharacter(ctx, row, row);
     }
@@ -379,20 +411,20 @@ export async function decideAdmission(ctx: CampaignContext, key: string, id: str
   }, () => readAdmission(ctx, id));
 }
 
-async function getCharacter(ctx: CampaignContext, id: string) {
+export async function getCharacter(ctx: CampaignContext, id: string) {
   const [row] = await ctx.tx.select().from(characters).where(and(eq(characters.id, id), eq(characters.campaignId, ctx.campaignId)));
   if (!row || !visibleCharacter(row, ctx)) fail(404, 'NOT_FOUND');
   return row;
 }
 
 export async function readCharacter(ctx: CampaignContext, id: string) {
-  return { character: characterView(await getCharacter(ctx, id)) };
+  return { character: await characterView(ctx,await getCharacter(ctx, id)) };
 }
 
-function sheetView(ctx: CampaignContext, row: Character): CharacterSheetView {
-  const form = storedForm(row);
+async function sheetView(ctx: CampaignContext, row: Character): Promise<CharacterSheetView> {
+  const form = await storedForm(ctx,row);
   const canEditName = !row.archivedAt;
-  return { character: characterView(row), canEditName, form: formView(form, (field) => canEditName && isFieldEditable(field, ctx)) };
+  return { character: await characterView(ctx,row), canEditName, form };
 }
 
 export async function readCharacterSheet(ctx: CampaignContext, id: string) {
@@ -401,7 +433,7 @@ export async function readCharacterSheet(ctx: CampaignContext, id: string) {
 
 async function writeCharacterSheet(ctx: CampaignContext, row: Character, name: string, values: CharacterState['values']) {
   if (row.archivedAt || row.revision === 2147483647) fail(409, 'INVALID_TRANSITION');
-  const sheet = validate(row, { formId: row.formId, values }, true, false);
+  const sheet = await validate(ctx,row, { formId:row.formId,values }, true,false);
   const [updated] = await ctx.tx.update(characters).set({ name, values: sheet.state.values, ...byRevision(row.revision) })
     .where(and(eq(characters.id, row.id), eq(characters.campaignId, ctx.campaignId), eq(characters.revision, row.revision))).returning();
   if (!updated) fail(409, 'REVISION_CONFLICT');
@@ -413,7 +445,7 @@ export async function updateCharacterSheet(ctx: CampaignContext, key: string, id
   return mutate(ctx, key, 'character.sheet.update', { id, ...input }, 200, async () => {
     checkRevision(row.revision, input.expectedRevision);
     if (row.archivedAt) fail(409, 'INVALID_TRANSITION');
-    const form = storedForm(row);
+    const form = await storedForm(ctx,row);
     const fields = new Map(form.fields.map((field) => [field.id, field]));
     for (const id of Object.keys(input.values ?? {})) {
       const field = fields.get(id);
@@ -422,7 +454,7 @@ export async function updateCharacterSheet(ctx: CampaignContext, key: string, id
     }
 
     const updated = await writeCharacterSheet(ctx, row, input.name ?? row.name, { ...row.values, ...input.values });
-    return { id, data: { character: characterView(updated) } };
+    return { id, data: { character: await characterView(ctx,updated) } };
   }, (resultId) => readCharacter(ctx, resultId));
 }
 
@@ -451,7 +483,7 @@ async function activeCharacter(ctx: CampaignContext, id: string | null) {
 export async function readCharacterPlacement(ctx: CampaignContext, tokenId: string) {
   const token = await lockCharacterPlacement(ctx, tokenId);
   const row = await activeCharacter(ctx, token.characterId);
-  return { tokenVersion: token.version, linked: Boolean(row || (ctx.manager && token.characterId)), sheet: row ? sheetView(ctx, row) : null };
+  return { tokenVersion: token.version, linked: Boolean(row || (ctx.manager && token.characterId)), sheet: row ? await sheetView(ctx, row) : null };
 }
 
 export async function bindCharacterPlacement(ctx: CampaignContext, key: string, tokenId: string, input: BindTokenCharacter) {
@@ -465,7 +497,7 @@ export async function bindCharacterPlacement(ctx: CampaignContext, key: string, 
     const [updated] = await ctx.tx.update(tokens).set({ characterId: input.characterId, version: token.version + 1 })
       .where(and(eq(tokens.id, token.id), eq(tokens.version, token.version))).returning({ version: tokens.version });
     if (!updated) fail(409, 'REVISION_CONFLICT');
-    return { id: token.id, data: { tokenVersion: updated.version, linked: Boolean(row), sheet: row ? sheetView(ctx, row) : null } };
+    return { id: token.id, data: { tokenVersion: updated.version, linked: Boolean(row), sheet: row ? await sheetView(ctx, row) : null } };
   }, (id) => readCharacterPlacement(ctx, id));
   return { ...result, sceneId: token.sceneId, previousCharacterId: token.characterId };
 }
@@ -474,7 +506,7 @@ export async function adjustPlacementResource(ctx: CampaignContext, key: string,
   const token = await lockCharacterPlacement(ctx, tokenId);
   const row = await activeCharacter(ctx, token.characterId);
   if (!row || row.id !== input.expectedCharacterId) fail(404, 'NOT_FOUND');
-  const field = storedForm(row).fields.find((field) => field.id === input.fieldId);
+  const field = (await storedForm(ctx,row)).fields.find((field) => field.id === input.fieldId);
   if (!field || field.kind !== 'resource') fail(422, 'INVALID_CHARACTER_STATE');
   if (!isFieldEditable(field, ctx)) fail(403, 'FORBIDDEN');
   return mutate(ctx, key, 'character.resource.adjust', { tokenId, ...input }, 200, async () => {
@@ -484,16 +516,19 @@ export async function adjustPlacementResource(ctx: CampaignContext, key: string,
     const value = current + input.delta;
     if (value < field.min || value > field.max) fail(409, 'RESOURCE_LIMIT');
     const updated = await writeCharacterSheet(ctx, row, row.name, { ...row.values, [field.id]: value });
-    return { id: row.id, data: { tokenVersion: token.version, linked: true, sheet: sheetView(ctx, updated) } };
+    return { id: row.id, data: { tokenVersion: token.version, linked: true, sheet: await sheetView(ctx,updated) } };
   }, async (id) => {
     if (id !== row.id) fail(409, 'RESULT_UNAVAILABLE');
-    return { tokenVersion: token.version, linked: true, sheet: sheetView(ctx, row) };
+    return { tokenVersion: token.version, linked: true, sheet: await sheetView(ctx,row) };
   });
 }
 
-export async function listCharacters(ctx: CampaignContext, page: Page) {
+export async function listCharacters(ctx: CampaignContext, page: Page, sourceId?: string) {
+  const source = sourceId ? await getCharacter(ctx, sourceId) : undefined;
+  if (source && (source.archivedAt || source.formatVersion !== 2)) return { items: [], nextCursor: null };
   const rows = await ctx.tx.select().from(characters).where(and(eq(characters.campaignId, ctx.campaignId),
     ctx.manager ? undefined : and(eq(characters.ownerUserId, ctx.userId), isNull(characters.archivedAt)),
+    source ? and(isNull(characters.archivedAt), eq(characters.digest, source.digest), eq(characters.formId, source.formId)) : undefined,
     page.cursor ? gt(characters.id, page.cursor) : undefined)).orderBy(asc(characters.id)).limit((page.limit ?? 25) + 1);
   return paginate(rows, page, characterCard);
 }
@@ -502,9 +537,10 @@ export function createNpc(ctx: CampaignContext, key: string, input: { name: stri
   requireManager(ctx);
   return mutate(ctx, key, 'character.npc.create', input, 201, async () => {
     const rules = await requireRules(ctx);
-    const validated = validate(rules, input, true, false);
+    const values=rules.formatVersion===2 ? startingValues(ruleForm(await publishedPackage(ctx.tx,rules),input.formId),input.values,true) : input.values;
+    const validated=await validate(ctx,rules,{...input,values},true,false);
     const row = await insertCharacter(ctx, { ...validated.pin, ...validated.state, name: input.name });
-    return { id: row.id, data: { character: characterView(row) } };
+    return { id: row.id, data: { character: await characterView(ctx,row) } };
   }, (id) => readCharacter(ctx, id));
 }
 
@@ -522,7 +558,7 @@ export async function updateCharacter(ctx: CampaignContext, key: string, id: str
     const patch = ownerChange ? { ownerUserId: input.ownerUserId } : { archivedAt: input.archived ? new Date() : null };
     const [updated] = await ctx.tx.update(characters).set({ ...patch, ...byRevision(row.revision) })
       .where(eq(characters.id, id)).returning();
-    return { id, data: { character: characterView(updated!) } };
+    return { id, data: { character: await characterView(ctx,updated!) } };
   }, () => readCharacter(ctx, id));
   return { ...result, previousOwnerId: row.ownerUserId };
 }
@@ -546,4 +582,23 @@ export async function revokeCampaignCharacterAccess(tx: Transaction, input: {
       action: 'character.membership.revoked', targetId: input.memberId, detail: JSON.stringify({ ownersCleared, admissionsCancelled }) });
   }
   return { ownersCleared, admissionsCancelled };
+}
+
+function startersFor(definition:typeof officialVersions[number]['definition']):CharacterStarter[] {
+  return definition.forms.map(form=>({label:definition.name,pin:publishedPin(definition),
+    form:visibleForm(form,false,true),values:visibleValues(defaultRuleValues(form),form,false)}));
+}
+export async function personalStarters(ctx:Context):Promise<{items:CharacterStarter[]}> {
+  const personal=await ctx.tx.select({definition:rulesetVersions.definition}).from(rulesetVersions)
+    .innerJoin(rulesetProjects,eq(rulesetProjects.id,rulesetVersions.projectId))
+    .where(and(eq(rulesetProjects.ownerId,ctx.userId),eq(rulesetProjects.archived,false)))
+    .orderBy(asc(rulesetProjects.id),asc(rulesetVersions.publishedAt));
+  return {items:[...(await listCharacterStarters()).items,...officialVersions.flatMap(v=>startersFor(v.definition)),
+    ...personal.flatMap(v=>startersFor(v.definition))]};
+}
+export async function campaignStarters(ctx:CampaignContext):Promise<{items:CharacterStarter[]}> {
+  const {items}=await personalStarters(ctx);
+  const lock=await getRules(ctx);
+  if(lock?.formatVersion===2 && !items.some(i=>samePin(i.pin,lock))) items.push(...startersFor(await publishedPackage(ctx.tx,lock)));
+  return {items};
 }

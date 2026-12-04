@@ -7,7 +7,7 @@ type Roll = Extract<Awaited<ReturnType<typeof rollDice>>, { roll: unknown }>['ro
 
 type Ack = ((result: unknown) => void) | undefined;
 
-export async function publishChat(io: Server, message: Message, displayName: string, sender: Socket, ack: Ack, replayed = false) {
+export async function publishChat(io: Server, message: Message, displayName: string, sender: Socket | undefined, ack: Ack, replayed = false) {
   const { campaignId, senderId, recipientId } = message;
   const acknowledged = await withCampaignAudience(io, campaignId, async (_tx, scope) => {
     const event = recipientId ? 'chat:private' : 'chat:message';
@@ -15,7 +15,7 @@ export async function publishChat(io: Server, message: Message, displayName: str
     let sent = false;
     for (const recipient of scope.recipients) {
       if (!scope.canSend(recipient)) continue;
-      if (recipient.socket === sender && recipient.userId === senderId && sender.rooms.has(`campaign:${campaignId}`)) {
+      if (sender && recipient.socket === sender && recipient.userId === senderId && sender.rooms.has(`campaign:${campaignId}`)) {
         ack?.({ ok: true, message: payload });
         sent = true;
       }

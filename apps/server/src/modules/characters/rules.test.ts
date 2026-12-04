@@ -46,7 +46,9 @@ describe('built-in character packages', () => {
   it.each([
     [{ packageId: 'everdoor.unknown' }, 'UNKNOWN_REFERENCE', ['pin']],
     [{ version: '2.0.0' }, 'UNKNOWN_REFERENCE', ['pin']],
-    [{ formatVersion: 2 }, 'INVALID_SHAPE', ['pin', 'formatVersion']],
+    [{ formatVersion: 3 }, 'INVALID_SHAPE', ['pin', 'formatVersion']],
+    [{ formatVersion: 2 }, 'INVALID_SHAPE', ['pin', 'semanticsVersion']],
+    [{ formatVersion: 2, semanticsVersion: 2 }, 'INVALID_VALUE', ['pin', 'formatVersion']],
     [{ semanticsVersion: 2 }, 'INVALID_SHAPE', ['pin', 'semanticsVersion']],
     [{ digest: '0'.repeat(64) }, 'DIGEST_MISMATCH', ['pin', 'digest']],
     [{ digest: undefined }, 'INVALID_SHAPE', ['pin', 'digest']],

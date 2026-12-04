@@ -4,8 +4,10 @@ import { copyFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, resolve } from 'node:path';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { campaignDrawingPermissionSchema, createCampaignSchema } from '@nri/contracts';
+import { assertSelectablePin, CharacterRequestError } from '../characters/persistence.js';
+import { RulesFault } from '../rulesets/packages.js';
 import { db } from '../../db/index.js';
-import { assetFolders, assets, auditEvents, campaigns, memberships, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assetFolders, assets, auditEvents, campaigns, campaignRulesLocks, memberships, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { digest, parseBody, requireUser, roleFor } from '../../security/access.js';
@@ -65,8 +67,17 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
         return campaign ? { campaign: campaign.campaigns, replayed: true } as const : { error: 'RESULT_UNAVAILABLE' } as const;
       }
       if (receipt?.kind === 'invalid') return { error: 'INVALID_REQUEST_ID' } as const;
-      const [campaign] = await tx.insert(campaigns).values({ ...input, ownerId: session.userId }).returning();
+      if (input.rulesPin) {
+        try {
+          await assertSelectablePin(tx, session.userId, input.rulesPin);
+        } catch (error) {
+          if (error instanceof RulesFault || error instanceof CharacterRequestError) return { error: 'INVALID_PACKAGE_PIN' } as const;
+          throw error;
+        }
+      }
+      const [campaign] = await tx.insert(campaigns).values({ title: input.title, description: input.description, ownerId: session.userId }).returning();
       if (!campaign) throw new Error('Campaign creation failed');
+      if (input.rulesPin) await tx.insert(campaignRulesLocks).values({ ...input.rulesPin, campaignId: campaign.id, setByUserId: session.userId });
       await tx.insert(memberships).values({ campaignId: campaign.id, userId: session.userId, role: 'OWNER' });
       await tx.insert(auditEvents).values({ campaignId: campaign.id, actorId: session.userId, action: 'campaign.created', targetId: campaign.id });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [campaign.id]);

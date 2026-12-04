@@ -1,0 +1,372 @@
+import { rollServerDie } from '../../domain/serverDice.js';
+import { lockCampaignRoles } from '../../security/commandAccess.js';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
+import {
+  replayRuleAction,
+  checkRuleActionAvailability,
+  canonicalRulesJson,
+  executeRuleAction,
+  evaluateRuleFields,
+  type RuleAction,
+  type RulesetDefinition,
+  type RuleValues,
+} from '@nri/contracts/rules';
+import type { RuleCommand, RuleRun } from '@nri/contracts/rule-http';
+import type { CharacterPackagePin } from '@nri/contracts/characters';
+import { characters, messages, ruleCharacterStates, rulePolicies, ruleRuns } from '../../db/schema.js';
+import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
+import { checked } from './library.js';
+import { exactPin, publishedPackage, RulesFault, ruleForm } from './packages.js';
+
+type Computed = Extract<ReturnType<typeof executeRuleAction>, { ok: true }>['value'];
+type Character = typeof characters.$inferSelect;
+type Run = typeof ruleRuns.$inferSelect;
+export type ActionRecord = {
+  pin: CharacterPackagePin;
+  ownerAtExecution: string | null;
+  audience: RuleAction['audience'];
+  label: string;
+  summary: string;
+  formId?: string;
+  difficulty: number;
+  policyRevision: number;
+  target: number | null;
+  inputs: RuleValues;
+  initialStates: string[];
+  result: Computed;
+};
+const defaultPolicy = { automatic: true, difficulty: 0, revision: 0 };
+export async function readPolicy(ctx: CampaignContext) {
+  const [row] = await ctx.tx
+    .select({ automatic: rulePolicies.automatic, difficulty: rulePolicies.difficulty, revision: rulePolicies.revision })
+    .from(rulePolicies)
+    .where(eq(rulePolicies.campaignId, ctx.campaignId));
+  const current = row ?? defaultPolicy;
+  return { policy: { ...current, difficulty: ctx.manager ? current.difficulty : null } };
+}
+export function updatePolicy(
+  ctx: CampaignContext,
+  key: string,
+  input: { automatic: boolean; difficulty: number; expectedRevision: number },
+) {
+  if (!ctx.manager) fail(403, 'FORBIDDEN');
+  return mutate(
+    ctx,
+    key,
+    'rule.policy',
+    input,
+    200,
+    async () => {
+      const { policy } = await readPolicy(ctx);
+      if (policy.revision !== input.expectedRevision) fail(409, 'REVISION_CONFLICT');
+      const next = { automatic: input.automatic, difficulty: input.difficulty, revision: policy.revision + 1 };
+      await ctx.tx
+        .insert(rulePolicies)
+        .values({ campaignId: ctx.campaignId, ...next })
+        .onConflictDoUpdate({ target: rulePolicies.campaignId, set: next });
+      return { id: ctx.campaignId, data: { policy: next } };
+    },
+    () => readPolicy(ctx),
+  );
+}
+async function currentStates(ctx: CampaignContext, id: string) {
+  const [row] = await ctx.tx.select().from(ruleCharacterStates).where(eq(ruleCharacterStates.characterId, id));
+  return row?.states ?? [];
+}
+function view(run: Run): RuleRun {
+  const {
+    pin,
+    label,
+    summary,
+    result: { score, rolls, outcomeId, messages, effects },
+  } = run.record;
+  return {
+    id: run.id,
+    actionId: run.actionId,
+    label,
+    summary,
+    pin,
+    createdAt: run.createdAt.toISOString(),
+    expectedRevision: run.expectedRevision,
+    status: run.status,
+    score,
+    outcomeId,
+    messages,
+    rolls,
+    effects,
+  };
+}
+function allowedRun(row: Run, ctx: CampaignContext) {
+  return (
+    ctx.manager ||
+    (row.record.audience !== 'manager' &&
+      (row.record.audience === 'public' || row.record.ownerAtExecution === ctx.userId))
+  );
+}
+async function getRun(ctx: CampaignContext, characterId: string, id: string) {
+  const [row] = await ctx.tx
+    .select()
+    .from(ruleRuns)
+    .where(and(eq(ruleRuns.id, id), eq(ruleRuns.campaignId, ctx.campaignId), eq(ruleRuns.characterId, characterId)));
+  if (!row || !allowedRun(row, ctx)) fail(404, 'NOT_FOUND');
+  return row;
+}
+export async function availableActions(ctx: CampaignContext, id: string) {
+  const row = await getCharacter(ctx, id);
+  const { policy } = await readPolicy(ctx);
+  if (row.formatVersion !== 2) return { actions: [], conditions: [], history: [], policy };
+  const d = await publishedPackage(ctx.tx, row);
+  const form = ruleForm(d, row.formId);
+  const states = await currentStates(ctx, id);
+  const actions = row.archivedAt
+    ? []
+    : d.actions
+        .filter((a) => a.formId === row.formId && (ctx.manager || a.audience !== 'manager'))
+        .filter((action) => {
+          const difficulty =
+            action.audience === 'manager' && policy.revision
+              ? (policy.difficulty ?? action.difficulty)
+              : action.difficulty;
+          const availability = checkRuleActionAvailability(d, {
+            formId: row.formId,
+            actionId: action.id,
+            values: row.values,
+            states,
+            difficulty,
+          });
+          return availability.ok && availability.value;
+        })
+        .map((a) => ({
+          id: a.id,
+          label: a.label,
+          description: a.description,
+          automation: a.automation,
+          difficulty: ctx.manager
+            ? a.audience === 'manager' && policy.revision
+              ? policy.difficulty
+              : a.difficulty
+            : null,
+          audience: a.audience,
+          ...(a.targetFieldId && { targetFieldId: a.targetFieldId }),
+          costs: a.costs.map((c) => ({ ...c, label: form.fields.find((f) => f.id === c.fieldId)!.label })),
+        }));
+  const active = new Set(states);
+  const history = await ctx.tx
+    .select()
+    .from(ruleRuns)
+    .where(
+      and(
+        eq(ruleRuns.campaignId, ctx.campaignId),
+        eq(ruleRuns.characterId, id),
+        ctx.manager
+          ? undefined
+          : or(
+              sql`${ruleRuns.record}->>'audience' = 'public'`,
+              and(
+                sql`${ruleRuns.record}->>'audience' = 'owner'`,
+                sql`${ruleRuns.record}->>'ownerAtExecution' = ${ctx.userId}`,
+              ),
+            ),
+      ),
+    )
+    .orderBy(desc(ruleRuns.createdAt), desc(ruleRuns.id))
+    .limit(30);
+  return {
+    actions,
+    conditions: d.states.filter((s) => active.has(s.id) && (ctx.manager || s.read !== 'manager')).map((s) => s.label),
+    history: history.filter((r) => allowedRun(r, ctx)).map(view),
+    policy,
+  };
+}
+async function targetValue(
+  ctx: CampaignContext,
+  d: RulesetDefinition,
+  action: RuleAction,
+  row: Character,
+  id?: string | null,
+  revision?: number | null,
+) {
+  if (!action.targetFieldId) {
+    if (id) throw new RulesFault(422, 'INVALID_TARGET');
+    return undefined;
+  }
+  if (!id) throw new RulesFault(422, 'TARGET_REQUIRED');
+  const target = await getCharacter(ctx, id);
+  if (target.archivedAt || target.digest !== row.digest || target.formId !== row.formId)
+    throw new RulesFault(404, 'NOT_FOUND');
+  if (target.revision !== revision) fail(409, 'REVISION_CONFLICT');
+  const derived = checked(evaluateRuleFields(d, target.formId, target.values), 'INVALID_CHARACTER_STATE');
+  const value = derived[action.targetFieldId] ?? target.values[action.targetFieldId];
+  if (typeof value !== 'number') throw new RulesFault(422, 'INVALID_TARGET');
+  return value;
+}
+async function recordPublicResult(ctx: CampaignContext, run: Run) {
+  // A package must explicitly mark the complete check as public. Never put private actor/target identifiers in chat.
+  if (run.record.audience === 'public')
+    await ctx.tx
+      .insert(messages)
+      .values({ id: run.id, campaignId: ctx.campaignId, senderId: run.actorId, body: run.record.summary });
+}
+async function applyResult(ctx: CampaignContext, row: Character, run: Run) {
+  if (row.revision !== run.expectedRevision || row.archivedAt) fail(409, 'REVISION_CONFLICT');
+  if (row.revision === 2147483647) fail(409, 'INVALID_TRANSITION');
+  const result = run.record.result;
+  const [updated] = await ctx.tx
+    .update(characters)
+    .set({ values: result.values, revision: row.revision + 1, updatedAt: new Date() })
+    .where(and(eq(characters.id, row.id), eq(characters.revision, row.revision)))
+    .returning({ id: characters.id });
+  if (!updated) fail(409, 'REVISION_CONFLICT');
+  await ctx.tx
+    .insert(ruleCharacterStates)
+    .values({ characterId: row.id, states: result.states })
+    .onConflictDoUpdate({ target: ruleCharacterStates.characterId, set: { states: result.states } });
+  await ctx.tx.update(ruleRuns).set({ status: 'applied' }).where(eq(ruleRuns.id, run.id));
+  await recordPublicResult(ctx, run);
+  return { run: view({ ...run, status: 'applied' }) };
+}
+export async function execute(ctx: CampaignContext, key: string, id: string, input: RuleCommand) {
+  const row = await getCharacter(ctx, id);
+  if (row.archivedAt || row.formatVersion !== 2) fail(409, 'INVALID_TRANSITION');
+  const def = await publishedPackage(ctx.tx, row);
+  const action = def.actions.find((a) => a.id === input.actionId && a.formId === row.formId);
+  if (!action || (!ctx.manager && action.audience === 'manager')) fail(404, 'NOT_FOUND');
+  return mutate(
+    ctx,
+    key,
+    'rule.action',
+    { id, ...input },
+    201,
+    async () => {
+      if (row.revision !== input.expectedRevision) fail(409, 'REVISION_CONFLICT');
+      const { policy } = await readPolicy(ctx);
+      if (input.difficulty !== undefined && (!ctx.manager || action.audience !== 'manager')) fail(403, 'FORBIDDEN');
+      if (
+        (input.mode === 'apply' && (action.automation !== 'auto' || !policy.automatic)) ||
+        (input.mode === 'confirm' && action.automation === 'calculate')
+      )
+        throw new RulesFault(409, 'AUTOMATION_RESTRICTED');
+      const target = await targetValue(ctx, def, action, row, input.targetCharacterId, input.expectedTargetRevision);
+      const difficulty =
+        input.difficulty ??
+        (action.audience === 'manager' && policy.revision
+          ? (policy.difficulty ?? action.difficulty)
+          : action.difficulty);
+      const states = await currentStates(ctx, id);
+      const result = checked(
+        executeRuleAction(
+          def,
+          {
+            formId: row.formId,
+            actionId: action.id,
+            values: row.values,
+            states,
+            difficulty,
+            ...(target !== undefined && { target }),
+          },
+          rollServerDie,
+        ),
+        'RULE_ACTION_FAILED',
+      );
+      const outcome = action.outcomes.find((o) => o.id === result.outcomeId)!;
+      const dice = result.rolls
+        .slice(0, 12)
+        .map((r) => 'D' + r.sides + '=' + r.value)
+        .join(', ');
+      const summary = [action.label, dice, String(result.score), outcome.label, ...result.messages]
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, 1950);
+      const record: ActionRecord = {
+        pin: exactPin(row),
+        audience: action.audience,
+        ownerAtExecution: row.ownerUserId,
+        label: action.label,
+        summary,
+        formId: row.formId,
+        inputs: row.values,
+        initialStates: states,
+        difficulty,
+        policyRevision: policy.revision,
+        target: target ?? null,
+        result,
+      };
+      const [run] = await ctx.tx
+        .insert(ruleRuns)
+        .values({
+          campaignId: ctx.campaignId,
+          characterId: id,
+          actorId: ctx.userId,
+          targetId: input.targetCharacterId ?? null,
+          targetRevision: input.expectedTargetRevision ?? null,
+          expectedRevision: row.revision,
+          actionId: action.id,
+          status: input.mode === 'calculate' ? 'calculated' : 'pending',
+          record,
+        })
+        .returning();
+      if (!run) throw new Error('Rule execution could not be recorded');
+      if (run.status === 'calculated') await recordPublicResult(ctx, run);
+      return { id: run.id, data: input.mode === 'apply' ? await applyResult(ctx, row, run) : { run: view(run) } };
+    },
+    async (runId) => ({ run: view(await getRun(ctx, id, runId)) }),
+  );
+}
+export async function confirm(ctx: CampaignContext, key: string, id: string, runId: string, expectedRevision: number) {
+  const row = await getCharacter(ctx, id);
+  if (row.archivedAt) fail(409, 'INVALID_TRANSITION');
+  const run = await getRun(ctx, id, runId);
+  if (!ctx.manager && run.actorId !== ctx.userId) fail(403, 'FORBIDDEN');
+  return mutate(
+    ctx,
+    key,
+    'rule.confirm',
+    { id, runId, expectedRevision },
+    200,
+    async () => {
+      if (
+        run.status !== 'pending' ||
+        expectedRevision !== row.revision ||
+        expectedRevision !== run.expectedRevision ||
+        row.digest !== run.record.pin.digest
+      )
+        fail(409, 'REVISION_CONFLICT');
+      const { policy } = await readPolicy(ctx);
+      if (policy.revision !== run.record.policyRevision) fail(409, 'REVISION_CONFLICT');
+      const def = await publishedPackage(ctx.tx, row);
+      const action = def.actions.find((a) => a.id === run.actionId && a.formId === row.formId);
+      if (!action || (!ctx.manager && action.audience === 'manager')) fail(404, 'NOT_FOUND');
+      const originalRole = (await lockCampaignRoles(ctx.tx, ctx.campaignId, [run.actorId])).get(run.actorId);
+      if (!originalRole) fail(403, 'FORBIDDEN');
+      const originalManager = originalRole === 'OWNER' || originalRole === 'GM';
+      if (!originalManager && (row.ownerUserId !== run.actorId || action.audience === 'manager'))
+        fail(403, 'FORBIDDEN');
+      const origin = { ...ctx, manager: originalManager, userId: run.actorId };
+      await targetValue(origin, def, action, row, run.targetId, run.targetRevision);
+      if (run.actorId !== ctx.userId) await targetValue(ctx, def, action, row, run.targetId, run.targetRevision);
+      return { id: runId, data: await applyResult(ctx, row, run) };
+    },
+    async (resultId) => ({ run: view(await getRun(ctx, id, resultId)) }),
+  );
+}
+
+export async function replay(ctx: CampaignContext, id: string, runId: string) {
+  if (!ctx.manager) fail(403, 'FORBIDDEN');
+  const character = await getCharacter(ctx, id);
+  const run = await getRun(ctx, id, runId);
+  const { pin, formId, inputs, initialStates, difficulty, target, result } = run.record;
+  const definition = await publishedPackage(ctx.tx, pin);
+  const input = {
+    formId: formId ?? character.formId,
+    actionId: run.actionId,
+    values: inputs,
+    states: initialStates,
+    difficulty,
+    ...(target !== null && { target }),
+  };
+  const replayed = replayRuleAction(definition, input, result.rolls);
+  if (!replayed.ok || canonicalRulesJson(replayed.value) !== canonicalRulesJson(result)) {
+    throw new RulesFault(409, 'REPLAY_MISMATCH');
+  }
+  return { run: view(run), verified: true as const, input, result: replayed.value };
+}

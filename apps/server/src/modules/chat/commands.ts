@@ -1,4 +1,5 @@
-import { createHash, randomInt } from 'node:crypto';
+import { rollServerDie } from '../../domain/serverDice.js';
+import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { diceSchema, parseDiceExpression } from '@nri/contracts';
 import { z } from 'zod';
@@ -67,7 +68,7 @@ export async function rollDice(tokenHash: string, raw: unknown, joined: JoinedCa
         rolls: detail.rolls, modifier: detail.modifier, result: existing.result, hidden: existing.hidden }, replayed: true };
     }
     const { count, sides, modifier } = dice;
-    const rolls = Array.from({ length: count }, () => randomInt(1, sides + 1));
+    const rolls = Array.from({ length: count }, () => rollServerDie(sides));
     const result = rolls.reduce((sum, value) => sum + value, modifier);
     const [saved] = await tx.insert(diceRolls).values({ campaignId, userId: actor.userId, expression, result,
       detail: JSON.stringify({ rolls, modifier }), hidden, requestId, requestDigest: digest }).onConflictDoNothing({

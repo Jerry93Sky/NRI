@@ -59,7 +59,7 @@ export const characterCardSchema = z.strictObject({
   ownerUserId: characterIdSchema.nullable(), archivedAt: date.nullable(), ...stamps,
 });
 export const characterViewSchema = characterCardSchema.extend({
-  ...characterStateSchema.shape, pin: characterPackagePinSchema, derived: z.record(z.string(), z.number().int()),
+  ...characterStateSchema.shape, pin: characterPackagePinSchema, derived: z.record(z.string(), z.number()),
   originTemplateId: characterIdSchema.nullable(), admissionId: characterIdSchema.nullable(),
 });
 const page = <T extends z.ZodType>(item: T) => z.strictObject({ items: z.array(item), nextCursor: characterIdSchema.nullable() });

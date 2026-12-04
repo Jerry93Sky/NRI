@@ -1,20 +1,19 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Server } from 'socket.io';
-import type { z } from 'zod';
 import {
-  adjustLinkedCharacterResourceSchema, bindTokenCharacterSchema, characterIdSchema, characterPageQuerySchema,
+  adjustLinkedCharacterResourceSchema, bindTokenCharacterSchema, characterPageQuerySchema,
   characterPersistenceResponses as responses,
   createCharacterAdmissionSchema, createCharacterTemplateSchema, createNpcSchema, decideCharacterAdmissionSchema,
   setCampaignRulesLockSchema, setCharacterArchiveSchema, setCharacterOwnerSchema, updateCharacterTemplateSchema,
   updateCharacterSheetSchema,
 } from '@nri/contracts/character-persistence';
-import { cookieName } from '../../config/runtime.js';
-import { digest } from '../../security/access.js';
-import { operationRequestId } from '../../security/operationReceipts.js';
+import { actor, command, param, parse } from './request.js';
+import { registerRulesRoutes } from '../rulesets/routes.js';
+import { RulesFault } from '../rulesets/packages.js';
 import { publishTokenState } from '../../realtime/tokenEvents.js';
 import { publishCharacterChanged, publishPlacementChanged } from '../../realtime/characterEvents.js';
 import {
-  adjustPlacementResource, bindCharacterPlacement, campaignScope, CharacterRequestError, createAdmission, createNpc, createTemplate, decideAdmission, fail,
+  adjustPlacementResource, bindCharacterPlacement, campaignScope, CharacterRequestError, createAdmission, createNpc, createTemplate, decideAdmission,
   listAdmissions, listCharacters, listCharacterStarters, listTemplates, personalScope, readAdmission, readCharacter, readRules,
   readCharacterPlacement, readCharacterSheet, readTemplate, setRules, updateCharacter, updateCharacterSheet, updateTemplate,
 } from './persistence.js';
@@ -24,28 +23,6 @@ const path = '/api/campaigns/:campaignId';
 const personal = '/api/character-templates';
 const placement = path + '/tokens/:tokenId/character';
 
-function parse<T>(schema: z.ZodType<T>, value: unknown) {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) fail(400, 'INVALID_REQUEST');
-  return parsed.data;
-}
-
-function actor(request: FastifyRequest) {
-  const cookie = request.cookies[cookieName];
-  if (!cookie) fail(401, 'UNAUTHENTICATED');
-  return digest(cookie);
-}
-
-function param(request: FastifyRequest, name: string) {
-  return parse(characterIdSchema, (request.params as Record<string, unknown>)[name]);
-}
-
-function command(request: FastifyRequest) {
-  const key = operationRequestId(request.headers['idempotency-key']);
-  if (!key || key === 'invalid') fail(400, 'INVALID_REQUEST');
-  return key;
-}
-
 export async function registerCharacterRoutes(app: FastifyInstance, io: Server) {
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
   function invalidateSheet(request: FastifyRequest, campaignId: string, characterId: string, previousOwnerId?: string | null) {
@@ -53,6 +30,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
       .catch(() => request.log.error('Committed character change could not be published'));
   }
   app.setErrorHandler((error, _request, reply) => {
+    if(error instanceof RulesFault) return reply.code(error.status).send({error:error.code,...(error.diagnostics!==undefined ? {diagnostics:error.diagnostics} : {})});
     if (error instanceof CharacterRequestError) return reply.code(error.status).send(error.response);
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 413) return reply.code(413).send({ error: 'PAYLOAD_TOO_LARGE' });
@@ -60,6 +38,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     throw error;
   });
 
+  registerRulesRoutes(app,io);
   app.get(personal, async (request) => responses.templates.parse(await personalScope(actor(request),
     (ctx) => listTemplates(ctx, parse(characterPageQuerySchema, request.query)))));
   app.get('/api/character-packages', async (request) =>
