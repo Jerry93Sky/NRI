@@ -11,7 +11,9 @@
 | fix/platform-integration-hardening | 7a3f76150fda568f5ac09c18fca198127100bfa9 | Удалённая ветка |
 | codex/map-studio-foundation | 5b3edbb5942da9383131e0ed749d4411a43ac327 | Коммит реализации, поверх него отчёт и артефакты |
 
-Изменения Map Studio идут отдельной веткой поверх существующей интеграции. [PR №1](https://github.com/Jerry93Sky/NRI/pull/1) остаётся открытым черновиком. [Ветка Map Studio](https://github.com/Jerry93Sky/NRI/tree/codex/map-studio-foundation)
+Изменения Map Studio опубликованы отдельной веткой поверх существующей интеграции. Ветка и локальная копия совпали после fetch. Состояние итогового SHA видно на странице проверок черновика. [Ветка Map Studio](https://github.com/Jerry93Sky/NRI/tree/codex/map-studio-foundation) · [Draft PR №5](https://github.com/Jerry93Sky/NRI/pull/5) · [Проверки PR №5](https://github.com/Jerry93Sky/NRI/pull/5/checks)
+
+[PR №1](https://github.com/Jerry93Sky/NRI/pull/1) остаётся открытым черновиком на интеграционной ветке.
 
 CI №259 на исходном 8abc507 завершился ошибкой в прежней проверке Chromium для движения. Ранее CI №258 прошёл на c6b5b7e. Состояние итоговой проверки ветки Map Studio доступно в GitHub Actions. [CI №259](https://github.com/Jerry93Sky/NRI/actions/runs/47284427202) · [CI №258](https://github.com/Jerry93Sky/NRI/actions/runs/47282395634)
 
