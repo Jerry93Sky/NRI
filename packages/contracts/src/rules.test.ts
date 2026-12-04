@@ -322,6 +322,9 @@ describe('random trace, execution and isolated simulation', () => {
       const stats = success(simulateRuleAction(d, input, 100, 42));
       expect(stats).toEqual(success(simulateRuleAction(d, input, 100, 42)));
       expect(Object.values(stats.outcomes).reduce((a, b) => a + b, 0)).toBe(100);
+      expect(Object.values(stats.scores).reduce((a, b) => a + b, 0)).toBe(stats.trials);
+      expect(Math.min(...Object.keys(stats.scores).map(Number))).toBe(stats.min);
+      expect(Math.max(...Object.keys(stats.scores).map(Number))).toBe(stats.max);
       expect(stats.min).toBeLessThan(stats.max);
       expect(stats.mean).toBeGreaterThanOrEqual(stats.min);
       expect(input).toEqual(before);

@@ -192,24 +192,26 @@ export function simulateRuleAction(
   input: RuleActionInput,
   trials: number,
   seed: number,
-): RuleResult<{ trials: number; min: number; max: number; mean: number; outcomes: Record<string, number> }> {
+): RuleResult<{ trials: number; min: number; max: number; mean: number; outcomes: Record<string, number>; scores: Record<string, number> }> {
   const compiled = compileRuleset(definition);
   if (!compiled.ok) return compiled;
   return checked(() => {
     if (!Number.isInteger(trials) || trials < 1 || trials > ruleLimits.trials)
       fail('BUDGET_EXCEEDED', ['trials'], 'Simulation trial limit exceeded.');
-    const roll = seededRuleRoll(seed),
-      counts = new Map<string, number>();
+    const roll = seededRuleRoll(seed);
+    const counts = new Map<string, number>();
+    const scores = new Map<number, number>();
     let min = Infinity,
       max = -Infinity,
       total = 0;
     for (let i = 0; i < trials; i++) {
       const result = execute(compiled.value, input, roll);
       counts.set(result.outcomeId, (counts.get(result.outcomeId) ?? 0) + 1);
+      scores.set(result.score, (scores.get(result.score) ?? 0) + 1);
       min = Math.min(min, result.score);
       max = Math.max(max, result.score);
       total += result.score;
     }
-    return { trials, min, max, mean: total / trials, outcomes: Object.fromEntries(counts) };
+    return { trials, min, max, mean: total / trials, outcomes: Object.fromEntries(counts), scores: Object.fromEntries(scores) };
   });
 }
