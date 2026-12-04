@@ -2,7 +2,7 @@
 
 [Master Studio](../design/MASTER_STUDIO.md) records compatibility for reusable material. [Adventure Builder](../design/ADVENTURE_BUILDER.md) keeps world definitions system-neutral and lets each campaign choose its rules.
 
-**Status · PLANNED for V0.4.2.** Visual authoring writes draft Ruleset Packages through the same validation and licensing gates as imports. Authors can start empty or pin a licensed base version. The preview interpreter uses the same semantics and budgets as live play.
+**Status · IN_PROGRESS for V0.4.2.** Visual authoring writes draft Ruleset Packages through the same validation and licensing gates as imports. Authors can start empty or pin a licensed base version. The preview interpreter uses the same semantics and budgets as live play.
 
 ## Authoring model
 
@@ -29,3 +29,7 @@ Additive changes merge by stable ID. Replacing definitions requires a typed targ
 - Publishing creates an immutable successor. The draft may be copied or abandoned. Existing campaigns adopt it through the Registry's exact-pin upgrade process.
 
 Validate ambiguous overlays, same-ID creation, valid intentional overrides, cross-package migration, recursion and budget failures, preview/live result parity and secret fields. [Registry](RULESET_ARCHITECTURE.md) · [Character Engine](CHARACTER_ENGINE.md)
+
+## Private-alpha author workflow
+
+Enter the Ruleset Library from the campaign catalogue. Choose a book or start a personal project. Define the sheet by naming groups and moving fields, then assemble typed expression blocks for prerequisites, checks and outcomes. Compare the compact playing sheet with the expanded preparation view using the same field renderer. The sandbox starts with a temporary character and supports seeded draws. A publication becomes selectable for a new campaign. Existing campaign locks keep their previous edition. [Release verification plan](../releases/V0.4_IMPLEMENTATION_PLAN.md)
