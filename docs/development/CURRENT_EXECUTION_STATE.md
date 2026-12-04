@@ -6,7 +6,9 @@ Updated: 2026-12-04
 
 On 4 December 2026 the owner accepted eight Hearth user-experience criteria on build `0481e4f`, including a complete two-player session. Fog P95 and Windows Recovery remain open engineering criteria. [Owner acceptance](../releases/OWNER_ACCEPTANCE_2026-12-04.md).
 
-V0.4, V0.4.1 and V0.4.2 are `IN_PROGRESS`. The starting checkout and draft PR #1 matched `0481e4f55cef44a35c39ef867cc1540c65003113`. At P0 the main stand had 30 migrations, seven campaigns and four characters. The previous backup passed verification for all 36 files. [Implementation plan](../releases/V0.4_IMPLEMENTATION_PLAN.md)
+V0.4, V0.4.1 and V0.4.2 reached `MANUAL_ACCEPTANCE_PENDING`. The real no-code authoring and play journey passed, including multiplayer replay, reconnect and version pinning. [Release evidence, screens and owner walkthrough](../releases/V0.4_RULES_ENGINE_HOMEBREW_REPORT.md). The starting checkout and draft PR #1 matched `0481e4f55cef44a35c39ef867cc1540c65003113`. At P0 the main stand had 30 migrations, seven campaigns and four characters. The previous backup passed verification for all 36 files. [Implementation plan](../releases/V0.4_IMPLEMENTATION_PLAN.md)
+
+The release records 155 unit checks, three Chromium Homebrew tests and the preserved P11.1 scenario. The two migrations are 0030 and 0031. The source commit is `dc402a4af58c7f29803a98066036b8446f09f034`. The current deployment receipt and its exact GitHub run are recorded in [draft PR #1](https://github.com/Jerry93Sky/NRI/pull/1).
 
 ## Git
 

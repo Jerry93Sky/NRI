@@ -1,5 +1,11 @@
 # Changelog
 
+## Universal Rules Engine & Homebrew Studio · 2026-12-04
+
+- Added typed rules, server-authoritative actions with recorded draws, transactional costs and effects, and replay for the GM.
+- Added private versioned libraries, a visual authoring studio, seeded simulations and pinned campaign creation. Historical V1 packages remain playable.
+- Added PostgreSQL migration 0030, browser coverage and three-resolution evidence. [Release report](docs/releases/V0.4_RULES_ENGINE_HOMEBREW_REPORT.md)
+
 On 4 December 2026 the owner accepted eight Hearth user-experience criteria on build `0481e4f`, including a complete two-player session. Fog P95 and Windows Recovery remain open engineering criteria. [Owner decision](docs/releases/OWNER_ACCEPTANCE_2026-12-04.md)
 
 ## Unreleased — Visual production
