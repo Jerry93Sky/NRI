@@ -22,7 +22,10 @@ export const chronicleSchema = z.object({
 export type ChronicleEntry = z.infer<typeof chronicleSchema>;
 export const directorActionSchema = z.discriminatedUnion('type', [
   z.object({type:z.literal('ACTIVATE'), nodeId:id, sceneId:id.optional()}).strict(),
+  z.object({type:z.literal('SPAWN_PLAYER'),materialId:id,placementId:id,playerId:id}).strict(),
   z.object({type:z.literal('LAUNCH'), materialId:id}).strict(),
+  z.object({type:z.literal('EDIT_MATERIAL'),materialId:id,title:z.string().trim().min(1).max(120),
+    publicText:z.string().max(16000),gmNotes:z.string().max(16000)}).strict(),
   z.object({type:z.literal('REVEAL'), materialId:id, audience:audienceSchema}).strict(),
   z.object({type:z.literal('QUEST'), materialId:id, stage:z.enum(questStages), goals:z.array(z.string().trim().min(1).max(500)).max(32)}).strict(),
   z.object({type:z.literal('LAYOUT'), materialId:id, layout:cardLayoutSchema.nullable()}).strict(),
@@ -43,8 +46,8 @@ const memberSchema = z.object({id,name:z.string()});
 const nodeSchema = z.object({boards:z.array(z.object({id,title:z.string(),projection:z.enum(['TOP_DOWN','DIMETRIC'])})).default([]),id,title:z.string(),chapter:z.string(),publicText:z.string(),gmNotes:z.string(),materials:z.array(id),sceneId:id.nullable()});
 const edgeSchema = z.object({from:id,to:id,title:z.string(),condition:z.string()});
 const directorMaterialSchema = publicMaterialSchema.extend({
-  gmNotes:z.string(),audience:audienceSchema,launched:z.boolean(),details:z.string(),
-  spawns:z.array(z.object({label:z.string(),x:z.number(),y:z.number()})),
+  relatedIds:z.array(id).default([]),gmNotes:z.string(),audience:audienceSchema,launched:z.boolean(),details:z.string(),
+  spawns:z.array(z.object({id,label:z.string(),x:z.number(),y:z.number()})),
 }).strict();
 export const campaignAdventureViewSchema = z.discriminatedUnion('view', [
   z.object({view:z.literal('PLAYER'),handouts:z.array(publicMaterialSchema),chronicle:z.array(publicEntrySchema)}).strict(),

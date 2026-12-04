@@ -8,7 +8,7 @@ import { db } from '../../db/index.js';
 import { cookieName } from '../../config/runtime.js';
 import { digest,parseBody } from '../../security/access.js';
 import { commandSessionIsActive,lockCommandSession,type Transaction } from '../../security/commandAccess.js';
-import { adventureFault,collectAdventureMaterials } from './publication.js';
+import { adventureFault,collectAdventureMaterials,readOwnedRelease } from './publication.js';
 import { createCaravanDemo } from './caravan.js';
 
 const base='/api/adventures';
@@ -69,7 +69,7 @@ export function registerAdventureRoutes(app:FastifyInstance){
     const {id,revision}=parseBody(revPath,req.params);
     const result=await tx.execute(sql`select r.document from adventure_revisions r join adventure_projects p on p.id=r.adventure_id where p.owner_id=${owner} and p.id=${id} and r.revision=${revision}`);
     if(!result.rows[0])adventureFault(404,'NOT_FOUND');
-    return {revision,document:result.rows[0].document};
+    return {revision,document:adventureDocumentSchema.parse(result.rows[0].document)};
   }));
   app.post(base,options,(req,rep)=>own(req,rep,async(tx,owner)=>{
     const {id,document}=parseBody(adventureCreateSchema,req.body);
@@ -94,6 +94,11 @@ export function registerAdventureRoutes(app:FastifyInstance){
     app.post(base+'/:id/'+action,(req,rep)=>own(req,rep,async(tx,owner)=>{
       const id=idOf(req),{expectedRevision}=parseBody(adventurePublishSchema,req.body);
       const current=await project(tx,owner,id,true);
+      if(action==='publish' && current.releases.includes(expectedRevision)){
+        const published=await readOwnedRelease(tx,owner,id,expectedRevision);
+        if(!published)throw new Error('Published adventure is missing');
+        return {revision:expectedRevision,warnings:unreachableNodes(published.document).map(node=>node.id)};
+      }
       if(current.revision!==expectedRevision)adventureFault(409,'CONFLICT');
       if(!current.document.nodes.length || !current.document.startNodeId)adventureFault(422,'START_REQUIRED');
       const {materials,rulesPin}=await collectAdventureMaterials(tx,owner,current.document);

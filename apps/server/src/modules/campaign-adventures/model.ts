@@ -8,8 +8,8 @@ import { jsonb, integer, pgTable, uuid } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
 export type InstanceMaterial = {
-  id:string; source:Material; audience:AdventureAudience; stage:QuestStage|null; goals:string[]; layout:CardLayout|null;
-  encounterSceneId:string|null; launched:boolean; characterId:string|null;
+  id:string; source:Material; working?:Pick<Material,'title'|'publicText'|'gmNotes'>; audience:AdventureAudience; stage:QuestStage|null; goals:string[]; layout:CardLayout|null;
+  encounterSceneId:string|null; launched:boolean; characterId:string|null; portraitAssetId?:string;
 };
 export type InstanceState = {
   deployment?:{actorId:string;requestId:string;digest:string};
@@ -43,7 +43,7 @@ export function instantiate(document:AdventureDocument, materials:Material[]):In
   };
 }
 function publicMaterial(m:InstanceMaterial):PublicMaterial {
-  return {id:m.id,kind:m.source.kind,title:m.source.title,publicText:m.source.publicText,image:m.source.image,
+  return {id:m.id,kind:m.source.kind,title:m.working?.title??m.source.title,publicText:m.working?.publicText??m.source.publicText,image:m.source.image,
     stage:m.stage,goals:[],layout:m.layout};
 }
 export function projectAdventure(row:typeof instances.$inferSelect, manager:boolean, userId:string, members:DirectorView['members']):CampaignAdventureView {
@@ -53,10 +53,15 @@ export function projectAdventure(row:typeof instances.$inferSelect, manager:bool
       chronicle:state.chronicle.filter(e=>e.published && visibleToPlayer(e.audience,userId))
         .map(({id,title,body,gameDate,session})=>({id,title,body,gameDate,session}))};
   }
+  const localIds=new Map(state.materials.map(m=>[pinKey(m.source),m.id]));
+  function related(m:InstanceMaterial){
+    const refs=[...m.source.links,...m.source.placements.flatMap(p=>p.npc?[p.npc]:[])];
+    return [...new Set(refs.flatMap(pin=>{const local=localIds.get(pinKey(pin));return local?[local]:[];}))];
+  }
   return {view:'DIRECTOR', title:state.title,revision:row.revision, version:row.version,
     nodes:state.nodes,edges:state.edges,currentNodeId:state.currentNodeId,members,chronicle:state.chronicle,
-    materials:state.materials.map(m=>({...publicMaterial(m),goals:m.goals,gmNotes:m.source.gmNotes,audience:m.audience,launched:m.launched,
+    materials:state.materials.map(m=>({...publicMaterial(m),goals:m.goals,relatedIds:related(m),gmNotes:m.working?.gmNotes??m.source.gmNotes,audience:m.audience,launched:m.launched,
       details:[m.source.role,m.source.motivation,...m.source.conditions,...m.source.outcomes,...m.source.actions].filter(Boolean).join('\n'),
-      spawns:m.source.placements.filter(p=>p.kind==='SPAWN').map(({label,x,y})=>({label,x,y})),
+      spawns:m.source.placements.filter(p=>p.kind==='SPAWN').map(({id,label,x,y})=>({id,label,x,y})),
     }))};
 }

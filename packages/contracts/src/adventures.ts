@@ -61,5 +61,8 @@ export function compareAdventureVersions(older:AdventureDocument,newer:Adventure
     return {added:b.filter(v=>!previous.has(v.id)).map(v=>v.id),removed:a.filter(v=>!current.has(v.id)).map(v=>v.id),
       changed:b.filter(v=>previous.has(v.id)&&JSON.stringify(previous.get(v.id))!==JSON.stringify(v)).map(v=>v.id)};
   }
-  return {nodes:changes(older.nodes,newer.nodes),edges:changes(older.edges,newer.edges)};
+  const metadata=(['title','description','author','cover','tags','players','duration','rulesPin','startNodeId'] as const)
+    .filter(field=>JSON.stringify(older[field])!==JSON.stringify(newer[field]));
+  const reordered=older.nodes.map(n=>n.id).join()!==newer.nodes.map(n=>n.id).join();
+  return {metadata,reordered,nodes:changes(older.nodes,newer.nodes),edges:changes(older.edges,newer.edges)};
 }

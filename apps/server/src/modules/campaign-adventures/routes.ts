@@ -55,7 +55,7 @@ export function registerCampaignAdventureRoutes(app:FastifyInstance,io:Server) {
     });
     return {adventure};
   });
-  app.post(campaignRoute+'/commands',async (request)=>{
+  app.post(campaignRoute+'/commands',{bodyLimit:160*1024},async (request)=>{
     const hash=sessionHash(request);
     const {campaignId}=parseBody(path,request.params);
     const result=await runDirectorCommand(hash,campaignId,parseBody(directorCommandSchema,request.body));

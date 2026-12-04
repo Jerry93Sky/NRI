@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { editableMaterial, materialDocumentSchema, materialKinds, type Material, type MaterialDocument, type MaterialKind, type MaterialRow } from '@nri/contracts/master-studio';
+import { editableMaterial, materialDocumentSchema, type Material, type MaterialDocument, type MaterialKind, type MaterialRow } from '@nri/contracts/master-studio';
 import { api } from '../../services/api';
 import { errorLabel, labels, libraryPath, symbols, type Localize } from './materialLabels';
 import { MaterialFields } from './MaterialFields';

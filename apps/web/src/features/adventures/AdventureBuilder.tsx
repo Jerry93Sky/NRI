@@ -107,8 +107,17 @@ function Editor({initial,t,onBack,onCopy,onCampaign}:{initial:AdventureProject;t
     setNotice((action==='publish'?t('Published','Опубликовано'):t('Structure verified','Структура проверена'))+' · r'+saved.revision+warnings);
   }
   async function deploy(){const key='deploy:'+project.id+':'+release+':'+target;
-    const result=await api<{campaignId:string}>(url+'/releases/'+release+'/deploy',post({requestId:replayKey(key),...(target?{campaignId:target}:{})}));
-    pending.current.delete(key);onCampaign(result.campaignId);}
+    const storageKey='everdoor.adventure.'+key;
+    let requestId=replayKey(key);
+    try {
+      const previous=sessionStorage.getItem(storageKey);
+      if(previous)requestId=previous;
+      else sessionStorage.setItem(storageKey,requestId);
+    }catch{ /* Keep the same request ID in memory if this browser disables storage. */ }
+    const result=await api<{campaignId:string}>(url+'/releases/'+release+'/deploy',post({requestId,...(target?{campaignId:target}:{})}));
+    pending.current.delete(key);
+    try {sessionStorage.removeItem(storageKey);}catch{ /* The campaign has already been created. */ }
+    onCampaign(result.campaignId);}
   const move=(id:string,x:number,y:number)=>edit({...doc,nodes:doc.nodes.map(n=>n.id===id?{...n,x,y}:n)});
   const actions=<><button disabled={busy||!history.length} onClick={undo}>{t('Undo','Отменить')}</button><button disabled={busy||!future.length} onClick={redo}>{t('Redo','Повторить')}</button>
     <button disabled={busy||!dirty} onClick={()=>void task(async()=>{await save();})}>{t('Save','Сохранить')}</button>
@@ -141,7 +150,7 @@ function Editor({initial,t,onBack,onCopy,onCampaign}:{initial:AdventureProject;t
       </div>:<div className="adv-fields"><h3>{t('Saved revisions','Сохранённые ревизии')}</h3>
         <label>{t('Revision to inspect','Ревизия для сравнения')}<input type="number" min={1} max={project.revision} value={pastRevision} onChange={e=>setPastRevision(Number(e.target.value))}/></label>
         <button disabled={pastRevision<1||pastRevision>project.revision} onClick={()=>void task(async()=>{const {document}=await api<{document:AdventureDocument}>(url+'/revisions/'+pastRevision);
-          const d=compareAdventureVersions(document,doc);setComparison(t('Nodes','Узлы')+' +'+d.nodes.added.length+' / −'+d.nodes.removed.length+' / ~'+d.nodes.changed.length+' · '+t('Transitions','Переходы')+' +'+d.edges.added.length+' / −'+d.edges.removed.length+' / ~'+d.edges.changed.length);})}>{t('Compare with draft','Сравнить с черновиком')}</button>
+          const d=compareAdventureVersions(document,doc);setComparison(t('Changed details','Изменённые поля')+' '+d.metadata.length+(d.reordered?' · '+t('Node order changed','Изменён порядок узлов'):'')+' · '+t('Nodes','Узлы')+' +'+d.nodes.added.length+' / −'+d.nodes.removed.length+' / ~'+d.nodes.changed.length+' · '+t('Transitions','Переходы')+' +'+d.edges.added.length+' / −'+d.edges.removed.length+' / ~'+d.edges.changed.length);})}>{t('Compare with draft','Сравнить с черновиком')}</button>
         {comparison&&<output>{comparison}</output>}
         <button onClick={()=>void task(async()=>{const key='copy:'+JSON.stringify(doc),copy={...doc,title:doc.title.slice(0,90)+t(' (copy)',' (копия)')};
           const result=await api<{project:AdventureProject}>(base,post({id:replayKey(key),document:copy}));pending.current.delete(key);onCopy(result.project.id);})}>{t('Make independent copy','Создать независимую копию')}</button>

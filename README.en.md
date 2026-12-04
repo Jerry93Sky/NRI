@@ -1,5 +1,7 @@
 # NRI Platform
 
+In Master Studio, GMs prepare NPCs, quests and encounters. Adventure Builder connects them to maps and story nodes. Deploy a published revision as a separate campaign, invite players, and record their choices in the Chronicle. Open Master Studio and choose **The Vanishing Caravan** in Adventure Builder to try it. V0.5 Foundation awaits owner acceptance. [Report, evidence and walkthrough](docs/releases/MASTER_STUDIO_ADVENTURE_BUILDER_FOUNDATION_REPORT.md) · [PR #6](https://github.com/Jerry93Sky/NRI/pull/6)
+
 The owner accepted all 12 Map Studio V0.7.1 user criteria on build `c59660f`. The integrated branch includes that build. [Decision and scope](docs/releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
 
 Map Studio V0.7.1 lets an author reopen and edit saved elements with canvas handles or the inspector in either projection. Rooms retain their walls and openings, roads keep editable points, and exported projects carry their artwork. Authors can preview changes before updating a draft scene. [Report and walkthrough](docs/releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md)
@@ -22,7 +24,7 @@ NRI Platform is a system-neutral virtual tabletop. Game masters manage campaigns
 
 The [Russian owner quick start](docs/operations/OWNER_QUICK_START_RU.md) covers solo exploration and the separate acceptance session. [Inventory & Equipment](docs/design/INVENTORY_EQUIPMENT.md), [Trading](docs/design/TRADING.md) and [Loot](docs/design/LOOT.md) are `PLANNED`.
 
-The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоятельный-обзор-владельца--2026-11-28) records positive feedback from solo exploration. [Master Studio](docs/design/MASTER_STUDIO.md) and [Adventure Builder](docs/design/ADVENTURE_BUILDER.md) are `PLANNED`. The GM chooses how much to prepare and uses additional tools when needed.
+The [owner review](docs/releases/V0.1.1_ACCEPTANCE_REPORT.md#самостоятельный-обзор-владельца--2026-11-28) records positive feedback from solo exploration. The designs describe further work on [Master Studio](docs/design/MASTER_STUDIO.md) and [Adventure Builder](docs/design/ADVENTURE_BUILDER.md). The GM chooses how much to prepare and uses additional tools when needed.
 
 ## Implemented
 

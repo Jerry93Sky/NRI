@@ -1,12 +1,14 @@
 # Current execution state
 
+**V0.5 Foundation · MANUAL_ACCEPTANCE_PENDING.** Draft PR #6 targets the integration branch at `0081f18`. Its working build covers individual preparation, revisioned publications, independent deployment, audience-scoped play and Chronicle. The linked report includes the upgrade rehearsal, manual walkthrough and published evidence. [Release report](../releases/MASTER_STUDIO_ADVENTURE_BUILDER_FOUNDATION_REPORT.md) · [CI at the PR head](https://github.com/Jerry93Sky/NRI/pull/6/checks)
+
 The owner accepted all 12 Map Studio V0.7.1 user criteria on build `c59660f`. The integrated branch includes that build. [Decision and scope](../releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
 
-Map Studio V0.7.1 is `IN_PROGRESS` on `codex/map-studio-foundation`. The branch extends the saved document with optional properties and project artwork. Old revisions open under the same schema version. [Implementation, evidence and remaining work](../releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md)
+Map Studio V0.7.1 reached `ACCEPTED` for the twelve owner criteria on `codex/map-studio-foundation`. The branch extends the saved document with optional properties and project artwork. Old revisions open under the same schema version. [Implementation, evidence and remaining work](../releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md)
 
 Updated: 2026-12-04
 
-Map Studio Foundation is in progress on the separate branch codex/map-studio-foundation, based on integration revision 8abc507. Dual projection authoring and independent scene publication are available for the test profile. The Map Studio report records the local upgrade rehearsal and the remaining acceptance gates. [Map Studio](../releases/MAP_STUDIO_FOUNDATION_REPORT.md) · [GitHub publication](../releases/GITHUB_PUBLICATION_MANIFEST.md)
+Map Studio Foundation was developed on codex/map-studio-foundation from integration revision 8abc507 and merged in PR #5. Dual projection authoring and independent scene publication are available for the test profile. The Map Studio report records the local upgrade rehearsal and the remaining acceptance gates. [Map Studio](../releases/MAP_STUDIO_FOUNDATION_REPORT.md) · [GitHub publication](../releases/GITHUB_PUBLICATION_MANIFEST.md)
 
 ## Objective
 

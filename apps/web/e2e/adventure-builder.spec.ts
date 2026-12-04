@@ -65,6 +65,8 @@ test('Adventure publication enforces ownership, pin integrity and optimistic sav
     for(let i=0;i<2;i++)expect((await owner.post(url+'/publish',{data:{expectedRevision:2}})).ok()).toBe(true);
     expect((await owner.put(url,{data:{expectedRevision:2,document:{...current.document,title:'Morning tide'}}})).ok()).toBe(true);
     const after=(await(await owner.get(url)).json()).project;expect(after.releases).toEqual([2]);expect(after.revision).toBe(3);
+    const replay=await owner.post(url+'/publish',{data:{expectedRevision:2}});
+    expect(await replay.json()).toEqual({revision:2,warnings:[]});
     const historical=await(await owner.get(url+'/revisions/2')).json();expect(historical.document.title).toBe(current.document.title);
   } finally {await owner.dispose();await other.dispose();}
 });

@@ -1,5 +1,5 @@
 import { and, eq, desc } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
+import { createHash,randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { AdventureDocument } from '@nri/contracts/adventures';
@@ -20,6 +20,29 @@ export async function cleanRolledBackMedia(keys:string[]) {
   for(const key of keys) {
     const [existing]=await db.select({id:assets.id}).from(assets).where(eq(assets.storageKey,key)).limit(1);
     if(!existing) await unlink(resolve(uploadDirectory,key)).catch(error=>{if(error.code!=='ENOENT')throw error;});
+  }
+}
+async function storeMedia(bytes:Buffer,files:string[]) {
+  const key=randomUUID()+'.webp';
+  try {await writeFile(resolve(uploadDirectory,key),bytes,{flag:'wx'});}
+  catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')files.push(key);throw error;}
+  files.push(key);
+  return key;
+}
+export async function createNpcPortraits(tx:Transaction,campaignId:string,ownerId:string,state:InstanceState,files:string[]) {
+  const known=new Map<string,string>();
+  for(const material of state.materials) {
+    if(material.source.kind!=='NPC'||!material.source.image)continue;
+    const bytes=Buffer.from(material.source.image.slice('data:image/webp;base64,'.length),'base64');
+    const checksum=createHash('sha256').update(bytes).digest('hex');
+    let assetId=known.get(checksum);
+    if(!assetId){
+      const storageKey=await storeMedia(bytes,files);
+      const [asset]=await tx.insert(assets).values({campaignId,name:'Portrait.webp',uploaderId:ownerId,
+        category:'TOKEN',storageKey,mediaType:'image/webp',size:bytes.length,checksum}).returning({id:assets.id});
+      assetId=asset!.id;known.set(checksum,assetId);
+    }
+    material.portraitAssetId=assetId;
   }
 }
 export async function createAdventureScenes(tx:Transaction,campaignId:string,ownerId:string,document:AdventureDocument,
@@ -48,11 +71,7 @@ export async function createAdventureScenes(tx:Transaction,campaignId:string,own
       const bytes=await renderMapBackground(source.doc);
       total+=bytes.length;
       if(total>32*1024*1024)fault('ADVENTURE_MAP_LIMIT',422);
-      const key=randomUUID()+'.webp';
-      const filename=resolve(uploadDirectory,key);
-      try { await writeFile(filename,bytes,{flag:'wx'}); }
-      catch(error) {if((error as NodeJS.ErrnoException).code!=='EEXIST')files.push(key);throw error;}
-      files.push(key);
+      const key=await storeMedia(bytes,files);
       prepared={doc:source.doc,key,bytes};pending.set(identity,prepared);
     }
     const scene=await insertMapScene(tx,{campaignId,ownerId,title,projection:pin.projection},

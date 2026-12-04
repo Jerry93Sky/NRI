@@ -1,10 +1,12 @@
 # Product roadmap
 
+**V0.5 Foundation · MANUAL_ACCEPTANCE_PENDING.** В PR №6 реализован пользовательский путь от подготовки личных материалов до ведения независимой кампании. Следующий шаг — сессия владельца с двумя игроками. Расширенная автоматизация боя, единый мировой канон, экономика и симуляция относятся к отдельным этапам. [Результаты и границы поставки](../releases/MASTER_STUDIO_ADVENTURE_BUILDER_FOUNDATION_REPORT.md)
+
 Владелец принял все 12 пользовательских критериев Map Studio V0.7.1 на сборке `c59660f`. Рабочая интеграционная ветка включает принятую мастерскую. [Решение и границы приёмки](../releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
 
-**V0.7.1 · IN_PROGRESS.** Object and terrain editing, linked buildings, project artwork and guarded draft-scene updates are available in the Map Studio branch. Owner acceptance and the remaining catalog and editing work are tracked in the [advanced authoring report](../releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md).
+**V0.7.1 · ACCEPTED (12 user criteria).** Object and terrain editing, linked buildings, project artwork and guarded draft-scene updates are available in the Map Studio branch. The accepted scope and further catalog and editing work are tracked in the [advanced authoring report](../releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md).
 
-**V0.1.1, V0.2 and V0.3 — IN_PROGRESS.** The integration branch also contains the current [Product Experience and Private Alpha](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) slice. The [V0.1.1 scope](../releases/V0.1.1_SCOPE.md) and [acceptance gates](../releases/V0.1.1_ACCEPTANCE_REPORT.md) govern that release. V0.4 and later releases remain `PLANNED`. [Long-term implementation plan](LONG_TERM_IMPLEMENTATION_PLAN.md)
+**V0.1.1, V0.2 and V0.3 — IN_PROGRESS.** The integration branch also contains the current [Product Experience and Private Alpha](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) slice. The [V0.1.1 scope](../releases/V0.1.1_SCOPE.md) and [acceptance gates](../releases/V0.1.1_ACCEPTANCE_REPORT.md) govern that release. V0.4 through V0.4.2 have a published authoring slice awaiting owner acceptance. Subsequent roadmap rows describe the corresponding full releases. [Long-term implementation plan](LONG_TERM_IMPLEMENTATION_PLAN.md)
 
 The planned product designs cover [Inventory & Equipment](../design/INVENTORY_EQUIPMENT.md), [Trading](../design/TRADING.md), [Loot](../design/LOOT.md), [Master Studio](../design/MASTER_STUDIO.md) and [Adventure Builder](../design/ADVENTURE_BUILDER.md). Campaign preparation starts with the tools the GM chooses to use. The release table governs technical delivery.
 

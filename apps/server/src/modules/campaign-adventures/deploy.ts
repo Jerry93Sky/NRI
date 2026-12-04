@@ -10,7 +10,7 @@ import { lockOperationReceipt,saveOperationReceipt } from '../../security/operat
 import { assertSelectablePin } from '../characters/persistence.js';
 import { readOwnedRelease } from '../adventures/publication.js';
 import { instantiate,instances,fault,type InstanceState } from './model.js';
-import { cleanRolledBackMedia,createAdventureScenes } from './maps.js';
+import { cleanRolledBackMedia,createAdventureScenes,createNpcPortraits } from './maps.js';
 
 function samePin(a:{packageId:string;version:string;formatVersion:number;semanticsVersion:number;digest:string},b:CharacterPackagePin) {
   return a.packageId===b.packageId && a.version===b.version && a.formatVersion===b.formatVersion &&
@@ -83,6 +83,7 @@ export async function deployAdventure(hash:string,id:string,revision:number,inpu
         await tx.insert(memberships).values({campaignId,userId:ownerId,role:'OWNER'});
       }
       await applyRules(tx,campaignId,ownerId,release.document.rulesPin,state);
+      await createNpcPortraits(tx,campaignId,ownerId,state,files);
       await createAdventureScenes(tx,campaignId,ownerId,release.document,state,files);
       const [active]=await tx.select({id:scenes.id}).from(scenes).where(and(eq(scenes.campaignId,campaignId),eq(scenes.isActive,true),isNull(scenes.archivedAt)));
       const start=state.nodes.find(n=>n.id===state.currentNodeId)?.sceneId;

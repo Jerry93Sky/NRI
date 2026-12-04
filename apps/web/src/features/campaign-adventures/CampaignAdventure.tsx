@@ -89,7 +89,8 @@ function AdventurePanel({language,campaignId,role,socket,showBoard=true}:Props){
         if(generation===scope.current)setError(t('The campaign changed. Review it and retry.','Состояние изменилось. Проверьте его и повторите действие.'));
       }else {
         if(!['Failed to fetch','INTERNAL_ERROR'].includes(code))pending.current=null;
-        setError(t('Could not save. Retry the action.','Не удалось сохранить. Повторите действие.'));
+        setError(code==='PLAYER_ALREADY_ON_SCENE'?t('This player already has a token on this scene.','У этого игрока уже есть токен на сцене.'):
+          t('Could not save. Retry the action.','Не удалось сохранить. Повторите действие.'));
       }
       return false;
     }finally{
@@ -98,6 +99,7 @@ function AdventurePanel({language,campaignId,role,socket,showBoard=true}:Props){
   };
   const materials=view.view==='DIRECTOR'?view.materials:view.handouts;
   const current=materials.find(m=>m.id===selected)??materials[0];
+  const managerMaterial=view.view==='DIRECTOR'?view.materials.find(m=>m.id===current?.id):null;
   const choose=(id:string)=>{select(id);setTab('materials');setOpen(true);};
   const link=view.view==='DIRECTOR'?t('Adventure Director','Режиссёр приключения'):t('Adventure journal','Журнал приключения');
   return <section className="adv-entry" data-testid="campaign-adventure"><button onClick={()=>{refresh(n=>n+1);setOpen(true);}}>{link}</button>
@@ -116,8 +118,8 @@ function AdventurePanel({language,campaignId,role,socket,showBoard=true}:Props){
               {materials.filter(m=>m.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(m=>
                 <button key={m.id} aria-pressed={current?.id===m.id} onClick={()=>select(m.id)}><small>{term(m.kind,t)}</small>{m.title}</button>)}
               {!materials.length&&<p>{t('No materials have been shared.','Раскрытых материалов пока нет.')}</p>}</section>
-            {current&&view.view==='DIRECTOR'?<MaterialEditor key={current.id+':'+JSON.stringify(view.materials.find(m=>m.id===current.id)?.audience)}
-              material={view.materials.find(m=>m.id===current.id)!} members={view.members} version={view.version} edit={edit} t={t}/>:current&&<article className="adv-sheet">
+            {managerMaterial&&view.view==='DIRECTOR'?<MaterialEditor key={managerMaterial.id}
+              material={managerMaterial} members={view.members} related={view.materials.filter(m=>managerMaterial.relatedIds.includes(m.id))} select={choose} version={view.version} edit={edit} t={t}/>:current&&<article className="adv-sheet">
                 <small>{term(current.kind,t)}</small><h3>{current.title}</h3>{current.image&&<img src={current.image} alt={current.title}/>}<p>{current.publicText}</p>
                 {current.stage&&<p>{term(current.stage,t)}</p>}</article>}
           </div>}
