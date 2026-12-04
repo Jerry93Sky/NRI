@@ -48,6 +48,8 @@ await json(gm, scenePath + '/geometry/visibility-policy', 'PATCH', { enabled: tr
 await json(gm, scenePath + '/lighting', 'PUT', { lighting: alphaScenes[2].lighting, expectedRevision: await getRevision() });
 await json(gm, scenePath + '/geometry', 'POST', { kind: 'WALL', visibility: 'SECRET', doorState: null, blocksMovement: true,
   blocksVision: true, start: { x: 800, y: 0 }, end: { x: 800, y: 1500 } }, 201);
+const doorFields={kind:'DOOR',visibility:'STANDARD',doorState:'CLOSED',blocksVision:true,blocksMovement:true,start:{x:470,y:300},end:{x:470,y:570}};
+let door=process.env.NRI_FOG_DOORS==='1'?(await json(gm,scenePath+'/geometry','POST',doorFields,201)).obstacle:null;
 const tokens = [];
 for (const [index, player] of players.entries()) {
   const { token } = await json(gm, '/api/tokens', 'POST', { sceneId: scene.id, name: 'Source', x: index ? 20 : 6, y: 7, visionRadius: 5 }, 201);
@@ -96,7 +98,7 @@ try {
   const warmup = await Promise.all(pages.map(sample));
   assert.ok(warmup.every(s => s.status === 200));
   assert.notEqual(warmup[0].digest, warmup[1].digest);
-  const rounds = [],movementMs=[];
+  const rounds = [],movementMs=[],doorMs=[];
   for (let round = 0; round < 8; round++) {
     // Alternate changed and stationary projections. Both Player requests in a batch start together.
     if (round % 2 === 0) {
@@ -106,6 +108,11 @@ try {
       })) });
       movementMs.push(performance.now()-start);
       for (const token of tokens) token.version = moved.find(current => current.id === token.id).version;
+    }
+    if(door){
+      const start=performance.now();
+      door=(await json(gm,scenePath+'/geometry/'+door.id,'PATCH',{...doorFields,doorState:round%2?'CLOSED':'OPEN',expectedVersion:door.version})).obstacle;
+      doorMs.push(performance.now()-start);
     }
     rounds.push(await Promise.all(pages.map(sample)));
   }
@@ -117,7 +124,7 @@ try {
     return [field, { p50: quantile(values, .5), p95: quantile(values, .95) }];
   }));
   await writeFile(output, JSON.stringify({ scenario: 'private-fog-two-player-night-v1', node: process.version, browser: browser.version(),
-    browserCpuRate:throttle,movementMs,sceneSize: [scene.width, scene.height], successes: ok.length, requests: all.length, summary, warmup, rounds }, null, 2));
+    browserCpuRate:throttle,movementMs,doorMs,sceneSize: [scene.width, scene.height], successes: ok.length, requests: all.length, summary, warmup, rounds }, null, 2));
   console.log(JSON.stringify({ successes: ok.length, requests: all.length, summary }));
   assert.equal(ok.length, all.length, 'Busy or failed fog requests');
 } finally {
