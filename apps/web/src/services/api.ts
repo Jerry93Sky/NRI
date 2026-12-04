@@ -38,7 +38,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     if (!response.ok) {
       if (fingerprint && response.status >= 500) throw new Error('OUTCOME_UNKNOWN');
       if (fingerprint && pendingRequestIds.get(fingerprint) === headers.get('idempotency-key')) pendingRequestIds.delete(fingerprint);
-      throw new Error(result?.error ?? 'REQUEST_FAILED');
+      throw new Error(result?.error ?? 'REQUEST_FAILED', { cause: result?.diagnostics });
     }
     // A 207 upload has committed some files. Keep the batch key for an explicit retry.
     if (response.status !== 207 && fingerprint && pendingRequestIds.get(fingerprint) === headers.get('idempotency-key')) pendingRequestIds.delete(fingerprint);
