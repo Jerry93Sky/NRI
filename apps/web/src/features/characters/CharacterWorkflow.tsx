@@ -94,11 +94,13 @@ function PersonalTemplateEditor({ template, starters, rules, canManage, copy, ca
   rules: Rules | undefined; onSaved: (template: Template) => void; onBack: () => void; onConflict: () => void;
 }) {
   const [packageDigest, setPackageDigest] = useState('');
+  const [formId, setFormId] = useState('');
+  const forms = starters.filter((entry) => entry.pin.digest === packageDigest);
   const [status, setStatus] = useState('');
   const [dirty, setDirty] = useState(false);
   const starter = template
     ? starters.find(({ pin, form }) => form.id === template.formId && pinMatches(pin, template.pin))
-    : starters.find(({ pin }) => pin.digest === packageDigest);
+    : forms.find((entry) => entry.form.id === formId) ?? forms[0];
   const submissionPath = '/api/campaigns/' + campaignId + '/character-admissions';
   const action = useCharacterMutation((data, intent) => {
     if (intent.path === submissionPath) {
@@ -128,14 +130,19 @@ function PersonalTemplateEditor({ template, starters, rules, canManage, copy, ca
   return <>
     <button type="button" className="quiet-button character-studio-back" onClick={onBack} disabled={action.saving}>← {copy.library}</button>
     {!template && <label className="character-studio-control">{copy.choosePackage}
-      <select value={packageDigest} onChange={(event) => setPackageDigest(event.target.value)} disabled={locked}>
+      <select value={packageDigest} onChange={(event) => { setPackageDigest(event.target.value); setFormId(''); }} disabled={locked}>
         <option value="">{copy.choosePackage}</option>
-        {starters.map(({ pin, label }) => <option key={pin.digest} value={pin.digest}>{label} · {pin.version}</option>)}
+        {starters.filter((item, index) => starters.findIndex((other) => other.pin.digest === item.pin.digest) === index).map(({ pin, label }) => <option key={pin.digest} value={pin.digest}>{label} · {pin.version}</option>)}
+      </select>
+    </label>}
+    {!template && forms.length > 1 && <label className="character-studio-control">{copy.formLabel}
+      <select value={starter?.form.id ?? ''} onChange={(event) => setFormId(event.target.value)} disabled={locked}>
+        {forms.map(({ form }) => <option key={form.id} value={form.id}>{form.label}</option>)}
       </select>
     </label>}
     <Feedback error={action.error} status={status} copy={copy} />
     {!starter && template && <p className="muted">{copy.unavailable}</p>}
-    {starter && <form className="character-studio-sheet" onSubmit={save} key={template?.revision ?? starter.pin.digest}
+    {starter && <form className="character-studio-sheet" onSubmit={save} key={template?.revision ?? starter.pin.digest + ':' + starter.form.id}
       onChange={() => { setDirty(true); setStatus(''); }}>
       <div className="character-studio-caption"><h3>{template?.name ?? copy.newTemplate}</h3>
         <span>{starter.label} · {starter.form.label}</span></div>
@@ -169,7 +176,7 @@ export function PersonalTemplates({ campaignId, canManage, copy }: Props) {
   const page = useCursor(templatePath);
   const templates = useCharacterResource(selection ? null : page.path, responses.templates.parse);
   const template = useCharacterResource(selection && selection !== 'new' && selection !== saved?.id ? templatePath + '/' + selection : null, responses.template.parse);
-  const starters = useCharacterResource('/api/character-packages', responses.starters.parse);
+  const starters = useCharacterResource('/api/campaigns/' + campaignId + '/character-starters', responses.starters.parse);
   const rulesLock = useCharacterResource(!canManage && selection ? '/api/campaigns/' + campaignId + '/rules-lock' : null, responses.rulesLock.parse);
   const current = saved?.id === selection ? saved : template.value?.template;
   const error = templates.error || template.error || starters.error || rulesLock.error;
@@ -212,7 +219,7 @@ function CampaignRules({ path, rules, starters, copy, onUpdated }: {
     <label className="character-studio-control">{copy.rules}
       <select value={packageDigest} onChange={(event) => setPackageDigest(event.target.value)} disabled={action.saving || Boolean(action.pending)}>
         <option value="">{copy.choosePackage}</option>
-        {starters.map(({ pin, label }) => <option key={pin.digest} value={pin.digest}>{label} · {pin.version}</option>)}
+        {starters.filter((item, index) => starters.findIndex((other) => other.pin.digest === item.pin.digest) === index).map(({ pin, label }) => <option key={pin.digest} value={pin.digest}>{label} · {pin.version}</option>)}
       </select>
     </label>
     <Feedback error={action.error} copy={copy} />
@@ -260,7 +267,7 @@ export function CharacterAdmissions({ campaignId, canManage, copy, onOpen }: Pro
   const page = useCursor(admissions);
   const listing = useCharacterResource(selected ? null : page.path, responses.admissions.parse);
   const details = useCharacterResource(selected ? admissions + '/' + selected : null, responses.admission.parse);
-  const starters = useCharacterResource('/api/character-packages', responses.starters.parse);
+  const starters = useCharacterResource('/api/campaigns/' + campaignId + '/character-starters', responses.starters.parse);
   const rules = useCharacterResource(canManage ? path + '/rules-lock' : null, responses.rulesLock.parse);
   const item = details.value?.admission;
   const error = listing.error || details.error || starters.error || rules.error;

@@ -1,4 +1,5 @@
 export const english = {
+  formLabel: 'Character form',
   characteristics: 'Characteristics', resources: 'Resources', calculated: 'Calculated values', protected: 'Read only',
   compact: 'Compact sheet', expanded: 'Expanded sheet',
   title: 'Character Studio', close: 'Close', back: 'Campaign characters', more: 'More characters',
@@ -25,6 +26,7 @@ export const english = {
 export type CharacterCopy = typeof english;
 
 export const russian: CharacterCopy = {
+  formLabel: 'Форма персонажа',
   characteristics: 'Характеристики', resources: 'Ресурсы', calculated: 'Вычисляемые значения', protected: 'Только чтение',
   compact: 'Компактный лист', expanded: 'Развёрнутый лист',
   title: 'Студия персонажей', close: 'Закрыть', back: 'Персонажи кампании', more: 'Ещё персонажи',

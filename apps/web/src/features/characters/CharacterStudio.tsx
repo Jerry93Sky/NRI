@@ -7,8 +7,9 @@ import {
 import type { CharacterState } from '@nri/contracts/characters';
 import { api } from '../../services/api';
 import type { Member } from '../tabletop/models';
+import { CharacterRuleActions } from './CharacterRuleActions';
 import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
-import { collectSheetValues, SheetField } from './CharacterFields';
+import { collectSheetValues, SheetGroups } from './CharacterFields';
 import { characterMessage, english, russian, type CharacterCopy as Copy } from './characterCopy';
 import { InstrumentIcon } from '../experience/InstrumentIcon';
 import './characterStudio.css';
@@ -27,8 +28,8 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
   return patch.name !== undefined || patch.values ? patch : null;
 }
 
-function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers, portraitAssetId }: {
-  path: string; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
+function CampaignSheet({ path, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId }: {
+  path: string; compact: boolean; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
   portraitAssetId: string | null;
 }) {
   const [sheet, setSheet] = useState<CharacterSheetView | null>(null);
@@ -145,25 +146,17 @@ function CampaignSheet({ path, copy, onBack, externalRefresh, managerMembers, po
             <input name="_characterName" defaultValue={sheet.character.name} maxLength={80} required />
           </label>
           : null}
-        {(['characteristics', 'resources', 'calculated'] as const).map((group) => {
-          const fields = sheet.form.fields.filter((field) =>
-            (field.kind === 'derived' ? 'calculated' : field.kind === 'resource' ? 'resources' : 'characteristics') === group);
-          if (!fields.length) return null;
-          return <fieldset className="sheet-field-group" key={group}><legend>{copy[group]}</legend>
-            {fields.map((field) => <div key={field.id} className={'sheet-field sheet-' + field.kind}>
-              <SheetField field={field} copy={copy}
-                value={field.kind === 'derived' ? sheet.character.derived[field.id] : sheet.character.values[field.id]} />
-              {field.kind === 'resource' && <meter aria-label={field.label} min={field.min} max={field.max}
-                value={Number(sheet.character.values[field.id])} />}
-            </div>)}
-          </fieldset>;
-        })}
+        <SheetGroups preserveInputs form={sheet.form} values={sheet.character.values} derived={sheet.character.derived} compact={compact} copy={copy} />
       </fieldset>
       {pending
         ? <button type="button" className="button primary" disabled={saving} onClick={() => void save(pending.patch, pending.endpoint)}>{copy.retry}</button>
         : (sheet.canEditName || sheet.form.fields.some(({ editable }) => editable)) &&
           <button type="submit" className="button primary" disabled={!changed || loading || saving}>{copy.save}</button>}
     </form>}
+    {sheet?.character.pin.formatVersion === 2 && !sheet.character.archivedAt &&
+      <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)}
+        disabled={changed || saving || loading || Boolean(pending)} refresh={externalRefresh}
+        onCommitted={() => setLoadAttempt((attempt) => attempt + 1)} />}
     {sheet && managerMembers && <div className="character-studio-navigation">
       {sheet.character.kind === 'PC' && <form key={sheet.character.revision} className="character-owner-controls" onSubmit={(event) => {
         event.preventDefault();
@@ -269,7 +262,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
           ? <CharacterAdmissions campaignId={campaignId} canManage={canManage} copy={copy}
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
-        ? <CampaignSheet key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
+        ? <CampaignSheet compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
           portraitAssetId={selected === initialCharacterId ? portraitAssetId : null}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>

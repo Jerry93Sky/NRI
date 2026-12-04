@@ -103,3 +103,13 @@
 .character-studio-dialog[data-compact="true"] .character-studio-caption h3 { font-size: 24px; }
 .character-studio-dialog[data-compact="true"] .character-studio-navigation { margin: 6px 0; }
 .character-studio-dialog[data-compact="true"] .sheet-field-group { grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr)); }
+
+.sheet-rule-actions { margin-block: 1rem; padding: 1rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: 6px; background: var(--panel); }
+.sheet-rule-actions :is(h3, h4) { margin: .25rem 0 .65rem; }
+.sheet-rule-actions fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); align-items: end; gap: .75rem; padding: .6rem 0; border: 0; }
+.sheet-rule-actions label { display: grid; gap: .25rem; }
+.sheet-rule-actions p { margin: .35rem 0; overflow-wrap: anywhere; }
+.sheet-rule-actions details, .sheet-rule-actions article { padding-block: .65rem; border-top: 1px solid var(--line); }
+.sheet-rule-actions summary { cursor: pointer; }
+
+.character-studio-sheet [hidden] { display: none; }

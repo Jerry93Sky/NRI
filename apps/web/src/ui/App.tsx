@@ -20,7 +20,10 @@ import { pickChanged, useCommandHistory, versionsOf, type Versions } from '../fe
 import type { AssetFolder, Campaign, CampaignAsset, ChatItem, DeletedToken, InitiativeView, RollItem, Scene, User } from '../features/tabletop/models';
 import type { PublicSceneObject as SceneObject, PublicSceneLayer as SceneLayer } from '@nri/contracts';
 
+import type { CharacterPackagePin } from '@nri/contracts/characters';
+
 type GroupPatch = Partial<Pick<PublicToken, 'x' | 'y' | 'color' | 'hidden' | 'locked' | 'showName' | 'opacity' | 'zIndex'>>;
+const RulesetLibrary = lazy(() => import('../features/rules/RulesetLibrary').then(({ RulesetLibrary: component }) => ({ default: component })));
 const TableCanvas = lazy(() => import('./TableCanvas').then(({ TableCanvas: component }) => ({ default: component })));
 const CharacterStudio = lazy(() => import('../features/characters/CharacterStudio').then(({ CharacterStudio: component }) => ({ default: component })));
 const TokenCharacterActions = lazy(() => import('../features/characters/TokenCharacterActions').then(({ TokenCharacterActions: component }) => ({ default: component })));
@@ -35,10 +38,40 @@ function TokenPropertyDetails({ summary, children }: { summary: React.ReactNode;
   </details>;
 }
 
+function libraryRoute() {
+  const match = /^#rulesets(?:\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}))?$/.exec(window.location.hash);
+  return match ? { open: true, id: match[1] } : { open: false, id: undefined };
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const experience = useExperienceCopy();
   const [user, setUser] = useState<User | null>(null);
+  const [library, setLibrary] = useState(libraryRoute);
+  const libraryOpen = library.open;
+  function setLibraryOpen(open: boolean) {
+    const url = new URL(window.location.href);
+    url.hash = open ? 'rulesets' : '';
+    window.history.pushState(null, '', url);
+    setLibrary(libraryRoute());
+  }
+  useEffect(() => {
+    const sync = () => {
+      const route = libraryRoute();
+      if (route.open) {
+        clearRecoverableRequests();
+        setCampaign(null);
+        setCreationPin(null);
+        setTableCampaignId('');
+        setCharacterStudioScope('');
+      }
+      setLibrary(route);
+    };
+    window.addEventListener('popstate', sync);
+    window.addEventListener('hashchange', sync);
+    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
+  }, []);
+  const [creationPin, setCreationPin] = useState<CharacterPackagePin | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [archivedCampaigns, setArchivedCampaigns] = useState<Campaign[]>([]);
   const [loadingCampaigns, setLoadingCampaigns] = useState(true);
@@ -307,7 +340,7 @@ export function App() {
   }
   async function createCampaign(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); const data = new FormData(event.currentTarget);
-    try { const created = await api<{ campaign: Campaign['campaign'] }>('/api/campaigns', { method: 'POST', body: JSON.stringify({ title: data.get('title'), description: data.get('description') }), recoverable: true }); const entry = { campaign: created.campaign, role: 'OWNER' }; setCampaigns((items) => [...items, entry]); setCampaign(entry); }
+    try { const created = await api<{ campaign: Campaign['campaign'] }>('/api/campaigns', { method: 'POST', body: JSON.stringify({ title: data.get('title'), description: data.get('description'), ...(creationPin && { rulesPin: creationPin }) }), recoverable: true }); const entry = { campaign: created.campaign, role: 'OWNER' }; setCampaigns((items) => [...items, entry]); setCampaign(entry); setCreationPin(null); }
     catch (e) { return (e as Error).message; } finally { setBusy(false); }
   }
   async function duplicateCampaign(entry: Campaign) {
@@ -319,6 +352,8 @@ export function App() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   function leaveCampaign() {
+    if (libraryOpen) setLibraryOpen(false);
+    setCreationPin(null);
     clearRecoverableRequests();
     setTableCampaignId('');
     setCampaign(null);
@@ -1020,6 +1055,9 @@ export function App() {
       <button className="brand wordmark" onClick={leaveCampaign}><DoorMark /><span>EVERDOOR</span></button>
       <div className="topbar-right">
         {atTable && <span className={`live-status ${connected ? 'online' : ''}`}><i />{t(connected ? 'connection' : 'offline')}</span>}
+        {!campaign && !libraryOpen && <button className="button secondary" onClick={() => setLibraryOpen(true)}>
+          {i18n.language.startsWith('ru') ? 'Библиотека правил' : 'Ruleset Library'}
+        </button>}
         <span className="user-chip">{user.displayName}</span>
         <button className="icon-button" aria-label={t(theme === 'dark' ? 'switchToLight' : 'switchToDark')}
           onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}>
@@ -1033,12 +1071,17 @@ export function App() {
           setError('');
           setNotice('');
           setAuthMode('login');
+          setLibraryOpen(false);
+          setCreationPin(null);
           setUser(null);
           socket.disconnect();
         })}>{t('signOut')}</button>
       </div>
     </header>
-    {!campaign ? <CampaignDoors campaigns={campaigns} archived={archivedCampaigns} busy={busy} loading={loadingCampaigns}
+    {!campaign && libraryOpen ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
+      <RulesetLibrary {...(library.id && { initialRulesetId: library.id })} language={i18n.language.startsWith('ru') ? 'ru' : 'en'} onClose={() => setLibraryOpen(false)}
+        onUseRuleset={(pin) => { setCreationPin(pin); setLibraryOpen(false); }} />
+    </Suspense> : !campaign ? <CampaignDoors initialPin={creationPin} onCancelCreation={() => setCreationPin(null)} campaigns={campaigns} archived={archivedCampaigns} busy={busy} loading={loadingCampaigns}
       onOpen={(entry) => { clearRecoverableRequests(); setTableCampaignId(''); setCampaign(entry); }}
       onCreate={createCampaign} onCopy={(entry) => void duplicateCampaign(entry)}
       onArchive={(entry) => void updateCampaignArchive(entry, true)} onRestore={(entry) => void updateCampaignArchive(entry, false)}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { CharacterPackagePin } from '@nri/contracts/characters';
 import type { Campaign } from '../tabletop/models';
 import { english, roleLabel, russian } from './experienceCopy';
 import { motionEnabled, useMotionPreference } from './motion';
@@ -127,7 +128,8 @@ function CampaignDialog({ title, children, onClose }: { title: string; children:
   </dialog>;
 }
 
-export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCreate, onCopy, onArchive, onRestore, onLoadArchived }: {
+export function CampaignDoors({ initialPin, onCancelCreation, campaigns, archived, loading, busy, onOpen, onCreate, onCopy, onArchive, onRestore, onLoadArchived }: {
+  initialPin?: CharacterPackagePin | null; onCancelCreation?: () => void;
   campaigns: Campaign[]; archived: Campaign[]; loading: boolean; busy: boolean;
   onOpen: (entry: Campaign) => void; onCreate: (event: FormEvent<HTMLFormElement>) => Promise<string | undefined>; onCopy: (entry: Campaign) => void;
   onArchive: (entry: Campaign) => void; onRestore: (entry: Campaign) => void; onLoadArchived: () => void;
@@ -135,7 +137,7 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
   const { t } = useTranslation();
   const copy = useExperienceCopy();
   const [filter, setFilter] = useState<Filter>('all');
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(Boolean(initialPin));
   const [createError, setCreateError] = useState('');
   const [selected, setSelected] = useState<{ entry: Campaign; archiving: boolean } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -196,8 +198,9 @@ export function CampaignDoors({ campaigns, archived, loading, busy, onOpen, onCr
         </button>
       </article>}
     </div>
-    {creating && <CampaignDialog title={copy.createAdventure} onClose={() => { setCreating(false); dialogOpener.current?.focus(); }}>{(close) =>
+    {creating && <CampaignDialog title={copy.createAdventure} onClose={() => { setCreating(false); onCancelCreation?.(); (dialogOpener.current ?? heading.current)?.focus(); }}>{(close) =>
       <form className="hearth-create" onSubmit={async (event) => { setCreateError(''); const failure = await onCreate(event); if (failure) setCreateError(failure); }}>
+        {initialPin && <p className="muted">{initialPin.packageId} · {initialPin.version}</p>}
         <label>{t('title')}<input name="title" autoFocus maxLength={80} required /></label>
         <label>{t('description')}<textarea name="description" maxLength={500} rows={3} /></label>
         {createError && <p role="alert" className="form-error">{createError === 'OUTCOME_UNKNOWN' ? t('outcomeUnknown') : copy.requestFailed}</p>}

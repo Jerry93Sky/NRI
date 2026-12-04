@@ -361,7 +361,7 @@ jobs:
           WEB_ORIGIN: http://127.0.0.1:4175
           NRI_E2E_PREVIEW: "true"
       - name: Run browser integration and privacy scenarios
-        run: pnpm --filter @nri/web e2e --grep-invert 'GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries'
+        run: pnpm --filter @nri/web e2e --grep-invert 'GM and Player sessions recover persisted campaign state after API restart|GM draws and edits geometry on the live canvas|GM and Player use server-authoritative collision in Vault of Four Doors|independent Players receive only their current server LOS projection|private fog keeps explored pixels and applies night lighting only to current sight|Player operates only reachable public doors using a current owned token|Character Studio edits two pinned sheets using current server permissions|Owner and two Players travel through EVERDOOR and share a session|illustrated campaign doors cancel, recover and honor motion preferences|Lobby readiness and material order survive refresh and session boundaries|Homebrew author publishes|a rules author builds'
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4175
@@ -492,6 +492,40 @@ jobs:
           NRI_E2E_PREVIEW: "true"
           UPLOAD_DIR: /tmp/nri-product-experience-media
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_product_experience_test
+          SESSION_SECRET: ci-secret-is-not-for-deployment
+      - name: Verify ruleset publishing and transactional character actions
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_ruleset_test
+          pnpm --filter @nri/server test:rulesets
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_ruleset_test
+          SESSION_SECRET: ci-secret-is-not-for-deployment
+      - name: Verify Homebrew authoring and pinned multiplayer sessions
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_homebrew_browser_test
+          pnpm db:migrate
+          (cd apps/server && exec node dist/index.js) > /tmp/nri-homebrew.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent "$API_PROXY_TARGET/api/ready"; then
+              pnpm --filter @nri/web e2e homebrew-authoring.spec.ts homebrew-session.spec.ts
+              exit $?
+            fi
+            sleep 1
+          done
+          cat /tmp/nri-homebrew.log
+          exit 1
+        env:
+          CI: true
+          API_PROXY_TARGET: http://127.0.0.1:3014
+          HOST: 127.0.0.1
+          PORT: 3014
+          WEB_ORIGIN: http://127.0.0.1:4175
+          NRI_E2E_PREVIEW: "true"
+          UPLOAD_DIR: /tmp/nri-homebrew-media
+          DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_homebrew_browser_test
           SESSION_SECRET: ci-secret-is-not-for-deployment
       - name: Verify browser recovery after API restart on a fresh process
         run: |
