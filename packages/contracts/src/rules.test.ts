@@ -4,6 +4,7 @@ import { characterPersistenceResponses } from '@nri/contracts/character-persiste
 import {
   builtInRulesets,
   canonicalRulesJson,
+  checkRuleActionAvailability,
   compileRuleset,
   createRulesetExample,
   defaultRuleValues,
@@ -193,6 +194,21 @@ describe('private inputs and projected sheets', () => {
 });
 
 describe('semantics 2 expressions and budgets', () => {
+  it('lists only affordable actions and defers target-dependent conditions until selection', () => {
+    const definition = custom();
+    const action = definition.actions[0]!;
+    const target = definition.forms[0]!.fields.find(field => field.id === 'resolve')!;
+    target.read = 'public';
+    action.targetFieldId = target.id;
+    action.available = op('gt', { op: 'target' }, literal(2));
+    const input = inputFor(definition);
+    expect(success(checkRuleActionAvailability(definition, input))).toBe(true);
+    expect(success(checkRuleActionAvailability(definition, { ...input, target: 2 }))).toBe(false);
+    expect(success(checkRuleActionAvailability(definition, { ...input, target: 3 }))).toBe(true);
+    expect(success(checkRuleActionAvailability(definition, { ...input, values: { ...input.values, embers: 0 } }))).toBe(false);
+    expect(code(executeRuleAction(definition, input, () => 1))).toBe('MISSING_TARGET');
+    expect(code(checkRuleActionAvailability(definition, { ...input, target: 100 }))).toBe('MISSING_TARGET');
+  });
   it.each([
     [op('div', literal(-2), literal(3)), -0.666],
     [op('round', op('div', literal(-3), literal(2))), -2],

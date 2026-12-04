@@ -1,5 +1,5 @@
 import { compileRuleset } from '#rule-compiler';
-import { checked, fail, validFieldValue, type RulePath } from '#rule-checks';
+import { checked, fail, RuleFault, validFieldValue, type RulePath } from '#rule-checks';
 import {
   numeric,
   evalNode,
@@ -73,7 +73,7 @@ function selectAction(d: RulesetDefinition, input: RuleActionInput): RuleAction 
   return action;
 }
 
-function execute(d: RulesetDefinition, input: RuleActionInput, roll: RuleRoll): RuleExecution {
+function prepareAction(d: RulesetDefinition, input: RuleActionInput, roll: RuleRoll, listing: boolean) {
   const action = selectAction(d, input),
     form = getForm(d, input.formId);
   const values = { ...input.values };
@@ -89,16 +89,23 @@ function execute(d: RulesetDefinition, input: RuleActionInput, roll: RuleRoll): 
     fail('INVALID_VALUE', ['difficulty'], 'Expected a bounded integer.');
   if (action.targetFieldId) {
     const f = form.fields.find((f) => f.id === action.targetFieldId)!;
-    if (!validFieldValue(f, input.target)) fail('MISSING_TARGET', ['target'], 'Expected an authorized target value.');
+    if (!(listing && input.target === undefined) && !validFieldValue(f, input.target))
+      fail('MISSING_TARGET', ['target'], 'Expected an authorized target value.');
   } else if (input.target !== undefined) fail('INVALID_CONTEXT', ['target'], 'This action has no target.');
   const ctx = context(roll, input.states, difficulty, input.target);
   evaluateFields(form, values, ctx);
-  ctx.tracing = true;
-  if (action.available && evalNode(action.available, ctx) !== true)
-    fail('ACTION_UNAVAILABLE', ['available'], 'Action conditions are not met.');
+  ctx.tracing = !listing;
+  if (action.available) {
+    try {
+      if (evalNode(action.available, ctx) !== true)
+        fail('ACTION_UNAVAILABLE', ['available'], 'Action conditions are not met.');
+    } catch (error) {
+      // The chooser may still need a target. Continue checking costs on the source character.
+      if (!(listing && error instanceof RuleFault && error.code === 'MISSING_TARGET')) throw error;
+    }
+  }
 
-  const effects: RuleChange[] = [],
-    messages: string[] = [];
+  const effects: RuleChange[] = [];
   const writes = new Map<string, RuleValue>();
   const fieldFor = (id: string) => form.fields.find((f) => f.id === id)!;
   // Cost and effect expressions read the authorized pre-action snapshot. Deltas accumulate on a separate write set.
@@ -115,6 +122,24 @@ function execute(d: RulesetDefinition, input: RuleActionInput, roll: RuleRoll): 
     effects.push({ type, id, before, after });
   }
   for (const [i, cost] of action.costs.entries()) write('cost', cost.fieldId, -cost.amount, ['costs', i]);
+  return { action, form, ctx, effects, values, writes, write };
+}
+
+export function checkRuleActionAvailability(definition: RulesetDefinition, input: RuleActionInput): RuleResult<boolean> {
+  const compiled = compileRuleset(definition);
+  if (!compiled.ok) return compiled;
+  const prepared = checked(() => {
+    prepareAction(compiled.value, input, () => fail('INVALID_CONTEXT', [], 'Unexpected random draw.'), true);
+    return true;
+  });
+  if (!prepared.ok && prepared.diagnostics.some(d => d.code === 'ACTION_UNAVAILABLE' || d.code === 'INSUFFICIENT_RESOURCE'))
+    return { ok: true, value: false };
+  return prepared;
+}
+
+function execute(d: RulesetDefinition, input: RuleActionInput, roll: RuleRoll): RuleExecution {
+  const { action, form, ctx, effects, values, writes, write } = prepareAction(d, input, roll, false);
+  const messages: string[] = [];
   ctx.score = numeric(evalNode(action.check, ctx));
   const outcome = action.outcomes.find((o) => !o.when || evalNode(o.when, ctx) === true)!;
   const states = new Set(ctx.states);
