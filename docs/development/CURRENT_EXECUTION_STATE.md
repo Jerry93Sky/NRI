@@ -1,5 +1,7 @@
 # Current execution state
 
+The owner accepted all 12 Map Studio V0.7.1 user criteria on build `c59660f`. The integrated branch includes that build. [Decision and scope](../releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
+
 Map Studio V0.7.1 is `IN_PROGRESS` on `codex/map-studio-foundation`. The branch extends the saved document with optional properties and project artwork. Old revisions open under the same schema version. [Implementation, evidence and remaining work](../releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md)
 
 Updated: 2026-12-04

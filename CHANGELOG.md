@@ -1,5 +1,7 @@
 # Changelog
 
+Владелец принял все 12 пользовательских критериев Map Studio V0.7.1 на сборке `c59660f`. Рабочая интеграционная ветка включает принятую мастерскую. [Решение и границы приёмки](docs/releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
+
 ## Unreleased · Map Studio V0.7.1
 
 - Edit saved elements in both projections with a shared selection, transform handles, contextual properties, grouping and undo.

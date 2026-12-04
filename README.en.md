@@ -1,5 +1,7 @@
 # NRI Platform
 
+The owner accepted all 12 Map Studio V0.7.1 user criteria on build `c59660f`. The integrated branch includes that build. [Decision and scope](docs/releases/MAP_STUDIO_OWNER_ACCEPTANCE_2026-12-04.md)
+
 Map Studio V0.7.1 lets an author reopen and edit saved elements with canvas handles or the inspector in either projection. Rooms retain their walls and openings, roads keep editable points, and exported projects carry their artwork. Authors can preview changes before updating a draft scene. [Report and walkthrough](docs/releases/MAP_STUDIO_ADVANCED_AUTHORING_REPORT.md)
 
 The Map Studio branch adds 2D and 2.5D map editing, revision history and publication as an independent campaign scene. [Guide](docs/design/MAP_STUDIO.md) · [Status and verification](docs/releases/MAP_STUDIO_FOUNDATION_REPORT.md)
