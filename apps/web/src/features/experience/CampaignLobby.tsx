@@ -19,9 +19,9 @@ const ru: typeof en = {
   layout: 'Поменять материалы местами', applications: 'Заявки', layoutConflict: 'Состояние стола изменилось. Проверьте его и повторите действие.',
 };
 
-export function CampaignLobby({ campaign, userId, socket, members, scene, connected, busy, onBack, onEnter, onCharacters, onApplications, onInvite, chat }: {
+export function CampaignLobby({ campaign, userId, socket, members, scene, connected, busy, onBack, onEnter, onCharacters, onApplications, onInvite, chat, adventure }: {
   campaign: Campaign; userId: string; socket: Socket; members: Member[]; scene: Scene | null; connected: boolean; busy: boolean;
-  onBack: () => void; onEnter: () => void; onCharacters: () => void; onApplications: () => void; onInvite: () => void; chat: ReactNode;
+  onBack: () => void; onEnter: () => void; onCharacters: () => void; onApplications: () => void; onInvite: () => void; chat: ReactNode; adventure?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const isRussian = i18n.resolvedLanguage?.startsWith('ru');
@@ -98,6 +98,7 @@ export function CampaignLobby({ campaign, userId, socket, members, scene, connec
           {campaign.campaign.description && <p className="meeting-description">{campaign.campaign.description}</p>}
         </header>
         <div className="briefing-materials">{state?.sceneFirst === false ? [partyNote, sceneNote] : [sceneNote, partyNote]}</div>
+        {adventure}
         {canManage && <div className="meeting-manage">
           <button type="button" className="quiet-button" disabled={disabled} onClick={() => state && void change({
             action: 'layout', sceneFirst: !state.sceneFirst, expectedVersion: state.version,

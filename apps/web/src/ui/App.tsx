@@ -24,6 +24,9 @@ import type { CharacterPackagePin } from '@nri/contracts/characters';
 
 type GroupPatch = Partial<Pick<PublicToken, 'x' | 'y' | 'color' | 'hidden' | 'locked' | 'showName' | 'opacity' | 'zIndex'>>;
 const RulesetLibrary = lazy(() => import('../features/rules/RulesetLibrary').then(({ RulesetLibrary: component }) => ({ default: component })));
+const MasterStudio = lazy(() => import('../features/master-studio/MasterStudio').then(m => ({ default: m.MasterStudio })));
+const AdventureBuilder = lazy(() => import('../features/adventures/AdventureBuilder').then(m => ({ default: m.AdventureBuilder })));
+const CampaignAdventure = lazy(() => import('../features/campaign-adventures/CampaignAdventure').then(m => ({ default: m.CampaignAdventure })));
 const MapStudio = lazy(() => import('../features/map-studio/MapStudio').then(({ MapStudio: component }) => ({ default: component })));
 const TableCanvas = lazy(() => import('./TableCanvas').then(({ TableCanvas: component }) => ({ default: component })));
 const CharacterStudio = lazy(() => import('../features/characters/CharacterStudio').then(({ CharacterStudio: component }) => ({ default: component })));
@@ -49,12 +52,29 @@ function studioRoute() {
   return match ? { id: match[1] ?? null } : null;
 }
 
+function authoringRoute() {
+  const section = window.location.hash.slice(1).split('/')[0];
+  return section === 'master-studio' || section === 'adventures' ? section : null;
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const experience = useExperienceCopy();
   const [user, setUser] = useState<User | null>(null);
   const [library, setLibrary] = useState(libraryRoute);
   const [studio, setStudio] = useState(studioRoute);
+  const [authoring, setAuthoring] = useState(authoringRoute);
+  const [chooseCharacterCampaign, setChooseCharacterCampaign] = useState(false);
+  const language = i18n.language.startsWith('ru') ? 'ru' : 'en';
+  function navigateAuthoring(section: ReturnType<typeof authoringRoute>) {
+    const url = new URL(window.location.href);
+    url.hash = section ?? '';
+    window.history.pushState(null, '', url);
+    setAuthoring(section);
+    setLibrary(libraryRoute());
+    setStudio(studioRoute());
+    setChooseCharacterCampaign(false);
+  }
   const [mapScene, setMapScene] = useState<{ campaignId: string; sceneId: string } | null>(null);
   const libraryOpen = library.open;
   function navigateStudio(open: boolean, id: string | null = null) {
@@ -62,6 +82,7 @@ export function App() {
     url.hash = open ? id ? 'maps/' + id : 'maps' : '';
     window.history.pushState(null, '', url);
     setStudio(studioRoute());
+    setAuthoring(authoringRoute());
     setLibrary(libraryRoute());
   }
   function setLibraryOpen(open: boolean) {
@@ -70,12 +91,15 @@ export function App() {
     window.history.pushState(null, '', url);
     setLibrary(libraryRoute());
     setStudio(studioRoute());
+    setAuthoring(authoringRoute());
   }
   useEffect(() => {
     const sync = () => {
       const route = libraryRoute();
       const mapRoute = studioRoute();
-      if (route.open || mapRoute) {
+      setAuthoring(authoringRoute());
+      setChooseCharacterCampaign(false);
+      if (route.open || mapRoute || authoringRoute()) {
         clearRecoverableRequests();
         setCampaign(null);
         setCreationPin(null);
@@ -101,7 +125,15 @@ export function App() {
   const [portraitToken, setPortraitToken] = useState<string | null>(null);
   const [characterStudioSheet, setCharacterStudioSheet] = useState<string | null>(null);
   const currentCharacterStudioScope = [user?.id, campaign?.campaign.id, campaign?.role].join(':');
-  useEffect(() => setCharacterStudioScope(''), [currentCharacterStudioScope]);
+  const [openCharactersOnJoin, setOpenCharactersOnJoin] = useState('');
+  useEffect(() => {
+    if (campaign && openCharactersOnJoin === campaign.campaign.id) {
+      setStudioSection('characters'); setCharacterStudioSheet(null); setCharacterStudioScope(currentCharacterStudioScope);
+      setOpenCharactersOnJoin('');
+    } else {
+      setCharacterStudioScope('');
+    }
+  }, [currentCharacterStudioScope]);
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
   const [assets, setAssets] = useState<CampaignAsset[]>([]);
@@ -379,6 +411,7 @@ export function App() {
   function leaveCampaign() {
     if (libraryOpen) setLibraryOpen(false);
     if (studio) navigateStudio(false);
+    if (authoring) navigateAuthoring(null);
     setMapScene(null);
     setCreationPin(null);
     clearRecoverableRequests();
@@ -1076,6 +1109,9 @@ export function App() {
     setCharacterStudioScope(currentCharacterStudioScope);
   }
 
+  const adventurePanel = campaign && <Suspense fallback={null}><CampaignAdventure key={currentCharacterStudioScope}
+    campaignId={campaign.campaign.id} showBoard={!atTable} role={campaign.role === 'OWNER' || campaign.role === 'GM' ? campaign.role : 'PLAYER'}
+    language={language} socket={socket} /></Suspense>;
   const campaignChat = <section className="rail-section chat-section"><div className="section-title">◌ {t('chat')}</div><select className="message-recipient" aria-label={t('chatRecipient')} value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value)}><option value="">{t('chatEveryone')}</option>{members.filter((member) => member.userId !== user.id && (canManage || member.role === 'OWNER' || member.role === 'GM')).map((member) => <option key={member.userId} value={member.userId}>{experience.privateChat} · {member.displayName}</option>)}</select><div className="chat-messages">{messages.map((message) => <div className={`chat-message ${message.private ? 'private' : ''}`} key={message.id}><strong>{message.private ? '🔒 ' : ''}{message.displayName}</strong><p>{message.body}</p></div>)}</div><form className="chat-compose" onSubmit={sendChat}><input value={chatText} disabled={Boolean(pendingChat)} onChange={(e) => setChatText(e.target.value)} maxLength={2000} placeholder={t('chatPlaceholder')} /><button aria-label={pendingChat?.state === 'unknown' ? (i18n.language === 'ru' ? 'Безопасно повторить' : 'Retry safely') : t('send')} disabled={pendingChat?.state === 'sending'}>{pendingChat?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : '↗'}</button></form>{pendingChat && <small role="status">{pendingChat.state === 'sending' ? (i18n.language === 'ru' ? 'Отправка…' : 'Sending…') : (i18n.language === 'ru' ? 'Исход неизвестен. Повтор использует тот же ID.' : 'Outcome unknown. Retry uses the same ID.')}</small>}</section>;
 
   return <main className="app-shell" data-theme={theme}>
@@ -1083,10 +1119,13 @@ export function App() {
       <button className="brand wordmark" onClick={leaveCampaign}><DoorMark /><span>EVERDOOR</span></button>
       <div className="topbar-right">
         {atTable && <span className={`live-status ${connected ? 'online' : ''}`}><i />{t(connected ? 'connection' : 'offline')}</span>}
-        {!campaign && !libraryOpen && !studio && <button className="button secondary" onClick={() => navigateStudio(true)}>
+        {!campaign && !libraryOpen && !studio && !authoring && <button className="button secondary" onClick={() => navigateAuthoring('master-studio')}>
+          {language === 'ru' ? 'Мастерская ведущего' : 'Master Studio'}
+        </button>}
+        {!campaign && !libraryOpen && !studio && !authoring && <button className="button secondary" onClick={() => navigateStudio(true)}>
           {i18n.language.startsWith('ru') ? 'Мастерская карт' : 'Map Studio'}
         </button>}
-        {!campaign && !libraryOpen && !studio && <button className="button secondary" onClick={() => setLibraryOpen(true)}>
+        {!campaign && !libraryOpen && !studio && !authoring && <button className="button secondary" onClick={() => setLibraryOpen(true)}>
           {i18n.language.startsWith('ru') ? 'Библиотека правил' : 'Ruleset Library'}
         </button>}
         <span className="user-chip">{user.displayName}</span>
@@ -1109,7 +1148,29 @@ export function App() {
         })}>{t('signOut')}</button>
       </div>
     </header>
-    {!campaign && studio ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
+    {!campaign && authoring ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
+      {authoring === 'master-studio' ? <MasterStudio key={user.id} language={language} onBack={() => navigateAuthoring(null)}
+        onMaps={() => navigateStudio(true)} onRules={() => setLibraryOpen(true)} onCharacters={() => setChooseCharacterCampaign(true)}
+        onAdventures={() => navigateAuthoring('adventures')} /> :
+        <AdventureBuilder key={user.id} language={language} onBack={() => navigateAuthoring('master-studio')}
+          onCampaign={async id => {
+            try {
+              const entries = await api<Campaign[]>('/api/campaigns');
+              const entry = entries.find(c => c.campaign.id === id);
+              if (!entry) return;
+              setCampaigns(entries); navigateAuthoring(null); setTableCampaignId(''); setCampaign(entry);
+            } catch (cause) { setError((cause as Error).message); }
+          }} />}
+      {chooseCharacterCampaign && <dialog open aria-label={t('characterStudio')} className="studio-campaign-picker">
+        <h2>{t('characterStudio')}</h2>
+        <p>{language === 'ru' ? 'Выберите кампанию, чтобы открыть её персонажей и личные шаблоны.' : 'Choose a campaign to open its characters and your personal templates.'}</p>
+        {campaigns.map(entry => <button key={entry.campaign.id} className="button secondary" onClick={() => {
+          navigateAuthoring(null); setCampaign(entry); setOpenCharactersOnJoin(entry.campaign.id);
+        }}>{entry.campaign.title}</button>)}
+        {!campaigns.length && <button onClick={() => navigateAuthoring(null)}>{language === 'ru' ? 'К созданию кампании' : 'Go to campaign creation'}</button>}
+        <button onClick={() => setChooseCharacterCampaign(false)}>{t('close')}</button>
+      </dialog>}
+    </Suspense> : !campaign && studio ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <MapStudio key={user.id} ownerId={user.id} id={studio.id} language={i18n.language.startsWith('ru') ? 'ru' : 'en'} campaigns={campaigns}
         onOpen={id => navigateStudio(true, id)} onClose={() => navigateStudio(false)} onScene={(campaignId, sceneId) => {
           const entry = campaigns.find(value => value.campaign.id === campaignId && value.role !== 'PLAYER');
@@ -1126,7 +1187,7 @@ export function App() {
       onLoadArchived={() => void loadArchivedCampaigns()} />
       : !atTable ? <CampaignLobby key={currentCharacterStudioScope} campaign={campaign} userId={user.id} socket={socket} members={members} scene={scenes.find((item) => item.isActive) ?? null}
         connected={connected} busy={busy} onBack={leaveCampaign} onEnter={() => setTableCampaignId(campaign.campaign.id)}
-        onCharacters={() => openCharacters()} onApplications={() => openCharacters('admissions')} onInvite={() => void invite()} chat={campaignChat} />
+        onCharacters={() => openCharacters()} onApplications={() => openCharacters('admissions')} onInvite={() => void invite()} chat={campaignChat} adventure={adventurePanel} />
       : <section className={`table-layout ${canManage ? 'gm-workspace' : 'player-workspace'}`}>
       <header className="table-heading">
         <div>
@@ -1135,6 +1196,7 @@ export function App() {
           <h1>{campaign.campaign.title}</h1>
         </div>
         <div className="table-actions">
+          {adventurePanel}
           <button className="button secondary" title={t('characterStudio')} onClick={() => openCharacters()}><InstrumentIcon name="sheet" />{t('characterStudio')}</button>
           <button className="button secondary" onClick={() => void toggleFullscreen()} title={t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}><InstrumentIcon name="expand" />{t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}</button>
           <button className="quiet-button" disabled={Boolean(geometry.mode) || !commandHistory.canUndo} onClick={() => void commandHistory.apply('undo')} title={t('undoMove')}><InstrumentIcon name="undo" />{t('undoMove')}</button>

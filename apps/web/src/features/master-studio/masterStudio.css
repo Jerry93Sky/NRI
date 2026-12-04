@@ -1,0 +1,53 @@
+.master-studio {max-width:1480px;margin:0 auto;padding:18px clamp(16px,3vw,54px) 60px;color:var(--cream);min-height:80vh;--ms-edge:color-mix(in srgb,var(--line),#ac8c68 26%)}
+.master-studio :where(button,select,input:not([type=checkbox]),textarea) {font:inherit;color:var(--cream);border:1px solid var(--ms-edge);background:var(--panel2);border-radius:6px;padding:.47rem .68rem}
+.master-studio :where(input:not([type=checkbox]),textarea) {background:var(--bg)}
+.master-studio :where(button,input,select,textarea):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.master-studio button:disabled {opacity:.55;cursor:default}
+.ms-nav,.ms-actions,.ms-row,.ms-toolbar,.ms-pin,.ms-list>header,.ms-editor-head {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ms-nav {margin-bottom:15px;color:var(--muted);font-size:.9rem}
+.ms-nav button {padding:2px 0;border:0;background:transparent;color:inherit}
+.ms-hero {background:linear-gradient(90deg,rgba(23,23,19,.97),rgba(28,24,21,.78) 41%,rgba(28,24,21,.06) 80%),url('/art/caravan-road.webp') center 53%/cover;color:#fff4e1;padding:clamp(24px,3.8vw,52px);border:1px solid #6b5340;border-radius:12px;min-height:210px;display:flex;align-items:center}
+.ms-hero h1,.ms-editor-head h1 {font-family:Georgia,serif;letter-spacing:-.025em;font-size:clamp(2rem,4vw,3.7rem);line-height:1.04;margin:6px 0 12px}
+.ms-hero p {margin:0 0 17px;color:#eddfca}
+.ms-hero p:first-child,.ms-editor-head p {font:600 .75rem system-ui;letter-spacing:.13em;color:#e4ae75;margin:0}
+.ms-hero .button.primary,.ms-editor .button.primary {background:#d38e57;color:#21160f;border-color:#dfa674}
+.ms-hero button:not(.primary){background:#292520;color:#fff1df;border-color:#816850}
+.ms-workspace {display:grid;grid-template-columns:210px minmax(0,1fr);gap:clamp(16px,2.4vw,38px);margin-top:24px}
+.ms-shelf {border-right:1px solid var(--border,#67503a);padding-right:14px}
+.ms-shelf h2,.ms-editor h3 {font-family:Georgia,serif;font-size:1.17rem;margin:14px 0 10px}
+.ms-shelf button {display:flex;justify-content:space-between;width:100%;text-align:left;background:transparent;border:1px solid transparent;padding:8px 10px}
+.ms-shelf button span {opacity:.67}
+.master-studio button[aria-pressed=true] {border-color:#b58153;background:color-mix(in srgb,#ae7852 15%,transparent)}
+.ms-list>header {justify-content:space-between}
+.ms-list>header h2,.ms-history h3 {font-family:Georgia,serif;margin:8px 0}
+.ms-toolbar {margin:12px 0 20px;gap:8px}
+.ms-toolbar input {flex:1;min-width:145px}
+.ms-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:14px}
+.ms-card {display:grid;padding:0;overflow:hidden;text-align:left;align-content:start;border:1px solid var(--border,#67503a);border-radius:8px;background:var(--panel,#302820)}
+.ms-card:hover {border-color:#c49b71}
+.ms-card img,.ms-symbol {width:100%;height:100px;object-fit:cover}
+.ms-symbol {display:grid;place-items:center;font:3rem Georgia,serif;background:radial-gradient(ellipse at 30% 20%,#685140,#352c27 90%);color:#e6c19a}
+.ms-symbol.kind-NPC,.ms-symbol.kind-NPC_GROUP,.ms-symbol.kind-ENCOUNTER {background:radial-gradient(ellipse at 30% 20%,#65505c,#392d34 90%)}
+.ms-symbol.kind-MAP,.ms-symbol.kind-LOCATION {background:radial-gradient(ellipse at 30% 20%,#506354,#27332e 90%)}
+.ms-card-text {padding:12px;display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.ms-card-text strong {font:600 1.18rem Georgia,serif}.ms-card-text small,.ms-pin,.ms-card-text>span,.ms-empty {color:var(--muted)}
+.ms-empty {margin:40px 0}.ms-editor {max-width:1040px;margin:auto}
+.ms-editor-head {justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--border,#67503a)}
+.ms-editor-head h1 {font-size:clamp(1.7rem,3vw,2.6rem);overflow-wrap:anywhere;max-width:58ch}
+.ms-editor-head p {letter-spacing:.04em}
+.ms-form fieldset {border:0;padding:16px 0;display:grid;gap:16px;min-width:0}
+.ms-form label,.ms-row label:not(.ms-check) {display:grid;gap:6px;min-width:0;font-size:.88rem}
+.ms-form input:not([type=checkbox]),.ms-form textarea,.ms-form select {width:100%;min-width:0}
+.ms-form textarea {resize:vertical;min-height:60px}
+.ms-form section {padding:12px 0;border-top:1px solid var(--border,#67503a)}
+.ms-two,.ms-history {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ms-row {align-items:end}.ms-row>label:not(.ms-check) {flex:1;min-width:125px}
+.ms-form .ms-check {display:flex;align-items:center;gap:6px}
+.ms-pin {margin:6px 0}.ms-pin span {flex:1}.ms-pin select {max-width:90px}
+.ms-encounter svg {display:block;width:100%;height:clamp(230px,36vh,430px);border:1px solid var(--border,#67503a);background:#201f1b;margin:10px 0;cursor:crosshair}
+.ms-media img {display:block;max-width:180px;max-height:160px;margin:8px 0}
+.ms-media summary {cursor:pointer}.ms-media>*:not(summary){margin:10px 0}
+.ms-history {border-top:1px solid var(--border,#67503a);margin:18px 0;padding-top:12px}
+.ms-history button {display:block;margin:5px 0}
+.ms-error,.ms-notice {padding:8px 12px;border-left:3px solid #a87b4a}.ms-error {border-color:#b25e49}
+@media(max-width:850px){.ms-workspace{grid-template-columns:1fr}.ms-shelf{display:flex;align-items:center;gap:5px;flex-wrap:wrap;border:0}.ms-shelf h2{flex-basis:100%}.ms-shelf button{width:auto}.ms-two{grid-template-columns:1fr}.ms-shelf button span{margin-left:5px}}

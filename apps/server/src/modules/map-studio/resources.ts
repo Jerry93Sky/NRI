@@ -5,7 +5,7 @@ const checked = new Set<string>();
 const pixelChunks = new Set(['VP8 ', 'VP8L', 'ALPH', 'VP8X']);
 const invalid = () => Object.assign(new Error('Invalid map image'), { statusCode: 400, code: 'INVALID' });
 
-async function verifyImage(uri: string) {
+export async function verifyImage(uri: string) {
   const bytes = Buffer.from(uri.slice('data:image/webp;base64,'.length), 'base64');
   const hash = createHash('sha256').update(bytes).digest('hex');
   if (checked.has(hash)) return;
