@@ -1,8 +1,9 @@
+import { scenePropAppearance } from '@nri/contracts/map-scene-changes';
 import { createHash, randomBytes } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { renderMapSvg } from '@nri/contracts/map-art';
+import { renderMapBackground } from './background.js';
 import type { MapDocument, MapSceneAppearance, publishMapSchema } from '@nri/contracts/map-studio';
 import type { z } from 'zod';
 import { uploadDirectory } from '../../config/runtime.js';
@@ -30,6 +31,14 @@ export async function publishMapToScene(tokenHash: string, projectId: string, in
     return { document: row.document, ownerId: actor.userId };
   });
   if (source.error) return { error: source.error };
+  const resources = new Map(source.document.resources?.map(resource => [resource.id, resource]));
+  let imageBytes = 0;
+  for (const item of source.document.elements) {
+    if (item.kind !== 'PROP' || !item.resourceId) continue;
+    const resource = resources.get(item.resourceId);
+    imageBytes += (input.projection === 'DIMETRIC' ? resource?.dimetric ?? resource?.top : resource?.top)?.length ?? 0;
+  }
+  if (imageBytes > 384 * 1024) return { error: 'SCENE_ART_LIMIT' } as const;
   if (activeRenders >= 2) return { error: 'RENDER_BUSY' } as const;
   activeRenders++;
   try {
@@ -38,9 +47,8 @@ export async function publishMapToScene(tokenHash: string, projectId: string, in
 }
 
 async function createScene(document: MapDocument, ownerId: string, tokenHash: string, projectId: string, input: PublishInput, onCleanupFailure: () => void) {
-  const sharp = (await import('sharp')).default;
   // The fog compositor consumes logical X/Y pixels. Projection applies after audience filtering.
-  const bytes = await sharp(Buffer.from(renderMapSvg(document, { projection: 'TOP_DOWN', props: false })), { limitInputPixels: 4096 ** 2 }).webp({ quality: 87 }).toBuffer();
+  const bytes = await renderMapBackground(document);
   const storageKey = randomBytes(24).toString('hex') + '.webp';
   const filename = resolve(uploadDirectory, storageKey);
   let createdFile = false;
@@ -73,7 +81,7 @@ async function createScene(document: MapDocument, ownerId: string, tokenHash: st
       const props = document.elements.flatMap((item): (typeof sceneObjects.$inferInsert)[] => {
         if (item.kind !== 'PROP' && item.kind !== 'BARRIER') return [];
         const layer = document.layers.find(layer => layer.id === item.layer);
-        const layerId = layers.find(value => value.kind === (layer?.private ? 'GM' : 'OBJECTS'))?.id;
+        const layerId = layers.find(value => value.kind === (layer?.private || item.gmOnly ? 'GM' : 'OBJECTS'))?.id;
         if (!layer?.visible || !layerId) return [];
         const common = { sceneId: scene.id, layerId, createdBy: actor.userId, kind: 'RECTANGLE', locked: true, opacity: layer.opacity };
         if (item.kind === 'BARRIER') {
@@ -82,10 +90,10 @@ async function createScene(document: MapDocument, ownerId: string, tokenHash: st
           const dx = end.x - start.x, dy = end.y - start.y;
           const width = Math.hypot(dx, dy), height = item.thickness;
           return [{ ...common, x: (start.x + end.x - width) / 2, y: (start.y + end.y - height) / 2, width, height,
-            rotation: Math.atan2(dy, dx) * 180 / Math.PI, mapAppearance: { asset: 'wall', elevation: item.elevation } }];
+            rotation: Math.atan2(dy, dx) * 180 / Math.PI, mapAppearance: { asset: 'wall', elevation: item.elevation, finish: item.finish } }];
         }
-        const mapAppearance: MapSceneAppearance = { asset: item.asset, elevation: item.elevation };
-        return [{ ...common,
+        const mapAppearance: MapSceneAppearance = { ...scenePropAppearance(document, item, input.projection), sourceElementId:item.id };
+        return [{ ...common, opacity: layer.opacity * (item.opacity ?? 1),
           x: item.at.x - item.width / 2, y: item.at.y - item.depth / 2, width: item.width, height: item.depth,
           rotation: item.rotation, zIndex: item.order, mapAppearance }];
       });
@@ -93,11 +101,11 @@ async function createScene(document: MapDocument, ownerId: string, tokenHash: st
       const publicLights = document.layers.some(layer => layer.id === 'LIGHTING' && !layer.private && layer.visible);
       await tx.insert(sceneGeometry).values({ sceneId: scene.id, revision: 1, obstacleMovementEnabled: document.collision,
         tacticalVisibilityEnabled: document.fog, backgroundMapPublic: false,
-        lighting: publicLights ? document.lighting : { ambient: document.lighting.ambient, lights: [] } });
+        lighting: {ambient:document.lighting.ambient, lights:publicLights ? document.lighting.lights.filter(l=>l.enabled !== false).map(({enabled: _enabled,...light}) => light) : []} });
       const barriers = document.elements.flatMap(item => {
         if (item.kind !== 'BARRIER') return [];
         const layer = document.layers.find(layer => layer.id === item.layer);
-        const obstacle = layer?.private ? { ...item.obstacle, visibility: 'SECRET' as const } : item.obstacle;
+        const obstacle = layer?.private || item.gmOnly ? { ...item.obstacle, visibility: 'SECRET' as const } : item.obstacle;
         return [{ ...obstacleValues(obstacle), sceneId: scene.id }];
       });
       if (barriers.length) await tx.insert(sceneObstacles).values(barriers);

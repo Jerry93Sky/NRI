@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { renderMapSvg } from './mapArt.js';
-import { fitMapPoint, mapDocumentSchema, mapProjectPoint, mapUnprojectPoint, newMap, projectedMapBounds, splitMapBarrier, type MapBarrier } from './mapStudio.js';
+import { mapDecorationImage, mapPropArtwork, renderMapSvg } from './mapArt.js';
+import { fitMapPoint, mapDocumentSchema, mapProjectPoint, mapUnprojectPoint, newMap, paintedTravelProps, projectedMapBounds, splitMapBarrier, type MapBarrier } from './mapStudio.js';
 
 const id = (n: number) => '93418dd4-30f5-4e31-b56c-' + String(n).padStart(12, '0');
 const wall: MapBarrier = {
@@ -9,6 +9,45 @@ const wall: MapBarrier = {
 };
 
 describe('versioned map document', () => {
+  it('uses a distinct, projection-specific painted sprite for each travel kit item', () => {
+    const doc = newMap('Travel kit');
+    let serial = 0;
+    for (const asset of paintedTravelProps) doc.elements.push({ id: id(++serial), layer: 'NATURE', kind: 'PROP', at: { x: 90 * (serial % 8 + 1), y: 90 * Math.ceil(serial / 8) },
+      asset, width: 50, depth: 44, elevation: 25, rotation: 0, order: 0 });
+    expect(mapDocumentSchema.safeParse(doc).success).toBe(true);
+    for (const projection of ['TOP_DOWN', 'DIMETRIC'] as const) {
+      const svg = renderMapSvg(doc, { projection });
+      for (const asset of paintedTravelProps) {
+        expect(svg).toContain(mapDecorationImage(asset, undefined, projection));
+        expect(svg).toContain('href="#figure-' + asset + '"');
+        expect(svg).not.toContain(mapDecorationImage(asset, undefined, projection === 'TOP_DOWN' ? 'DIMETRIC' : 'TOP_DOWN'));
+      }
+    }
+  });
+  it('keeps instance finishes compatible, optional and independent of the catalog', () => {
+    const doc = newMap('Objects');
+    const tree = { id: id(1), kind: 'PROP', layer: 'NATURE', asset: 'oak', at: { x: 120, y: 120 }, width: 80, depth: 63, elevation: 72, rotation: 0, order: 0 } as const;
+    expect(mapDocumentSchema.parse({ ...doc, elements: [tree] }).elements[0]).toEqual(tree);
+    const styled = { ...tree, id: id(2), finish: 'autumn', flipX: true, opacity: .6 } as const;
+    expect(mapDocumentSchema.parse({ ...doc, elements: [tree, styled] }).elements).toEqual([tree, styled]);
+    expect(mapDocumentSchema.safeParse({ ...doc, elements: [{ ...tree, finish: 'iron' }] }).success).toBe(false);
+    for (const projection of ['TOP_DOWN', 'DIMETRIC'] as const) {
+      expect(renderMapSvg({ ...doc, elements: [styled] }, { projection })).toContain('#bb6936');
+      expect(mapPropArtwork('oak', projection, 80, 63, 72, 0, { flipX: true })).not.toEqual(mapPropArtwork('oak', projection, 80, 63, 72, 0));
+    }
+  });
+  it('embeds a single paired figure per admitted image and discards private resources before rendering', () => {
+    const doc = newMap('Art');
+    const image = mapDecorationImage('boulder', 'painted', 'TOP_DOWN')!;
+    const side = mapDecorationImage('boulder', 'painted', 'DIMETRIC')!;
+    expect(side).not.toEqual(image);
+    const resource = { id: id(3), name: 'GM imported prop', kind: 'PROP', top: image, dimetric: side, width: 40, depth: 36, elevation: 20, rights: 'OWNED' } as const;
+    const placed = { id: id(1), kind: 'PROP', layer: 'NATURE', resourceId: resource.id, asset: 'boulder', at: { x: 200, y: 200 }, width: 40, depth: 36, elevation: 20, rotation: 0, order: 0 } as const;
+    const projected = renderMapSvg({ ...doc, resources: [resource], elements: [placed, { ...placed, id: id(2) }] }, { projection: 'DIMETRIC' });
+    expect(projected.split(side)).toHaveLength(2);
+    expect(projected).not.toContain(image);
+    expect(renderMapSvg({ ...doc, resources: [resource], elements: [{ ...placed, layer: 'HIDDEN' }] }, { projection: 'TOP_DOWN' })).toEqual(renderMapSvg(doc, { projection: 'TOP_DOWN' }));
+  });
   it('projects both ways with visual elevation and unchanged ground distances', () => {
     const position = { x: 678.25, y: 424.5 };
     expect(mapUnprojectPoint(mapProjectPoint(position, 'DIMETRIC', 67), 'DIMETRIC', 67)).toEqual(position);

@@ -12,7 +12,8 @@ export function publicToken(token: typeof tokens.$inferSelect, includeHidden = f
 
 export function sceneObjectProjection(object: typeof sceneObjects.$inferSelect, role: CampaignSceneRole, viewerUserId?: string) {
   const { deletedAt: _deletedAt, mapAppearance, ...fields } = object;
-  const projection = { ...fields, ...(mapAppearance ? { mapAppearance } : {}) };
+  const { sourceElementId: _source, ...art } = mapAppearance ?? {};
+  const projection = { ...fields, ...(mapAppearance ? { mapAppearance: art as NonNullable<typeof mapAppearance> } : {}) };
   if (role === 'PLAYER') {
     const { createdBy: _createdBy, ...visibleObject } = projection;
     return { ...visibleObject, ownedByMe: Boolean(viewerUserId && object.createdBy === viewerUserId) };

@@ -26,10 +26,20 @@ export function useMapDraft(ownerId: string, project: MapProject) {
   const { document } = history;
   const changed = document !== saved;
 
-  const commit = useCallback((update: MapDocument | ((draft: MapDocument) => MapDocument)) => {
+  const commit = useCallback((update: MapDocument | ((draft: MapDocument) => MapDocument), restoreRevision = false) => {
     setHistory(current => {
       const next = typeof update === 'function' ? update(current.document) : update;
       if (next === current.document) return current;
+      const frozen = current.document.elements.filter(e=>e.locked);
+      if (!restoreRevision && frozen.length) {
+        const elements = new Map(next.elements.map(e=>[e.id,e]));
+        const touchesLocked = frozen.some(previous => {
+          const candidate = elements.get(previous.id);
+          if (candidate === previous) return false;
+          return !candidate || JSON.stringify({...candidate,locked:true}) !== JSON.stringify({...previous,locked:true});
+        });
+        if (touchesLocked) return current;
+      }
       if (!mapDocumentSchema.safeParse(next).success) return current;
       return { past: [...current.past.slice(-24), current.document], document: next, future: [] };
     });

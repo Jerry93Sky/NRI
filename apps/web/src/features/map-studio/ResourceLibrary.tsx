@@ -1,0 +1,123 @@
+import { api } from '../../services/api';
+import { useState, type FormEvent } from 'react';
+import { type ImportedMapResource, type MapDocument, mapLimits } from '@nri/contracts/map-studio';
+
+// Chromium may attach its display profile when it serializes a canvas. Store pixel chunks only.
+function pixelWebp(uri: string) {
+  const bytes = Uint8Array.from(atob(uri.slice('data:image/webp;base64,'.length)), c => c.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  const output = bytes.slice();
+  let end = 12;
+  for (let cursor = 12; cursor < bytes.length;) {
+    const tag = String.fromCharCode(...bytes.subarray(cursor,cursor+4));
+    const length = view.getUint32(cursor + 4, true);
+    const next = cursor + 8 + length + length % 2;
+    if (next > bytes.length) throw new Error();
+    if (['VP8X','ALPH','VP8 ','VP8L'].includes(tag)) {
+      output.set(bytes.subarray(cursor,next),end);
+      if (tag === 'VP8X') output[end+8] = output[end+8]! & 0x10;
+      end += next-cursor;
+    }
+    cursor = next;
+  }
+  new DataView(output.buffer).setUint32(4,end-8,true);
+  let binary = '';
+  for (let i=0;i<end;i+=8192) binary += String.fromCharCode(...output.subarray(i,Math.min(end,i+8192)));
+  return 'data:image/webp;base64,' + btoa(binary);
+}
+
+async function raster(file: File) {
+  if (file.size > 6 * 1024 * 1024) throw new Error();
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const signature = (offset: number, bytes: number[]) => bytes.every((value, i) => value === header[offset + i]);
+  if (!(file.type === 'image/png' && signature(0, [137,80,78,71,13,10,26,10]) ||
+        file.type === 'image/jpeg' && signature(0, [255,216,255]) ||
+        file.type === 'image/webp' && signature(0, [82,73,70,70]) && signature(8, [87,69,66,80]))) throw new Error();
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = reject; });
+    if (image.width * image.height > 16_000_000) throw new Error();
+    const scale = Math.min(1, 384 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error();
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/webp', .82);
+    if (!data.startsWith('data:image/webp;base64,') || data.length > 128 * 1024) throw new Error();
+    return pixelWebp(data);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active }: {
+  doc: MapDocument; projectId: string; ru: boolean; remove: (id: string) => void; add: (value: ImportedMapResource) => void; pick: (value: ImportedMapResource) => void; active?: string | undefined;
+}) {
+  type Row = {projectId:string; projectTitle:string; id:string; name:string; kind:ImportedMapResource['kind']};
+  const [library,setLibrary] = useState<Row[]>();
+  const [choice,setChoice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const tr = (en: string, russian: string) => ru ? russian : en;
+  const importResource = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setError(''); setBusy(true);
+    try {
+      const first = values.get('top') as File, second = values.get('dimetric') as File;
+      const name = String(values.get('name')).trim();
+      if (!name || (doc.resources?.length ?? 0) >= 24) throw new Error();
+      const resource: ImportedMapResource = {
+        id: crypto.randomUUID(), name, kind: values.get('kind') === 'PROP' ? 'PROP' : 'MATERIAL',
+        rights: values.get('rights') === 'OWNED' ? 'OWNED' : 'AUTHORIZED',
+        width: Number(values.get('width')), depth: Number(values.get('depth')), elevation: Number(values.get('rise')),
+        tags: [...new Set(String(values.get('tags')).split(',').map(s=>s.trim().slice(0,32)).filter(Boolean))].slice(0,8), top: await raster(first),
+        ...(second?.size ? { dimetric: await raster(second) } : {}),
+      };
+      if (new Blob([JSON.stringify({ ...doc, resources: [...doc.resources ?? [], resource] })]).size > mapLimits.documentBytes - 512) throw new Error();
+      add(resource); form.reset();
+    } catch { setError(tr('Import failed. Check image format, size and free project space.', 'Импорт не удался. Проверьте формат, размер изображения и свободное место в проекте.')); }
+    finally { setBusy(false); }
+  };
+  return <section><h2>{tr('Project assets', 'Ресурсы проекта')}</h2>
+    <div className="map-props">{doc.resources?.map(resource => <button key={resource.id} aria-pressed={active === resource.id}
+      onClick={() => pick(resource)}><img alt="" src={resource.top}/><span>{resource.name}</span></button>)}</div>
+    {active && doc.resources?.some(r=>r.id===active) && <button disabled={doc.elements.some(e=>e.resourceId===active)}
+      title={tr('Remove unused asset from this revision','Убрать неиспользуемый ресурс из текущей ревизии')} onClick={()=>remove(active)}>{tr('Remove asset','Убрать ресурс')}</button>}
+    <details onToggle={event=>{ if (event.currentTarget.open) void api<{resources:Row[]}>('/api/map-studio/resources')
+      .then(result=>setLibrary(result.resources.filter(r=>r.projectId!==projectId)),reason=>setError(reason.message)); }}>
+      <summary>{tr('Assets from my maps','Ресурсы моих карт')}</summary>
+      {library && (library.length ? <><select aria-label={tr('Source artwork','Исходный ресурс')} value={choice} onChange={event=>setChoice(event.target.value)}>
+        <option value="">—</option>{library.map(r=><option key={r.projectId+'/'+r.id} value={r.projectId+'/'+r.id}>{r.projectTitle} · {r.name}</option>)}</select>
+        <button disabled={busy || !choice} onClick={async ()=>{
+          const row = library.find(r=>r.projectId+'/'+r.id===choice);
+          if (!row) return;
+          setBusy(true);setError('');
+          try {
+            const {resource} = await api<{resource:ImportedMapResource}>('/api/map-studio/projects/'+row.projectId+'/resources/'+row.id);
+            const copy={...resource,id:crypto.randomUUID()};
+            if ((doc.resources?.length ?? 0)>=24 || new Blob([JSON.stringify({...doc,resources:[...doc.resources??[],copy]})]).size>mapLimits.documentBytes-512)
+              throw new Error(tr('Project asset space is full.','В проекте закончилось место для ресурсов.'));
+            add(copy);pick(copy);
+          } catch(reason){setError((reason as Error).message);}finally{setBusy(false);}
+        }}>{tr('Copy into map','Скопировать в карту')}</button></> : <small>{tr('No artwork in other maps.','В других картах пока нет изображений.')}</small>)}
+    </details>
+    <details><summary>{tr('Import artwork', 'Импорт изображения')}</summary>
+      <form className="map-import-form" onSubmit={event => void importResource(event)}>
+        <label>{tr('Asset name', 'Название ресурса')}<input name="name" required maxLength={64}/></label>
+        <label>{tr('Resource type', 'Тип ресурса')}<select name="kind"><option value="PROP">{tr('Object', 'Объект')}</option><option value="MATERIAL">{tr('Material', 'Материал')}</option></select></label>
+        <label>{tr('Top view', 'Вид сверху')}<input name="top" required type="file" accept="image/png,image/jpeg,image/webp"/></label>
+        <label>{tr('Dimetric view (optional)', 'Вид под углом (по желанию)')}<input name="dimetric" type="file" accept="image/png,image/jpeg,image/webp"/></label>
+        <label>{tr('Tags', 'Метки')}<input name="tags" maxLength={260}/></label>
+        <label>{tr('Default width', 'Исходная ширина')}<input name="width" type="number" defaultValue={72} min={1} max={4096} required/></label>
+        <label>{tr('Default depth', 'Исходная глубина')}<input name="depth" type="number" defaultValue={72} min={1} max={4096} required/></label>
+        <label>{tr('Default height', 'Исходная высота')}<input name="rise" type="number" defaultValue={32} min={0} max={512} required/></label>
+        <label>{tr('Image rights', 'Права на изображение')}<select required name="rights" defaultValue=""><option disabled value="">—</option>
+          <option value="OWNED">{tr('My artwork', 'Моя работа')}</option><option value="AUTHORIZED">{tr('Licensed for use and export', 'Разрешено использование и экспорт')}</option></select></label>
+        <button disabled={busy}>{tr('Add asset', 'Добавить ресурс')}</button>
+      </form>
+    </details>{error && <p role="alert">{error}</p>}</section>;
+}

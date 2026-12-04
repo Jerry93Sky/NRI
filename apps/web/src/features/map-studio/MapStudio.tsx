@@ -1,20 +1,28 @@
+import { PrefabShelf } from './PrefabShelf';
+import { captureSelection, pasteSelection, type MapClipboard } from './mapClipboard';
+import { buildingKits, placeBuilding, type BuildingKit } from './buildingKits';
+import { PublicationComparison } from './PublicationComparison';
+import { ResourceLibrary } from './ResourceLibrary';
+import { encodeMapProject, decodeMapProject } from './projectFile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { mapDocumentSchema, mapLimits, materialIds, newMap, propIds, type MapDocument, type MapElement, type MapLayer, type MapMaterial, type MapProject, type MapProjectRow, type MapProp } from '@nri/contracts/map-studio';
+import { mapDocumentSchema, mapLimits, materialIds, newMap, propIds, type MapDocument, type MapPoint, type MapLayer, type MapMaterial, type MapProject, type MapProjectRow, type MapProp } from '@nri/contracts/map-studio';
 import { mapPropArt, mapPropThumbnail, materialArt, renderMapSvg } from '@nri/contracts/map-art';
 import { api } from '../../services/api';
 import type { Campaign } from '../tabletop/models';
-import { applyMapTool, hitElement, moveElements, placeProp, preferredLayer, starterMap, starterMaps, tools, uid, type MapTool } from './editorModel';
+import { applyMapTool, hitElement, placeProp, preferredLayer, starterMap, starterMaps, tools, uid, type MapTool } from './editorModel';
+import { removeMapSelection } from './openingEditing';
 import { MapViewport, mapImageUrl } from './MapViewport';
 import { mapLibraryPath, useMapDraft } from './useMapDraft';
+import { ObjectInspector } from './ObjectInspector';
 import './mapStudio.css';
 
 type Props = { ownerId: string; language: 'ru' | 'en'; id: string | null; campaigns: Campaign[];
   onClose: () => void; onOpen: (id: string | null) => void; onScene: (campaignId: string, sceneId: string) => void };
 const toolNames: Record<MapTool, [string, string, string]> = {
-  select: ['↖', 'Select', 'Выбор'], pan: ['✥', 'Pan', 'Панорама'], brush: ['✎', 'Brush', 'Кисть'], erase: ['◇', 'Erase', 'Ластик'],
+  prefab: ['▧', 'Place prefab', 'Разместить заготовку'], select: ['↖', 'Select', 'Выбор'], pan: ['✥', 'Pan', 'Панорама'], brush: ['✎', 'Brush', 'Кисть'], erase: ['◇', 'Erase', 'Ластик'],
   fill: ['▧', 'Fill', 'Заливка'], sample: ['⌖', 'Sample', 'Пипетка'], road: ['⌁', 'Road', 'Дорога'], water: ['≈', 'Water', 'Вода'],
-  wall: ['▰', 'Wall', 'Стена'], room: ['□', 'Room', 'Комната'], door: ['▯', 'Door', 'Дверь'], window: ['⊞', 'Window', 'Окно'],
+  wall: ['▰', 'Wall', 'Стена'], room: ['□', 'Room', 'Комната'], polygonRoom: ['⬠', 'Polygon room', 'Многоугольная комната'], door: ['▯', 'Door', 'Дверь'], window: ['⊞', 'Window', 'Окно'],
   object: ['♧', 'Object', 'Объект'], scatter: ['⁙', 'Scatter', 'Рассеивание'], light: ['☼', 'Light', 'Свет'],
 };
 const layerNames: Record<MapLayer['id'], [string, string]> = {
@@ -32,7 +40,48 @@ const names: Record<MapProp | MapMaterial, [string, string]> = {
   bridge: ['Bridge', 'Мост'], fence: ['Fence', 'Забор'], column: ['Column', 'Колонна'], steps: ['Steps', 'Ступени'], roof: ['Roof', 'Крыша'],
   table: ['Table', 'Стол'], chair: ['Chair', 'Стул'], bed: ['Bed', 'Кровать'], chest: ['Chest', 'Сундук'], barrel: ['Barrel', 'Бочка'],
   crate: ['Crate', 'Ящик'], tent: ['Tent', 'Палатка'], campfire: ['Campfire', 'Костёр'], well: ['Well', 'Колодец'], cart: ['Cart', 'Повозка'], lantern: ['Lantern', 'Фонарь'],
+  mossStump: ['Mossy oak stump', 'Мшистый дубовый пень'], crankWell: ['Stone crank well', 'Каменный колодец с воротом'],
+  supplyCrate: ['Braced supply crate', 'Окованный ящик'], ochreTent: ['Ochre ridge tent', 'Охристая походная палатка'],
+  berryBush: ['Wild berry bush', 'Лесной ягодник'], bronzeChest: ['Bronze-bound chest', 'Сундук с бронзовым замком'],
+  deadSnag: ['Bleached tree snag', 'Сухая коряга'],
+  fernClump: ['Woodland ferns', 'Лесной папоротник'],
+  mossLog: ['Mossy fallen log', 'Замшелое бревно'],
+  flyAgaric: ['Fly agaric cluster', 'Семейка мухоморов'],
+  thornBramble: ['Thorn bramble', 'Колючая чаща'],
+  rockCairn: ['Trail cairn', 'Каменный тур'],
+  grainSacks: ['Grain sack', 'Мешок зерна'],
+  rainBarrel: ['Rain barrel', 'Бочка для дождевой воды'],
+  marketAwning: ['Market awning', 'Рыночный навес'],
+  handcart: ['Farm handcart', 'Деревенская тележка'],
+  washingLine: ['Washing line', 'Бельевая верёвка'],
+  beeSkep: ['Straw beehive', 'Соломенный улей'],
+  stoneSarcophagus: ['Carved sarcophagus', 'Резной саркофаг'],
+  offeringAltar: ['Offering altar', 'Жертвенник'],
+  brazier: ['Coal brazier', 'Жаровня с углями'],
+  brokenPillar: ['Broken pillar', 'Обломок колонны'],
+  runeStone: ['Rune standing stone', 'Рунический менгир'],
+  ironGrate: ['Iron floor grate', 'Напольная решётка'],
+  rolledBedroll: ['Rolled bedroll', 'Свёрнутый спальник'],
+  cookpot: ['Tripod cookpot', 'Котелок на треноге'],
+  firewoodStack: ['Firewood stack', 'Поленница'],
+  packBasket: ['Travelling packbasket', 'Походная корзина'],
+  leatherPavilion: ['Leather pavilion', 'Кожаный шатёр'],
+  campBench: ['Split-log bench', 'Лавка из полубревна'],
+  scribeDesk: ['Scribe’s desk', 'Стол писца'],
+  apothecaryShelf: ['Apothecary shelf', 'Аптекарская полка'],
+  loom: ['Weaving loom', 'Ткацкий станок'],
+  ironAnvil: ['Iron anvil', 'Кузнечная наковальня'],
+  bakingOven: ['Brick bread oven', 'Кирпичная хлебная печь'],
+  waterTrough: ['Water trough', 'Поилка для скота'],
 };
+
+const thumbnailUrls = new Map<string,string>();
+function propThumbnailUrl(id: MapProp, projection: MapDocument['projection']) {
+  const key = projection + '/' + id;
+  let url = thumbnailUrls.get(key);
+  if (!url) { url = mapImageUrl(mapPropThumbnail(id, projection)); thumbnailUrls.set(key,url); }
+  return url;
+}
 
 function download(filename: string, data: Blob) {
   const url = URL.createObjectURL(data);
@@ -41,16 +90,16 @@ function download(filename: string, data: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function exportImage(doc: MapDocument, grid: boolean, roofs: boolean, lighting: boolean) {
+async function exportImage(doc: MapDocument, grid: boolean, roofs: boolean, lighting: boolean, scale: number) {
   const image = new Image();
   image.src = mapImageUrl(renderMapSvg(doc, { projection: doc.projection, studio: true, roofs, lighting, grid, standalone: true }));
   await image.decode();
   const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  canvas.width = Math.min(8192, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.round(image.naturalHeight * canvas.width / image.naturalWidth);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('CANVAS_UNAVAILABLE');
-  context.drawImage(image, 0, 0);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
   const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!png) throw new Error('IMAGE_EXPORT_FAILED');
   download(doc.title + '.png', png);
@@ -67,6 +116,9 @@ export function MapStudio(props: Props) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [archived, setArchived] = useState(false);
+  const [favorites, setFavorites] = useState(false);
+  const [folder, setFolder] = useState('');
+  const [projection, setProjection] = useState('');
   const [sort, setSort] = useState('recent');
   const [create, setCreate] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -99,24 +151,23 @@ export function MapStudio(props: Props) {
       const init = action === 'copy' ? { method: 'POST' } : { method: 'PUT', body: JSON.stringify({ revision: row.revision, archived: !row.archivedAt }) };
       const { project: result } = await api<{ project: MapProject }>(mapLibraryPath + '/' + row.id + '/' + action, init);
       if (action === 'copy') onOpen(result.id);
-      else setRows(current => current.map(item => item.id === row.id ? result : item));
+      else setRows(current => current.map(item => item.id === row.id ? { ...result, library:result.document.library, projection:result.document.projection } : item));
     } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); }
   }
 
   async function importProject(source: File) {
     setError('');
     try {
-      if (source.size > mapLimits.documentBytes) throw new Error(tr('The map file is too large.', 'Файл карты слишком большой.'));
-      const parsed = mapDocumentSchema.safeParse(JSON.parse(await source.text()));
-      if (!parsed.success) throw new Error(tr('Unsupported or invalid map document.', 'Формат карты не поддерживается или документ повреждён.'));
-      await createProject(parsed.data);
-    } catch (cause) { setError((cause as Error).message); }
+      await createProject(await decodeMapProject(source));
+    } catch { setError(tr('Invalid map format, size or checksum.', 'Неверный формат, размер или контрольная сумма карты.')); }
   }
 
   if (id && project?.id === id && !project.archivedAt && !loading) {
     return <MapEditor key={project.id} {...props} project={project} onBack={() => onOpen(null)} onCopy={createProject} />;
   }
-  const matches = rows.filter(row => Boolean(row.archivedAt) === archived && row.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const matches = rows.filter(row => Boolean(row.archivedAt) === archived && (!favorites || row.library?.favorite) &&
+    (!folder || row.library?.folder === folder) && (!projection || row.projection === projection) &&
+    [row.title,row.library?.category,...row.library?.tags ?? []].join(' ').toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   if (sort === 'title') matches.sort((a, b) => a.title.localeCompare(b.title, language));
   return <section className="map-library">
     <header className="map-library-heading"><div><button className="back-link" onClick={id ? () => onOpen(null) : onClose}>← {id ? tr('Map library', 'Библиотека карт') : tr('Campaigns', 'Кампании')}</button>
@@ -144,13 +195,17 @@ export function MapStudio(props: Props) {
       </form>}
       <section aria-label={tr('My maps', 'Мои карты')}><div className="map-list-heading"><h2>{tr('My maps', 'Мои карты')}</h2>
         <input type="search" aria-label={tr('Find a map', 'Найти карту')} placeholder={tr('Find a map', 'Найти карту')} value={search} onChange={event => setSearch(event.target.value)} />
+        <select aria-label={tr('Folder', 'Папка')} value={folder} onChange={event => setFolder(event.target.value)}><option value="">{tr('All folders', 'Все папки')}</option>
+          {[...new Set(rows.map(row => row.library?.folder).filter(Boolean))].sort().map(v => <option key={v}>{v}</option>)}</select>
+        <select aria-label={tr('Filter projection', 'Фильтр по проекции')} value={projection} onChange={event => setProjection(event.target.value)}><option value="">{tr('Both views', 'Обе проекции')}</option><option value="TOP_DOWN">2D</option><option value="DIMETRIC">2.5D</option></select>
+        <label className="map-check"><input type="checkbox" checked={favorites} onChange={event => setFavorites(event.target.checked)} />{tr('Favorites', 'Избранное')}</label>
         <select aria-label={tr('Sort maps', 'Сортировка карт')} value={sort} onChange={event => setSort(event.target.value)}><option value="recent">{tr('Recently edited', 'Недавно изменённые')}</option><option value="title">{tr('Name', 'Название')}</option></select>
         <label className="map-check"><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)} />{tr('Archive', 'Архив')}</label>
       </div>
       {!matches.length && !loading && <p className="map-empty">{tr('Create a blank map or start with an editable example.', 'Создайте пустую карту или возьмите редактируемый пример.')}</p>}
-      <ul className="map-project-list">{matches.map(row => <li key={row.id}><div>
+      <ul className="map-project-list">{matches.map(row => <li key={row.id}><img loading="lazy" className="map-project-thumb" alt="" width="80" height="50" src={mapLibraryPath+'/'+row.id+'/thumbnail?r='+row.revision}/><div>
         <button className="map-project-name" disabled={Boolean(row.archivedAt)} onClick={() => onOpen(row.id)}>{row.title}</button>
-        <small>{tr('Revision', 'Ревизия')} {row.revision} · {new Date(row.updatedAt).toLocaleDateString(language)}</small></div>
+        <small>{row.library?.prefab && (tr('Prefab', 'Заготовка') + ' · ')}{tr('Revision', 'Ревизия')} {row.revision} · {new Date(row.updatedAt).toLocaleDateString(language)}</small></div>
         <button className="quiet-button" disabled={busy} onClick={() => void rowAction(row, 'copy')}>{tr('Duplicate', 'Дублировать')}</button>
         <button className="quiet-button" disabled={busy} onClick={() => void rowAction(row, 'archive')}>{row.archivedAt ? tr('Restore', 'Восстановить') : tr('Archive', 'Архивировать')}</button></li>)}</ul>
       </section>
@@ -162,12 +217,20 @@ export function MapStudio(props: Props) {
   </section>;
 }
 
+let editorClipboard: MapClipboard | null = null;
+
 type EditorProps = Props & { project: MapProject; onBack: () => void; onCopy: (doc: MapDocument) => Promise<void> };
-function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onCopy, onScene }: EditorProps) {
+function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onCopy, onScene, onOpen }: EditorProps) {
   const ru = language === 'ru';
   const tr = (en: string, russian: string) => ru ? russian : en;
   const draft = useMapDraft(ownerId, project);
   const { document: doc, commit } = draft;
+  const library = doc.library ?? { folder: '', category: '', tags: [], favorite: false };
+  const organize = (change: Partial<typeof library>) => commit({ ...doc, library: { ...library, ...change } });
+  const [prefab, setPrefab] = useState<MapClipboard>();
+  const [kit, setKit] = useState<BuildingKit>();
+  const [resourceId, setResourceId] = useState<string>();
+  const [pngScale, setPngScale] = useState(1);
   const [tool, setTool] = useState<MapTool>('brush');
   const [layer, setLayer] = useState<MapLayer['id']>('TERRAIN');
   const [material, setMaterial] = useState<MapMaterial>('grass');
@@ -180,6 +243,7 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
   const [density, setDensity] = useState(16);
   const [lightTint, setLightTint] = useState('#ffc080');
   const [lightIntensity, setLightIntensity] = useState(.85);
+  const [aspectLocked, setAspectLocked] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [grid, setGrid] = useState(true);
   const [roofs, setRoofs] = useState(true);
@@ -195,10 +259,9 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
   const [error, setError] = useState('');
   const [publishing, setPublishing] = useState(false);
   const receipt = useRef<{ key: string; requestId: string } | null>(null);
-  const clipboard = useRef<MapElement[]>([]);
+  const focusSelection = useRef<((ids: Set<string>) => void) | null>(null);
   const fit = useRef<(() => void) | null>(null);
   const locked = useMemo(() => new Set<string>(doc.layers.filter(item => item.locked).map(item => item.id)), [doc.layers]);
-  const item = doc.elements.find(value => selected.has(value.id) && !locked.has(value.layer));
   const readable = (key: MapProp | MapMaterial) => names[key][ru ? 1 : 0];
   const defaultPropLayer = (value: MapProp): MapLayer['id'] => {
     if (value === 'roof') return 'ROOFS';
@@ -206,34 +269,59 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
     return groups[mapPropArt[value].category];
   };
   const chooseTool = (next: MapTool) => {
-    setError(''); setTool(next);
+    setError(''); setKit(undefined); setTool(next);
     const suggested = next === 'object' || next === 'scatter' ? defaultPropLayer(asset) : preferredLayer[next];
     if (suggested) setLayer(suggested);
     if (next === 'road') setMaterial('earth');
     if (next === 'water') setMaterial('shallows');
-    if (next === 'room') setMaterial('wood');
+    if (next === 'room' || next === 'polygonRoom') setMaterial('wood');
   };
   const draw = (points: { x: number; y: number }[]) => {
+    if (tool === 'prefab' && prefab && points[0]) { paste(prefab, points[0]); return; }
+    if (kit && tool === 'room' && points[0]) {
+      const pieces = placeBuilding(doc, kit, points[0]);
+      const next = { ...doc, elements: [...doc.elements, ...pieces] };
+      if (!pieces.length || !mapDocumentSchema.safeParse(next).success) { setError(tr('Choose free space and unlock the required layers.', 'Выберите свободное место и разблокируйте нужные слои.')); return; }
+      commit(next); setKit(undefined); setTool('select'); setSelected(new Set([pieces[0]!.id])); return;
+    }
     const next = applyMapTool(doc, points, { tool, layer, material, asset, width, opacity, soft, square, smooth, density, lightTint, lightIntensity });
+    if (tool === 'polygonRoom') {
+      if (next === doc || !mapDocumentSchema.safeParse(next).success) { setError(tr('Choose a simple perimeter with distinct corners and unlocked wall and floor layers.', 'Укажите непересекающийся контур и разблокируйте слои пола и стен.')); return; }
+      commit(next); setTool('select'); setSelected(new Set([next.elements[doc.elements.length]!.id])); setError(''); return;
+    }
     if (next === doc && (tool === 'door' || tool === 'window')) setError(tr('Choose a wall with enough space on both sides of the opening.', 'Укажите стену, на которой достаточно места по обе стороны проёма.'));
-    else { setError(''); commit(next); }
+    else {
+      const resource = doc.resources?.find(r => r.id === resourceId);
+      const old = new Set(doc.elements.map(e => e.id));
+      const elements = resource ? next.elements.map(e => {
+        if (old.has(e.id)) return e;
+        if (e.kind === 'PROP' && resource.kind === 'PROP') return { ...e, resourceId: resource.id, width: resource.width, depth: resource.depth, elevation: resource.elevation };
+        if (resource.kind === 'MATERIAL' && (e.kind === 'STROKE' || e.kind === 'PATH' || e.kind === 'AREA')) return { ...e, resourceId: resource.id };
+        return e;
+      }) : next.elements;
+      setError(''); commit({ ...next, elements });
+    }
   };
   const remove = () => {
-    commit(current => ({ ...current, elements: current.elements.filter(item => !selected.has(item.id) || locked.has(item.layer)) }));
+    commit(current => removeMapSelection(current, selected));
     setSelected(new Set());
   };
-  const copy = () => { clipboard.current = doc.elements.filter(item => selected.has(item.id) && !locked.has(item.layer)); };
-  const paste = () => {
-    const copies = clipboard.current.filter(item => !locked.has(item.layer)).map(item => ({ ...item, id: uid() }));
-    if (!copies.length || doc.elements.length + copies.length > mapLimits.elements) return;
-    const ids = new Set(copies.map(item => item.id));
-    const displaced = moveElements({ ...doc, elements: [...doc.elements, ...copies] }, ids, doc.grid.size / 2, doc.grid.size / 2);
-    const validated = mapDocumentSchema.safeParse(displaced);
-    if (!validated.success) { setError(tr('The copied elements would overlap an existing barrier.', 'Копия наложится на существующее препятствие.')); return; }
-    commit(displaced); setSelected(ids);
+  const copy = () => { editorClipboard = captureSelection(ownerId, doc, selected); };
+  const paste = (clip = editorClipboard, at?: MapPoint) => {
+    if (!clip || clip.ownerId !== ownerId) return;
+    const result = pasteSelection(doc, clip, at);
+    if ('error' in result) {
+      const errors = {
+        locked: tr('Unlock the destination layers before pasting.', 'Для вставки разблокируйте целевые слои.'),
+        visibility: tr('Match the destination layer privacy and visibility to the source before pasting.', 'Перед вставкой установите для целевых слоёв такую же приватность и видимость, как в источнике.'),
+        capacity: tr('The selection exceeds the map capacity.', 'Выделение превышает допустимую ёмкость карты.'),
+        fit: tr('The selection does not fit here.', 'Выделение нельзя вставить в эту карту.'),
+        empty: tr('Choose an editable element to copy.', 'Выберите редактируемый элемент для копирования.'),
+      };
+      setError(errors[result.error]); return;
+    }
+    setError(''); commit(result.document); setSelected(result.ids); setTool('select'); setPrefab(undefined);
   };
-  const changeItem = (next: MapElement) => commit(current => ({ ...current,
-    elements: current.elements.map(item => item.id === next.id && !locked.has(item.layer) ? next : item) }));
   const updateLayer = (next: MapLayer) => commit(current => ({ ...current, layers: current.layers.map(item => item.id === next.id ? next : item) }));
   const reorderLayer = (delta: number) => {
     const layers = [...doc.layers], index = layers.findIndex(item => item.id === layer);
@@ -272,7 +360,7 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
     if (draft.changed && !window.confirm(tr('Leave the editor? Unsaved edits are kept in this tab.', 'Выйти из редактора? Несохранённые правки сохранятся в этой вкладке.'))) return;
     action();
   };
-  const json = () => download(doc.title + '.everdoor.json', new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }));
+  const json = async () => download(doc.title + '.everdoor.json', new Blob([await encodeMapProject(doc)], { type: 'application/json' }));
   const active = doc.layers.find(item => item.id === layer)!;
   const stateText = {
     saved: tr('Saved', 'Сохранено'), saving: tr('Saving…', 'Сохранение…'), unsaved: tr('Unsaved changes', 'Есть несохранённые правки'),
@@ -286,7 +374,8 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
     if (cmd && pressed === 'y') { event.preventDefault(); draft.redo(); }
     if (cmd && pressed === 's') { event.preventDefault(); void draft.save(); }
     if (cmd && pressed === 'c' && selected.size) { event.preventDefault(); copy(); }
-    if (cmd && pressed === 'v' && clipboard.current.length) { event.preventDefault(); paste(); }
+    if (cmd && pressed === 'd' && selected.size) { event.preventDefault(); copy(); paste(); }
+    if (cmd && pressed === 'v' && editorClipboard?.ownerId === ownerId) { event.preventDefault(); paste(); }
     if (event.key === 'Delete') remove();
     if (event.key === 'Escape') { setSelected(new Set()); setPanel(null); }
   }}>
@@ -316,7 +405,16 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
       {leftOpen && <aside className="map-assets">
         <h2>{tr('Materials', 'Материалы')}</h2>
         <div className="map-materials">{materialIds.map(value => <button key={value} title={readable(value)} aria-label={readable(value)} aria-pressed={material === value}
-          style={{ backgroundColor: materialArt[value][0] }} onClick={() => setMaterial(value)} />)}</div>
+          style={{ backgroundColor: materialArt[value][0] }} onClick={() => { setMaterial(value); setResourceId(undefined); }} />)}</div>
+        <details><summary>{tr('Building kits', 'Заготовки зданий')}</summary><div className="map-actions">{(Object.keys(buildingKits) as BuildingKit[]).map(key =>
+          <button key={key} aria-pressed={kit===key} onClick={() => { chooseTool('room'); setKit(key); setResourceId(undefined); }}>{buildingKits[key].title[ru ? 1 : 0]}</button>)}</div>
+          {kit && <p>{tr('Click the map to place the building.', 'Щёлкните на карте, чтобы поставить здание.')}</p>}</details>
+        <PrefabShelf ownerId={ownerId} projectId={project.id} doc={doc} selected={selected} tr={tr} placing={tool === 'prefab'}
+          place={clip => { chooseTool('prefab'); setPrefab(clip); }} edit={id => proceed(() => onOpen(id))} />
+        <ResourceLibrary projectId={project.id} remove={id => { commit(current => current.elements.some(e => e.resourceId===id) ? current :
+            { ...current, resources:current.resources?.filter(r=>r.id!==id) }); setResourceId(undefined); }} doc={doc} ru={ru} active={resourceId}
+          add={resource => commit(current => ({ ...current, resources: [...current.resources ?? [], resource] }))}
+          pick={resource => { setResourceId(resource.id); chooseTool(resource.kind === 'PROP' ? 'object' : 'brush'); }} />
         <h2>{tr('Object library', 'Библиотека объектов')}</h2>
         <input type="search" aria-label={tr('Find objects', 'Найти объекты')} placeholder={tr('Find objects', 'Найти объекты')} value={search} onChange={event => setSearch(event.target.value)} />
         <select aria-label={tr('Object category', 'Категория объектов')} value={category} onChange={event => setCategory(event.target.value)}>
@@ -327,12 +425,12 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
         <div className="map-props">{propIds.filter(id => (!category || mapPropArt[id].category === category) && readable(id).toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(value =>
           <button key={value} aria-pressed={asset === value && (tool === 'object' || tool === 'scatter')} draggable
             onDragStart={event => event.dataTransfer.setData('application/x-everdoor-map-prop', value)}
-            onClick={() => { setAsset(value); setTool(tool === 'scatter' ? 'scatter' : 'object'); setLayer(defaultPropLayer(value)); }}>
-            <img src={mapImageUrl(mapPropThumbnail(value, doc.projection))} alt="" /><span>{readable(value)}</span>
+            onClick={() => { setResourceId(undefined); setAsset(value); setTool(tool === 'scatter' ? 'scatter' : 'object'); setLayer(defaultPropLayer(value)); }}>
+            <img loading="lazy" src={propThumbnailUrl(value, doc.projection)} alt="" /><span>{readable(value)}</span>
           </button>)}</div>
       </aside>}
-      <MapViewport key={doc.projection + doc.width + '/' + doc.height} doc={doc} tool={tool} selected={selected} grid={grid} roofs={roofs} lights={lights} locked={locked} fitRef={fit} ru={ru}
-        select={setSelected} draw={draw} move={(ids, { x, y }) => commit(current => moveElements(current, new Set([...ids].filter(id => !locked.has(current.elements.find(item => item.id === id)?.layer ?? ''))), x, y))}
+      <MapViewport key={doc.projection + doc.width + '/' + doc.height} doc={doc} tool={tool} selected={selected} grid={grid} roofs={roofs} lights={lights} locked={locked} fitRef={fit} focusRef={focusSelection} ru={ru}
+        select={setSelected} draw={draw} commit={commit} report={setError} aspectLocked={aspectLocked} remove={remove} duplicate={() => { copy(); paste(); }}
         drop={(id, point) => {
           const prop = propIds.find(value => value === id);
           if (!prop || doc.elements.length >= mapLimits.elements || locked.has(defaultPropLayer(prop))) return;
@@ -343,7 +441,21 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
           setMaterial(hit && 'material' in hit ? hit.material : doc.ground); setTool('brush'); setLayer('TERRAIN');
         }} />
       {rightOpen && <aside className="map-inspector">
-        <details open><summary>{tr('Tool settings', 'Настройки инструмента')}</summary>
+        <ObjectInspector doc={doc} selected={selected} select={ids => { setSelected(ids); setTool('select'); }}
+          commit={commit} duplicate={() => { copy(); paste(); }} remove={remove} tr={tr} name={readable}
+          layerName={id => layerNames[id][ru ? 1 : 0]} aspectLocked={aspectLocked} setAspectLocked={setAspectLocked} />
+        {selected.size > 0 && <div className="map-actions">
+          <button onClick={() => focusSelection.current?.(selected)}>{tr('Center selection', 'К выделению')}</button>
+          {selected.size > 1 && doc.elements.filter(item => selected.has(item.id) && !locked.has(item.layer)).length === selected.size && <button onClick={() => {
+            const groupId = uid();
+            commit({ ...doc, elements: doc.elements.map(item => selected.has(item.id) ? { ...item, groupId } : item) });
+          }}>{tr('Group', 'Сгруппировать')}</button>}
+          {doc.elements.some(item => selected.has(item.id) && item.groupId && !locked.has(item.layer)) && <button onClick={() => {
+            const groups = new Set(doc.elements.filter(item => selected.has(item.id) && item.groupId).map(item => item.groupId));
+            commit({ ...doc, elements: doc.elements.map(item => item.groupId && groups.has(item.groupId) && !locked.has(item.layer) ? { ...item, groupId: undefined } : item) });
+          }}>{tr('Ungroup', 'Разгруппировать')}</button>}
+        </div>}
+        <details open={selected.size === 0}><summary>{tr('Tool settings', 'Настройки инструмента')}</summary>
           <label>{tr('Size / radius', 'Размер / радиус')}<input type="range" min={16} max={512} value={width} onChange={event => setWidth(Number(event.target.value))} /><output>{width}</output></label>
           {tool === 'brush' && <><label>{tr('Intensity', 'Интенсивность')}<input type="range" min=".05" max="1" step=".05" value={opacity} onChange={event => setOpacity(Number(event.target.value))} /></label>
             <label className="map-check"><input type="checkbox" checked={square} onChange={event => setSquare(event.target.checked)} />{tr('Square brush', 'Квадратная кисть')}</label>
@@ -353,22 +465,6 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
           {tool === 'light' && <><label>{tr('Color', 'Цвет')}<input type="color" value={lightTint} onChange={event => setLightTint(event.target.value)} /></label>
             <label>{tr('Intensity', 'Интенсивность')}<input type="range" min=".1" max="1" step=".05" value={lightIntensity} onChange={event => setLightIntensity(Number(event.target.value))} /></label></>}
         </details>
-        {selected.size > 0 && <details open><summary>{tr('Selection', 'Выделение')} · {selected.size}</summary>
-          <div className="map-actions"><button onClick={() => { copy(); paste(); }}>{tr('Duplicate', 'Дублировать')}</button><button onClick={remove}>{tr('Delete', 'Удалить')}</button></div>
-          {item && <label>{tr('Layer', 'Слой')}<select value={item.layer} onChange={event => changeItem({ ...item, layer: event.target.value as MapLayer['id'] })}>
-            {doc.layers.filter(value => !value.locked).map(value => <option key={value.id} value={value.id}>{layerNames[value.id][ru ? 1 : 0]}</option>)}
-          </select></label>}
-          {item?.kind === 'PROP' && (['width', 'depth', 'rotation', 'elevation', 'order'] as const).map((field, index) =>
-            <label key={field}>{(ru ? ['Ширина', 'Глубина', 'Поворот', 'Высота', 'Порядок'] : ['Width', 'Depth', 'Rotation', 'Height', 'Depth order'])[index]}
-              <input key={item.id + field + item[field]} type="number" defaultValue={item[field]} onBlur={event => { if (event.target.value) changeItem({ ...item, [field]: Number(event.target.value) }); }} /></label>)}
-          {item?.kind === 'BARRIER' && <>
-            <label className="map-check"><input type="checkbox" checked={item.obstacle.blocksMovement} onChange={event => changeItem({ ...item, obstacle: { ...item.obstacle, blocksMovement: event.target.checked } })} />{tr('Blocks movement', 'Блокирует движение')}</label>
-            <label className="map-check"><input type="checkbox" checked={item.obstacle.blocksVision} onChange={event => changeItem({ ...item, obstacle: { ...item.obstacle, blocksVision: event.target.checked } })} />{tr('Blocks sight', 'Блокирует обзор')}</label>
-            <label className="map-check"><input type="checkbox" checked={item.obstacle.visibility === 'SECRET'} onChange={event => changeItem({ ...item, obstacle: { ...item.obstacle, visibility: event.target.checked ? 'SECRET' : 'STANDARD' } })} />{tr('Secret', 'Секретное препятствие')}</label>
-            {item.obstacle.kind === 'DOOR' && <label>{tr('Door state', 'Состояние двери')}<select value={item.obstacle.doorState ?? 'CLOSED'} onChange={event => changeItem({ ...item, obstacle: { ...item.obstacle, doorState: event.target.value as 'OPEN' | 'CLOSED' | 'LOCKED' } })}>
-              <option value="OPEN">{tr('Open', 'Открыта')}</option><option value="CLOSED">{tr('Closed', 'Закрыта')}</option><option value="LOCKED">{tr('Locked', 'Заперта')}</option></select></label>}
-          </>}
-        </details>}
         <details open><summary>{tr('Layers', 'Слои')}</summary>
           <select aria-label={tr('Active layer', 'Активный слой')} value={layer} onChange={event => setLayer(event.target.value as MapLayer['id'])}>
             {doc.layers.map(value => <option key={value.id} value={value.id}>{layerNames[value.id][ru ? 1 : 0]}</option>)}
@@ -382,6 +478,13 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
         </details>
         <details><summary>{tr('Map settings', 'Настройки карты')}</summary>
           <label>{tr('Name', 'Название')}<input key={doc.title} maxLength={80} defaultValue={doc.title} onBlur={event => { if (event.target.value.trim()) commit({ ...doc, title: event.target.value.trim() }); }} /></label>
+          <label>{tr('Folder', 'Папка')}<input key={'folder'+library.folder} maxLength={64} defaultValue={library.folder} onBlur={event => { if (event.target.value.trim() !== library.folder) organize({folder:event.target.value.trim()}); }}/></label>
+          <label>{tr('Category', 'Категория')}<input key={'category'+library.category} maxLength={48} defaultValue={library.category} onBlur={event => { if (event.target.value.trim() !== library.category) organize({category:event.target.value.trim()}); }}/></label>
+          <label>{tr('Tags (comma separated)', 'Метки через запятую')}<input key={library.tags.join(',')} maxLength={395} defaultValue={library.tags.join(', ')} onBlur={event => {
+            const tags = [...new Set(event.target.value.split(',').map(v => v.trim().slice(0,32)).filter(Boolean))].slice(0,12);
+            if (tags.join(',') !== library.tags.join(',')) organize({tags});
+          }}/></label>
+          <label className="map-check"><input type="checkbox" checked={library.favorite} onChange={event => organize({favorite:event.target.checked})}/>{tr('Favorite', 'В избранном')}</label>
           <label>{tr('Description', 'Описание')}<textarea key={doc.description} maxLength={500} defaultValue={doc.description} onBlur={event => commit({ ...doc, description: event.target.value })} /></label>
           <label>{tr('Grid size', 'Размер сетки')}<input key={doc.grid.size} type="number" min={8} max={256} defaultValue={doc.grid.size} onBlur={event => commit({ ...doc, grid: { ...doc.grid, size: Number(event.target.value) } })} /></label>
           <label>{tr('Distance per cell', 'Расстояние на клетку')}<input key={doc.grid.units} type="number" min=".01" max="1000" step=".01" defaultValue={doc.grid.units} onBlur={event => commit({ ...doc, grid: { ...doc.grid, units: Number(event.target.value) } })} /></label>
@@ -410,8 +513,9 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
       <span>{doc.elements.length} / {mapLimits.elements} · {doc.grid.units} {doc.grid.label}</span>
       <div className="map-actions">
         {draft.state === 'conflict' && <button onClick={() => void onCopy({ ...doc, title: doc.title.slice(0, 73) + ' (copy)' })}>{tr('Save as copy', 'Сохранить как копию')}</button>}
-        <button onClick={json}>{tr('Export project', 'Экспорт проекта')}</button>
-        <button onClick={() => void exportImage(doc, grid, roofs, lights).catch(cause => setError(cause.message))}>{tr('Export GM PNG', 'Экспорт PNG ведущего')}</button>
+        <button onClick={() => void json().catch(cause => setError(cause.message))}>{tr('Export project', 'Экспорт проекта')}</button>
+        <select aria-label={tr('PNG resolution', 'Разрешение PNG')} value={pngScale} onChange={event => setPngScale(Number(event.target.value))}><option value={.5}>50%</option><option value={1}>100%</option><option value={2}>200%</option></select>
+        <button onClick={() => void exportImage(doc, grid, roofs, lights, pngScale).catch(cause => setError(cause.message))}>{tr('Export GM PNG', 'Экспорт PNG ведущего')}</button>
       </div>
     </footer>
     {error && <p className="map-message" role="alert">{error}</p>}
@@ -419,10 +523,11 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
       <button className="map-dialog-close" aria-label={tr('Close panel', 'Закрыть панель')} onClick={() => setPanel(null)}>×</button>
       {panel === 'history' ? <><h2>{tr('Revision history', 'История ревизий')}</h2>
         {revisionList.map(row => <button key={row.revision} onClick={() => void api<{ document: MapDocument }>(mapLibraryPath + '/' + project.id + '/revisions/' + row.revision)
-          .then(result => { commit(result.document); setSelected(new Set()); setPanel(null); }, cause => setError(cause.message))}>
+          .then(result => { commit(result.document,true); setSelected(new Set()); setPanel(null); }, cause => setError(cause.message))}>
           {tr('Restore revision', 'Восстановить ревизию')} {row.revision} · {new Date(row.createdAt).toLocaleString(language)}
         </button>)}</> : <><h2>{tr('Publish an independent scene', 'Опубликовать независимую сцену')}</h2>
         <p>{tr('The selected campaign receives a new GM draft in the current projection. Activate it from the table when ready.', 'В выбранной кампании появится новый черновик ведущего в текущей проекции. Активируйте его с игрового стола.')}</p>
+        <PublicationComparison project={project.id} document={doc} revision={draft.revision} dirty={draft.changed} ru={ru} refresh={publication?.sceneId ?? ''} />
         <label>{tr('Campaign', 'Кампания')}<select value={target} onChange={event => setTarget(event.target.value)}>
           <option value="">{tr('Choose a campaign', 'Выберите кампанию')}</option>
           {campaigns.filter(entry => entry.role !== 'PLAYER').map(entry => <option key={entry.campaign.id} value={entry.campaign.id}>{entry.campaign.title}</option>)}

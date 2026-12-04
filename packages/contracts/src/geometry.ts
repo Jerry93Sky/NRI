@@ -58,7 +58,7 @@ export const updateVisibilityPolicySchema = z.strictObject({
   expectedRevision: z.number().int().min(0).max(2147483647),
 });
 
-const sceneLightSchema = z.strictObject({
+export const sceneLightSchema = z.strictObject({
   id: z.uuid(),
   position: pointSchema,
   radius: z.number().int().min(16).max(2048),

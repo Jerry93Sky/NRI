@@ -98,3 +98,18 @@
   .map-assets, .map-inspector { flex: 1; max-height: 300px; }
   .map-library { width: calc(100% - 24px); }
 }
+.map-import-form { display: grid; gap: .5rem; padding: .6rem 0; }
+.map-import-form label { display: grid; gap: .2rem; }
+.map-import-form input,.map-import-form select { min-width: 0; max-width: 100%; }
+.map-inspector .map-coordinate-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 7px; }
+.map-inspector .map-object-properties summary { font-size: 1.15rem; }
+.map-instance-id { display: block; color: var(--muted); font: .67rem monospace; overflow-wrap: anywhere; margin-bottom: 8px; user-select: all; }
+.map-inspector .map-selection-materials { margin: 7px 0; }
+.map-inspector select[multiple] { min-height: 7em; }
+.map-object-preview { display: block; width: 70px; height: 54px; object-fit: contain; margin: 4px auto; }
+.map-polygon-options { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--panel); padding: 6px 9px; border: 1px solid var(--map-border); border-radius: 6px; }
+
+.map-project-thumb { object-fit: cover; border-radius: 4px; background: var(--panel); }
+.map-opening-change { border: 1px solid var(--map-border); margin: 6px 0; padding: 8px; min-width: 0; font-size: .78rem; }
+
+.map-edit-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

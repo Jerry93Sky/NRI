@@ -1,12 +1,16 @@
+import { simpleRoom } from '@nri/contracts/map-studio';
+import { eraseStroke } from './eraseStroke';
 import { fitMapPoint, layerKinds, mapLimits, newMap, splitMapBarrier, type MapBarrier, type MapDocument, type MapElement, type MapMaterial, type MapPoint, type MapProp } from '@nri/contracts/map-studio';
 import { mapNoise, mapPropArt } from '@nri/contracts/map-art';
 
-export const tools = ['select', 'pan', 'brush', 'erase', 'fill', 'sample', 'road', 'water', 'wall', 'room', 'door', 'window', 'object', 'scatter', 'light'] as const;
-export type MapTool = typeof tools[number];
+import { moveAttachedOpening, roomSelection } from './openingEditing';
+
+export const tools = ['select', 'pan', 'brush', 'erase', 'fill', 'sample', 'road', 'water', 'wall', 'room', 'polygonRoom', 'door', 'window', 'object', 'scatter', 'light'] as const;
+export type MapTool = typeof tools[number] | 'prefab';
 export const uid = () => crypto.randomUUID();
 export const preferredLayer: Partial<Record<MapTool, typeof layerKinds[number]>> = {
   brush: 'TERRAIN', erase: 'TERRAIN', fill: 'TERRAIN', sample: 'TERRAIN', road: 'ROADS', water: 'WATER',
-  wall: 'WALLS', room: 'FLOORS', door: 'OPENINGS', window: 'OPENINGS', object: 'NATURE', scatter: 'NATURE', light: 'LIGHTING',
+  wall: 'WALLS', room: 'FLOORS', polygonRoom: 'FLOORS', door: 'OPENINGS', window: 'OPENINGS', object: 'NATURE', scatter: 'NATURE', light: 'LIGHTING',
 };
 export const dist = (a: MapPoint, b: MapPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const offset = (p: MapPoint, dx: number, dy: number) => ({ x: p.x + dx, y: p.y + dy });
@@ -43,14 +47,28 @@ export function hitElement(item: MapElement, p: MapPoint, tolerance: number) {
 }
 
 export function moveElements(doc: MapDocument, ids: Set<string>, dx: number, dy: number): MapDocument {
-  const items = doc.elements.filter(item => ids.has(item.id));
-  if (!items.length) return doc;
+  ids = roomSelection(doc, ids);
+  if (ids.size === 1) {
+    const opened = moveAttachedOpening(doc, [...ids][0]!, dx, dy);
+    if (opened) return opened;
+  }
+  const locked = new Set(doc.layers.filter(layer => layer.locked).map(layer => layer.id));
+  const items = doc.elements.filter(item => ids.has(item.id) && !locked.has(item.layer));
+  const lights = doc.lighting.lights.filter(light => ids.has(light.id) && !locked.has('LIGHTING'));
+  if (!items.length && !lights.length) return doc;
   const points = items.flatMap(item => item.kind === 'PROP' ? [item.at] : item.kind === 'BARRIER' ? [item.obstacle.start, item.obstacle.end] : item.points);
-  const x = Math.max(-Math.min(...points.map(p => p.x)), Math.min(dx, doc.width - Math.max(...points.map(p => p.x))));
-  const y = Math.max(-Math.min(...points.map(p => p.y)), Math.min(dy, doc.height - Math.max(...points.map(p => p.y))));
+  points.push(...lights.map(light => light.position));
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x); minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x); maxY = Math.max(maxY, point.y);
+  }
+  const x = Math.max(-minX, Math.min(dx, doc.width - maxX));
+  const y = Math.max(-minY, Math.min(dy, doc.height - maxY));
   if (!x && !y) return doc;
-  return { ...doc, elements: doc.elements.map(item => {
-    if (!ids.has(item.id)) return item;
+  return { ...doc, lighting: { ...doc.lighting, lights: doc.lighting.lights.map(light =>
+    !locked.has('LIGHTING') && ids.has(light.id) ? { ...light, position: offset(light.position, x, y) } : light) }, elements: doc.elements.map(item => {
+    if (!ids.has(item.id) || locked.has(item.layer)) return item;
     const move = (p: MapPoint) => offset(p, x, y);
     if (item.kind === 'PROP') return { ...item, at: move(item.at) };
     if (item.kind === 'BARRIER') return { ...item, obstacle: { ...item.obstacle, start: move(item.obstacle.start), end: move(item.obstacle.end) } };
@@ -73,10 +91,14 @@ function outline(a: MapPoint, b: MapPoint) {
   return [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }];
 }
 
-function addRoom(a: MapPoint, b: MapPoint, floor: MapMaterial, layer: typeof layerKinds[number]) {
-  const points = outline(a, b);
-  return [{ id: uid(), kind: 'AREA', material: floor, layer, points } satisfies MapElement,
-    ...points.map((p, i) => wall(p, points[(i + 1) % points.length]!))];
+export function addRoom(a: MapPoint, b: MapPoint, floor: MapMaterial, layer: typeof layerKinds[number]) {
+  return roomFromPoints(outline(a, b), floor, layer);
+}
+
+function roomFromPoints(points: MapPoint[], floor: MapMaterial, layer: typeof layerKinds[number]) {
+  const roomId = uid();
+  return [{ id: roomId, roomId, kind: 'AREA', material: floor, layer, points } satisfies MapElement,
+    ...points.map((p, i) => ({ ...wall(p, points[(i + 1) % points.length]!), roomId }))];
 }
 
 type Settings = { tool: MapTool; layer: typeof layerKinds[number]; material: MapMaterial; asset: MapProp; width: number; opacity: number; soft: boolean; square: boolean; smooth: boolean; density: number; lightTint: string; lightIntensity: number };
@@ -91,8 +113,13 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
   switch (tool) {
     case 'brush':
       return add([{ id: uid(), kind: 'STROKE', layer, points: points.slice(0, 256), material, width, opacity, soft, square }]);
-    case 'erase':
-      return { ...doc, elements: doc.elements.filter(item => item.layer !== layer || !points.some(p => hitElement(item, p, width / 2))) };
+    case 'erase': {
+      const elements = doc.elements.flatMap((item): MapElement[] => {
+        if (item.kind !== 'STROKE' || item.layer !== layer) return [item];
+        return eraseStroke(item.points, points, width / 2).map((part, index) => ({ ...item, points: part, id: index ? uid() : item.id }));
+      });
+      return elements.length <= mapLimits.elements ? { ...doc, elements } : doc;
+    }
     case 'fill':
       return layer === 'TERRAIN' && dist(first, last) < 8 ? { ...doc, ground: material } : add([{ id: uid(), kind: 'AREA', layer, points: outline(first, last), material }]);
     case 'road':
@@ -103,6 +130,11 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
       const snapped = points.map(p => fitMapPoint(p, doc));
       const vertices = doc.grid.snap ? [snapped[0]!, snapped.at(-1)!] : snapped;
       return add(vertices.slice(1).flatMap((point, i) => dist(vertices[i]!, point) >= 1 ? [wall(vertices[i]!, point, layer)] : []));
+    }
+    case 'polygonRoom': {
+      const corners = points.map(p => fitMapPoint(p, doc));
+      if (!simpleRoom(corners) || doc.layers.find(l => l.id === 'WALLS')?.locked) return doc;
+      return add(roomFromPoints(corners, material, layer));
     }
     case 'room': {
       const a = fitMapPoint(first, doc), b = fitMapPoint(last, doc);
@@ -146,7 +178,12 @@ export const starterMaps = [
 export function starterMap(index: number, ru = false): MapDocument {
   const sample = starterMaps[index] ?? starterMaps[0];
   const doc = { ...newMap(ru ? sample.ru : sample.title, 1200, 900), description: sample.description, seed: 319 + index };
-  const use = (asset: MapProp, x: number, y: number, layer: typeof layerKinds[number], scale = 1, rotation = 0) => doc.elements.push(placeProp(asset, { x, y }, layer, scale, rotation));
+  const use = (asset: MapProp, x: number, y: number, layer: typeof layerKinds[number], scale = 1, rotation = 0) => {
+    const placed = placeProp(asset, { x, y }, layer, scale, rotation);
+    if (placed.kind === 'PROP' && asset === 'boulder') placed.finish = 'painted';
+    if (placed.kind === 'PROP' && asset === 'oak' && index === 1) placed.finish = 'autumn';
+    doc.elements.push(placed);
+  };
   const trail = (material: MapMaterial, width: number, points: number[][], layer: typeof layerKinds[number] = 'ROADS') =>
     doc.elements.push({ kind: 'PATH', material, width, points: points.map(([x, y]) => ({ x: x!, y: y! })), smooth: true, layer, id: uid() });
   const light = (x: number, y: number, radius: number) => doc.lighting.lights.push({ id: uid(), position: { x, y }, tint: '#ffc37d', radius, intensity: .9 });
@@ -156,6 +193,7 @@ export function starterMap(index: number, ru = false): MapDocument {
     opening[1]!.obstacle.doorState = door === 'LOCKED' ? 'LOCKED' : 'CLOSED';
     if (door === 'SECRET') opening[1]!.obstacle.visibility = 'SECRET';
     doc.elements.push(floor, north, east, ...opening, ...(window ? splitMapBarrier(west, { x, y: y + h / 2 }, 'WINDOW', 31, uid)! : [west]));
+    return floor.id;
   };
   if (index < 2) {
     const random = mapNoise(doc.seed);
@@ -163,19 +201,25 @@ export function starterMap(index: number, ru = false): MapDocument {
     for (let i = 0; i < 145; i++) {
       const x = 25 + random() * 1150, y = 24 + random() * 850;
       if (index ? Math.hypot(x - 600, y - 440) < 305 : Math.abs(y - (660 - x * .38)) < 115 || Math.abs(x - 630) < 75) continue;
-      const assets: MapProp[] = ['oak', 'pine', 'oak', 'pine', 'pine', 'shrub', 'flowers', 'boulder'];
+      const assets: MapProp[] = ['oak', 'pine', 'oak', 'pine', 'pine', 'fernClump', 'berryBush', 'boulder', 'deadSnag', 'mossLog', 'flyAgaric', 'thornBramble'];
       use(assets[Math.floor(random() * assets.length)]!, x, y, 'NATURE', .65 + random() * .65);
     }
     if (index === 0) {
       trail('shallows', 65, [[725,0],[680,160],[620,345],[645,550],[521,720],[558,900]], 'WATER');
       trail('earth', 56, [[0,704],[274,548],[405,558],[642,436],[819,405],[1200,179]]);
       use('bridge', 639, 440, 'STRUCTURES', .95, -14);
-      use('tent', 865, 539, 'DECORATIONS'); use('campfire', 801, 569, 'DECORATIONS'); use('log', 761, 590, 'NATURE', 1, 21);
+      use('ochreTent', 865, 539, 'DECORATIONS'); use('campfire', 801, 569, 'DECORATIONS'); use('log', 761, 590, 'NATURE', 1, 21);
+      use('mossStump', 807, 624, 'NATURE'); use('berryBush', 887, 644, 'NATURE');
+      use('rolledBedroll', 886, 590, 'DECORATIONS'); use('cookpot', 802, 555, 'DECORATIONS');
+      use('firewoodStack', 766, 617, 'DECORATIONS'); use('packBasket', 868, 565, 'DECORATIONS');
+      use('rockCairn', 560, 420, 'NATURE');
       doc.elements.push(wall({ x: 790, y: 680 }, { x: 878, y: 660 }, 'GM_GEOMETRY'));
     } else {
       trail('gravel', 34, [[300,900],[413,675],[520,567],[606,438]]);
       room(459, 265, 256, 150, 'stone'); use('column', 498, 298, 'STRUCTURES'); use('column', 665, 299, 'STRUCTURES');
       use('campfire', 592, 534, 'DECORATIONS'); use('log', 645, 544, 'NATURE'); light(592, 534, 290); doc.lighting.ambient = 'NIGHT';
+      use('runeStone', 528, 390, 'STRUCTURES'); use('offeringAltar', 625, 357, 'STRUCTURES');
+      use('brokenPillar', 689, 378, 'STRUCTURES'); use('mossLog', 446, 516, 'NATURE');
     }
   } else if (index === 2) {
     doc.ground = 'stone'; doc.fog = true; doc.lighting.ambient = 'NIGHT';
@@ -183,18 +227,25 @@ export function starterMap(index: number, ru = false): MapDocument {
     room(132, 115, 278, 235, 'tile'); room(565, 115, 345, 235, 'tile', 'LOCKED'); room(524, 440, 416, 170, 'tile', 'SECRET');
     room(129, 421, 265, 212, 'tile');
     for (const [x, y] of [[182,194],[365,194],[625,191],[848,191],[600,472],[868,472]]) use('column', x!, y!, 'STRUCTURES');
-    use('chest', 744, 502, 'FURNITURE'); use('crate', 220, 485, 'FURNITURE');
+    use('bronzeChest', 744, 502, 'FURNITURE'); use('supplyCrate', 220, 485, 'FURNITURE');
+    use('stoneSarcophagus', 267, 261, 'FURNITURE'); use('offeringAltar', 724, 252, 'FURNITURE');
+    use('brokenPillar', 353, 578, 'STRUCTURES'); use('ironGrate', 493, 414, 'STRUCTURES');
+    use('brazier', 773, 565, 'FURNITURE');
     for (const [x, y] of [[508,220],[502,508],[738,271],[740,722]]) { use('lantern', x!, y!, 'DECORATIONS'); light(x!, y!, 216); }
   } else {
     doc.ground = 'dryGrass';
     trail('shallows', 90, [[1050,0],[1010,294],[1070,533],[1010,698],[1046,900]], 'WATER');
     trail('gravel', 80, [[0,400],[440,407],[790,400],[1200,408]]);
     trail('earth', 62, [[593,0],[570,360],[560,645],[590,900]]);
-    use('bridge', 1041, 413, 'STRUCTURES'); use('well', 725, 487, 'STRUCTURES'); use('cart', 750, 355, 'DECORATIONS', 1, -8);
+    use('bridge', 1041, 413, 'STRUCTURES'); use('crankWell', 725, 487, 'STRUCTURES'); use('cart', 750, 355, 'DECORATIONS', 1, -8);
+    use('marketAwning', 703, 341, 'STRUCTURES'); use('grainSacks', 660, 342, 'DECORATIONS');
+    use('rainBarrel', 346, 535, 'DECORATIONS'); use('washingLine', 226, 477, 'DECORATIONS');
+    use('beeSkep', 924, 533, 'DECORATIONS'); use('waterTrough', 789, 476, 'DECORATIONS');
+    use('handcart', 457, 467, 'DECORATIONS'); use('ironAnvil', 413, 631, 'FURNITURE');
     for (const [x, y, w, h] of [[130,126,180,158],[352,126,155,158],[669,94,226,194],[121,527,205,158],[337,579,175,166],[666,572,228,151]]) {
-      room(x!, y!, w!, h!, 'wood', 'CLOSED', true);
+      const roomId = room(x!, y!, w!, h!, 'wood', 'CLOSED', true);
       const roof = placeProp('roof', { x: x! + w! / 2, y: y! + h! / 2 }, 'ROOFS');
-      if (roof.kind === 'PROP') doc.elements.push({ ...roof, width: w! + 12, depth: h! + 12 });
+      if (roof.kind === 'PROP') doc.elements.push({ ...roof, roomId, width: w! + 12, depth: h! + 12, finish: w! > 200 ? 'terracotta' : 'thatch' });
       use('table', x! + 56, y! + 42, 'FURNITURE'); use('bed', x! + w! - 34, y! + 50, 'FURNITURE');
       use('fence', x! + w! / 2, y! - 25, 'STRUCTURES');
     }

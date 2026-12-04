@@ -42,8 +42,18 @@ test('capture Map Studio example evidence', async ({ browser }, testInfo) => {
         await page.getByLabel('Show roofs in studio').uncheck();
         await page.screenshot({ path: testInfo.outputPath('example-4-cutaway.png') });
       }
+      await expect(page.locator('.map-editor-footer [role=status]')).toContainText('Saved');
       const { project } = await (await page.request.get(url)).json() as { project: MapProject };
       for (const projection of ['TOP_DOWN', 'DIMETRIC']) {
+        if (i === 3 && projection === 'DIMETRIC') {
+          await page.getByRole('button', { name: 'Publish scene', exact: true }).click();
+          const panel = page.getByRole('dialog', { name: 'Publish map' });
+          await panel.getByLabel('Campaign').selectOption(campaign.id);
+          await panel.getByRole('button', { name: 'Create scene' }).click();
+          await expect(panel.getByRole('button', { name: 'Open GM scene' })).toBeVisible();
+          await page.screenshot({ path: testInfo.outputPath('example-publication.png') });
+          continue;
+        }
         const published = await page.request.post(url + '/publish', { data: {
           revision: project.revision, campaignId: campaign.id, projection, requestId: crypto.randomUUID(),
         } });
