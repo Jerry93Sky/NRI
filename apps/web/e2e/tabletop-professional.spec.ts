@@ -92,6 +92,11 @@ test('GM and two players share routes, scene areas and token appearance',async({
     await button(page,'Rotate 15°').click();
     await expect.poll(async()=>((await (await page.request.get(route+'/objects')).json()) as PublicSceneObject[]).find(o=>o.id===last.id)?.rotation).toBe(15);
     await button(page,'Delete area').click();await expect(area.getByRole('combobox',{name:'Area',exact:true}).locator('option')).toHaveCount(5);
+    const line=async()=>((await (await page.request.get(route+'/objects')).json()) as PublicSceneObject[]).find(o=>o.id===last.id);
+    await button(page,'Undo').click();
+    await expect.poll(async()=>(await line())?.rotation).toBe(15);
+    await button(page,'Redo').click();
+    await expect.poll(line).toBeUndefined();
     await area.locator('summary').click();
     await button(page,'Fit scene').click();
     const bounds=(await page.locator('.table-canvas canvas').boundingBox())!;
@@ -107,6 +112,10 @@ test('GM and two players share routes, scene areas and token appearance',async({
     await hud.getByLabel('Appearance preset on this device').fill('Guide');
     await button(page,'Save appearance').click();
     await expect(button(page,'Apply appearance')).toBeEnabled();
+    await hud.getByLabel('Visible marker').fill('On watch');await hud.getByLabel('Visible marker').press('Tab');
+    await expect.poll(async()=>(await tokens(page)).find(t=>t.id===actor.id)?.marker).toBe('On watch');
+    await button(page,'Apply appearance').click();
+    await expect.poll(async()=>(await tokens(players[1]!)).find(t=>t.id===actor.id)?.marker).toBe('Inspired');
     await button(page,'Plan route').click();
     for(const [x,y] of [[cx-2,cy-2],[cx-3,cy]]){const pt=xy(x!,y!);await page.mouse.click(pt.x,pt.y);}
     await button(page,'Remove waypoint').click();
@@ -116,6 +125,9 @@ test('GM and two players share routes, scene areas and token appearance',async({
     for(const p of players){await expect.poll(async()=>(await tokens(p)).find(t=>t.id===actor.id)?.x).toBe(cx-3);
       expect((await tokens(p)).map(t=>t.id)).not.toContain(secret.id);}
     expect((await tokens(page)).find(t=>t.id===companion.id)?.x).toBe(cx);
+    const actorX=async()=>(await tokens(players[0]!)).find(t=>t.id===actor.id)?.x;
+    await button(page,'Undo').click();await expect.poll(actorX).toBe(cx);
+    await button(page,'Redo').click();await expect.poll(actorX).toBe(cx-3);
     const traveler=(await tokens(page)).find(t=>t.id===actor.id)!;
     const geometry=route+'/geometry';
     const wall=await page.request.post(geometry,{data:{kind:'WALL',visibility:'SECRET',doorState:null,blocksMovement:true,blocksVision:true,
