@@ -101,6 +101,11 @@
 .map-import-form { display: grid; gap: .5rem; padding: .6rem 0; }
 .map-import-form label { display: grid; gap: .2rem; }
 .map-import-form input,.map-import-form select { min-width: 0; max-width: 100%; }
+.map-anchor-preview { margin: 0; text-align: center; }
+.map-anchor-preview figcaption { font-size: .78rem; }
+.map-anchor-preview span { display: inline-block; position: relative; max-width: 100%; cursor: crosshair; }
+.map-anchor-preview img { display: block; width: auto; height: auto; max-width: 100%; max-height: 92px; background: #373c35; }
+.map-anchor-preview i { position: absolute; transform: translate(-50%,-50%); width: 9px; height: 9px; border: 2px solid #fff; background: #974525; border-radius: 50%; pointer-events: none; }
 .map-inspector .map-coordinate-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 7px; }
 .map-inspector .map-object-properties summary { font-size: 1.15rem; }
 .map-instance-id { display: block; color: var(--muted); font: .67rem monospace; overflow-wrap: anywhere; margin-bottom: 8px; user-select: all; }

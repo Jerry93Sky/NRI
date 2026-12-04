@@ -1,3 +1,4 @@
+import { partitionedRoom } from './roomPartition';
 import { simpleRoom } from '@nri/contracts/map-studio';
 import type { MapBarrier, MapDocument, MapElement, MapPoint } from '@nri/contracts/map-studio';
 
@@ -5,6 +6,7 @@ type Floor = Extract<MapElement, { kind: 'AREA' }>;
 const epsilon = .003;
 const distance = (a: MapPoint, b: MapPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 function adjacent(doc: MapDocument, floor: Floor, index: number) {
+  if (partitionedRoom(doc, floor)) return null;
   const prev = floor.points.at(index - 1)!, corner = floor.points[index]!, next = floor.points[(index + 1) % floor.points.length]!;
   const walls = doc.elements.filter((e): e is MapBarrier => e.roomId === floor.id && e.kind === 'BARRIER');
   const match = (a: MapPoint, b: MapPoint) => walls.filter(w =>

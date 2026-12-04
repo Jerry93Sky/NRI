@@ -113,6 +113,21 @@ test('Map advanced building and terrain editing survives reload', async ({ page 
 
   await action('Room');
   await stroke(192, 192, 480, 384);
+  const rectangle = await save();
+  const rectangleFloor = rectangle.elements.find(e => e.kind === 'AREA')!;
+  await inspect(rectangleFloor.id);
+  await properties.getByText('Room partition', { exact:true }).click();
+  await properties.getByRole('button', { name:'Split room in half' }).click();
+  const divided = await save();
+  const halves = divided.elements.filter(e => e.kind === 'AREA');
+  expect(halves).toHaveLength(2);
+  expect(divided.elements.filter(e => e.kind === 'BARRIER' && e.partition)).toHaveLength(1);
+  await capture('partitioned-room');
+  await action('Undo'); expect((await save()).elements).toEqual(rectangle.elements);
+  await action('Redo');
+  await inspect(halves[1]!.id);
+  await properties.getByRole('button', { name:'Join rooms' }).click();
+  expect((await save()).elements).toEqual(rectangle.elements);
   await action('Door');
   const doorPoint = await point(336, 384);
   await page.mouse.click(doorPoint.x, doorPoint.y);

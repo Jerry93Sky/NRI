@@ -115,13 +115,22 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
       return add([{ id: uid(), kind: 'STROKE', layer, points: points.slice(0, 256), material, width, opacity, soft, square }]);
     case 'erase': {
       const elements = doc.elements.flatMap((item): MapElement[] => {
-        if (item.kind !== 'STROKE' || item.layer !== layer) return [item];
+        if (item.kind !== 'STROKE' || item.layer !== layer || item.locked) return [item];
         return eraseStroke(item.points, points, width / 2).map((part, index) => ({ ...item, points: part, id: index ? uid() : item.id }));
       });
       return elements.length <= mapLimits.elements ? { ...doc, elements } : doc;
     }
-    case 'fill':
-      return layer === 'TERRAIN' && dist(first, last) < 8 ? { ...doc, ground: material } : add([{ id: uid(), kind: 'AREA', layer, points: outline(first, last), material }]);
+    case 'fill': {
+      if (dist(first, last) >= 8) {
+        return add([{ id: uid(), kind: 'AREA', layer, points: outline(first, last), material }]);
+      }
+      const target = doc.elements.findLast(item => item.layer === layer &&
+        (item.kind === 'STROKE' || item.kind === 'PATH' || item.kind === 'AREA') && hitElement(item, first, 0));
+      if (!target) return layer === 'TERRAIN' ? { ...doc, ground: material } : doc;
+      if (target.locked) return doc;
+      const elements = doc.elements.map(item => item === target ? { ...item, material, resourceId: undefined } : item);
+      return { ...doc, elements };
+    }
     case 'road':
     case 'water':
       return points.length > 1 && dist(first, last) >= 1 ? add([{ id: uid(), kind: 'PATH', layer, points: points.slice(0, 128),
@@ -144,7 +153,7 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
     case 'door':
     case 'window': {
       const locked = new Set(doc.layers.filter(item => item.locked).map(item => item.id));
-      const walls = doc.elements.filter((item): item is MapBarrier => item.kind === 'BARRIER' && item.obstacle.kind === 'WALL' && !locked.has(item.layer));
+      const walls = doc.elements.filter((item): item is MapBarrier => item.kind === 'BARRIER' && item.obstacle.kind === 'WALL' && !item.locked && !locked.has(item.layer));
       const nearest = walls.map(item => ({ item, distance: nearestDistance(last, item.obstacle.start, item.obstacle.end) })).sort((a, b) => a.distance - b.distance)[0];
       if (!nearest || nearest.distance > Math.max(12, doc.grid.size / 3) || doc.elements.length + 2 > mapLimits.elements) return doc;
       const opened = splitMapBarrier(nearest.item, last, tool === 'door' ? 'DOOR' : 'WINDOW', Math.min(52, doc.grid.size * .75), uid);

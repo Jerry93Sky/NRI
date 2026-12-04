@@ -58,7 +58,7 @@ const element = z.discriminatedUnion('kind', [
   z.strictObject({ ...item, ...surfaceStyle, kind: z.literal('PATH'), cap: z.enum(['round','square','butt']).optional(), points: z.array(point).min(2).max(128), material, width: size, smooth: z.boolean() }),
   z.strictObject({ ...item, ...surfaceStyle, kind: z.literal('AREA'), points: z.array(point).min(3).max(32), material }),
   z.strictObject({ ...item, kind: z.literal('PROP'), at: point, asset: z.enum(propIds), width: size, depth: size, elevation: z.number().min(0).max(512), rotation: angle, order: z.number().int().min(-4096).max(4096), finish: finish.optional(), flipX: z.boolean().optional(), flipY: z.boolean().optional(), opacity: opacity.optional() }),
-  z.strictObject({ ...item, kind: z.literal('BARRIER'), wallRunId: id.optional(), obstacle: createObstacleSchema, elevation: z.number().min(1).max(512), thickness: z.number().min(1).max(48), finish: finish.optional() }),
+  z.strictObject({ ...item, kind: z.literal('BARRIER'), partition: z.literal(true).optional(), wallRunId: id.optional(), obstacle: createObstacleSchema, elevation: z.number().min(1).max(512), thickness: z.number().min(1).max(48), finish: finish.optional() }),
 ]);
 
 export const mapLimits = { documentBytes: 512 * 1024, elements: 1024, projects: 100 } as const;
@@ -124,7 +124,8 @@ export type MapLayer = MapDocument['layers'][number];
 export type MapPoint = z.infer<typeof point>;
 export type MapMaterial = z.infer<typeof material>;
 export type MapProp = typeof propIds[number];
-export type MapSceneAppearance = MapAppearanceOptions & { sourceElementId?: string; asset: MapProp | 'wall'; elevation: number; image?: string | undefined };
+export type MapImageAnchor = { anchorX?: number | undefined; anchorY?: number | undefined };
+export type MapSceneAppearance = MapAppearanceOptions & MapImageAnchor & { sourceElementId?: string; asset: MapProp | 'wall'; elevation: number; image?: string | undefined };
 export type MapProjectRow = { library?: MapDocument['library']; projection?: MapProjection; id: string; title: string; revision: number; archivedAt: string | null; updatedAt: string };
 export type MapProject = MapProjectRow & { document: MapDocument };
 export const saveMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), document: mapDocumentSchema });

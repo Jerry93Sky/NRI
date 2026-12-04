@@ -119,6 +119,20 @@ export function MapStudio(props: Props) {
   const [favorites, setFavorites] = useState(false);
   const [folder, setFolder] = useState('');
   const [projection, setProjection] = useState('');
+  const recentKey = 'everdoor.map-library.recent.' + props.ownerId;
+  const [recent, setRecent] = useState<string[]>(() => {
+    try { const ids: unknown = JSON.parse(localStorage.getItem(recentKey) ?? '[]');
+      return Array.isArray(ids) ? ids.filter((id): id is string=>typeof id==='string').slice(0,100) : [];
+    } catch { return []; }
+  });
+  useEffect(()=>{
+    if (!project || project.id !== id || project.archivedAt) return;
+    setRecent(ids=>{
+      const next=[project.id,...ids.filter(v=>v!==project.id)].slice(0,100);
+      try { localStorage.setItem(recentKey,JSON.stringify(next)); } catch { /* The current session still has its ordering. */ }
+      return next;
+    });
+  },[project,id,recentKey]);
   const [sort, setSort] = useState('recent');
   const [create, setCreate] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -168,6 +182,10 @@ export function MapStudio(props: Props) {
   const matches = rows.filter(row => Boolean(row.archivedAt) === archived && (!favorites || row.library?.favorite) &&
     (!folder || row.library?.folder === folder) && (!projection || row.projection === projection) &&
     [row.title,row.library?.category,...row.library?.tags ?? []].join(' ').toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  if (sort === 'opened') {
+    const order = new Map(recent.map((id,index)=>[id,index]));
+    matches.sort((a,b)=>(order.get(a.id)??1000)-(order.get(b.id)??1000));
+  }
   if (sort === 'title') matches.sort((a, b) => a.title.localeCompare(b.title, language));
   return <section className="map-library">
     <header className="map-library-heading"><div><button className="back-link" onClick={id ? () => onOpen(null) : onClose}>← {id ? tr('Map library', 'Библиотека карт') : tr('Campaigns', 'Кампании')}</button>
@@ -199,7 +217,7 @@ export function MapStudio(props: Props) {
           {[...new Set(rows.map(row => row.library?.folder).filter(Boolean))].sort().map(v => <option key={v}>{v}</option>)}</select>
         <select aria-label={tr('Filter projection', 'Фильтр по проекции')} value={projection} onChange={event => setProjection(event.target.value)}><option value="">{tr('Both views', 'Обе проекции')}</option><option value="TOP_DOWN">2D</option><option value="DIMETRIC">2.5D</option></select>
         <label className="map-check"><input type="checkbox" checked={favorites} onChange={event => setFavorites(event.target.checked)} />{tr('Favorites', 'Избранное')}</label>
-        <select aria-label={tr('Sort maps', 'Сортировка карт')} value={sort} onChange={event => setSort(event.target.value)}><option value="recent">{tr('Recently edited', 'Недавно изменённые')}</option><option value="title">{tr('Name', 'Название')}</option></select>
+        <select aria-label={tr('Sort maps', 'Сортировка карт')} value={sort} onChange={event => setSort(event.target.value)}><option value="recent">{tr('Recently edited', 'Недавно изменённые')}</option><option value="opened">{tr('Recently opened', 'Недавно открытые')}</option><option value="title">{tr('Name', 'Название')}</option></select>
         <label className="map-check"><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)} />{tr('Archive', 'Архив')}</label>
       </div>
       {!matches.length && !loading && <p className="map-empty">{tr('Create a blank map or start with an editable example.', 'Создайте пустую карту или возьмите редактируемый пример.')}</p>}
@@ -254,7 +272,8 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
   const [rightOpen, setRightOpen] = useState(true);
   const [panel, setPanel] = useState<'publish' | 'history' | null>(null);
   const [target, setTarget] = useState(campaigns.find(entry => entry.role !== 'PLAYER')?.campaign.id ?? '');
-  const [publication, setPublication] = useState<{ campaignId: string; sceneId: string } | null>(null);
+  const [publication, setPublication] = useState<{ campaignId: string; sceneId: string; revision: number; projection: MapDocument['projection'] } | null>(null);
+  const publishedCurrent = publication && !draft.changed && publication.campaignId===target && publication.revision===draft.revision && publication.projection===doc.projection;
   const [revisionList, setRevisionList] = useState<{ revision: number; createdAt: string }[]>([]);
   const [error, setError] = useState('');
   const [publishing, setPublishing] = useState(false);
@@ -292,9 +311,9 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
     if (next === doc && (tool === 'door' || tool === 'window')) setError(tr('Choose a wall with enough space on both sides of the opening.', 'Укажите стену, на которой достаточно места по обе стороны проёма.'));
     else {
       const resource = doc.resources?.find(r => r.id === resourceId);
-      const old = new Set(doc.elements.map(e => e.id));
+      const old = new Map(doc.elements.map(e => [e.id,e]));
       const elements = resource ? next.elements.map(e => {
-        if (old.has(e.id)) return e;
+        if (old.has(e.id) && (tool !== 'fill' || old.get(e.id)===e)) return e;
         if (e.kind === 'PROP' && resource.kind === 'PROP') return { ...e, resourceId: resource.id, width: resource.width, depth: resource.depth, elevation: resource.elevation };
         if (resource.kind === 'MATERIAL' && (e.kind === 'STROKE' || e.kind === 'PATH' || e.kind === 'AREA')) return { ...e, resourceId: resource.id };
         return e;
@@ -352,7 +371,7 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
         method: 'POST', body: JSON.stringify({ revision, campaignId: target, projection: doc.projection, requestId }),
       });
       receipt.current = null;
-      setPublication({ campaignId: target, sceneId: result.sceneId });
+      setPublication({ campaignId: target, sceneId: result.sceneId, revision, projection:doc.projection });
     } catch (cause) { setError((cause as Error).message); } finally { setPublishing(false); }
   }
 
@@ -532,11 +551,11 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
           <option value="">{tr('Choose a campaign', 'Выберите кампанию')}</option>
           {campaigns.filter(entry => entry.role !== 'PLAYER').map(entry => <option key={entry.campaign.id} value={entry.campaign.id}>{entry.campaign.title}</option>)}
         </select></label>
-        <div className="map-actions"><button className="button primary" disabled={!target || publishing || Boolean(publication) || draft.state === 'saving' || draft.state === 'conflict'} onClick={() => void publish()}>
+        <div className="map-actions"><button className="button primary" disabled={!target || publishing || Boolean(publishedCurrent) || draft.state === 'saving' || draft.state === 'conflict'} onClick={() => void publish()}>
           {publishing ? tr('Publishing…', 'Публикация…') : tr('Create scene', 'Создать сцену')}
         </button>
           {!target && <button onClick={() => proceed(onClose)}>{tr('Go to campaigns', 'Перейти к кампаниям')}</button>}
-          {publication && <button onClick={() => proceed(() => onScene(publication.campaignId, publication.sceneId))}>{tr('Open GM scene', 'Открыть сцену ведущего')}</button>}
+          {publication && publishedCurrent && <button onClick={() => proceed(() => onScene(publication.campaignId, publication.sceneId))}>{tr('Open GM scene', 'Открыть сцену ведущего')}</button>}
         </div></>}
     </div>}
   </section>;

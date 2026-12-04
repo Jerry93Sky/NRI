@@ -331,18 +331,18 @@ export function TableCanvas(props: Props) {
       }
       for (const item of items) {
         const art = item.mapAppearance!;
-        const key = JSON.stringify([projection, art.asset, art.finish, art.elevation, art.flipX, art.flipY, item.width, item.height, item.rotation]);
+        const key = JSON.stringify([projection, art.asset, art.finish, art.elevation, art.flipX, art.flipY, art.anchorX, art.anchorY, item.width, item.height, item.rotation]);
         const image = art.image ?? mapDecorationImage(art.asset, art.finish, projection);
         let entry = decorations.get(item.id);
         if (entry?.key !== key || entry.image !== image) {
           entry?.graphic.destroy({ children: true, context: true });
           const graphic = new Container();
           if (image) {
-            const frame = mapImageFrame(projection, item.width, item.height, art.elevation, item.rotation);
+            const frame = mapImageFrame(projection, item.width, item.height, art.elevation, item.rotation, art);
             void loadTexture(image).then((texture: Texture) => {
               if (cancelled || graphic.destroyed || decorations.get(item.id)?.graphic !== graphic) return;
               const sprite = new Sprite(texture);
-              sprite.anchor.set(.5);
+              sprite.anchor.set(frame.anchorX, frame.anchorY);
               sprite.width = frame.width;
               sprite.height = frame.height;
               sprite.scale.x *= art.flipX ? -1 : 1;

@@ -48,7 +48,7 @@ export function transformSelection(doc: MapDocument, ids: Set<string>, frame: Fr
   if (handle.startsWith('point-')) {
     const index = Number(handle.slice(6));
     const point = fitMapPoint(last, doc, snap);
-    const floor = doc.elements.find(e => affected(e) && e.kind === 'AREA' && e.roomId === e.id);
+    const floor = doc.elements.find(e => affected(e) && e.kind === 'AREA' && e.roomId);
     if (floor?.kind === 'AREA') return moveRoomVertex(doc, floor, index, point);
     return { ...doc, elements: doc.elements.map(item => {
       if (!affected(item) || item.kind === 'PROP') return item;

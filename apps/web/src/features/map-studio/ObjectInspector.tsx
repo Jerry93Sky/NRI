@@ -1,3 +1,5 @@
+import { RoomPartitionControls } from './RoomPartitionControls';
+import { partitionedRoom } from './roomPartition';
 import { BarrierCommands } from './BarrierCommands';
 import { canEditRoomVertex, moveRoomVertex } from './roomVertices';
 import { useState } from 'react';
@@ -93,9 +95,9 @@ export function ObjectInspector({ doc, selected, select, commit, duplicate, remo
   const currentPointIndex = Math.min(pointIndex, pointList.length - 1);
   const vertex = pointList[currentPointIndex];
   const attached = one?.kind === 'BARRIER' && hasAttachedOpening(doc, one.id);
-  const room = one?.kind === 'AREA' && one.roomId === one.id ? one : undefined;
+  const room = one?.kind === 'AREA' && (one.roomId === one.id || partitionedRoom(doc,one)) ? one : undefined;
   const legacyRoom = one?.kind === 'AREA' && !room ? linkRoomPerimeter(doc, one) : null;
-  const roomAcceptsRoof = room?.points.length === 4 && room.points.every((p, i) => {
+  const roomAcceptsRoof = room?.points.length === 4 && !partitionedRoom(doc,room) && room.points.every((p, i) => {
     const b = room.points[(i + 1) % 4]!;
     return Math.abs(p.x - b.x) < .003 || Math.abs(p.y - b.y) < .003;
   });
@@ -200,6 +202,7 @@ export function ObjectInspector({ doc, selected, select, commit, duplicate, remo
         {one?.kind === 'BARRIER' && attached && num(tr('Opening width', 'Ширина проёма'), [Math.hypot(one.obstacle.end.x - one.obstacle.start.x, one.obstacle.end.y - one.obstacle.start.y)],
           1, 4096, v => save(resizeAttachedOpening(doc, one.id, v) ?? doc))}
       </>}
+      {room && <RoomPartitionControls doc={doc} floor={room} save={save} select={select} tr={tr} />}
       {legacyRoom && <button onClick={() => save(legacyRoom)}>{tr('Link perimeter walls to floor', 'Связать стены периметра с полом')}</button>}
       {room && roomAcceptsRoof && !doc.elements.some(e => e.roomId === room.id && e.kind === 'PROP' && e.asset === 'roof') && <button disabled={locked.has('ROOFS')} onClick={() => {
         const frame = selectionFrame([room], [])!;

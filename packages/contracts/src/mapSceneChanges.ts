@@ -5,7 +5,10 @@ export function scenePropAppearance(doc: MapDocument, item: Prop, projection: Ma
   const resource = item.resourceId ? doc.resources?.find(r => r.id === item.resourceId) : undefined;
   return { asset: item.asset, elevation: item.elevation,
     ...(item.finish ? {finish:item.finish} : {}), ...(item.flipX ? {flipX:true} : {}), ...(item.flipY ? {flipY:true} : {}),
-    ...(resource ? {image:projection==='DIMETRIC' ? resource.dimetric ?? resource.top : resource.top} : {}) };
+    ...(resource ? { image: projection === 'DIMETRIC' ? resource.dimetric ?? resource.top : resource.top,
+      ...(resource.anchorX !== undefined && { anchorX: resource.anchorX }),
+      ...(resource.anchorY !== undefined && { anchorY: resource.anchorY }),
+    } : {}) };
 }
 
 export function cosmeticSceneChanges(before: MapDocument, after: MapDocument): string[] | null {

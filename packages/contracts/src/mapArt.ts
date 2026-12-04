@@ -5,7 +5,7 @@ import { paintedVillage } from '#map-art/Village';
 import { paintedCrypt } from '#map-art/Crypt';
 import { paintedCamp } from '#map-art/Camp';
 import { paintedInteriors } from '#map-art/Interiors';
-import { isPaintedTravelProp, mapProjectPoint, projectedMapBounds, type MapAppearanceOptions, type MapDocument, type MapElement, type MapFinish, type MapMaterial, type MapPoint, type MapProjection, type MapProp, type MapSceneAppearance } from '@nri/contracts/map-studio';
+import { isPaintedTravelProp, mapProjectPoint, projectedMapBounds, type MapAppearanceOptions, type MapDocument, type MapElement, type MapFinish, type MapImageAnchor, type MapMaterial, type MapPoint, type MapProjection, type MapProp, type MapSceneAppearance } from '@nri/contracts/map-studio';
 
 // Shadow, body and highlight for each authored surface treatment.
 export const finishArt: Record<MapFinish, [string, string, string]> = {
@@ -138,17 +138,19 @@ export function mapDecorationImage(asset: MapSceneAppearance['asset'], finish: M
 }
 
 // Paired side views are billboards. Their orientation is fixed while the ground footprint stays logical.
-export function mapImageFrame(projection: MapProjection, width: number, depth: number, elevation: number, rotation: number) {
-  if (projection === 'TOP_DOWN') return { width, height: depth, centerY: 0, rotation };
-  return { width: .8 * (width + depth), height: elevation + depth / 2, centerY: -elevation / 2, rotation: 0 };
+export function mapImageFrame(projection: MapProjection, width: number, depth: number, elevation: number, rotation: number, anchor: MapImageAnchor = {}) {
+  const iso = projection === 'DIMETRIC';
+  return { width: iso ? .8 * (width + depth) : width, height: iso ? elevation + depth / 2 : depth,
+    centerY: iso && anchor.anchorY === undefined ? -elevation / 2 : 0, rotation: iso ? 0 : rotation,
+    anchorX: anchor.anchorX ?? .5, anchorY: anchor.anchorY ?? .5 };
 }
 
-function rasterShape(id: string, value: Extract<MapElement, {kind: 'PROP'}>, projection: MapProjection) {
+function rasterShape(id: string, value: Extract<MapElement, {kind: 'PROP'}>, projection: MapProjection, anchor?: MapImageAnchor) {
   const at = mapProjectPoint(value.at, projection);
-  const frame = mapImageFrame(projection, value.width, value.depth, value.elevation, value.rotation);
+  const frame = mapImageFrame(projection, value.width, value.depth, value.elevation, value.rotation, anchor);
   return '<g transform="translate(' + at.x + ' ' + at.y + ') rotate(' + frame.rotation + ') translate(0 ' + frame.centerY +
     ') scale(' + (value.flipX ? -1 : 1) + ' ' + (value.flipY ? -1 : 1) + ')"><use href="#' + id + '" xlink:href="#' + id +
-    '" x="' + (-frame.width / 2) + '" y="' + (-frame.height / 2) + '" width="' + frame.width + '" height="' + frame.height + '"/></g>';
+    '" x="' + (-frame.width * frame.anchorX) + '" y="' + (-frame.height * frame.anchorY) + '" width="' + frame.width + '" height="' + frame.height + '"/></g>';
 }
 
 function rasterDefinition(id: string, source: string) {
@@ -321,7 +323,7 @@ export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
     if (!image) return paint(item, prop(item, projection));
     const id = 'figure-' + (resource?.id ?? item.asset);
     if (!definitions.has(id)) definitions.set(id, rasterDefinition(id, image));
-    return paint(item, rasterShape(id, item, projection));
+    return paint(item, rasterShape(id, item, projection, resource));
   }).join('');
   return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + (bounds.width + pad * 2) + '" height="' + (bounds.height + pad * 2) +
     '" viewBox="' + [bounds.x - pad, bounds.y - pad, bounds.width + pad * 2, bounds.height + pad * 2].join(' ') + '"><defs>' +

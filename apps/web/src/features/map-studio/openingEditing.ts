@@ -67,7 +67,7 @@ export function removeMapSelection(doc: MapDocument, ids: ReadonlySet<string>): 
 /** Only a room floor owns the linked footprint. Its individual walls remain editable. */
 export function roomSelection(doc: MapDocument, selection: ReadonlySet<string>) {
   const ids = new Set(selection);
-  const owners = new Set(doc.elements.filter(e => e.kind === 'AREA' && selection.has(e.id) && e.roomId === e.id).map(e => e.id));
+  const owners = new Set(doc.elements.filter(e => e.kind === 'AREA' && selection.has(e.id) && e.roomId).map(e => e.roomId!));
   const locked = new Set(doc.layers.filter(l => l.locked).map(l => l.id));
   const blocked = new Set(doc.elements.filter(e => e.roomId && owners.has(e.roomId) && locked.has(e.layer)).map(e => e.roomId));
   for (const e of doc.elements) {

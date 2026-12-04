@@ -69,7 +69,22 @@ test('Map advanced edits saved trees, shared selections and both projections', a
   expect(objects[1]!.id).not.toBe(initial.id);
   await field('Map objects').selectOption(objects.map(item => item.id));
   await capture('04-group-dimetric');
+  await button('Group').click();
+  await page.getByTestId('map-studio-canvas').press('ArrowRight');
   await number('Rotation','45');
+  await saved();
+  const grouped = (await snapshot()).document.elements;
+  for (const [i,e] of grouped.entries()) {
+    const source=objects[i]!;
+    if (source.kind!=='PROP') throw new Error('Expected a tree');
+    expect(e).toMatchObject({at:{x:source.at.x+1,y:source.at.y},groupId:grouped[0]!.groupId});
+  }
+  expect(grouped[0]!.groupId).toBeTruthy();
+  await button('Duplicate').click();await saved();
+  const copies=(await snapshot()).document.elements.slice(2);
+  expect(copies).toHaveLength(2); expect(copies[0]!.groupId).not.toBe(grouped[0]!.groupId);
+  await button('Delete').click();await saved();expect((await snapshot()).document.elements).toEqual(grouped);
+  await field('Map objects').selectOption(grouped.map(item=>item.id));
   await button('Delete').click(); await button('Undo').click();
   await saved();
   expect((await snapshot()).document.elements).toHaveLength(2);

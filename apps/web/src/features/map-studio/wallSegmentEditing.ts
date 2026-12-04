@@ -20,7 +20,7 @@ export function splitWall(doc: MapDocument, wall: MapBarrier, percent: number) {
 
 export function mergedWall(doc: MapDocument, a: MapBarrier, b: MapBarrier): MapBarrier | null {
   if (a.id === b.id || !editable(doc, a) || !editable(doc, b) || a.obstacle.kind !== 'WALL' || b.obstacle.kind !== 'WALL') return null;
-  for (const key of ['layer', 'roomId', 'wallRunId', 'groupId', 'resourceId', 'elevation', 'thickness', 'finish'] as const) {
+  for (const key of ['layer', 'roomId', 'wallRunId', 'partition', 'groupId', 'resourceId', 'elevation', 'thickness', 'finish'] as const) {
     if (a[key] !== b[key]) return null;
   }
   if (Boolean(a.gmOnly) !== Boolean(b.gmOnly) || JSON.stringify(a.properties ?? []) !== JSON.stringify(b.properties ?? [])) return null;

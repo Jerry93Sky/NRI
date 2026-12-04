@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mapDecorationImage, mapPropArtwork, renderMapSvg } from './mapArt.js';
+import { mapDecorationImage, mapImageFrame, mapPropArtwork, renderMapSvg } from './mapArt.js';
+import { scenePropAppearance } from './mapSceneChanges.js';
 import { fitMapPoint, mapDocumentSchema, mapProjectPoint, mapUnprojectPoint, newMap, paintedTravelProps, projectedMapBounds, splitMapBarrier, type MapBarrier } from './mapStudio.js';
 
 const id = (n: number) => '93418dd4-30f5-4e31-b56c-' + String(n).padStart(12, '0');
@@ -9,6 +10,26 @@ const wall: MapBarrier = {
 };
 
 describe('versioned map document', () => {
+  it('pins imported art to its normalized image point in both projections and retains the legacy automatic offset', () => {
+    const doc = newMap('Origin');
+    const image = mapDecorationImage('boulder', 'painted', 'TOP_DOWN')!;
+    const resource = { id: id(2), name: 'Marker', kind: 'PROP', rights: 'OWNED', width: 40, depth: 20, elevation: 25,
+      top: image, anchorX: 0, anchorY: 1 } as const;
+    const prop = { id: id(1), kind: 'PROP', asset: 'boulder', layer: 'NATURE', at: { x: 150, y: 120 },
+      width: 40, depth: 20, elevation: 25, rotation: 40, order: 0, resourceId: resource.id } as const;
+    doc.resources = [resource]; doc.elements = [prop];
+    expect(mapDocumentSchema.safeParse(doc).success).toBe(true);
+    expect(mapDocumentSchema.safeParse({ ...doc, resources: [{ ...resource, anchorY: 1.01 }] }).success).toBe(false);
+    for (const projection of ['TOP_DOWN', 'DIMETRIC'] as const) {
+      const appearance = scenePropAppearance(doc, prop, projection);
+      expect(appearance).toMatchObject({ anchorX: 0, anchorY: 1 });
+      const frame = mapImageFrame(projection, prop.width, prop.depth, prop.elevation, prop.rotation, appearance);
+      expect(frame).toMatchObject({ anchorX: 0, anchorY: 1, centerY: 0 });
+      expect(renderMapSvg(doc, { projection })).toContain('x="0" y="-' + frame.height + '" width="' + frame.width + '"');
+    }
+    expect(mapImageFrame('DIMETRIC', 40, 20, 25, 0)).toMatchObject({ centerY: -12.5, anchorX: .5, anchorY: .5 });
+    expect(mapImageFrame('TOP_DOWN', 40, 20, 25, 40)).toMatchObject({ centerY: 0, anchorX: .5, anchorY: .5, rotation: 40 });
+  });
   it('uses a distinct, projection-specific painted sprite for each travel kit item', () => {
     const doc = newMap('Travel kit');
     let serial = 0;

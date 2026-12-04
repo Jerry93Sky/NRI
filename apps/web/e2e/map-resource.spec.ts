@@ -17,6 +17,10 @@ test('Map advanced imports paired artwork and round-trips a checksummed project'
     return canvas.toDataURL('image/png').split(',')[1]!;
   }),'base64');
   for(const label of ['Top view','Dimetric view (optional)']) await page.getByLabel(label,{exact:true}).setInputFiles({name:'slate.png',mimeType:'image/png',buffer:png});
+  await page.getByLabel('Custom image anchor').check();
+  await expect(page.getByRole('img',{name:'Dimetric anchor'})).toBeVisible();
+  await page.getByLabel('Anchor X',{exact:true}).fill('0.25');
+  await page.getByLabel('Anchor Y',{exact:true}).fill('0.90');
   await page.getByLabel('Image rights').selectOption('OWNED');await button('Add asset').click();
   await button('Slate rock').click();
   await page.getByTestId('map-studio-canvas').click();
@@ -25,9 +29,13 @@ test('Map advanced imports paired artwork and round-trips a checksummed project'
   const endpoint='/api/map-studio/projects/'+new URL(page.url()).hash.split('/')[1];
   const before=(await (await page.request.get(endpoint)).json()).project as MapProject;
   expect(before.document.resources?.[0]?.dimetric).toMatch(/^data:image\/webp/);
+  expect(before.document.resources?.[0]).toMatchObject({anchorX:.25,anchorY:.9});
   expect(before.document.elements[0]?.resourceId).toBe(before.document.resources![0]!.id);
   await button('Publish scene').click(); await page.getByRole('dialog').getByLabel('Campaign').selectOption(campaign.campaign.id);
   await button('Create scene').click();await expect(button('Open GM scene')).toBeVisible();
+  const { rows } = await (await page.request.get(endpoint+'/publications')).json();
+  const objects = await (await page.request.get('/api/scenes/'+rows[0].sceneId+'/objects')).json();
+  expect(objects).toContainEqual(expect.objectContaining({ mapAppearance: expect.objectContaining({ anchorX:.25,anchorY:.9 }) }));
   await button('Close panel').click();
   await button('Select').click();
   await page.getByLabel('Map objects',{exact:true}).selectOption(before.document.elements[0]!.id);

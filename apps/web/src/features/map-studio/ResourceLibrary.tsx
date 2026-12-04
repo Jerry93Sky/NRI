@@ -1,5 +1,5 @@
 import { api } from '../../services/api';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { type ImportedMapResource, type MapDocument, mapLimits } from '@nri/contracts/map-studio';
 
 // Chromium may attach its display profile when it serializes a canvas. Store pixel chunks only.
@@ -52,6 +52,23 @@ async function raster(file: File) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+function AnchorPreview({ file, label, x, y, set }: { file: File; label: string; x: number; y: number; set: (x: number, y: number) => void }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return;
+    const source = URL.createObjectURL(file);
+    setUrl(source);
+    return () => URL.revokeObjectURL(source);
+  }, [file]);
+  return url ? <figure className="map-anchor-preview"><figcaption>{label}</figcaption>
+    <span onPointerDown={event => {
+      if (event.button !== 0) return;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const fraction = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+      set(fraction((event.clientX - bounds.left) / bounds.width), fraction((event.clientY - bounds.top) / bounds.height));
+    }}><img src={url} alt={label}/><i style={{ left: (x * 100) + '%', top: (y * 100) + '%' }}/></span></figure> : null;
+}
+
 export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active }: {
   doc: MapDocument; projectId: string; ru: boolean; remove: (id: string) => void; add: (value: ImportedMapResource) => void; pick: (value: ImportedMapResource) => void; active?: string | undefined;
 }) {
@@ -60,6 +77,11 @@ export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active 
   const [choice,setChoice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [kind, setKind] = useState<ImportedMapResource['kind']>('PROP');
+  const [manualAnchor, setManualAnchor] = useState(false);
+  const [anchor, setAnchor] = useState({ x: '0.5', y: '0.5' });
+  const [topFile, setTopFile] = useState<File>();
+  const [sideFile, setSideFile] = useState<File>();
   const tr = (en: string, russian: string) => ru ? russian : en;
   const importResource = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,11 +96,13 @@ export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active 
         id: crypto.randomUUID(), name, kind: values.get('kind') === 'PROP' ? 'PROP' : 'MATERIAL',
         rights: values.get('rights') === 'OWNED' ? 'OWNED' : 'AUTHORIZED',
         width: Number(values.get('width')), depth: Number(values.get('depth')), elevation: Number(values.get('rise')),
+        ...(kind === 'PROP' && manualAnchor ? { anchorX: Number(anchor.x), anchorY: Number(anchor.y) } : {}),
         tags: [...new Set(String(values.get('tags')).split(',').map(s=>s.trim().slice(0,32)).filter(Boolean))].slice(0,8), top: await raster(first),
         ...(second?.size ? { dimetric: await raster(second) } : {}),
       };
       if (new Blob([JSON.stringify({ ...doc, resources: [...doc.resources ?? [], resource] })]).size > mapLimits.documentBytes - 512) throw new Error();
       add(resource); form.reset();
+      setKind('PROP'); setManualAnchor(false); setAnchor({ x: '0.5', y: '0.5' }); setTopFile(undefined); setSideFile(undefined);
     } catch { setError(tr('Import failed. Check image format, size and free project space.', 'Импорт не удался. Проверьте формат, размер изображения и свободное место в проекте.')); }
     finally { setBusy(false); }
   };
@@ -108,9 +132,19 @@ export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active 
     <details><summary>{tr('Import artwork', 'Импорт изображения')}</summary>
       <form className="map-import-form" onSubmit={event => void importResource(event)}>
         <label>{tr('Asset name', 'Название ресурса')}<input name="name" required maxLength={64}/></label>
-        <label>{tr('Resource type', 'Тип ресурса')}<select name="kind"><option value="PROP">{tr('Object', 'Объект')}</option><option value="MATERIAL">{tr('Material', 'Материал')}</option></select></label>
-        <label>{tr('Top view', 'Вид сверху')}<input name="top" required type="file" accept="image/png,image/jpeg,image/webp"/></label>
-        <label>{tr('Dimetric view (optional)', 'Вид под углом (по желанию)')}<input name="dimetric" type="file" accept="image/png,image/jpeg,image/webp"/></label>
+        <label>{tr('Resource type', 'Тип ресурса')}<select name="kind" value={kind} onChange={event => setKind(event.target.value as ImportedMapResource['kind'])}><option value="PROP">{tr('Object', 'Объект')}</option><option value="MATERIAL">{tr('Material', 'Материал')}</option></select></label>
+        <label>{tr('Top view', 'Вид сверху')}<input name="top" required type="file" accept="image/png,image/jpeg,image/webp" onChange={e => setTopFile(e.target.files?.[0])}/></label>
+        <label>{tr('Dimetric view (optional)', 'Вид под углом (по желанию)')}<input name="dimetric" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => setSideFile(e.target.files?.[0])}/></label>
+        {kind === 'PROP' && <label className="map-check"><input type="checkbox" checked={manualAnchor} onChange={e => setManualAnchor(e.target.checked)}/>{tr('Custom image anchor', 'Своя точка привязки')}</label>}
+        {kind === 'PROP' && manualAnchor && <>
+          <small>{tr('Choose the point that touches the board. Both images use the same coordinates from the top left (0–1).',
+            'Отметьте точку опоры на карте. Оба изображения используют одинаковые координаты от левого верхнего угла (0–1).')}</small>
+          <div className="map-coordinate-pair">{(['x', 'y'] as const).map(axis => <label key={axis}>{tr('Anchor ', 'Привязка ') + axis.toUpperCase()}
+            <input type="number" step=".01" min="0" max="1" required value={anchor[axis]}
+              onChange={e => setAnchor({ ...anchor, [axis]: e.target.value })}/></label>)}</div>
+          {[topFile, sideFile].map((file, i) => file && <AnchorPreview key={i} file={file} label={i ? tr('Dimetric anchor', 'Опора в диметрии') : tr('Top-down anchor', 'Опора на виде сверху')}
+            x={Number(anchor.x)} y={Number(anchor.y)} set={(x,y) => setAnchor({ x: String(x), y: String(y) })}/>)}
+        </>}
         <label>{tr('Tags', 'Метки')}<input name="tags" maxLength={260}/></label>
         <label>{tr('Default width', 'Исходная ширина')}<input name="width" type="number" defaultValue={72} min={1} max={4096} required/></label>
         <label>{tr('Default depth', 'Исходная глубина')}<input name="depth" type="number" defaultValue={72} min={1} max={4096} required/></label>

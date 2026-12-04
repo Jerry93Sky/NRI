@@ -2,7 +2,7 @@ import { canEditRoomVertex } from './roomVertices';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject, WheelEvent } from 'react';
 import { simpleRoom, fitMapPoint, mapDocumentSchema, mapProjectPoint, mapUnprojectPoint, projectedMapBounds, type MapDocument, type MapElement, type MapPoint } from '@nri/contracts/map-studio';
-import { renderMapSvg } from '@nri/contracts/map-art';
+import { mapImageFrame, renderMapSvg } from '@nri/contracts/map-art';
 import { dist, hitElement, itemPosition, moveElements, type MapTool } from './editorModel';
 import { framePoint, selectionFrame, transformSelection, vertices, type Frame, type Handle } from './selectionTransform';
 
@@ -98,6 +98,18 @@ export function MapViewport(props: Props) {
     const tol = pixel * 5;
     const hits = [...doc.elements].reverse().filter(item => {
       if (!visible(item)) return false;
+      if (item.kind === 'PROP' && item.resourceId) {
+        const resource = doc.resources?.find(r => r.id === item.resourceId);
+        if (resource && (resource.anchorX !== undefined || resource.anchorY !== undefined)) {
+          const frame = mapImageFrame(doc.projection, item.width, item.depth, item.elevation, item.rotation, resource);
+          const base = project(item.at), cursor = project(point);
+          const dx = cursor.x - base.x, dy = cursor.y - base.y;
+          const angle = frame.rotation * Math.PI / 180;
+          const x = (dx * Math.cos(angle) + dy * Math.sin(angle)) * (item.flipX ? -1 : 1) + frame.width * frame.anchorX;
+          const y = (-dx * Math.sin(angle) + dy * Math.cos(angle) - frame.centerY) * (item.flipY ? -1 : 1) + frame.height * frame.anchorY;
+          return x >= -tol && x <= frame.width + tol && y >= -tol && y <= frame.height + tol;
+        }
+      }
       if (hitElement(item, point, tol)) return true;
       if (item.kind !== 'PROP' || doc.projection !== 'DIMETRIC') return false;
       const p = project(point), anchor = project(item.at);
@@ -285,7 +297,7 @@ export function MapViewport(props: Props) {
           {rotationBase && rotationEnd && <><line x1={rotationBase.x} y1={rotationBase.y} x2={rotationEnd.x} y2={rotationEnd.y} stroke="#9cdccf" strokeWidth={pixel} pointerEvents="none" />
             {handleAt('rotate', rotationEnd, ru ? 'Поворот · Shift 15°' : 'Rotate · Shift 15°', '#9cdccf')}</>}
         </>}
-        {pointEditing && vertices(single!).map((p, index) => single?.kind === 'AREA' && single.roomId === single.id && !canEditRoomVertex(doc, single, index)
+        {pointEditing && vertices(single!).map((p, index) => single?.kind === 'AREA' && single.roomId && !canEditRoomVertex(doc, single, index)
           ? null : handleAt(`point-${index}`, project(p), (ru ? 'Точка ' : 'Point ') + (index + 1), '#9cdccf'))}
       </>}
       {tool === 'polygonRoom' && polygon.length > 0 && <g pointerEvents="none">
