@@ -125,6 +125,20 @@ export const sceneObstacles = pgTable('scene_obstacles', {
   check('scene_obstacles_visibility_check', sql`${t.visibility} IN ('STANDARD', 'SECRET')`),
   check('scene_obstacles_version_check', sql`${t.version} > 0`),
 ]);
+export type GeometryHistoryEntry = { changes: { before: typeof sceneObstacles.$inferSelect | null;
+  after: typeof sceneObstacles.$inferSelect | null }[] };
+export const sceneGeometryHistory = pgTable('scene_geometry_history', {
+  sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  campaignId: uuid('campaign_id').notNull(), userId: uuid('user_id').notNull(),
+  revision: integer('revision').notNull(), cursor: integer('cursor').notNull(),
+  entries: jsonb('entries').$type<GeometryHistoryEntry[]>().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.sceneId, t.userId] }),
+  foreignKey({ name: 'scene_geometry_history_membership_fk', columns: [t.campaignId, t.userId],
+    foreignColumns: [memberships.campaignId, memberships.userId] }).onDelete('cascade'),
+  index('scene_geometry_history_membership_idx').on(t.campaignId, t.userId),
+  check('scene_geometry_history_cursor_check', sql`${t.revision} >= 0 AND ${t.cursor} BETWEEN 0 AND jsonb_array_length(${t.entries}) AND jsonb_array_length(${t.entries}) <= 50`),
+]);
 export const sceneLayers = pgTable('scene_layers', {
   id: uuid('id').defaultRandom().primaryKey(), sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 48 }).notNull(), kind: varchar('kind', { length: 16 }).notNull(), sortOrder: integer('sort_order').notNull().default(0),

@@ -10,6 +10,9 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, 
 }) {
   const { t } = useTranslation();
   const { mode, selected, editable, loading, saving } = editor;
+  const [detailsOpen, setDetailsOpen] = useState(true);
+  const needsAttention = Boolean(editor.group || editor.error || editor.retry);
+  const showDetails = detailsOpen || needsAttention;
   return <div className="geometry-tools">
     <button type="button" className="quiet-button" aria-pressed={Boolean(mode)} onClick={() => mode ? editor.setMode(null) : onOpen()}>
       {t('geometryEditor')}
@@ -23,6 +26,10 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, 
             {t(`geometryTool_${tool}`)}
           </button>)}
       </div>
+      <div className="geometry-side-actions">
+      <button type="button" className="quiet-button" aria-label={t('geometryDetails')} title={t('geometryDetails')}
+        aria-expanded={showDetails} aria-controls="geometry-obstacle-details" disabled={needsAttention}
+        onClick={() => setDetailsOpen((open) => !open)}><span aria-hidden="true">☷</span></button>
       <details className="geometry-settings">
         <summary>{t('geometrySceneSettings')}</summary>
         <div className="geometry-settings-body">
@@ -38,9 +45,16 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, 
           {lighting}
         </div>
       </details>
-      <div className="geometry-tool-details">
-      {selected ? <div className="geometry-properties geometry-selection" role="group" aria-label={t('geometrySelected')}>
+      </div>
+      <div className="geometry-tool-details" id="geometry-obstacle-details" hidden={!showDetails}>
+      {editor.group ? <div className="geometry-properties geometry-group-confirm" role="group" aria-label={t('geometryGroupPreview')}>
+        <strong>{t('geometryGroupPreview')}</strong>
+        <small>{t(editor.canConfirmGroup ? 'geometryGroupPending' : 'geometryError_CONFLICT')}</small>
+        <button type="button" className="quiet-button" disabled={!editor.canConfirmGroup} onClick={editor.confirmGroup}>{t('geometryGroupConfirm')}</button>
+        <button type="button" className="quiet-button" onClick={editor.cancelGroup}>{t('geometryGroupCancel')}</button>
+      </div> : selected ? <div className="geometry-properties geometry-selection" role="group" aria-label={t('geometrySelected')}>
         <strong data-kind={selected.kind}>{t(`geometryKind_${selected.kind}`)}</strong>
+        {selected.kind === 'WALL' && mode === 'select' && <small>{t('geometryGroupHint')}</small>}
         {selected.kind === 'DOOR' && <label>{t('geometryDoorState')} <select disabled={!editable} value={selected.doorState ?? ''}
           onChange={(event) => editor.update(selected, { doorState: event.target.value as SceneObstacle['doorState'] })}>
           {(['OPEN', 'CLOSED', 'LOCKED'] as const).map((value) => <option value={value} key={value}>{t(`geometryDoor_${value}`)}</option>)}
@@ -59,6 +73,7 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, 
         {(mode === 'DOOR' || mode === 'WINDOW') && <p className="geometry-hint">{t('geometryFreeOpeningHint')}</p>}
       </div>}
       <MapSource key={sceneId} sceneId={sceneId} onEditMap={onEditMap} />
+      {editor.historyStale && <small>{t('geometryHistoryStale')}</small>}
       {(loading || saving) && <small role="status">{t(loading ? 'loading' : 'geometrySaving')}</small>}
       {editor.error && <small role="status">{t(`geometryError_${editor.error}`, { defaultValue: editor.error })}</small>}
       {editor.retry && <button type="button" className="quiet-button" onClick={editor.retry}>{t('geometryRetry')}</button>}

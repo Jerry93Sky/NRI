@@ -78,9 +78,9 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       const tokens = (viewer: Page) => viewer.request.get(path + '/tokens').then(response => data<PublicToken[]>(response, 200));
       const source = (await objects()).find(o => o.mapAppearance?.asset === 'chest')!;
       expect(source).toBeDefined();
-      async function actor(name: string, x: number) {
+      async function actor(name: string, x: number, y = 5) {
         const { token } = await data<{ token: PublicToken }>(await page.request.post('/api/tokens', {
-          data: { name, x, y: 5, sceneId: scene.id },
+          data: { name, x, y, sceneId: scene.id },
         }), 201);
         return token;
       }
@@ -129,6 +129,22 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       await control(page, 'Redo').click();
       await expect.poll(async () => (await objects()).length).toBe(0);
       await control(page, 'Undo').click();
+
+      const overlap = await actor('Courier at the chest', Math.round((updated.x + updated.width / 2) / scene.gridSize),
+        Math.round((updated.y + updated.height / 2) / scene.gridSize));
+      const overlapPoint = coordinate({ x: overlap.x * scene.gridSize, y: overlap.y * scene.gridSize });
+      await expect(page.getByRole('checkbox', { name: 'Select Courier at the chest' })).toBeVisible();
+      if (await objectMenu.isVisible()) await objectMenu.getByRole('button', { name: 'Close', exact: true }).click();
+      await waitForMovableToken(page, overlapPoint);
+      await page.mouse.click(overlapPoint.x, overlapPoint.y, { button: 'right' });
+      const stacked = page.getByRole('region', { name: 'Token actions' });
+      await stacked.getByRole('button', { name: 'Objects at this point', exact: true }).click();
+      await expect(objectMenu.getByRole('button', { name: 'Delete object', exact: true })).toBeVisible();
+      await page.screenshot({ path: info.outputPath(projection.toLowerCase() + '-overlap.png') });
+      await page.keyboard.press('Escape');
+      await page.mouse.click(overlapPoint.x, overlapPoint.y, { button: 'right' });
+      await stacked.getByRole('button', { name: 'Remove token from scene' }).click();
+      await expect.poll(async () => (await tokens(page)).map(t => t.id).sort()).toEqual([first.id, second.id].sort());
 
       const t1 = coordinate({ x: first.x * scene.gridSize, y: first.y * scene.gridSize });
       const t2 = coordinate({ x: second.x * scene.gridSize, y: second.y * scene.gridSize });

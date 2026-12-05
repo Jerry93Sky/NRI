@@ -177,6 +177,7 @@ export function App() {
   const [assetStorageBytes, setAssetStorageBytes] = useState(0);
   const [quickNpc,setQuickNpc]=useState(false);
   const [npcPlacement,setNpcPlacement]=useState<{sceneId:string;draft:Pick<CreateTokenInput,'name'|'gmNote'|'resources'|'imageAssetId'>;file:File|null;point?:{x:number;y:number};uncertain?:boolean}|null>(null);
+  const [lightPlacement, setLightPlacement] = useState<{ sceneId: string; apply: (point: {x:number;y:number}) => void } | null>(null);
   const npcSending=useRef(false);
   const [liveLibraryOpen,setLiveLibraryOpen]=useState(()=>window.localStorage.getItem('nri:table-library-open')==='true');
   const [liveLibraryWidth,setLiveLibraryWidth]=useState(()=>{
@@ -332,6 +333,9 @@ export function App() {
     user && canManage && scene ? [user.id, scene.campaignId, role, scene.id].join(':') : '',
     scene?.campaignId ?? '', scene?.id ?? '', connected);
   const setGeometryMode = geometry.setMode;
+  useEffect(() => {
+    if (!geometry.mode || !connected || lightPlacement?.sceneId !== scene?.id) setLightPlacement(null);
+  }, [geometry.mode, connected, lightPlacement?.sceneId, scene?.id]);
   function openGeometry() {
     setCalibrationActive(false);
     setRulerActive(false);
@@ -382,6 +386,8 @@ export function App() {
       const isFormTarget = target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
       if (event.defaultPrevented || event.altKey || event.isComposing || (target instanceof HTMLElement&&target.closest('dialog[open], .modal-backdrop'))) return;
       if (event.key === 'Escape') {
+        if (lightPlacement) { setLightPlacement(null); return; }
+        if (geometry.group) { geometry.cancelGroup(); return; }
         const panel = document.querySelector<HTMLDetailsElement>('.table-disclosure[open]');
         if (panel) { panel.open = false; panel.querySelector('summary')?.focus(); return; }
         if (npcPlacement) { if (!npcSending.current) setNpcPlacement(null); return; }
@@ -402,15 +408,22 @@ export function App() {
         }
         return;
       }
-      if (geometry.mode && event.key.toLowerCase() !== 'f') return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && scene) {
-        const available = event.shiftKey ? commandHistory.canRedo : commandHistory.canUndo;
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y') && scene) {
+        const redo = key === 'y' || event.shiftKey;
+        const history = geometry.mode ? geometry : commandHistory;
+        const available = redo ? history.canRedo : history.canUndo;
         if (available) {
           event.preventDefault();
-          if (!event.repeat) void commandHistory.apply(event.shiftKey ? 'redo' : 'undo');
+          if (!event.repeat) {
+            const direction = redo ? 'redo' : 'undo';
+            if (geometry.mode) geometry.applyHistory(direction);
+            else void commandHistory.apply(direction);
+          }
         }
         return;
       }
+      if (geometry.mode && key !== 'f') return;
       if ((event.ctrlKey || event.metaKey) && scene && (role === 'OWNER' || role === 'GM')) {
         const key = event.key.toLowerCase();
         if (key === 'c') {
@@ -432,7 +445,7 @@ export function App() {
     };
     window.addEventListener('keydown', onTableKeyDown);
     return () => window.removeEventListener('keydown', onTableKeyDown);
-  }, [atTable, characterStudioScope, role, selectedObjectIds, objects, objectClipboard, scene, activeLayerId, layers, selectedTokenIds, tokens, tokenClipboard, commandHistory, geometry.mode, setGeometryMode, canManage, canEditObject, npcPlacement, assetLibraryOpen, exchange, calibrationActive]);
+  }, [atTable, characterStudioScope, role, selectedObjectIds, objects, objectClipboard, scene, activeLayerId, layers, selectedTokenIds, tokens, tokenClipboard, commandHistory, geometry, setGeometryMode, canManage, canEditObject, npcPlacement, lightPlacement, assetLibraryOpen, exchange, calibrationActive]);
 
   useEffect(() => {
     if (!atTable) return;
@@ -1435,8 +1448,10 @@ export function App() {
           <button type="button" className="quiet-button recovery-layout-reset" onClick={()=>{setRightRailWidth(280);setRightRailCollapsed(false);setLiveLibraryWidth(244);setLiveLibraryOpen(false);}}>
             {language==='ru'?'Сбросить панели':'Reset panels'}
           </button>
-          <button className="quiet-button" disabled={Boolean(geometry.mode) || !commandHistory.canUndo} onClick={() => void commandHistory.apply('undo')} title={t('undoMove')}><InstrumentIcon name="undo" />{t('undoMove')}</button>
-          <button className="quiet-button" disabled={Boolean(geometry.mode) || !commandHistory.canRedo} onClick={() => void commandHistory.apply('redo')} title={t('redoMove')}><InstrumentIcon name="redo" />{t('redoMove')}</button>
+          <button className="quiet-button" disabled={!(geometry.mode ? geometry.canUndo : commandHistory.canUndo)}
+            onClick={() => geometry.mode ? geometry.applyHistory('undo') : void commandHistory.apply('undo')} title={t(geometry.mode ? 'geometryUndo' : 'undoMove')}><InstrumentIcon name="undo" />{t('undoMove')}</button>
+          <button className="quiet-button" disabled={!(geometry.mode ? geometry.canRedo : commandHistory.canRedo)}
+            onClick={() => geometry.mode ? geometry.applyHistory('redo') : void commandHistory.apply('redo')} title={t(geometry.mode ? 'geometryRedo' : 'redoMove')}><InstrumentIcon name="redo" />{t('redoMove')}</button>
         </div>
       </header>
       <div className="table-scene-bar">
@@ -1493,7 +1508,9 @@ export function App() {
             setConfirmText(t('fogResetConfirm'));
             setConfirmAction(() => () => { setConfirmAction(null); geometry.resetFog(); });
           }} lighting={geometry.visibilityPolicy?.enabled &&
-            <SceneLightingEditor key={scene.id} sceneId={scene.id} width={scene.width} height={scene.height} connected={connected} />} />}
+            <SceneLightingEditor key={scene.id} sceneId={scene.id} width={scene.width} height={scene.height} connected={connected}
+              placing={lightPlacement?.sceneId === scene.id} onPlace={(apply) => setLightPlacement({ sceneId: scene.id, apply })}
+              onCancelPlacement={() => setLightPlacement(null)} />} />}
           {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
             sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
           {scene ? (
@@ -1501,7 +1518,7 @@ export function App() {
               <TableCanvas rememberView lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
                 onObjectCommand={commandForObject}
                 onDropLiveMaterial={(data,x,y)=>window.dispatchEvent(new CustomEvent('everdoor-live-library-drop',{detail:{campaignId:campaign.campaign.id,sceneId:scene.id,data,x,y}}))}
-                 {...(npcPlacement?.sceneId===scene.id&&{onPlaceAt:(point:{x:number;y:number})=>void placeQuickNpc(point)})} onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&<>
+                 {...(lightPlacement?.sceneId===scene.id ? {onPlaceAt:(point:{x:number;y:number})=>{lightPlacement.apply(point);setLightPlacement(null);}} : npcPlacement?.sceneId===scene.id&&{onPlaceAt:(point:{x:number;y:number})=>void placeQuickNpc(point)})} onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&<>
                   <button type="button" onClick={()=>inspectPlacedToken(token)}>{language==='ru'?'Свойства токена':'Token properties'}</button>
                   {!token.locked&&<button type="button" onClick={()=>void deletePlacementTokens([token])}>{language==='ru'?'Удалить токен со сцены':'Remove token from scene'}</button>}
                 </>}{canManage&&scene.isActive&&!token.hidden&&<button onClick={()=>void patchScene({focusCamera:true,cameraX:Math.round(token.x*scene.gridSize),cameraY:Math.round(token.y*scene.gridSize),cameraZoom:scene.cameraZoom||1}).catch(e=>setError(e.message))}>{language==='ru'?'Центрировать камеры группы':'Center party cameras'}</button>}{canManage&&scenes.length>1&&<label>{language==='ru'?'Перенести токен в сцену':'Transfer token to scene'} <select value="" onChange={e=>{const dest=scenes.find(s=>s.id===e.target.value);if(dest)void transferToken(token,dest);}}>

@@ -1,6 +1,6 @@
 # Current execution state
 
-**Core Experience Recovery · IN_PROGRESS.** The owner reported blockers in tabletop placement, deletion, live improvisation, navigation and campaign door design. The recovery branch starts from `1fece8d`. The current product priority is running an unprepared session from the tabletop. PR #6, #7 and #8 remain pending owner acceptance. [Owner feedback and requirements](../audits/CORE_EXPERIENCE_RECOVERY.md)
+**Core Experience Recovery P3 · IN_PROGRESS.** PR #9 continues the deployed P2 baseline `ce9a9a5` with persistent geometry history, wall-group movement and a shorter obstacle editor. The current product priority is a complete improvised session from an empty campaign. PR #6, #7 and #8 remain pending owner acceptance. [P3 scenarios and evidence](../releases/CORE_EXPERIENCE_RECOVERY_P3.md) · [Owner feedback](../audits/CORE_EXPERIENCE_RECOVERY.md)
 
 **Character & Item Studio Professional · MANUAL_ACCEPTANCE_PENDING.** Development continues on a separate branch based on `134ef49` (Tabletop Professional). It covers revisioned item authoring and the campaign lifecycle from loot through equipment, item use and exchange. Decisions on PR #6 and PR #7 remain with the owner. [Review build, measured workflows and limits](../releases/CHARACTER_ITEM_STUDIO_PROFESSIONAL_REPORT.md)
 

@@ -1,16 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SceneLighting, SceneLightingView } from '@nri/contracts/geometry';
+import { normalizeScenePoint, type SceneLighting, type SceneLightingView, type ScenePoint } from '@nri/contracts/geometry';
 import { api } from '../../services/api';
 
 type Light = SceneLighting['lights'][number];
 
-export function SceneLightingEditor({ sceneId, width, height, connected }: {
+export function SceneLightingEditor({ sceneId, width, height, connected, placing, onPlace, onCancelPlacement }: {
   sceneId: string; width: number; height: number; connected: boolean;
+  placing: boolean; onPlace: (apply: (point: ScenePoint) => void) => void; onCancelPlacement: () => void;
 }) {
   const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState<SceneLightingView | null>(null);
   const [selectedId, setSelectedId] = useState('');
+  const [removed, setRemoved] = useState<{ light: Light; index: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [reload, setReload] = useState(0);
@@ -35,6 +37,20 @@ export function SceneLightingEditor({ sceneId, width, height, connected }: {
     change((lighting) => ({ ...lighting,
       lights: lighting.lights.map((light) => light.id === selectedId ? { ...light, ...patch } : light),
     }));
+  }
+  function remove(light: Light) {
+    if (!snapshot) return;
+    setRemoved({ light, index: snapshot.lighting.lights.indexOf(light) });
+    change((lighting) => ({ ...lighting, lights: lighting.lights.filter(({ id }) => id !== light.id) }));
+    setSelectedId('');
+  }
+  function restore() {
+    if (!removed) return;
+    change((lighting) => ({ ...lighting,
+      lights: [...lighting.lights.slice(0, removed.index), removed.light, ...lighting.lights.slice(removed.index)],
+    }));
+    setSelectedId(removed.light.id);
+    setRemoved(null);
   }
   function add() {
     const id = crypto.randomUUID();
@@ -68,12 +84,17 @@ export function SceneLightingEditor({ sceneId, width, height, connected }: {
         <option value="DAY">{t('lightingDay')}</option>
         <option value="NIGHT">{t('lightingNight')}</option>
       </select></label>
-      <label>{t('lightingSource')} <select value={selected?.id ?? ''} disabled={busy || !connected} onChange={(event) => setSelectedId(event.target.value)}>
+      <label>{t('lightingSource')} <select value={selected?.id ?? ''} disabled={busy || !connected || placing} onChange={(event) => setSelectedId(event.target.value)}>
         <option value="">{t('lightingNoSource')}</option>
         {snapshot.lighting.lights.map((light, index) => <option value={light.id} key={light.id}>{t('lightingSourceNumber', { number: index + 1 })}</option>)}
       </select></label>
-      <button type="button" className="quiet-button" disabled={busy || !connected || snapshot.lighting.lights.length >= 16} onClick={add}>{t('lightingAdd')}</button>
+      <button type="button" className="quiet-button" disabled={busy || !connected || placing || snapshot.lighting.lights.length >= 16} onClick={add}>{t('lightingAdd')}</button>
       {selected && <>
+        {placing ? <>
+          <small role="status">{t('lightingPlaceHint')}</small>
+          <button type="button" className="quiet-button" onClick={onCancelPlacement}>{t('cancel')}</button>
+        </> : <button type="button" className="quiet-button" disabled={busy || !connected}
+          onClick={() => onPlace((point) => update({ position: normalizeScenePoint(point) }))}>{t('lightingPlace')}</button>}
         <label>X <input type="number" min={0} max={width} step={0.001} value={selected.position.x} required disabled={busy || !connected}
           onChange={(event) => update({ position: { ...selected.position, x: Number(event.target.value) } })} /></label>
         <label>Y <input type="number" min={0} max={height} step={0.001} value={selected.position.y} required disabled={busy || !connected}
@@ -84,14 +105,15 @@ export function SceneLightingEditor({ sceneId, width, height, connected }: {
           onChange={(event) => update({ intensity: Number(event.target.value) })} /></label>
         <label>{t('tokenColor')} <input type="color" value={selected.tint} disabled={busy || !connected}
           onChange={(event) => update({ tint: event.target.value })} /></label>
-        <button type="button" className="quiet-button" disabled={busy || !connected} onClick={() => {
-          change((lighting) => ({ ...lighting, lights: lighting.lights.filter(({ id }) => id !== selectedId) }));
-          setSelectedId('');
-        }}>{t('lightingRemove')}</button>
+        <button type="button" className="quiet-button" disabled={busy || !connected || placing} onClick={() => remove(selected)}>{t('lightingRemove')}</button>
       </>}
-      <button type="submit" className="button secondary" disabled={busy || !connected || status === 'conflict'}>{t('lightingSave')}</button>
+      {removed && <button type="button" className="quiet-button" disabled={busy || !connected || placing || snapshot.lighting.lights.length >= 16 || status === 'conflict'}
+        onClick={restore}>{t('lightingRestore')}</button>}
+      <button type="submit" className="button secondary" disabled={busy || !connected || placing || status === 'conflict'}>{t('lightingSave')}</button>
       {status && <small role="status">{t(`lightingStatus_${status}`, { defaultValue: status })}</small>}
       {status === 'conflict' && <button type="button" className="quiet-button" onClick={() => {
+        onCancelPlacement();
+        setRemoved(null);
         setStatus('');
         setSnapshot(null);
         setReload((count) => count + 1);

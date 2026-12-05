@@ -2,6 +2,8 @@
 
 ## Core Experience Recovery · IN_PROGRESS
 
+- P3 adds persistent per-GM obstacle history with revision guards and atomic restoration, plus an on-canvas preview and confirmation for moving straight walls with their openings. The obstacle inspector can be collapsed, and light sources can be positioned by clicking the map and restored in the lighting editor. [P3 scope and evidence](docs/releases/CORE_EXPERIENCE_RECOVERY_P3.md)
+
 - P2 puts preparation, scene settings and layers above the map in compact menus, with a vertical map toolbar and themed controls. The live library and side panel retain their widths and visibility on reload.
 - Drag a selected wall or opening, adjust its endpoints, and choose whether removal leaves a gap or fills it. The server updates adjacent wall segments in the same transaction and checks the geometry revision. Map Studio publications link their authors back to the source project.
 - Door Studio now shows selectable thumbnails for its original illustrations and visual components. [Scope and evidence](docs/releases/CORE_EXPERIENCE_RECOVERY_P2.md)

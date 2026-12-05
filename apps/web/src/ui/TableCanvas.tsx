@@ -7,7 +7,8 @@ import '../features/tabletop/tokenHud.css';
 import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text } from 'pixi.js';
 import type { FederatedPointerEvent, Texture } from 'pixi.js';
 import { isGeometryArtwork, type PublicSceneObject, type PublicToken } from '@nri/contracts';
-import { isDegenerateSegment, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
+import { isDegenerateSegment, planWallGroupMove, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene,
+  type MovedWallSegment, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
 import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
 import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
@@ -734,6 +735,7 @@ export function TableCanvas(props: Props) {
       const scopeChanged = props.interactionScope !== prior?.interactionScope;
       if ((scopeChanged || cameraChanged) && !(scopeChanged && recalledCamera())) restoreCamera();
       if (props.geometry?.mode !== prior?.geometry?.mode) obstaclePreview.clear();
+      if (props.geometry?.groupPreview !== prior?.geometry?.groupPreview) drawWallGroup(props.geometry?.groupPreview ?? []);
       if (sceneChanged || props.geometry?.obstacles !== prior?.geometry?.obstacles) {
         drawObstacles(obstacleDisplay, props.geometry?.obstacles ?? []);
       }
@@ -785,6 +787,16 @@ export function TableCanvas(props: Props) {
       obstaclePreview.circle(start.x, start.y, 5 * unit).fill({ color })
         .circle(end.x, end.y, 4 * unit).stroke({ color, width: 2 * unit });
     };
+    function drawWallGroup(segments: MovedWallSegment[]) {
+      obstaclePreview.clear();
+      const unit = 1 / camera.scale.x;
+      for (const { start, end, kind } of segments) {
+        const color = obstacleColor({ kind, visibility: 'STANDARD', doorState: kind === 'DOOR' ? 'CLOSED' : null });
+        obstaclePreview.moveTo(start.x, start.y).lineTo(end.x, end.y)
+          .stroke({ color: 0x251f1a, width: 9 * unit, cap: 'round', alpha: 0.8 })
+          .moveTo(start.x, start.y).lineTo(end.x, end.y).stroke({ color, width: 5 * unit, cap: 'round', alpha: 0.85 });
+      }
+    }
     const activeGeometryAnchor = () => {
       const { geometry, interactionScope } = latest.current;
       if (geometryAnchor && geometry?.editable && geometry.mode === geometryAnchor.mode && geometryAnchor.scope === interactionScope) return geometryAnchor;
@@ -809,7 +821,7 @@ export function TableCanvas(props: Props) {
     const openingSegment = (wall: SceneObstacle, { from, to }: { from: number; to: number }): SceneSegment =>
       ({ start: pointAlongSegment(wall, from), end: pointAlongSegment(wall, to) });
     const clearHover = () => {
-      if (gesture || geometryAnchor) return;
+      if (gesture || geometryAnchor || latest.current.geometry?.groupPreview) return;
       obstaclePreview.clear();
       requestFrame();
     };
@@ -829,7 +841,7 @@ export function TableCanvas(props: Props) {
     };
     const onGeometryStart = (event: FederatedPointerEvent) => {
       const { geometry, sceneWidth, sceneHeight } = latest.current;
-      if (!geometry || event.button !== 0 || latest.current.onPlaceAt) return;
+      if (!geometry?.editable || event.button !== 0 || latest.current.onPlaceAt) return;
       const raw = world.toLocal(event.global);
       const tolerance = 10 / camera.scale.x;
       const selected = geometry.obstacles.find(({ id }) => id === geometry.selectedId);
@@ -848,6 +860,9 @@ export function TableCanvas(props: Props) {
       const from = wall ? projectOntoSegment(initial, wall).fraction : 0;
       const edited = wall ?? dragTarget;
       const screenStart = { x: event.global.x, y: event.global.y };
+      const getOffset = (point: ScenePoint) => ({ x: point.x - initial.x, y: point.y - initial.y });
+      const groupAt = (point: ScenePoint) => dragTarget?.kind === 'WALL' && !endpoint
+        ? planWallGroupMove(dragTarget, geometry.obstacles, getOffset(point), sceneWidth, sceneHeight) : undefined;
       const getSegment = (point: ScenePoint): SceneSegment => {
         if (!dragTarget) return { start: anchor?.point ?? initial, end: point };
         if (endpoint) return { start: dragTarget.start, end: dragTarget.end, [endpoint]: point };
@@ -862,7 +877,9 @@ export function TableCanvas(props: Props) {
       startGesture(event, 'geometry', valid, (update) => {
         const point = geometryPoint(world.toLocal(update.global));
         const segment = wall ? openingSegment(wall, { from, to: projectOntoSegment(point, wall).fraction }) : getSegment(point);
-        if (dragTarget && dragTarget.kind !== 'WALL') {
+        const group = groupAt(point);
+        if (group && group.kind !== 'standalone') drawWallGroup(group.kind === 'ready' ? group.segments : []);
+        else if (dragTarget && dragTarget.kind !== 'WALL') {
           const plan = reshapeConnectedOpening(dragTarget, segment, geometry.obstacles);
           if (plan) drawGeometryPreview(plan.segment, dragTarget.kind);
           else obstaclePreview.clear();
@@ -872,6 +889,14 @@ export function TableCanvas(props: Props) {
         const segment = getSegment(point);
         if (dragTarget) {
           if (Math.hypot(update.global.x - screenStart.x, update.global.y - screenStart.y) < 4) { selectNext(); return; }
+          const group = groupAt(point);
+          if (group && group.kind !== 'standalone') {
+            const offset = getOffset(point);
+            if (!offset.x && !offset.y) return;
+            if (group.kind === 'ready') geometry.previewGroup(dragTarget, offset, group.segments);
+            else geometry.reportError(group.kind === 'bounds' ? 'GEOMETRY_OUT_OF_BOUNDS' : 'GEOMETRY_GROUP_JUNCTION');
+            return;
+          }
           if (isDegenerateSegment(segment) || !segmentFitsScene(segment, sceneWidth, sceneHeight)) return;
           if (!sameScenePoint(segment.start, dragTarget.start) || !sameScenePoint(segment.end, dragTarget.end)) latest.current.geometry?.move(dragTarget, segment);
         } else if (geometry.mode !== 'select') {

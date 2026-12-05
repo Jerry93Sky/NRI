@@ -115,7 +115,9 @@ test('GM cuts a door and window into an existing wall and the saved door control
     };
     const selectDoor = async () => {
       await button(gm, 'Select obstacle').click();
-      const at = gmPoint(960, 720);
+      gmPoint = await fit(gm);
+      const { start, end } = (await readGeometry()).obstacles.find(item => item.kind === 'DOOR')!;
+      const at = gmPoint((start.x + end.x) / 2, (start.y + end.y) / 2);
       await gm.mouse.click(at.x, at.y);
       const state = gm.getByRole('combobox', { name: 'Door state', exact: true });
       await expect(state).toBeEnabled();
@@ -152,6 +154,36 @@ test('GM cuts a door and window into an existing wall and the saved door control
     await editor.click();
     await expect(gm.locator('.geometry-editor [role=status]')).toHaveCount(0);
     gmPoint = await fit(gm);
+    const fromWall = gmPoint(960, 576);
+    const toWall = gmPoint(1008, 576);
+    await gm.mouse.click(fromWall.x, fromWall.y);
+    await expect(selected.locator('strong')).toHaveText('Wall');
+    await drag(gm, fromWall, toWall);
+    const preview = gm.getByRole('group', { name: 'Wall move preview' });
+    await expect(preview).toBeVisible();
+    expect(await readGeometry()).toEqual(closedSnapshot);
+    await gm.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    expect(await readGeometry()).toEqual(closedSnapshot);
+    await drag(gm, fromWall, toWall);
+    await expect(preview).toBeVisible();
+    await gm.screenshot({ path: info.outputPath('group-preview.png') });
+    await button(gm, 'Move wall and openings').click();
+    await expect.poll(async () => (await readGeometry()).obstacles.every(obstacle => obstacle.start.x === 1008 && obstacle.end.x === 1008)).toBe(true);
+    await expect(button(gm, 'Undo')).toBeEnabled();
+    await button(gm, 'Undo').click();
+    await expect.poll(async () => (await readGeometry()).obstacles.every(obstacle => obstacle.start.x === 960 && obstacle.end.x === 960)).toBe(true);
+    await expect(button(gm, 'Redo')).toBeEnabled();
+    await button(gm, 'Redo').click();
+    await expect.poll(async () => (await readGeometry()).obstacles.every(obstacle => obstacle.start.x === 1008)).toBe(true);
+    await gm.reload();
+    await waitForBoard(gm);
+    await editor.click();
+    await expect(button(gm, 'Undo')).toBeEnabled();
+    await button(gm, 'Undo').click();
+    await expect.poll(async () => (await readGeometry()).obstacles.every(obstacle => obstacle.start.x === 960)).toBe(true);
+    await expect(button(gm, 'Redo')).toBeEnabled();
+    gmPoint = await fit(gm);
     await selectDoor();
     await drag(gm, gmPoint(960, 720), gmPoint(1008, 816));
     const doorId = pieces[1]!.id;
@@ -171,8 +203,10 @@ test('GM cuts a door and window into an existing wall and the saved door control
     await expect(gm.getByLabel('Door state')).toHaveValue('CLOSED');
     await button(gm, 'Remove and fill with wall').click();
     await expect(selected.locator('strong')).toHaveText('Wall');
+    await expect(gm.locator('.geometry-editor [role=status]')).toHaveCount(0);
     expect((await readGeometry()).obstacles.find(item => item.id === doorId)).toMatchObject({ kind: 'WALL', end: { x: 960, y: 912 } });
 
+    gmPoint = await fit(gm);
     const windowAt = gmPoint(960, 1104);
     await gm.mouse.click(windowAt.x, windowAt.y);
     await expect(selected.locator('strong')).toHaveText('Window');

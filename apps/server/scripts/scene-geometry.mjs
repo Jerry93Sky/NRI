@@ -275,6 +275,101 @@ try {
     assert.equal(legacyMap.status, 200);
     assert.deepEqual(Buffer.from(await legacyMap.arrayBuffer()), mapBytes);
   });
+  await scenario('obstacle history restores every patch, cut, gap and grouped move with the original identities and properties', async () => {
+    const target = await createScene(owner, campaign.id, 'Geometry history');
+    const route = `/api/scenes/${target.id}/geometry`;
+    const load = async () => (await request(owner, `${route}?history=1`)).result;
+    const shape = ({ obstacles }) => obstacles.map(({ version, ...value }) => value);
+    const states = [shape(await load())];
+    async function perform(suffix, method, data, status) {
+      const { revision } = await load();
+      const changed = await request(owner, route + suffix, method, { ...data, expectedRevision: revision }, status);
+      const snapshot = await load();
+      assert.equal(snapshot.revision, revision + 1);
+      states.push(shape(snapshot));
+      return changed.result?.obstacle;
+    }
+    const edit = (entity, fields) => {
+      const { id, version, sceneId, campaignId, ...input } = entity;
+      return perform(`/${id}`, 'PATCH', { ...input, ...fields, expectedVersion: version });
+    };
+    let source = await perform('', 'POST', { ...wall, visibility: 'SECRET', start: { x: 96, y: 120 }, end: { x: 768, y: 120 } }, 201);
+    source = await edit(source, { end: { x: 816, y: 120 } });
+    source = await edit(source, { start: { x: 96, y: 144 }, end: { x: 816, y: 144 } });
+    await perform(`/${source.id}`, 'DELETE', { expectedVersion: source.version }, 204);
+    source = await perform('', 'POST', { ...wall, visibility: 'SECRET', start: { x: 96, y: 144 }, end: { x: 816, y: 144 } }, 201);
+    let opening = await perform(`/${source.id}/opening`, 'POST', { kind: 'DOOR', expectedVersion: source.version, from: .2, to: .3 }, 201);
+    opening = await edit(opening, { doorState: 'OPEN' });
+    const right = (await load()).obstacles.find(item => item.kind === 'WALL' && item.end.x === 816);
+    let window = await perform(`/${right.id}/opening`, 'POST', { kind: 'WINDOW', expectedVersion: right.version, from: .45, to: .6 }, 201);
+    const farRight = (await load()).obstacles.find(item => item.kind === 'WALL' && item.end.x === 816);
+    await perform(`/${farRight.id}/opening`, 'POST', { kind: 'DOOR', expectedVersion: farRight.version, from: .25, to: .55 }, 201);
+    opening = await edit(opening, { start: { x: opening.start.x + 8, y: 144 }, end: { x: opening.end.x + 8, y: 144 } });
+    await edit(opening, { end: { x: opening.end.x + 12, y: 144 } });
+    const beforeGroup = await load();
+    source = beforeGroup.obstacles.find(item => item.id === source.id);
+    await perform(`/${source.id}/move-group`, 'POST', { expectedVersion: source.version, offset: { x: 24, y: 72 } });
+    const moved = await load();
+    assert.deepEqual(shape(moved), shape(beforeGroup).map(row => ({ ...row,
+      start: { x: row.start.x + 24, y: row.start.y + 72 }, end: { x: row.end.x + 24, y: row.end.y + 72 } })));
+    window = moved.obstacles.find(item => item.id === window.id);
+    await edit(window, { kind: 'WALL', doorState: null });
+    opening = (await load()).obstacles.find(item => item.id === opening.id);
+    await perform(`/${opening.id}`, 'DELETE', { expectedVersion: opening.version }, 204);
+
+    const playerPacketCount = playerWire.packets.length;
+    const versions = new Map((await load()).obstacles.map(item => [item.id, item.version]));
+    async function step(direction, expected) {
+      const { revision } = await load();
+      const key = randomUUID();
+      const input = { direction, expectedRevision: revision };
+      await request(owner, `${route}/history`, 'POST', input, 204, key);
+      await request(owner, `${route}/history`, 'POST', input, 204, key);
+      const value = await load();
+      assert.equal(value.revision, revision + 1);
+      assert.deepEqual(shape(value), expected);
+      for (const obstacle of value.obstacles) {
+        assert.ok(obstacle.version >= (versions.get(obstacle.id) ?? 0));
+        versions.set(obstacle.id, obstacle.version);
+      }
+    }
+    for (const expected of states.slice(0, -1).reverse()) await step('undo', expected);
+    assert.deepEqual((await load()).history, { canUndo: false, canRedo: true, stale: false });
+    for (const expected of states.slice(1)) await step('redo', expected);
+    assert.deepEqual((await load()).history, { canUndo: true, canRedo: false, stale: false });
+    const { revision } = await load();
+    await request(player, `${route}?history=1`, 'GET', undefined, 403);
+    await request(player, `${route}/history`, 'POST', { direction: 'undo', expectedRevision: revision }, 403);
+    await request(stranger, `${route}/history`, 'POST', { direction: 'undo', expectedRevision: revision }, 403);
+    assert.equal(playerWire.packets.length, playerPacketCount);
+  });
+  await scenario('a second GM cannot be overwritten by undo and a wall junction rejects the entire move', async () => {
+    const target = await createScene(owner, campaign.id, 'Concurrent obstacle history');
+    const route = `/api/scenes/${target.id}/geometry`;
+    const input = { ...wall, start: { x: 96, y: 144 }, end: { x: 576, y: 144 } };
+    const { result: { obstacle: source } } = await request(owner, route, 'POST', input, 201);
+    await request(owner, `${route}/${source.id}/opening`, 'POST', { kind: 'DOOR', expectedVersion: source.version, from: .3, to: .5 }, 201);
+    await request(owner, route, 'POST', { ...wall, start: input.end, end: { x: 576, y: 240 } }, 201);
+    const snapshot = await view(owner, target.id);
+    const anchor = snapshot.obstacles.find(item => item.id === source.id);
+    assert.deepEqual((await request(owner, `${route}/${source.id}/move-group`, 'POST', {
+      expectedVersion: anchor.version, expectedRevision: snapshot.revision, offset: { x: 48, y: 48 },
+    }, 409)).result, { error: 'GEOMETRY_GROUP_JUNCTION' });
+    assert.deepEqual(await view(owner, target.id), snapshot);
+    const latest = { expectedRevision: snapshot.revision };
+    const concurrent = await Promise.all([
+      request(owner, `${route}/history`, 'POST', { ...latest, direction: 'undo' }, [204, 409]),
+      request(gm, route, 'POST', { ...input, ...latest, start: { x: 96, y: 400 }, end: { x: 280, y: 400 } }, [201, 409]),
+    ]);
+    assert.equal(concurrent.filter(item => item.status === 409).length, 1);
+    if (concurrent[1].status === 409) {
+      await request(gm, route, 'POST', { ...input, expectedRevision: snapshot.revision + 1, start: { x: 96, y: 400 }, end: { x: 280, y: 400 } }, 201);
+    }
+    const after = (await request(owner, `${route}?history=1`)).result;
+    assert.deepEqual(after.history, { canUndo: false, canRedo: false, stale: true });
+    await request(owner, `${route}/history`, 'POST', { direction: 'undo', expectedRevision: after.revision }, 409);
+    assert.deepEqual((await request(owner, `${route}?history=1`)).result, after);
+  });
   await scenario('role demotion and membership removal stop invalidations to already-open sockets', async () => {
     const gmCount = gmWire.packets.length;
     const memberPath = `/api/campaigns/${campaign.id}/members/${gm.id}`;

@@ -69,7 +69,9 @@ test('two travellers recover a light, equip it, signal, trade and visit the pier
     await open(finn);await button(screen(finn),'Character trade').click();const optIn=screen(finn).getByLabel('Accept offers for this character');await optIn.click();await expect(optIn).toBeChecked();
     await open(mira);await button(screen(mira),'Character trade').click();await button(screen(mira),'Refresh').click();
     await screen(mira).getByRole('checkbox',{name:new RegExp(title)}).check();await screen(mira).getByLabel('Recipient').selectOption(game.characters[1]);
-    await button(screen(mira),'Offer selected items').click();await button(screen(mira),'Confirm trade').click();await button(screen(finn),'Refresh').click();
+    await button(screen(mira),'Offer selected items').click();await button(screen(mira),'Confirm trade').click();
+    await expect(screen(mira).getByText(/Open · r2/)).toBeVisible();
+    await button(screen(finn),'Refresh').click();await expect(screen(finn).getByText(/Open · r2/)).toBeVisible();
     await button(screen(finn),'Confirm trade').click();await expect(screen(finn).getByText(/Completed · r/)).toBeVisible();await stamp(finn,'trade');
     await close(mira);await close(finn);mark('two-party trade');
     await open(gm);await screen(gm).getByLabel('Map placement').selectOption('MERCHANT');await screen(gm).getByLabel('Placement name').fill('Pier outfitter');

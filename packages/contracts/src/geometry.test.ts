@@ -1,10 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { createObstacleSchema, isDegenerateSegment, pointOnSegment, projectOntoSegment, segmentBounds, segmentFitsScene, segmentsIntersect, splitWallOpening, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
+import { createObstacleSchema, isDegenerateSegment, planWallGroupMove, pointOnSegment, projectOntoSegment, segmentBounds, segmentFitsScene, segmentsIntersect,
+  splitWallOpening, updateVisibilityPolicySchema, type SceneObstacle } from '@nri/contracts/geometry';
 
 const line = (x1: number, y1: number, x2: number, y2: number) => ({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 } });
 const wall = { ...line(0, 1, 40, 10), kind: 'WALL', doorState: null, visibility: 'STANDARD', blocksVision: true, blocksMovement: true };
 
 describe('scene geometry', () => {
+  it('moves a straight diagonal chain with reversed segments and rejects crossings and scene edges', () => {
+    const segment = (id: string, kind: SceneObstacle['kind'], x1: number, x2: number): SceneObstacle =>
+      ({ ...line(x1, x1, x2, x2), id, sceneId: 'scene', campaignId: 'campaign', version: 1, kind,
+        doorState: kind === 'DOOR' ? 'OPEN' : null, visibility: 'SECRET', blocksMovement: true, blocksVision: kind !== 'WINDOW' });
+    const first = segment('wall', 'WALL', 1, 10);
+    const obstacles = [first, segment('door', 'DOOR', 20, 10), segment('remnant', 'WALL', 20, 30),
+      segment('window', 'WINDOW', 35, 30), segment('tip', 'WALL', 35, 45)];
+    const offset = { x: 10, y: 1 };
+    const planned = planWallGroupMove(first, obstacles, offset, 64, 64);
+    expect(planned.kind).toBe('ready');
+    if (planned.kind === 'ready') expect(planned.segments.map(item => [item.id, item.start.x, item.start.y])).toEqual([
+      ['wall', 11, 2], ['door', 30, 21], ['remnant', 30, 21], ['window', 45, 36], ['tip', 45, 36],
+    ]);
+    expect(planWallGroupMove(first, obstacles, offset, 50, 64).kind).toBe('bounds');
+    const crossing = { ...segment('crossing', 'WALL', 0, 0), ...line(19, 12, 24, 12) };
+    expect(planWallGroupMove(first, [...obstacles, crossing], offset, 64, 64).kind).toBe('junction');
+    const branch = { ...crossing, ...line(20, 20, 31, 12) };
+    expect(planWallGroupMove(first, [...obstacles, branch], offset, 64, 64).kind).toBe('junction');
+  });
   it('joins projected cuts to both wall remnants on the same quantized points', () => {
     const diagonal = line(12, 12, 0, 0);
     expect(projectOntoSegment({ x: 7, y: 5 }, diagonal)).toEqual({ point: { x: 6, y: 6 }, fraction: .5 });
