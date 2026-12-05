@@ -2,6 +2,8 @@
 
 ## Core Experience Recovery · IN_PROGRESS
 
+- The stability pass adds direct light manipulation in both projections and persistent lighting history alongside obstacles. Filled chest recovery retains current loot and access. An open loot panel now reports removal instead of silently switching to another placement. The Third Bell playtest comes with a short player brief. [Stability report](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)
+
 - P3 adds persistent per-GM obstacle history with revision guards and atomic restoration, plus an on-canvas preview and confirmation for moving straight walls with their openings. The obstacle inspector can be collapsed, and light sources can be positioned by clicking the map and restored in the lighting editor. [P3 scope and evidence](docs/releases/CORE_EXPERIENCE_RECOVERY_P3.md)
 
 - P2 puts preparation, scene settings and layers above the map in compact menus, with a vertical map toolbar and themed controls. The live library and side panel retain their widths and visibility on reload.

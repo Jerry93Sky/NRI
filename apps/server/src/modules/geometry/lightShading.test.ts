@@ -32,4 +32,9 @@ describe('viewer-authorized visual light', () => {
   it('excludes lighting from an origin outside the player projection', () => {
     expect(createLightShading(scene, lighting, [], () => false)({ x: 50, y: 50 })).toEqual([0.3, 0.3, 0.3]);
   });
+
+  it('uses only ambient light when a visible source is switched off', () => {
+    const off = { ...lighting, lights: lighting.lights.map(light => ({ ...light, enabled: false })) };
+    expect(createLightShading(scene, off, [], () => true)({ x: 50, y: 50 })).toEqual([0.3, 0.3, 0.3]);
+  });
 });

@@ -7,12 +7,12 @@ import '../features/tabletop/tokenHud.css';
 import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text } from 'pixi.js';
 import type { FederatedPointerEvent, Texture } from 'pixi.js';
 import { isGeometryArtwork, type PublicSceneObject, type PublicToken } from '@nri/contracts';
-import { isDegenerateSegment, planWallGroupMove, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene,
-  type MovedWallSegment, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
+import { isDegenerateSegment, normalizeScenePoint, planWallGroupMove, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene,
+  type MovedWallSegment, type SceneLight, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
 import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
 import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
-import type { GeometryCanvasControls } from '../features/tabletop/useSceneGeometry';
+import type { GeometryCanvasControls, LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
 import { measureSceneDistance, zoomToPointer } from './canvasMath';
 import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
@@ -29,6 +29,7 @@ type Props = {
   projection?: MapProjection | undefined;
   viewAsUserId?: string | undefined;
   geometry: GeometryCanvasControls | null;
+  lighting?: LightingCanvasControls | undefined;
   interactionScope: string; connected: boolean;
   tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: Props['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
   onObjectMenu?: (id:string)=>void;
@@ -98,6 +99,7 @@ export function TableCanvas(props: Props) {
     const obstacleDisplay = new Graphics();
     const obstacleHandles = new Graphics();
     const obstaclePreview = new Graphics();
+    const lightDisplay = new Graphics({ eventMode: 'none' });
     const decorations = new Map<string, { graphic: Container; artwork: Container; key: string; image?: string | undefined }>();
     const tokenTextures = new Map<string, Texture>();
     const tokenNodes = new Map<string, { node: Container; halo: Graphics; key: string; texture: Texture | undefined }>();
@@ -119,7 +121,7 @@ export function TableCanvas(props: Props) {
       if (cancelled || pendingFrame) return;
       pendingFrame = requestAnimationFrame(() => { pendingFrame = 0; if (!cancelled) app.render(); });
     };
-    type Gesture = { kind: 'object' | 'token' | 'drawing' | 'selection' | 'geometry'; pointer: number; valid: () => boolean; cancel: () => void; capturedIds: ReadonlySet<string> | undefined };
+    type Gesture = { kind: 'object' | 'token' | 'drawing' | 'selection' | 'geometry' | 'light'; pointer: number; valid: () => boolean; cancel: () => void; capturedIds: ReadonlySet<string> | undefined };
     let gesture: Gesture | undefined;
     let geometryAnchor: { point: ScenePoint; mode: 'WALL' | 'DOOR' | 'WINDOW'; scope: string } | undefined;
     const clearGeometryAnchor = () => {
@@ -139,7 +141,7 @@ export function TableCanvas(props: Props) {
     };
     const onGestureKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if ((gesture?.kind === 'geometry' || geometryAnchor) && !inEditableControl(event.target) && !document.querySelector('dialog[open]')) {
+      if ((gesture?.kind === 'geometry' || gesture?.kind === 'light' || geometryAnchor) && !inEditableControl(event.target) && !document.querySelector('dialog[open]')) {
         event.preventDefault();
       }
       cancelGesture();
@@ -223,7 +225,7 @@ export function TableCanvas(props: Props) {
       }
     };
     world.addChild(base, mapLayer, grid, rulerDisplay, objectsDisplay, pieces, selectionDisplay, pointerDisplay,
-      obstacleDisplay, obstacleHandles, obstaclePreview);
+      obstacleDisplay, obstacleHandles, obstaclePreview, lightDisplay);
     camera.addChild(world);
     app.stage.addChild(camera);
     app.stage.eventMode = 'static';
@@ -762,6 +764,7 @@ export function TableCanvas(props: Props) {
       if (cameraChanged || props.geometry?.selectedId !== prior?.geometry?.selectedId || props.geometry?.obstacles !== prior?.geometry?.obstacles) {
         redrawObstacleHandles();
       }
+      if (cameraChanged || props.lighting !== prior?.lighting) redrawLights();
       if (!props.rulerActive) rulerPoints.length = 0;
       if (!props.selectionMode) clearSelectionBox();
 
@@ -787,10 +790,72 @@ export function TableCanvas(props: Props) {
       priorProps = props;
       releaseUnusedAssetTextures();
     };
-    const focusCamera=(e:Event)=>{const s=(e as CustomEvent).detail;if(s?.id===latest.current.sceneId){restoreCamera(s);rememberCamera();redrawObstacleHandles();requestFrame();}};
+    const focusCamera=(e:Event)=>{const s=(e as CustomEvent).detail;if(s?.id===latest.current.sceneId){restoreCamera(s);rememberCamera();redrawObstacleHandles();redrawLights();requestFrame();}};
     const fit = () => {
       if (host.current && (app.screen.width !== host.current.clientWidth || app.screen.height !== host.current.clientHeight)) app.resize();
-      fitScene(); rememberCamera(); redrawObstacleHandles(); requestFrame();
+      fitScene(); rememberCamera(); redrawObstacleHandles(); redrawLights(); requestFrame();
+    };
+    const lightGrip = ({ position, radius }: SceneLight) => ({ x: position.x + radius, y: position.y });
+    const usableLight = (light: SceneLight) => Number.isFinite(light.position.x + light.position.y + light.radius) && light.radius >= 16;
+    function redrawLights(preview?: SceneLight) {
+      lightDisplay.clear();
+      const { lighting, canManage } = latest.current;
+      if (!canManage || !lighting) return;
+      const unit = 1 / camera.scale.x;
+      for (const original of lighting.lights) {
+        const light = preview?.id === original.id ? preview : original;
+        if (!usableLight(light)) continue;
+        const { position: { x, y }, radius, enabled, tint, intensity, id } = light;
+        const color = enabled === false ? 0x92978e : Number.parseInt(tint.slice(1), 16);
+        const selected = id === (preview?.id ?? lighting.selectedId);
+        if (selected) {
+          lightDisplay.circle(x, y, radius).fill({ color, alpha: enabled === false ? .04 : .06 + .12 * intensity })
+            .stroke({ color, width: 2 * unit });
+          const grip = lightGrip(light);
+          lightDisplay.moveTo(x, y).lineTo(grip.x, grip.y).stroke({ color, width: unit, alpha: .8 })
+            .circle(grip.x, grip.y, 6 * unit).fill({ color }).stroke({ color: 0x23201c, width: 2 * unit });
+        }
+        lightDisplay.circle(x, y, 7 * unit).fill({ color }).stroke({ color: selected ? 0xffffff : 0x23201c, width: 2 * unit });
+      }
+    }
+    const onLightPress = (event: FederatedPointerEvent) => {
+      const { lighting, canManage, sceneWidth, sceneHeight } = latest.current;
+      if (!canManage || !lighting || event.button !== 0) return;
+      const raw = world.toLocal(event.global);
+      const position = (point: ScenePoint) => normalizeScenePoint({
+        x: Math.max(0, Math.min(sceneWidth, point.x)), y: Math.max(0, Math.min(sceneHeight, point.y)),
+      });
+      if (lighting.placement) {
+        if (lighting.editable && raw.x >= 0 && raw.x <= sceneWidth && raw.y >= 0 && raw.y <= sceneHeight) lighting.place(position(raw));
+        return;
+      }
+      const tolerance = 11 / camera.scale.x;
+      const distance = (point: ScenePoint) => Math.hypot(raw.x - point.x, raw.y - point.y);
+      const selected = lighting.lights.find(light => light.id === lighting.selectedId && usableLight(light));
+      const resize = Boolean(selected && distance(lightGrip(selected)) < tolerance);
+      const light = resize ? selected : lighting.lights.filter(light => usableLight(light) && distance(light.position) < tolerance)
+        .sort((a, b) => distance(a.position) - distance(b.position))[0];
+      lighting.select(light?.id ?? '');
+      if (!light || !lighting.editable) return;
+      const next = (incoming: FederatedPointerEvent): SceneLight => {
+        const point = world.toLocal(incoming.global);
+        if (resize) {
+          const radius = Math.max(16, Math.min(2048, Math.round(Math.hypot(point.x - light.position.x, point.y - light.position.y))));
+          return { ...light, radius };
+        }
+        return { ...light, position: position({ x: light.position.x + point.x - raw.x, y: light.position.y + point.y - raw.y }) };
+      };
+      const valid = () => {
+        const current = latest.current.lighting;
+        return Boolean(latest.current.canManage && current?.editable && !current.placement && current.revision === lighting.revision &&
+          current.lights.some(item => item.id === light.id && item.radius === light.radius && sameScenePoint(item.position, light.position)));
+      };
+      const screenStart = { x: event.global.x, y: event.global.y };
+      startGesture(event, 'light', valid, (update) => redrawLights(next(update)), (update) => {
+        if (Math.hypot(update.global.x - screenStart.x, update.global.y - screenStart.y) < 3) return;
+        const changed = next(update);
+        latest.current.lighting?.edit(light.id, resize ? { radius: changed.radius } : { position: changed.position });
+      }, () => redrawLights());
     };
     const geometryPoint = (point: ScenePoint) => {
       const { gridEnabled, snapToGrid, gridSize, gridOffsetX, gridOffsetY, sceneWidth, sceneHeight } = latest.current;
@@ -1047,6 +1112,7 @@ export function TableCanvas(props: Props) {
       app.stage.on('pointerdown', onDrawStart);
       app.stage.on('pointerdown', onSelectionStart);
       app.stage.on('pointerdown', onGeometryStart);
+      app.stage.on('pointerdown', onLightPress);
       app.stage.on('globalpointermove', onGeometryHover);
       app.stage.on('pointerdown', onEmptyPress);
       app.canvas.tabIndex = -1;
@@ -1090,6 +1156,7 @@ export function TableCanvas(props: Props) {
         camera.scale.set(zoomed.scale); camera.position.set(zoomed.x, zoomed.y);
         rememberCamera();
         redrawObstacleHandles();
+        redrawLights();
         requestFrame();
       }, { passive: false });
       projection.current={world:p=>world.toLocal(p),screen:p=>world.toGlobal(p)};
@@ -1194,7 +1261,7 @@ export function TableCanvas(props: Props) {
   useEffect(() => {
     const canvas = host.current?.querySelector('canvas');
     if (canvas) canvas.dispatchEvent(new Event('nri-refresh'));
-  }, [tokens, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
+  }, [tokens, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.lighting, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
 
   const contextual = props.connected && !props.previewOnly && !props.onPlaceAt;
   const ru = i18n.language.startsWith('ru');
@@ -1203,7 +1270,7 @@ export function TableCanvas(props: Props) {
     props.onSelectObjects?.([id]);
     setObjectPick(current => current ? { ...current, active: id } : null);
   };
-  return <div className={`table-canvas${props.pointerActive ? ' pointer-active' : ''}${props.onPlaceAt ? ' placement-active' : ''}`}
+  return <div className={`table-canvas${props.pointerActive ? ' pointer-active' : ''}${props.onPlaceAt || props.lighting?.placement ? ' placement-active' : ''}`}
     ref={host} onDragOver={event => {
       if (props.onDropLiveMaterial && event.dataTransfer.types.includes(materialMime)) {
         event.preventDefault();

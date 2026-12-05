@@ -1,5 +1,7 @@
 # EVERDOOR · Core Experience Recovery P3
 
+Сценарии заполненного сундука и долговременной истории света продолжены в итоговом этапе. [Отчёт Final Stability](CORE_EXPERIENCE_RECOVERY_FINAL.md)
+
 Исходная сборка `ce9a9a500a21feeb0d2db8e22a055e0284f82a8c` совпадала в локальной ветке, PR №9 и основном стенде. Статус приёмки владельцем `MANUAL_ACCEPTANCE_PENDING`. Статус CI и фактический SHA стенда фиксируются в PR. [Сравнение с P2](CORE_EXPERIENCE_RECOVERY_P2.md) · [PR №9](https://github.com/Jerry93Sky/NRI/pull/9)
 
 ## Что исправлено

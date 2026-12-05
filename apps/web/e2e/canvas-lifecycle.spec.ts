@@ -1,5 +1,6 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
 import { type PublicSceneObject, type PublicToken } from '@nri/contracts';
+import type { SceneLightingView } from '@nri/contracts/geometry';
 import { mapProjectPoint, newMap, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
 import { waitForMovableToken } from './helpers/tabletop';
 
@@ -93,8 +94,10 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       const center = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
       const p = coordinate(center);
       const objectMenu = page.getByRole('region', { name: 'Object actions' });
-      await page.mouse.click(p.x, p.y, { button: 'right' });
-      await expect(objectMenu).toBeVisible();
+      await expect(async () => {
+        await page.mouse.click(p.x, p.y, { button: 'right' });
+        await expect(objectMenu).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 5000, intervals: [100, 250, 500] });
       await expect(objectMenu.getByRole('button', { name: 'Delete object', exact: true })).toHaveCount(0);
       await objectMenu.getByRole('button', { name: 'Unlock', exact: true }).click();
       await expect.poll(async () => (await objects()).find(o => o.id === source.id)?.locked).toBe(false);
@@ -180,9 +183,78 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       await page.screenshot({ path: info.outputPath(projection.toLowerCase() + '-token.png') });
       await tokenMenu.getByRole('button', { name: 'Remove token from scene', exact: true }).click();
       await expect.poll(async () => (await tokens(player)).map(t => t.id)).toEqual([second.id]);
+
+      const lightPath = path + '/lighting';
+      const lightView = () => page.request.get(lightPath).then(response => data<SceneLightingView>(response, 200));
+      const lightForm = page.locator('.geometry-lighting');
+      const sourcePicker = lightForm.getByRole('combobox', { name: 'Source', exact: true });
+      async function openLighting() {
+        await control(page, 'Obstacles').click();
+        await page.locator('.geometry-settings > summary').click();
+        await control(page, 'Lighting').click();
+        await expect(sourcePicker).toBeVisible();
+        await control(page, 'Fit scene').click();
+      }
+      async function saveLights() {
+        const save = page.waitForResponse(response => response.url().endsWith(lightPath) && response.request().method() === 'PUT' && response.ok());
+        await control(page, 'Save lighting').click();
+        return (await save).json() as Promise<SceneLightingView>;
+      }
+      await openLighting();
+      const lightCoordinate = await fitCoordinates(page, scene);
+      await control(page, 'Add light').click();
+      const startLight = lightCoordinate({ x: 280, y: 430 });
+      await page.mouse.click(startLight.x, startLight.y);
+      await lightForm.getByLabel('Radius (px)', { exact: true }).fill('128');
+      const [created] = (await saveLights()).lighting.lights;
+      expect(created).toBeDefined();
+      await expect(control(page, 'Save lighting')).toBeDisabled();
+      await expect(sourcePicker).toBeEnabled();
+      const aim = { x: created!.position.x + 54, y: created!.position.y - 36 };
+      await drag(page, lightCoordinate(created!.position), lightCoordinate(aim));
+      const [moved] = (await saveLights()).lighting.lights;
+      expect(moved!.id).toBe(created!.id);
+      expect(moved!.position.x).toBeCloseTo(aim.x, -1);
+      expect(moved!.position.y).toBeCloseTo(aim.y, -1);
+      await expect(sourcePicker).toBeEnabled();
+      const { x, y } = moved!.position;
+      await drag(page, lightCoordinate({ x: x + moved!.radius, y }), lightCoordinate({ x: x + 184, y }));
+      await expect.poll(async () => Number(await lightForm.getByLabel('Radius (px)', { exact: true }).inputValue())).toBeGreaterThan(168);
+      await lightForm.getByLabel('Fill color', { exact: true }).fill('#79c4f5');
+      await lightForm.getByLabel('Intensity', { exact: true }).press('ArrowLeft');
+      await lightForm.getByLabel('Light enabled', { exact: true }).uncheck();
+      const [off] = (await saveLights()).lighting.lights;
+      expect(off).toMatchObject({ id: created!.id, tint: '#79c4f5', enabled: false });
+      expect(off!.intensity).toBeLessThan(1);
+      await expect(sourcePicker).toBeEnabled();
+      await lightForm.getByLabel('Light enabled', { exact: true }).check();
+      await control(page, 'Duplicate light').click();
+      const both = (await saveLights()).lighting.lights;
+      expect(both).toHaveLength(2);
+      expect(both[0]).toMatchObject({ id: off!.id, enabled: true });
+      expect(both[1]?.id).not.toBe(off!.id);
+      await expect(sourcePicker).toBeEnabled();
+      await page.screenshot({ path: info.outputPath(projection.toLowerCase() + '-lighting.png') });
+      await control(page, 'Remove light').click();
+      const single = (await saveLights()).lighting.lights;
+      expect(single).toEqual([both[0]]);
+      await openBoardForReload(page, title);
+      await openLighting();
+      await control(page, 'Undo').click();
+      await expect.poll(async () => (await lightView()).lighting.lights).toEqual(both);
+      await expect(control(page, 'Redo')).toBeEnabled();
+      await control(page, 'Redo').click();
+      await expect.poll(async () => (await lightView()).lighting.lights).toEqual(single);
+      expect((await player.request.get(lightPath)).status()).toBe(403);
+      await expect(player.getByRole('button', { name: 'Lighting', exact: true })).toHaveCount(0);
     }
     const original = await data<{ project: { document: typeof map; revision: number } }>(await page.request.get(mapPath), 200);
     expect(original.project.revision).toBe(project.revision);
     expect(original.project.document.elements).toEqual(map.elements);
   } finally { await guest.close(); }
 });
+
+async function openBoardForReload(page: Page, title: string) {
+  await page.reload();
+  if (!await page.locator('.table-canvas canvas').isVisible()) await board(page, title);
+}

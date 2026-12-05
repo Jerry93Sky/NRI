@@ -7,6 +7,7 @@ import { auditEvents, sceneGeometry, sceneObstacles, type GeometryHistoryEntry }
 import { lockCampaignSceneActor, type Transaction } from '../../security/commandAccess.js';
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { applyGeometryHistory, readGeometryHistory, recordGeometryHistory } from './history.js';
+import { readSceneLighting } from './lightingState.js';
 
 type Command =
   | { kind: 'create'; fields: ObstacleFields; expectedRevision?: number }
@@ -59,7 +60,7 @@ export async function readSceneGeometry(tokenHash: string, sceneId: string, incl
     const geometry = await readGeometrySettings(tx, sceneId);
     const obstacles = await tx.select().from(sceneObstacles).where(eq(sceneObstacles.sceneId, sceneId)).orderBy(asc(sceneObstacles.id));
     const history = includeHistory ? await readGeometryHistory(tx, { sceneId, campaignId, userId: actor.userId }, geometry.revision) : null;
-    return { campaignId, sceneId, ...geometry, ...(history && { history }),
+    return { campaignId, sceneId, ...geometry, ...(history && { history, lighting: await readSceneLighting(tx, sceneId) }),
       obstacles: obstacles.map((row) => obstacleView(row, campaignId)) };
   });
 }
@@ -159,7 +160,7 @@ export async function applyObstacleCommand(tokenHash: string, sceneId: string, c
     }
 
     type Obstacle = typeof sceneObstacles.$inferSelect;
-    const changes: GeometryHistoryEntry['changes'] = [];
+    const changes: Extract<GeometryHistoryEntry, { changes: unknown }>['changes'] = [];
     const withinScene = (id: string) => and(eq(sceneObstacles.id, id), eq(sceneObstacles.sceneId, sceneId));
     async function add(values: ReturnType<typeof obstacleValues>) {
       const [after] = await tx.insert(sceneObstacles).values({ sceneId, ...values }).returning();

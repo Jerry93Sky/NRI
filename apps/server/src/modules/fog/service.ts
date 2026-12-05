@@ -7,7 +7,7 @@ import { commandSessionIsActive, lockCampaignSceneActor, type Transaction } from
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { readGeometrySettings } from '../geometry/service.js';
 import { createLightShading } from '../geometry/lightShading.js';
-import { readSceneLighting } from '../geometry/lightingRoutes.js';
+import { readSceneLighting } from '../geometry/lightingState.js';
 import { readSceneSightForPlayers } from '../visibility/projection.js';
 import { lockPreviewActor } from '../visibility/previewAccess.js';
 import { fogLayout, fogPathIsVisible, mergeFogMasks, visibleFogCells } from './mask.js';

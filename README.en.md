@@ -1,5 +1,7 @@
 # NRI Platform
 
+**Real playtest preparation.** Open Obstacles → Movement and vision → Lighting. Place, select, and drag lights on the map, then resize and save them. The tabletop history restores lights and obstacles. A short playtest, The Third Bell, starts at The Copper Kettle. [Release notes and session setup](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)
+
 **Tabletop P3.** Drag the middle of a selected wall to preview its new position together with its doors and windows. Confirm the move or press Esc to cancel. Undo and Redo for obstacles remain available after reload. Obstacle properties are in a collapsible side panel. [P3 walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_P3.md)
 
 **Tabletop P2.** Open preparation, scene settings and layers from the compact bar above the map. The live library can stay beside the map. In Obstacles, drag the middle or an endpoint of an opening to move or resize it. When removing it, choose whether to leave the gap or fill it with a wall. [Measurements and owner walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_P2.md)

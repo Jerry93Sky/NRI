@@ -17,7 +17,8 @@ import type { PublicToken, TokenResource } from '@nri/contracts';
 import { calculateCellSize } from './canvasMath';
 import { api, clearRecoverableRequests } from '../services/api';
 import { useTabletopSync } from '../features/tabletop/useTabletopSync';
-import { useSceneGeometry } from '../features/tabletop/useSceneGeometry';
+import { useSceneGeometry, type LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
+import { normalizeScenePoint } from '@nri/contracts/geometry';
 import { useSceneFog } from '../features/tabletop/useSceneFog';
 import { SceneLightingEditor } from '../features/tabletop/SceneLightingEditor';
 import { PlayerDoorActions } from '../features/tabletop/PlayerDoorActions';
@@ -177,7 +178,7 @@ export function App() {
   const [assetStorageBytes, setAssetStorageBytes] = useState(0);
   const [quickNpc,setQuickNpc]=useState(false);
   const [npcPlacement,setNpcPlacement]=useState<{sceneId:string;draft:Pick<CreateTokenInput,'name'|'gmNote'|'resources'|'imageAssetId'>;file:File|null;point?:{x:number;y:number};uncertain?:boolean}|null>(null);
-  const [lightPlacement, setLightPlacement] = useState<{ sceneId: string; apply: (point: {x:number;y:number}) => void } | null>(null);
+  const [lightPlacement, setLightPlacement] = useState<{ sceneId: string; kind: 'new' | 'move' } | null>(null);
   const npcSending=useRef(false);
   const [liveLibraryOpen,setLiveLibraryOpen]=useState(()=>window.localStorage.getItem('nri:table-library-open')==='true');
   const [liveLibraryWidth,setLiveLibraryWidth]=useState(()=>{
@@ -334,8 +335,22 @@ export function App() {
     scene?.campaignId ?? '', scene?.id ?? '', connected);
   const setGeometryMode = geometry.setMode;
   useEffect(() => {
-    if (!geometry.mode || !connected || lightPlacement?.sceneId !== scene?.id) setLightPlacement(null);
+    if (geometry.mode !== 'LIGHT' || !connected || lightPlacement?.sceneId !== scene?.id) setLightPlacement(null);
   }, [geometry.mode, connected, lightPlacement?.sceneId, scene?.id]);
+  const placement = lightPlacement?.sceneId === scene?.id ? lightPlacement?.kind ?? null : null;
+  const lightingCanvas: LightingCanvasControls | undefined = canManage && geometry.mode === 'LIGHT' && geometry.lighting
+    ? { lights: geometry.lighting.lights, revision: geometry.lightRevision, selectedId: geometry.selectedLightId, editable: geometry.lightEditable,
+      placement, select: geometry.setSelectedLightId, edit: geometry.editLight,
+      place(point) {
+        const position = normalizeScenePoint(point);
+        if (placement === 'new') {
+          if (geometry.lighting!.lights.length >= 16) return;
+          const id = crypto.randomUUID();
+          geometry.changeLighting(value => ({ ...value, lights: [...value.lights, { id, position, radius: 256, intensity: 1, tint: '#ffc47c' }] }));
+          geometry.setSelectedLightId(id);
+        } else if (placement === 'move') geometry.editLight(geometry.selectedLightId, { position });
+        setLightPlacement(null);
+      } } : undefined;
   function openGeometry() {
     setCalibrationActive(false);
     setRulerActive(false);
@@ -1507,10 +1522,8 @@ export function App() {
            }} onResetFog={() => {
             setConfirmText(t('fogResetConfirm'));
             setConfirmAction(() => () => { setConfirmAction(null); geometry.resetFog(); });
-          }} lighting={geometry.visibilityPolicy?.enabled &&
-            <SceneLightingEditor key={scene.id} sceneId={scene.id} width={scene.width} height={scene.height} connected={connected}
-              placing={lightPlacement?.sceneId === scene.id} onPlace={(apply) => setLightPlacement({ sceneId: scene.id, apply })}
-              onCancelPlacement={() => setLightPlacement(null)} />} />}
+          }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height}
+              placement={placement} onPlace={kind => setLightPlacement(kind ? { sceneId: scene.id, kind } : null)} />} />}
           {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
             sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
           {scene ? (
@@ -1518,7 +1531,7 @@ export function App() {
               <TableCanvas rememberView lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
                 onObjectCommand={commandForObject}
                 onDropLiveMaterial={(data,x,y)=>window.dispatchEvent(new CustomEvent('everdoor-live-library-drop',{detail:{campaignId:campaign.campaign.id,sceneId:scene.id,data,x,y}}))}
-                 {...(lightPlacement?.sceneId===scene.id ? {onPlaceAt:(point:{x:number;y:number})=>{lightPlacement.apply(point);setLightPlacement(null);}} : npcPlacement?.sceneId===scene.id&&{onPlaceAt:(point:{x:number;y:number})=>void placeQuickNpc(point)})} onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&<>
+                 lighting={lightingCanvas} {...(npcPlacement?.sceneId===scene.id&&geometry.mode!=='LIGHT'&&{onPlaceAt:(point:{x:number;y:number})=>void placeQuickNpc(point)})} onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&<>
                   <button type="button" onClick={()=>inspectPlacedToken(token)}>{language==='ru'?'Свойства токена':'Token properties'}</button>
                   {!token.locked&&<button type="button" onClick={()=>void deletePlacementTokens([token])}>{language==='ru'?'Удалить токен со сцены':'Remove token from scene'}</button>}
                 </>}{canManage&&scene.isActive&&!token.hidden&&<button onClick={()=>void patchScene({focusCamera:true,cameraX:Math.round(token.x*scene.gridSize),cameraY:Math.round(token.y*scene.gridSize),cameraZoom:scene.cameraZoom||1}).catch(e=>setError(e.message))}>{language==='ru'?'Центрировать камеры группы':'Center party cameras'}</button>}{canManage&&scenes.length>1&&<label>{language==='ru'?'Перенести токен в сцену':'Transfer token to scene'} <select value="" onChange={e=>{const dest=scenes.find(s=>s.id===e.target.value);if(dest)void transferToken(token,dest);}}>
@@ -1558,7 +1571,8 @@ export function App() {
     </section>}
     {campaign && atTable && scene && exchange?.scope===exchangeScope && <ExchangeDialog close={()=>setExchange(null)} ru={language==='ru'}>
       <Suspense fallback={<p role="status">{t('loading')}</p>}><ItemExchange campaignId={campaign.campaign.id} sceneId={scene.id}
-        {...(exchange.objectId && {objectId:exchange.objectId})} {...(exchange.characterId && {characterId:exchange.characterId})} canManage={canManage}/></Suspense>
+        {...(exchange.objectId && {objectId:exchange.objectId})} {...(exchange.characterId && {characterId:exchange.characterId})}
+        mapPlacements={objects.map(object=>object.id).sort().join(',')} canManage={canManage}/></Suspense>
     </ExchangeDialog>}
     {campaign && characterStudioScope === currentCharacterStudioScope && <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected}

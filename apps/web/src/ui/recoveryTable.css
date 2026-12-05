@@ -135,6 +135,7 @@
 .geometry-side-actions { display:flex; align-items:start; gap:4px; }
 .geometry-side-actions > button { min-width:32px; }
 .geometry-tool-details .geometry-properties { display:grid; gap:5px; }
+.lighting-actions { position:sticky; bottom:-8px; display:grid; gap:4px; background:var(--panel); padding-block:5px; }
 .geometry-tool-details :is(label, p,small,button) { overflow-wrap:anywhere; }
 .geometry-tool-details label { display:flex; flex-wrap:wrap; align-items:center; }
 @media (max-width: 700px) { .geometry-tool-details { width:min(210px,45%); } }

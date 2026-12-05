@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from 'node:util';
 import { idSchema } from '@nri/contracts';
-import { normalizeScenePoint, updateSceneLightingSchema, type SceneLighting } from '@nri/contracts/geometry';
+import { normalizeScenePoint, updateSceneLightingSchema } from '@nri/contracts/geometry';
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
@@ -9,18 +10,15 @@ import { db } from '../../db/index.js';
 import { auditEvents, sceneGeometry } from '../../db/schema.js';
 import { withSceneAudience } from '../../realtime/campaignAudience.js';
 import { digest, parseBody } from '../../security/access.js';
-import { lockCampaignSceneActor, type Transaction } from '../../security/commandAccess.js';
+import { lockCampaignSceneActor } from '../../security/commandAccess.js';
+import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
+import { recordGeometryHistory } from './history.js';
+import { lightingFitsScene, readSceneLighting } from './lightingState.js';
 import { readGeometrySettings } from './service.js';
 
 const route = '/api/scenes/:sceneId/lighting';
 const sceneParams = z.object({ sceneId: idSchema });
 const failed = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, LIGHT_OUT_OF_BOUNDS: 400 };
-const defaultLighting: SceneLighting = { ambient: 'DAY', lights: [] };
-
-export async function readSceneLighting(tx: Transaction, sceneId: string): Promise<SceneLighting> {
-  const [row] = await tx.select({ lighting: sceneGeometry.lighting }).from(sceneGeometry).where(eq(sceneGeometry.sceneId, sceneId));
-  return row?.lighting ?? defaultLighting;
-}
 
 export function registerLightingRoutes(app: FastifyInstance, io: Server) {
   app.get(route, async (request, reply) => {
@@ -44,25 +42,40 @@ export function registerLightingRoutes(app: FastifyInstance, io: Server) {
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { sceneId } = parseBody(sceneParams, request.params);
     const { lighting, expectedRevision } = parseBody(updateSceneLightingSchema, request.body);
+    const requestId = operationRequestId(request.headers['idempotency-key']);
+    if (requestId === 'invalid') return reply.code(400).send({ error: 'INVALID_REQUEST_ID' });
     const result = await db.transaction(async (tx) => {
       const actor = await lockCampaignSceneActor(tx, digest(cookie), sceneId, { sceneStrength: 'update' });
       if ('error' in actor) return actor;
       if (actor.role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
+      const campaignId = actor.scene.campaignId;
+      const action = 'geometry.lighting_changed';
+      const receipt = requestId ? await lockOperationReceipt(tx, { actorId: actor.userId, campaignId,
+        operationType: action, requestId }, { sceneId, lighting, expectedRevision }) : null;
+      if (receipt?.kind === 'conflict') return { error: 'CONFLICT' } as const;
       const revision = (await readGeometrySettings(tx, sceneId)).revision;
+      const before = await readSceneLighting(tx, sceneId);
+      if (receipt?.kind === 'replay') return { campaignId, view: { lighting: before, revision }, changed: false };
       if (revision !== expectedRevision || revision === 2147483647) return { error: 'CONFLICT' } as const;
-      if (lighting.lights.some(({ position }) => position.x > actor.scene.width || position.y > actor.scene.height)) {
+      if (!lightingFitsScene(lighting, actor.scene.width, actor.scene.height)) {
         return { error: 'LIGHT_OUT_OF_BOUNDS' } as const;
       }
       const normalized = { ...lighting, lights: lighting.lights.map((light) => ({ ...light, position: normalizeScenePoint(light.position) })) };
-      const campaignId = actor.scene.campaignId;
+      if (isDeepStrictEqual(normalized, before)) {
+        if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [sceneId]);
+        return { campaignId, view: { lighting: before, revision }, changed: false };
+      }
+      await recordGeometryHistory(tx, { sceneId, campaignId, userId: actor.userId }, revision, { lighting: { before, after: normalized } });
       await tx.insert(sceneGeometry).values({ sceneId, revision: 1, lighting: normalized }).onConflictDoUpdate({
         target: sceneGeometry.sceneId, set: { lighting: normalized, revision: sql`${sceneGeometry.revision} + 1` },
       });
-      await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action: 'geometry.lighting_changed', targetId: sceneId });
-      return { campaignId, view: { lighting: normalized, revision: revision + 1 } };
+      await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action, targetId: sceneId });
+      if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [sceneId]);
+      return { campaignId, view: { lighting: normalized, revision: revision + 1 }, changed: true };
     });
     if ('error' in result) return reply.code(failed[result.error]).send({ error: result.error });
-    const { campaignId, view } = result;
+    const { campaignId, view, changed } = result;
+    if (!changed) return view;
     void withSceneAudience(io, campaignId, sceneId, async (_tx, audience) => {
       for (const recipient of audience.recipients) {
         if (!audience.canSend(recipient)) continue;

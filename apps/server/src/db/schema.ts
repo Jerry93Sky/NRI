@@ -126,7 +126,7 @@ export const sceneObstacles = pgTable('scene_obstacles', {
   check('scene_obstacles_version_check', sql`${t.version} > 0`),
 ]);
 export type GeometryHistoryEntry = { changes: { before: typeof sceneObstacles.$inferSelect | null;
-  after: typeof sceneObstacles.$inferSelect | null }[] };
+  after: typeof sceneObstacles.$inferSelect | null }[] } | { lighting: { before: SceneLighting; after: SceneLighting } };
 export const sceneGeometryHistory = pgTable('scene_geometry_history', {
   sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
   campaignId: uuid('campaign_id').notNull(), userId: uuid('user_id').notNull(),

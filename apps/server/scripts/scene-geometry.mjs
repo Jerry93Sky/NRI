@@ -370,6 +370,42 @@ try {
     await request(owner, `${route}/history`, 'POST', { direction: 'undo', expectedRevision: after.revision }, 409);
     assert.deepEqual((await request(owner, `${route}?history=1`)).result, after);
   });
+  await scenario('mixed geometry and lighting history preserves source identity, disabled state and revision guards', async () => {
+    const scene = await createScene(owner, campaign.id, 'Light history');
+    const geometry = `/api/scenes/${scene.id}/geometry`;
+    const path = `/api/scenes/${scene.id}/lighting`;
+    const historyPath = geometry + '/history';
+    const saved = () => request(owner, path).then(r => r.result);
+    const light = { id: randomUUID(), position: { x: 200, y: 120 }, radius: 128, tint: '#dfa785', intensity: .65 };
+    const turnedOff = { ...light, enabled: false };
+    const duplicate = { ...light, id: randomUUID(), position: { x: 290, y: 180 }, radius: 192, tint: '#82cfff', intensity: .3 };
+    const first = { ambient: 'NIGHT', lights: [light] };
+    const second = { ambient: 'NIGHT', lights: [turnedOff, duplicate] };
+    const key = randomUUID();
+    const put = (actor, lighting, expectedRevision, status = 200, identity) =>
+      request(actor, path, 'PUT', { lighting, expectedRevision }, status, identity);
+    await request(player, path, 'GET', null, 403);
+    await put(player, first, 0, 403);
+    assert.deepEqual((await put(owner, first, 0, 200, key)).result, (await put(owner, first, 0, 200, key)).result);
+    assert.equal((await saved()).revision, 1);
+    await request(owner, geometry, 'POST', wall, 201);
+    await put(owner, second, 2);
+    const history = async (direction) => request(owner, historyPath, 'POST', {
+      expectedRevision: (await saved()).revision, direction,
+    }, 204);
+    await history('undo');
+    assert.deepEqual((await saved()).lighting, first);
+    await history('undo');
+    assert.equal((await request(owner, geometry)).result.obstacles.length, 0);
+    await history('redo');
+    await history('redo');
+    assert.deepEqual((await saved()).lighting, second);
+    const { revision } = await saved();
+    await put(gm, { ambient: 'DAY', lights: [turnedOff] }, revision);
+    await request(owner, historyPath, 'POST', { expectedRevision: revision + 1, direction: 'undo' }, 409);
+    assert.deepEqual((await saved()).lighting, { ambient: 'DAY', lights: [turnedOff] });
+  });
+
   await scenario('role demotion and membership removal stop invalidations to already-open sockets', async () => {
     const gmCount = gmWire.packets.length;
     const memberPath = `/api/campaigns/${campaign.id}/members/${gm.id}`;

@@ -24,7 +24,8 @@ export type ObstacleFields = z.infer<z.ZodObject<typeof obstacleFields>>;
 export type SceneObstacle = ObstacleFields & { id: string; campaignId: string; sceneId: string; version: number };
 export type GeometryHistoryState = { canUndo: boolean; canRedo: boolean; stale: boolean };
 export type SceneGeometry = { campaignId: string; sceneId: string; revision: number; obstacleMovementEnabled: boolean;
-  tacticalVisibilityEnabled: boolean; backgroundMapPublic: boolean; obstacles: SceneObstacle[]; history?: GeometryHistoryState };
+  tacticalVisibilityEnabled: boolean; backgroundMapPublic: boolean; obstacles: SceneObstacle[];
+  history?: GeometryHistoryState; lighting?: SceneLighting };
 export type GeometryInvalidation = Pick<SceneGeometry, 'campaignId' | 'sceneId'>;
 
 const ticks = ({ x, y }: ScenePoint): ScenePoint => ({ x: Math.round(x * sceneGeometryScale), y: Math.round(y * sceneGeometryScale) });
@@ -81,7 +82,9 @@ export const sceneLightSchema = z.strictObject({
   radius: z.number().int().min(16).max(2048),
   tint: z.string().regex(/^#[0-9a-f]{6}$/i),
   intensity: z.number().finite().min(0.1).max(1),
+  enabled: z.boolean().optional(),
 });
+export type SceneLight = z.infer<typeof sceneLightSchema>;
 export const sceneLightingSchema = z.strictObject({
   ambient: z.enum(['DAY', 'NIGHT']),
   lights: z.array(sceneLightSchema).max(16).refine((lights) => new Set(lights.map(({ id }) => id)).size === lights.length),

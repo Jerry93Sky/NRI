@@ -41,13 +41,18 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, 
             <label><input type="checkbox" checked={editor.visibilityPolicy?.backgroundMapPublic ?? false} disabled={!editable}
               onChange={(event) => editor.setVisibilityPolicy(editor.visibilityPolicy?.enabled ?? false, event.target.checked)} />{t('geometryBackgroundMapPublic')}</label>
             {editor.visibilityPolicy?.enabled && <button type="button" className="quiet-button" disabled={!editable} onClick={onResetFog}>{t('fogReset')}</button>}
+            <button type="button" className="quiet-button" onClick={(event) => {
+              const settings = event.currentTarget.closest('details');
+              if (settings) settings.open = false;
+              setDetailsOpen(true);
+              editor.setMode('LIGHT');
+            }}>{t('geometryLighting')}</button>
           </div>
-          {lighting}
         </div>
       </details>
       </div>
       <div className="geometry-tool-details" id="geometry-obstacle-details" hidden={!showDetails}>
-      {editor.group ? <div className="geometry-properties geometry-group-confirm" role="group" aria-label={t('geometryGroupPreview')}>
+      {mode === 'LIGHT' ? lighting : editor.group ? <div className="geometry-properties geometry-group-confirm" role="group" aria-label={t('geometryGroupPreview')}>
         <strong>{t('geometryGroupPreview')}</strong>
         <small>{t(editor.canConfirmGroup ? 'geometryGroupPending' : 'geometryError_CONFLICT')}</small>
         <button type="button" className="quiet-button" disabled={!editor.canConfirmGroup} onClick={editor.confirmGroup}>{t('geometryGroupConfirm')}</button>
@@ -72,7 +77,7 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, 
         <p className="geometry-hint">{t(mode === 'select' ? 'geometrySelectHint' : mode === 'WALL' ? 'geometryDrawHint' : 'geometryOpeningHint')}</p>
         {(mode === 'DOOR' || mode === 'WINDOW') && <p className="geometry-hint">{t('geometryFreeOpeningHint')}</p>}
       </div>}
-      <MapSource key={sceneId} sceneId={sceneId} onEditMap={onEditMap} />
+      {mode !== 'LIGHT' && <MapSource key={sceneId} sceneId={sceneId} onEditMap={onEditMap} />}
       {editor.historyStale && <small>{t('geometryHistoryStale')}</small>}
       {(loading || saving) && <small role="status">{t(loading ? 'loading' : 'geometrySaving')}</small>}
       {editor.error && <small role="status">{t(`geometryError_${editor.error}`, { defaultValue: editor.error })}</small>}
