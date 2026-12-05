@@ -8,7 +8,7 @@ import { jsonb, integer, pgTable, uuid } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
 export type InstanceMaterial = {
-  pinned?:boolean; history?:CampaignCopyRevision[];
+  pinned?:boolean; history?:CampaignCopyRevision[]; archived?:boolean; sessionOnly?:boolean;
   id:string; source:Material; working?:Pick<Material,'title'|'publicText'|'gmNotes'> & {documentTemplate?:PublicMaterial['documentTemplate']}; audience:AdventureAudience; stage:QuestStage|null; goals:string[]; layout:CardLayout|null;
   encounterSceneId:string|null; launched:boolean; characterId:string|null; portraitAssetId?:string;
 };
@@ -70,7 +70,7 @@ function publicMaterial(m:InstanceMaterial):PublicMaterial {
 export function projectAdventure(row:typeof instances.$inferSelect, manager:boolean, userId:string, members:DirectorView['members']):CampaignAdventureView {
   const state=row.state;
   if (!manager) {
-    return {view:'PLAYER',handouts:state.materials.filter(m=>visibleToPlayer(m.audience,userId)).map(publicMaterial),
+    return {view:'PLAYER',handouts:state.materials.filter(m=>!m.archived&&visibleToPlayer(m.audience,userId)).map(publicMaterial),
       chronicle:state.chronicle.filter(e=>e.published && visibleToPlayer(e.audience,userId))
         .map(({id,title,body,gameDate,session,layout})=>({id,title,body,gameDate,session,...(layout?{layout}:{})}))};
   }
@@ -81,7 +81,7 @@ export function projectAdventure(row:typeof instances.$inferSelect, manager:bool
   }
   return {view:'DIRECTOR', title:state.title,revision:row.revision, version:row.version,
     nodes:state.nodes,edges:state.edges,currentNodeId:state.currentNodeId,members,chronicle:state.chronicle,
-    materials:state.materials.map(m=>({...publicMaterial(m),sourceId:m.source.id,sourceRevision:m.source.revision,pinned:m.pinned??false,historyCount:m.history?.length??0,goals:m.goals,relatedIds:related(m),gmNotes:m.working?.gmNotes??m.source.gmNotes,audience:m.audience,launched:m.launched,
+    materials:state.materials.map(m=>({...publicMaterial(m),sourceId:m.source.id,sourceRevision:m.source.revision,pinned:m.pinned??false,historyCount:m.history?.length??0,goals:m.goals,relatedIds:related(m),gmNotes:m.working?.gmNotes??m.source.gmNotes,audience:m.audience,launched:m.launched,...(m.archived&&{archived:true}),...(m.sessionOnly&&{sessionOnly:true}),
       details:[m.source.role,m.source.motivation,m.source.appearance,m.source.biography,m.source.personality,m.source.relationships,m.source.locationSecrets,...m.source.conditions,...m.source.outcomes,...m.source.actions].filter(Boolean).join('\n'),
       spawns:m.source.placements.filter(p=>p.kind==='SPAWN').map(({id,label,x,y})=>({id,label,x,y})),
     }))};

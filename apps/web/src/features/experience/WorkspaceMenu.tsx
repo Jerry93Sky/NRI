@@ -56,8 +56,8 @@ function readVisits(key:string):Visit[] {
       && typeof v.title==='string' && v.title.length<=160 && typeof v.favorite==='boolean').slice(0,40):[];
   } catch {return [];}
 }
-type Props = {ownerId:string;ru:boolean;campaigns:{campaign:{id:string;title:string}}[];activeCampaign:string|null;table:boolean;character:boolean};
-export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,character}:Props){
+type Props = {ownerId:string;ru:boolean;campaigns:{campaign:{id:string;title:string}}[];activeCampaign:string|null;table:boolean;character:boolean;prepare?:boolean;returnCampaign?:string|null};
+export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,character,prepare=true,returnCampaign=null}:Props){
   const key='everdoor.workspace.'+ownerId;
   const [visits,setVisits]=useState<Visit[]>(()=>readVisits(key));
   const [open,setOpen]=useState(false);
@@ -108,6 +108,11 @@ export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,charact
   const link=(href:string,label:string)=> <a key={href} href={href} onClick={e=>{
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     if(root.current)root.current.open=false;
+    if(table&&activeCampaign&&href!=='#campaigns'&&!href.startsWith('#campaigns/')){
+      const url=new URL(location.href);
+      url.hash='campaigns/'+activeCampaign+'/table';
+      history.replaceState(null,'',url);
+    }
     if(location.hash===href){e.preventDefault();window.dispatchEvent(new Event('hashchange'));}
   }}>{label}</a>;
   const rows=(entries:Visit[])=>entries.map(v=><div className="workspace-visit" key={v.path}>{link(v.path,v.title)}
@@ -115,7 +120,11 @@ export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,charact
   return <details className="workspace-menu" ref={root} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary aria-label={ru?'Навигация по мастерским':'Workspace navigation'}><span aria-hidden="true">☰</span> {ru?'Мастерские':'Workspaces'}</summary>
     {open&&<nav aria-label={ru?'Рабочие пространства':'Workspaces'}>
-      <div className="workspace-links">{tools.map(([href,label])=>link(href,label))}</div>
+      {returnCampaign&&campaigns.some(c=>c.campaign.id===returnCampaign)&&link('#campaigns/'+returnCampaign+'/table',ru?'Вернуться на игровой стол':'Return to tabletop')}
+      <div className="workspace-links">{link(tools[0][0],tools[0][1])}
+        {prepare&&(table?<details><summary>{ru?'Подготовка':'Preparation'}</summary>{tools.slice(1).map(([href,label])=>link(href,label))}</details>
+          :tools.slice(1).map(([href,label])=>link(href,label)))}
+      </div>
       {current&&allowed.some(v=>v.path===current)&&<button className="workspace-pin" aria-pressed={!!allowed.find(v=>v.path===current)?.favorite} onClick={()=>pin(current)}>
         {allowed.find(v=>v.path===current)?.favorite?(ru?'Убрать текущий проект из избранного':'Unpin current project'):(ru?'В избранное текущий проект':'Pin current project')}</button>}
       {allowed.some(v=>v.favorite)&&<section><h2>{ru?'Избранное':'Favorites'}</h2>{rows(allowed.filter(v=>v.favorite))}</section>}

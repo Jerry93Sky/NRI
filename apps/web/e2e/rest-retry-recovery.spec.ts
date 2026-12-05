@@ -1,3 +1,4 @@
+import { revealTableControls } from './helpers/tabletop';
 import { expect, test, type APIResponse, type Page, type Response } from '@playwright/test';
 
 async function register(page: Page, email: string) {
@@ -96,7 +97,7 @@ test('REST create, copy and upload recover committed results after lost response
   await page.getByRole('button', { name: 'Copy selected objects' }).click();
   await checkCopy(page, `${objectPath}/duplicate`, 'Paste objects', 'objects');
 
-  await page.getByRole('button', { name: 'Asset library' }).click();
+  await revealTableControls(page, 'preparation-tools'); await page.getByRole('button', { name: 'Asset library' }).click();
   await page.getByLabel('Upload as').selectOption('MAP');
   const uploadPath = `/api/campaigns/${campaign.id}/assets`;
   const uploadAttempt = await loseFirstResponse(page, uploadPath);

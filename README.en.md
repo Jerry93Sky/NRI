@@ -1,5 +1,13 @@
 # NRI Platform
 
+**Real playtest preparation.** Open Obstacles → Movement and vision → Lighting. Place, select, and drag lights on the map, then resize and save them. The tabletop history restores lights and obstacles. A short playtest, The Third Bell, starts at The Copper Kettle. [Release notes and session setup](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)
+
+**Tabletop P3.** Drag the middle of a selected wall to preview its new position together with its doors and windows. Confirm the move or press Esc to cancel. Undo and Redo for obstacles remain available after reload. Obstacle properties are in a collapsible side panel. [P3 walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_P3.md)
+
+**Tabletop P2.** Open preparation, scene settings and layers from the compact bar above the map. The live library can stay beside the map. In Obstacles, drag the middle or an endpoint of an opening to move or resize it. When removing it, choose whether to leave the gap or fill it with a wall. [Measurements and owner walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_P2.md)
+
+**Core Experience Recovery.** Right-click a token or a placed object on the GM tabletop to open its actions. Delete removes a selected placement and Undo restores it. The obstacle tools cut a door or window opening into an existing wall. Quick NPC and Live Library work within the session. Choose campaign door art when starting a campaign or edit it in settings. [Findings and owner walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_REPORT.md)
+
 **Character & Item Studio Professional.** Open Item Studio from Workspaces, install an expedition collection and publish your own revision. Right-click a character for inventory and equipment or an accessible chest to inspect its loot. The server persists shop purchases and confirmed trades. [Demo and owner walkthrough](docs/releases/CHARACTER_ITEM_STUDIO_PROFESSIONAL_REPORT.md)
 
 **Tabletop Professional · owner review.** Right-click a token to pick a character from a stack, open its sheet or plan a multi-point route. GMs can place an area, preview permitted targets and transfer the same character to another scene. Adventure Builder can search for a transition by its condition. The review build includes a four-chapter coastal mystery. [Measurements, videos and walkthrough](docs/releases/TABLETOP_PROFESSIONAL_REPORT.md) · [PR #7](https://github.com/Jerry93Sky/NRI/pull/7)

@@ -1,3 +1,9 @@
+import {CampaignDoorSettings} from '../features/experience/DoorStudio';
+import {LiveLibrary} from '../features/live-library/LiveLibrary';
+import {QuickNpc} from '../features/tabletop/QuickNpc';
+import type {CampaignDoorDraft} from '@nri/contracts/campaign-doors';
+import {parseDiceExpression,type CreateTokenInput} from '@nri/contracts';
+import './recoveryTable.css';
 import {TokenAppearance} from '../features/tabletop/TokenAppearance';
 import {SceneShelf} from '../features/tabletop/SceneShelf';
 import {AreaTools} from '../features/tabletop/AreaTools';
@@ -11,7 +17,8 @@ import type { PublicToken, TokenResource } from '@nri/contracts';
 import { calculateCellSize } from './canvasMath';
 import { api, clearRecoverableRequests } from '../services/api';
 import { useTabletopSync } from '../features/tabletop/useTabletopSync';
-import { useSceneGeometry } from '../features/tabletop/useSceneGeometry';
+import { useSceneGeometry, type LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
+import { normalizeScenePoint } from '@nri/contracts/geometry';
 import { useSceneFog } from '../features/tabletop/useSceneFog';
 import { SceneLightingEditor } from '../features/tabletop/SceneLightingEditor';
 import { PlayerDoorActions } from '../features/tabletop/PlayerDoorActions';
@@ -40,9 +47,9 @@ const TableCanvas = lazy(() => import('./TableCanvas').then(({ TableCanvas: comp
 const CharacterStudio = lazy(() => import('../features/characters/CharacterStudio').then(({ CharacterStudio: component }) => ({ default: component })));
 const TokenCharacterActions = lazy(() => import('../features/characters/TokenCharacterActions').then(({ TokenCharacterActions: component }) => ({ default: component })));
 
-function TokenPropertyDetails({ summary, children }: { summary: React.ReactNode; children: () => React.ReactNode }) {
+function TokenPropertyDetails({ summary, children, tokenId, editing }: { summary: React.ReactNode; children: () => React.ReactNode; tokenId:string; editing:boolean }) {
   const [opened, setOpened] = useState(false);
-  return <details className="token-property-card" onToggle={(event) => {
+  return <details className="token-property-card" data-token-property={tokenId} open={editing||undefined} onToggle={(event) => {
     if (event.currentTarget.open) setOpened(true);
   }}>
     {summary}
@@ -112,7 +119,7 @@ export function App() {
       const route = libraryRoute();
       const mapRoute = studioRoute();
       setAuthoring(authoringRoute());
-      if (route.open || mapRoute || authoringRoute() || /^#(?:characters|campaigns)(?:\/|$)/.test(location.hash) || !location.hash) {
+      if (route.open || mapRoute || authoringRoute() || /^#characters(?:\/|$)/.test(location.hash) || location.hash==='#campaigns' || !location.hash) {
         clearRecoverableRequests();
         setCampaign(null);
         setCreationPin(null);
@@ -151,9 +158,10 @@ export function App() {
   useEffect(()=>{
     if(!destinationId||loadingCampaigns)return;
     const entry=campaigns.find(c=>c.campaign.id===destinationId);
-    if(!entry){setError(language==='ru'?'Кампания недоступна.':'This campaign is unavailable.');return;}
+    if(!entry){setCampaign(null);setTableCampaignId('');setError(language==='ru'?'Кампания недоступна.':'This campaign is unavailable.');return;}
     setCampaign(entry);
     setTableCampaignId(destinationArea==='table'?destinationId:'');
+    if(destinationArea==='table'&&gameReturn?.campaignId===destinationId&&entry.role!=='PLAYER')setMapScene(gameReturn);
     if(destinationArea==='characters'){
       setCharacterStudioSheet(null);setStudioSection('characters');
       setCharacterStudioScope([user?.id,destinationId,entry.role].join(':'));
@@ -161,12 +169,25 @@ export function App() {
     }
   },[destinationId,destinationArea,loadingCampaigns,campaigns,user?.id,language]);
   useWorkspaceGuard(language==='ru');
+  const [editingTokenId,setEditingTokenId]=useState('');
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
   const [assets, setAssets] = useState<CampaignAsset[]>([]);
   const [assetFolders, setAssetFolders] = useState<AssetFolder[]>([]);
   const [deletedTokens, setDeletedTokens] = useState<DeletedToken[]>([]);
   const [assetStorageBytes, setAssetStorageBytes] = useState(0);
+  const [quickNpc,setQuickNpc]=useState(false);
+  const [npcPlacement,setNpcPlacement]=useState<{sceneId:string;draft:Pick<CreateTokenInput,'name'|'gmNote'|'resources'|'imageAssetId'>;file:File|null;point?:{x:number;y:number};uncertain?:boolean}|null>(null);
+  const [lightPlacement, setLightPlacement] = useState<{ sceneId: string; kind: 'new' | 'move' } | null>(null);
+  const npcSending=useRef(false);
+  const [liveLibraryOpen,setLiveLibraryOpen]=useState(()=>window.localStorage.getItem('nri:table-library-open')==='true');
+  const [liveLibraryWidth,setLiveLibraryWidth]=useState(()=>{
+    const width=Number(window.localStorage.getItem('nri:table-library-width'));return width>=205&&width<=360?width:244;
+  });
+  useEffect(()=>{
+    try{window.localStorage.setItem('nri:table-library-open',String(liveLibraryOpen));window.localStorage.setItem('nri:table-library-width',String(liveLibraryWidth));}catch{/* Browser storage can be disabled. */}
+  },[liveLibraryOpen,liveLibraryWidth]);
+  const [gameReturn,setGameReturn]=useState<{campaignId:string;sceneId:string}|null>(null);
   const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const [assetDropActive, setAssetDropActive] = useState(false);
   const [tokenTrashOpen, setTokenTrashOpen] = useState(false);
@@ -214,6 +235,16 @@ export function App() {
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!atTable || !error) return;
+    const timer = window.setTimeout(() => setError(''), 10000);
+    return () => window.clearTimeout(timer);
+  }, [atTable, error]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 6500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const [manualInvite, setManualInvite] = useState<{ campaignId: string; link: string } | null>(null);
   const [chatText, setChatText] = useState('');
   const [messageRecipient, setMessageRecipient] = useState('');
@@ -279,13 +310,17 @@ export function App() {
     setMapScene(null);
     void openScene(target);
   }, [mapScene, campaign?.campaign.id, scenes, openScene]);
+  useEffect(()=>{
+    if(atTable&&campaign&&scene)setGameReturn({campaignId:campaign.campaign.id,sceneId:scene.id});
+  },[atTable,campaign?.campaign.id,scene?.id]);
+  useEffect(()=>{if(!user)setGameReturn(null);},[user?.id]);
   useEffect(() => { clearRecoverableRequests(); }, [user?.id, campaign?.campaign.id, campaign?.role]);
   useEffect(() => {
     clearRecoverableRequests('scene');
     defaultTokenRequest.current = null;
   }, [user?.id, campaign?.campaign.id, campaign?.role, scene?.id]);
   useEffect(() => {
-    setSelectedTokenIds([]); setSelectedObjectId(''); setSelectedObjectIds([]); setObjectClipboard([]); setPointerActive(false);
+    setSelectedTokenIds([]); setSelectedObjectId(''); setSelectedObjectIds([]); setObjectClipboard([]); setPointerActive(false); setQuickNpc(false); setNpcPlacement(null);
   }, [scene?.id, campaign?.role]);
   useEffect(() => {
     setTokenClipboard([]); setAssets([]); setAssetFolders([]); setDeletedTokens([]); setArchivedScenes([]); setAssetLibraryOpen(false); setTokenTrashOpen(false); setShowArchivedScenes(false);
@@ -299,6 +334,23 @@ export function App() {
     user && canManage && scene ? [user.id, scene.campaignId, role, scene.id].join(':') : '',
     scene?.campaignId ?? '', scene?.id ?? '', connected);
   const setGeometryMode = geometry.setMode;
+  useEffect(() => {
+    if (geometry.mode !== 'LIGHT' || !connected || lightPlacement?.sceneId !== scene?.id) setLightPlacement(null);
+  }, [geometry.mode, connected, lightPlacement?.sceneId, scene?.id]);
+  const placement = lightPlacement?.sceneId === scene?.id ? lightPlacement?.kind ?? null : null;
+  const lightingCanvas: LightingCanvasControls | undefined = canManage && geometry.mode === 'LIGHT' && geometry.lighting
+    ? { lights: geometry.lighting.lights, revision: geometry.lightRevision, selectedId: geometry.selectedLightId, editable: geometry.lightEditable,
+      placement, select: geometry.setSelectedLightId, edit: geometry.editLight,
+      place(point) {
+        const position = normalizeScenePoint(point);
+        if (placement === 'new') {
+          if (geometry.lighting!.lights.length >= 16) return;
+          const id = crypto.randomUUID();
+          geometry.changeLighting(value => ({ ...value, lights: [...value.lights, { id, position, radius: 256, intensity: 1, tint: '#ffc47c' }] }));
+          geometry.setSelectedLightId(id);
+        } else if (placement === 'move') geometry.editLight(geometry.selectedLightId, { position });
+        setLightPlacement(null);
+      } } : undefined;
   function openGeometry() {
     setCalibrationActive(false);
     setRulerActive(false);
@@ -316,7 +368,7 @@ export function App() {
   useEffect(() => { if (!canDraw) setDrawMode(false); }, [canDraw]);
   const drawingLayer = layers.find((layer) => layer.id === activeLayerId);
   const layerSortOrder = useMemo(() => Object.fromEntries(layers.map((layer) => [layer.id, layer.sortOrder])), [layers]);
-  const canEditObject = useCallback((object: SceneObject) => object.layerId === activeLayerId && !object.locked && !drawingLayer?.locked && (canManage || (canDraw && object.ownedByMe === true)), [activeLayerId, drawingLayer?.locked, canManage, canDraw]);
+  const canEditObject = useCallback((object: SceneObject) => !object.locked && layers.some(layer=>layer.id===object.layerId&&!layer.locked) && (canManage || (canDraw && object.ownedByMe === true)), [layers, canManage, canDraw]);
   const visibleAssets = useMemo(() => assets.filter((asset) => (assetCategoryFilter === 'ALL' || asset.category === assetCategoryFilter) && (assetFolderFilter === 'ALL' || (assetFolderFilter === 'ROOT' ? asset.folderId === null : asset.folderId === assetFolderFilter)) && asset.name.toLocaleLowerCase().includes(assetSearch.trim().toLocaleLowerCase())).sort((a, b) => assetSort === 'SIZE' ? b.size - a.size : a.name.localeCompare(b.name)), [assets, assetCategoryFilter, assetFolderFilter, assetSearch, assetSort]);
 
   useEffect(() => {
@@ -347,16 +399,46 @@ export function App() {
     const onTableKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       const isFormTarget = target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-      if (isFormTarget || event.altKey || event.isComposing) return;
-      if (geometry.mode && event.key.toLowerCase() !== 'f') return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && scene) {
-        const available = event.shiftKey ? commandHistory.canRedo : commandHistory.canUndo;
-        if (available) {
+      if (event.defaultPrevented || event.altKey || event.isComposing || (target instanceof HTMLElement&&target.closest('dialog[open], .modal-backdrop'))) return;
+      if (event.key === 'Escape') {
+        if (lightPlacement) { setLightPlacement(null); return; }
+        if (geometry.group) { geometry.cancelGroup(); return; }
+        const panel = document.querySelector<HTMLDetailsElement>('.table-disclosure[open]');
+        if (panel) { panel.open = false; panel.querySelector('summary')?.focus(); return; }
+        if (npcPlacement) { if (!npcSending.current) setNpcPlacement(null); return; }
+        if (calibrationActive) { setCalibrationActive(false); return; }
+        if (geometry.mode) { setGeometryMode(null); return; }
+        if (!isFormTarget) { setRulerActive(false); setSelectionMode(false); setDrawMode(false); setPointerActive(false); }
+        return;
+      }
+      if (isFormTarget) return;
+      if(event.key==='Delete'&&!event.repeat&&canManage&&!geometry.mode&&!npcPlacement&&!assetLibraryOpen&&!exchange&&scene){
+        const selectedTokens=tokens.filter(token=>selectedTokenIds.includes(token.id)&&!token.locked);
+        const selectedObjects=objects.filter(object=>selectedObjectIds.includes(object.id)&&canEditObject(object));
+        if(selectedTokens.length||selectedObjects.length){
           event.preventDefault();
-          if (!event.repeat) void commandHistory.apply(event.shiftKey ? 'redo' : 'undo');
+          void (async()=>{if(selectedTokens.length)await deletePlacementTokens(selectedTokens);
+            if(selectedObjects.length)await deletePlacementObjects(selectedObjects);
+          })();
         }
         return;
       }
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y') && scene) {
+        const redo = key === 'y' || event.shiftKey;
+        const history = geometry.mode ? geometry : commandHistory;
+        const available = redo ? history.canRedo : history.canUndo;
+        if (available) {
+          event.preventDefault();
+          if (!event.repeat) {
+            const direction = redo ? 'redo' : 'undo';
+            if (geometry.mode) geometry.applyHistory(direction);
+            else void commandHistory.apply(direction);
+          }
+        }
+        return;
+      }
+      if (geometry.mode && key !== 'f') return;
       if ((event.ctrlKey || event.metaKey) && scene && (role === 'OWNER' || role === 'GM')) {
         const key = event.key.toLowerCase();
         if (key === 'c') {
@@ -375,11 +457,22 @@ export function App() {
       else if (event.key.toLowerCase() === 's' && (role === 'OWNER' || role === 'GM')) { event.preventDefault(); setSelectionMode(true); setRulerActive(false); setDrawMode(false); setPointerActive(false); }
       else if (event.key.toLowerCase() === 'p') { event.preventDefault(); setPointerActive(true); setRulerActive(false); setSelectionMode(false); setDrawMode(false); }
       else if (event.key.toLowerCase() === 'f') { event.preventDefault(); window.dispatchEvent(new Event('nri-fit-scene')); }
-      else if (event.key === 'Escape') { setRulerActive(false); setSelectionMode(false); setDrawMode(false); setPointerActive(false); }
     };
     window.addEventListener('keydown', onTableKeyDown);
     return () => window.removeEventListener('keydown', onTableKeyDown);
-  }, [atTable, characterStudioScope, role, selectedObjectIds, objects, objectClipboard, scene, activeLayerId, layers, selectedTokenIds, tokens, tokenClipboard, commandHistory, geometry.mode]);
+  }, [atTable, characterStudioScope, role, selectedObjectIds, objects, objectClipboard, scene, activeLayerId, layers, selectedTokenIds, tokens, tokenClipboard, commandHistory, geometry, setGeometryMode, canManage, canEditObject, npcPlacement, lightPlacement, assetLibraryOpen, exchange, calibrationActive]);
+
+  useEffect(() => {
+    if (!atTable) return;
+    const closeMenus = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return;
+      for (const menu of document.querySelectorAll<HTMLDetailsElement>('.preparation-tools[open], .scene-commands[open]')) {
+        if (!menu.contains(event.target)) menu.open = false;
+      }
+    };
+    document.addEventListener('pointerdown', closeMenus);
+    return () => document.removeEventListener('pointerdown', closeMenus);
+  }, [atTable]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -422,9 +515,9 @@ export function App() {
       const data = await api<{ user: User }>(`/api/auth/${authMode === 'register' ? 'register' : 'login'}`, { method: 'POST', body: JSON.stringify(input) }); setUser(data.user);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  async function createCampaign(event: React.FormEvent<HTMLFormElement>) {
+  async function createCampaign(event: React.FormEvent<HTMLFormElement>, door?:CampaignDoorDraft) {
     event.preventDefault(); setBusy(true); setError(''); const data = new FormData(event.currentTarget);
-    try { const created = await api<{ campaign: Campaign['campaign'] }>('/api/campaigns', { method: 'POST', body: JSON.stringify({ title: data.get('title'), description: data.get('description'), ...(creationPin && { rulesPin: creationPin }) }), recoverable: true }); const entry = { campaign: created.campaign, role: 'OWNER' }; setCampaigns((items) => [...items, entry]); setCampaign(entry); setCreationPin(null); }
+    try { const created = await api<{ campaign: Campaign['campaign'] }>('/api/campaigns', { method: 'POST', body: JSON.stringify({ title: data.get('title'), description: data.get('description'), ...(door&&{door}), ...(creationPin && { rulesPin: creationPin }) }), recoverable: true }); const entry = { campaign: created.campaign, role: 'OWNER' }; setCampaigns((items) => [...items, entry]); setCampaign(entry); setCreationPin(null); }
     catch (e) { return (e as Error).message; } finally { setBusy(false); }
   }
   async function duplicateCampaign(entry: Campaign) {
@@ -445,6 +538,10 @@ export function App() {
     clearRecoverableRequests();
     setTableCampaignId('');
     setCampaign(null);
+  }
+  function updateDoor(updated:Campaign['campaign']){
+    const replace=(entry:Campaign)=>entry.campaign.id===updated.id?{...entry,campaign:{...entry.campaign,...updated}}:entry;
+    setCampaigns(items=>items.map(replace));setCampaign(entry=>entry?replace(entry):null);
   }
   function returnToLobby() {
     if(campaignLink && campaign)location.hash='campaigns/'+campaign.campaign.id;
@@ -547,13 +644,13 @@ export function App() {
       setGridPreviewSize(null); setCalibrationDistance(null); setSceneDialog(null); setNotice(t('settingsSaved'));
     } catch (e) { setError((e as Error).message); }
   }
-  async function addSceneObject(kind: import('@nri/contracts').AreaKind | 'RECTANGLE' | 'ELLIPSE' | 'LINE' | 'IMAGE' | 'TEXT', assetId: string | null = null, text?: string) {
+  async function addSceneObject(kind: import('@nri/contracts').AreaKind | 'RECTANGLE' | 'ELLIPSE' | 'LINE' | 'IMAGE' | 'TEXT', assetId: string | null = null, text?: string, point?:{x:number;y:number}) {
     if (!scene || !activeLayerId) return;
     try {
       const width = scene.gridSize * (kind==='AREA_LINE'?5:kind==='AREA_RECTANGLE'||kind==='AREA_CONE'?3:2);
       const height = scene.gridSize * (kind==='AREA_LINE'?.35:2);
       const points = kind === 'LINE' ? [{ x: 0, y: height / 2 }, { x: width, y: height / 2 }] : undefined;
-      const { object } = await api<{ object: SceneObject }>(`/api/scenes/${scene.id}/objects`, { method: 'POST', body: JSON.stringify({ layerId: activeLayerId, kind, assetId, text, x: Math.round((scene.width-width)/2), y: Math.round((scene.height-height)/2), width, height, color: drawingColor, strokeWidth: drawingWidth, points }), recoverable: 'scene' });
+      const { object } = await api<{ object: SceneObject }>(`/api/scenes/${scene.id}/objects`, { method: 'POST', body: JSON.stringify({ layerId: activeLayerId, kind, assetId, text, x: Math.max(0,Math.min(scene.width-width,Math.round((point?.x??scene.width/2)-width/2))), y: Math.max(0,Math.min(scene.height-height,Math.round((point?.y??scene.height/2)-height/2))), width, height, color: drawingColor, strokeWidth: drawingWidth, points }), recoverable: 'scene' });
       applyObjectUpdates([object]);
       recordObjectCreation([object]);
       if (assetId) setAssets((items) => items.map((asset) => asset.id === assetId ? { ...asset, usageCount: asset.usageCount + 1 } : asset));
@@ -694,14 +791,59 @@ export function App() {
     }
     catch (e) { setError((e as Error).message); }
   }
+  function applyTokenLifecycle(sceneId:string,ids:string[],action:'delete'|'restore'){
+    return async (versions:Versions)=>{
+      const result=await api<{tokens:PublicToken[]}>(`/api/scenes/${sceneId}/token-lifecycle`,{method:'PATCH',
+        body:JSON.stringify({action,tokens:ids.map(tokenId=>({tokenId,expectedVersion:versions[tokenId]}))})});
+      if(commandHistory.isCurrent()){
+        const allowed=new Set(ids);
+        setTokens(items=>action==='delete'?items.filter(item=>!allowed.has(item.id)):
+          [...items.filter(item=>!allowed.has(item.id)),...result.tokens]);
+        if(action==='delete')setSelectedTokenIds(items=>items.filter(id=>!allowed.has(id)));
+      }
+      return versionsOf(result.tokens);
+    };
+  }
+  async function deletePlacementTokens(items:PublicToken[]){
+    const sceneId=items[0]?.sceneId;
+    if(!sceneId||!canManage)return;
+    const ids=items.map(item=>item.id),before=versionsOf(items),redo=applyTokenLifecycle(sceneId,ids,'delete');
+    try{commandHistory.record({before,after:await redo(before),undo:applyTokenLifecycle(sceneId,ids,'restore'),redo});
+      setNotice(language==='ru'?'Токен снят со сцены. Доступна отмена.':'Token removed from the scene. Undo is available.');
+    }catch(error){setError((error as Error).message);}
+  }
+  async function deletePlacementObjects(items:SceneObject[]){
+    const sceneId=items[0]?.sceneId;
+    if(!sceneId||!canManage)return;
+    const ids=items.map(item=>item.id),before=versionsOf(items),redo=applyObjectLifecycle(sceneId,ids,'delete');
+    try{commandHistory.record({before,after:await redo(before),undo:applyObjectLifecycle(sceneId,ids,'restore'),redo});
+      setNotice(language==='ru'?'Объект снят со сцены. Доступна отмена.':'Object removed from the scene. Undo is available.');
+    }catch(error){setError((error as Error).message);}
+  }
+  function inspectPlacedToken(token:PublicToken){
+    setEditingTokenId(token.id);setRightRailCollapsed(false);
+    setTimeout(()=>document.querySelector<HTMLElement>('[data-token-property="'+token.id+'"]')?.scrollIntoView({block:'nearest'}),0);
+  }
+  function commandForObject(id:string,command:'inspect'|'duplicate'|'delete'|'hide'|'lock'|'raise'|'lower'|'exchange'){
+    const item=objects.find(o=>o.id===id);
+    if(!item||!canManage)return;
+    if(command==='exchange'){setExchange({scope:exchangeScope,objectId:id});return;}
+    if(command==='inspect'){
+      setActiveLayerId(item.layerId);setSelectedObjectId(id);setSelectedObjectIds([id]);
+      const panel=document.querySelector<HTMLDetailsElement>('.recovery-table .layer-tools');
+      if(panel)panel.open=true;
+      setTimeout(()=>document.querySelector<HTMLElement>('[data-object-id="'+id+'"]')?.scrollIntoView({block:'nearest'}),0);
+    }
+    else if(command==='delete'){void deletePlacementObjects([item]);}
+    else if(command==='duplicate'){void duplicateSceneObject(item);}
+    else if(command==='hide'){void updateSceneObject(item,{visible:!item.visible});}
+    else if(command==='lock'){void updateSceneObject(item,{locked:!item.locked});}
+    else void updateSceneObject(item,{zIndex:Math.max(-100000,Math.min(100000,item.zIndex+(command==='raise'?1:-1)))});
+  }
   async function deleteSceneObject(object: SceneObject) {
     try {
       if (canManage) {
-        const redo = applyObjectLifecycle(object.sceneId, [object.id], 'delete');
-        const before = versionsOf([object]);
-        commandHistory.record({ before, after: await redo(before),
-          undo: applyObjectLifecycle(object.sceneId, [object.id], 'restore'), redo,
-        });
+        await deletePlacementObjects([object]);
         return;
       }
       await api(`/api/objects/${object.id}`, { method: 'DELETE', body: JSON.stringify({ expectedVersion: object.version }) });
@@ -747,6 +889,67 @@ export function App() {
     try { await patchScene({ gridSize: gridPreviewSize, gridOffsetX: gridPreviewOffsetX ?? 0, gridOffsetY: gridPreviewOffsetY ?? 0 }); setCalibrationDialog(false); setCalibrationDistance(null); setGridPreviewSize(null); setGridPreviewOffsetX(null); setGridPreviewOffsetY(null); setNotice(t('settingsSaved')); }
     catch (e) { setError((e as Error).message); }
   }
+  async function useLiveAsset(id:string,kind:'TOKEN'|'IMAGE'|'BACKGROUND',point?:{x:number;y:number}){
+    if(!scene||!canManage)return false;
+    const position=point??{x:scene.width/2,y:scene.height/2};
+    if(kind==='TOKEN')return dropTokenAsset(id,position.x,position.y);
+    if(kind==='IMAGE')return Boolean(await addSceneObject('IMAGE',id,undefined,position));
+    try{
+      const data=await api<{scene:Scene}>(`/api/scenes/${scene.id}/background`,{method:'PUT',body:JSON.stringify({assetId:id,expectedVersion:scene.version})});
+      if(!commandHistory.isCurrent())return false;
+      setScene(data.scene);setScenes(items=>items.map(item=>item.id===scene.id?data.scene:item));return true;
+    }catch(error){setError((error as Error).message);return false;}
+  }
+  async function showLibraryMap(id:string){
+    if(!campaign)return;
+    try{
+      const next=await api<Scene[]>(`/api/campaigns/${campaign.campaign.id}/scenes`);
+      if(!isCurrentScope())return;
+      setScenes(next);const target=next.find(item=>item.id===id);if(target)await openScene(target);
+    }catch(error){setError((error as Error).message);}
+  }
+  useEffect(()=>{
+    if(atTable&&canManage&&liveLibraryOpen)void fetchLiveAssets();
+  },[atTable,canManage,liveLibraryOpen,campaign?.campaign.id]);
+  async function fetchLiveAssets(){
+    if(!campaign)return;
+    try{
+      const data=await api<{assets:CampaignAsset[];folders:AssetFolder[];storageBytes:number}>(`/api/campaigns/${campaign.campaign.id}/assets`);
+      if(campaignIdRef.current!==campaign.campaign.id)return;
+      setAssets(data.assets);setAssetFolders(data.folders);setAssetStorageBytes(data.storageBytes);
+    }catch(e){setError((e as Error).message);}
+  }
+  async function placeQuickNpc(requested:{x:number;y:number}){
+    if(!scene||!canManage||!campaign||npcPlacement?.sceneId!==scene.id||npcSending.current)return;
+    npcSending.current=true;
+    setError('');
+    const current=npcPlacement;
+    const point=current.uncertain&&current.point?current.point:requested;
+    setNpcPlacement({...current,point});
+    try{
+      let imageAssetId=current.draft.imageAssetId;
+      if(current.file){
+        const body=new FormData();body.append('files',current.file);
+        const upload=await api<{assets:CampaignAsset[];failures?:unknown[]}>(`/api/campaigns/${campaign.campaign.id}/assets?category=TOKEN`,{method:'POST',body,recoverable:'scene'});
+        if(!upload.assets[0])throw Error(language==='ru'?'Изображение не загружено':'Image upload failed');
+        imageAssetId=upload.assets[0].id;
+        setNpcPlacement({...current,point,draft:{...current.draft,imageAssetId},file:null});
+      }
+      const cell=(n:number,max:number)=>Math.max(0,Math.min(max/scene.gridSize,scene.snapToGrid?Math.round(n/scene.gridSize):n/scene.gridSize));
+      const {token}=await api<{token:PublicToken}>('/api/tokens',{method:'POST',recoverable:'scene',body:JSON.stringify({
+        ...current.draft,sceneId:scene.id,imageAssetId,x:cell(point.x,scene.width),y:cell(point.y,scene.height),
+      })});
+      if(!commandHistory.isCurrent())return;
+      setTokens(items=>items.some(i=>i.id===token.id)?items:[...items,token]);
+      setSelectedObjectIds([]);setSelectedTokenIds([token.id]);setNpcPlacement(null);
+      setNotice(language==='ru'?'NPC размещён на карте':'NPC placed on the map');
+    }catch(e){if(commandHistory.isCurrent()){
+      const message=(e as Error).message;
+      setError(message);
+      setNpcPlacement(state=>state?.sceneId===scene.id?{...state,uncertain:message==='OUTCOME_UNKNOWN'}:state);
+    }}
+    finally{npcSending.current=false;}
+  }
   async function addToken() {
     if (!scene) return;
     const pending = defaultTokenRequest.current;
@@ -774,9 +977,9 @@ export function App() {
     }
   }
   async function dropTokenAsset(assetId: string, worldX: number, worldY: number) {
-    if (!scene || !canManage) return;
+    if (!scene || !canManage) return false;
     const asset = assets.find((item) => item.id === assetId && item.category === 'TOKEN');
-    if (!asset) return;
+    if (!asset) return false;
     const maxX = Math.max(0, scene.width / scene.gridSize - 0.25);
     const maxY = Math.max(0, scene.height / scene.gridSize - 0.25);
     const rawX = worldX / scene.gridSize; const rawY = worldY / scene.gridSize;
@@ -784,19 +987,21 @@ export function App() {
     const y = Math.max(0, Math.min(maxY, scene.snapToGrid ? Math.round(rawY) : rawY));
     try {
       const result = await api<{ token: PublicToken }>('/api/tokens', { method: 'POST', body: JSON.stringify({ sceneId: scene.id, name: asset.name.slice(0, 48), x, y, imageAssetId: asset.id }), recoverable: 'scene' });
-      if (!commandHistory.isCurrent()) return;
+      if (!commandHistory.isCurrent()) return false;
       setTokens((items) => items.some((item) => item.id === result.token.id) ? items : [...items, result.token]);
-      setAssets((items) => items.map((item) => item.id === asset.id ? { ...item, usageCount: item.usageCount + 1 } : item));
-    } catch (e) { setError((e as Error).message); }
+      setAssets((items) => items.map((item) => item.id === asset.id ? { ...item, usageCount: item.usageCount + 1 } : item));return true;
+    } catch (e) { setError((e as Error).message);return false; }
   }
   async function pasteToken() {
     if (!scene || tokenClipboard.length === 0) return;
     setError('');
     try {
       const duplicates = tokenClipboard.map((source) => {
-        const maxX = Math.max(0, scene.width - source.width * scene.gridSize);
-        const maxY = Math.max(0, scene.height - source.height * scene.gridSize);
-        return { tokenId: source.id, expectedVersion: source.version, x: Math.min(maxX, Math.max(0, source.x + scene.gridSize / 2)), y: Math.min(maxY, Math.max(0, source.y + scene.gridSize / 2)) };
+        const maxX = Math.max(0, scene.width / scene.gridSize - source.width / 2);
+        const maxY = Math.max(0, scene.height / scene.gridSize - source.height / 2);
+        const offset=scene.snapToGrid?1:.5;
+        return { tokenId: source.id, expectedVersion: source.version,
+          x: Math.min(maxX, Math.max(0, source.x + offset)), y: Math.min(maxY, Math.max(0, source.y + offset)) };
       });
       const created = tokenClipboard.length === 1
         ? [await api<{ token: PublicToken }>(`/api/tokens/${tokenClipboard[0]!.id}/duplicate`, { method: 'POST', body: JSON.stringify({ sceneId: scene.id, ...duplicates[0] }), recoverable: 'scene' }).then((result) => result.token)]
@@ -1146,11 +1351,12 @@ export function App() {
       }
     });
   }
-  function rollDice() {
+  function rollDice(expression='1d20') {
     if (!campaign) return;
     if (pendingRoll?.state === 'unknown' && pendingRoll.campaignId === campaign.campaign.id) { transmitRoll(pendingRoll); return; }
     if (pendingRoll) return;
-    transmitRoll({ campaignId: campaign.campaign.id, requestId: crypto.randomUUID(), expression: '1d20', hidden: hiddenRoll, state: 'sending' });
+    if(!parseDiceExpression(expression)){setError(language==='ru'?'Проверьте число кубиков и модификатор.':'Check the dice count and modifier.');return;}
+    transmitRoll({ campaignId: campaign.campaign.id, requestId: crypto.randomUUID(), expression, hidden: hiddenRoll, state: 'sending' });
   }
   if (!user) return <SignIn mode={authMode} busy={busy} error={error}
     onSubmit={(event) => void submitAuth(event)}
@@ -1172,7 +1378,7 @@ export function App() {
   return <main className="app-shell" data-theme={theme}>
     <header className="topbar">
       <button className="brand wordmark" onClick={()=>{if(leaveWorkspace(language==='ru'))leaveCampaign();}}><DoorMark /><span>EVERDOOR</span></button>
-      <WorkspaceMenu key={user.id} ownerId={user.id} ru={language==='ru'} campaigns={campaigns} activeCampaign={campaign?.campaign.id??null} table={atTable} character={!!characterStudioScope}/>
+      <WorkspaceMenu key={user.id} ownerId={user.id} ru={language==='ru'} campaigns={campaigns} activeCampaign={campaign?.campaign.id??null} table={atTable} character={!!characterStudioScope} prepare={!atTable||canManage} returnCampaign={atTable?null:gameReturn?.campaignId??null}/>
       <div className="topbar-right">
         {atTable && <span className={`live-status ${connected ? 'online' : ''}`}><i />{t(connected ? 'connection' : 'offline')}</span>}
         {!campaign && !libraryOpen && !studio && !authoring && !personalRoute && <button className="button secondary" onClick={() => navigateAuthoring('master-studio')}>
@@ -1233,13 +1439,14 @@ export function App() {
         onUseRuleset={(pin) => { setCreationPin(pin); setLibraryOpen(false); }} />
     </Suspense> : !campaign ? <CampaignDoors initialPin={creationPin} onCancelCreation={() => setCreationPin(null)} campaigns={campaigns} archived={archivedCampaigns} busy={busy} loading={loadingCampaigns}
       onOpen={(entry) => { clearRecoverableRequests(); setTableCampaignId(''); setCampaign(entry); }}
-      onCreate={createCampaign} onCopy={(entry) => void duplicateCampaign(entry)}
+      onCreate={createCampaign} onDoorSaved={updateDoor} onCopy={(entry) => void duplicateCampaign(entry)}
       onArchive={(entry) => void updateCampaignArchive(entry, true)} onRestore={(entry) => void updateCampaignArchive(entry, false)}
       onLoadArchived={() => void loadArchivedCampaigns()} />
-      : !atTable ? <CampaignLobby key={currentCharacterStudioScope} campaign={campaign} userId={user.id} socket={socket} members={members} scene={scenes.find((item) => item.isActive) ?? null}
+      : !atTable ? <><CampaignLobby key={currentCharacterStudioScope} campaign={campaign} userId={user.id} socket={socket} members={members} scene={scenes.find((item) => item.isActive) ?? null}
         connected={connected} busy={busy} onBack={leaveCampaign} onEnter={() => {setTableCampaignId(campaign.campaign.id);if(campaignLink)location.hash='campaigns/'+campaign.campaign.id+'/table';}}
         onCharacters={() => openCharacters()} onApplications={() => openCharacters('admissions')} onInvite={() => void invite()} chat={campaignChat} adventure={adventurePanel} />
-      : <section className={`table-layout ${canManage ? 'gm-workspace' : 'player-workspace'}`}>
+        {canManage&&<div className="lobby-door-setting"><CampaignDoorSettings entry={campaign} onSaved={updateDoor}/></div>}</>
+      : <section className={`table-layout recovery-table ${canManage ? 'gm-workspace' : 'player-workspace'}`}>
       <header className="table-heading">
         <div>
           <button className="back-link" onClick={returnToLobby}>← {experience.lobby}</button>
@@ -1247,45 +1454,87 @@ export function App() {
           <h1>{campaign.campaign.title}</h1>
         </div>
         <div className="table-actions">
+          {canManage && <button className="button secondary" disabled={!scene} aria-pressed={liveLibraryOpen}
+            onClick={() => setLiveLibraryOpen((open) => !open)}><InstrumentIcon name="folder" />{language === 'ru' ? 'Материалы' : 'Live Library'}</button>}
           {adventurePanel}
           <button className="quiet-button" onClick={()=>setExchange({scope:exchangeScope})}>{language==='ru'?'Добыча и обмен':'Loot and trade'}</button>
           <button className="button secondary" title={t('characterStudio')} onClick={() => openCharacters()}><InstrumentIcon name="sheet" />{t('characterStudio')}</button>
           <button className="button secondary" onClick={() => void toggleFullscreen()} title={t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}><InstrumentIcon name="expand" />{t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}</button>
-          <button className="quiet-button" disabled={Boolean(geometry.mode) || !commandHistory.canUndo} onClick={() => void commandHistory.apply('undo')} title={t('undoMove')}><InstrumentIcon name="undo" />{t('undoMove')}</button>
-          <button className="quiet-button" disabled={Boolean(geometry.mode) || !commandHistory.canRedo} onClick={() => void commandHistory.apply('redo')} title={t('redoMove')}><InstrumentIcon name="redo" />{t('redoMove')}</button>
+          <button type="button" className="quiet-button recovery-layout-reset" onClick={()=>{setRightRailWidth(280);setRightRailCollapsed(false);setLiveLibraryWidth(244);setLiveLibraryOpen(false);}}>
+            {language==='ru'?'Сбросить панели':'Reset panels'}
+          </button>
+          <button className="quiet-button" disabled={!(geometry.mode ? geometry.canUndo : commandHistory.canUndo)}
+            onClick={() => geometry.mode ? geometry.applyHistory('undo') : void commandHistory.apply('undo')} title={t(geometry.mode ? 'geometryUndo' : 'undoMove')}><InstrumentIcon name="undo" />{t('undoMove')}</button>
+          <button className="quiet-button" disabled={!(geometry.mode ? geometry.canRedo : commandHistory.canRedo)}
+            onClick={() => geometry.mode ? geometry.applyHistory('redo') : void commandHistory.apply('redo')} title={t(geometry.mode ? 'geometryRedo' : 'redoMove')}><InstrumentIcon name="redo" />{t('redoMove')}</button>
         </div>
       </header>
-      {canManage && <details className="preparation-tools gm-instruments" open>
+      <div className="table-scene-bar">
+      {canManage && <button className="quiet-button scene-bar-tool" onClick={openSceneCreator} title={t('addScene')}
+        aria-label={'＋ ' + t('addScene')}><InstrumentIcon name="map" /></button>}
+      {canManage && <details className="preparation-tools gm-instruments table-disclosure">
         <summary>{experience.prepTools}</summary>
         <div className="preparation-actions">
           <button className="button secondary" onClick={() => void invite()} title={t('invite')}><InstrumentIcon name="people" />{t('invite')}</button>
-          <button className="button secondary" onClick={openSceneCreator} title={t('addScene')} aria-label={'＋ ' + t('addScene')}><InstrumentIcon name="map" />{t('addScene')}</button>
           <button className="button secondary" onClick={() => void openAssetLibrary()} title={t('assetLibrary')}><InstrumentIcon name="folder" />{t('assetLibrary')}</button>
           <button className="button secondary" onClick={() => void openTokenTrash()} title={t('tokenTrash')}><InstrumentIcon name="archive" />{t('tokenTrash')}</button>
           <button className="button secondary" onClick={() => mapInput.current?.click()} disabled={!scene} title={t('uploadMap')}><InstrumentIcon name="upload" />{t('uploadMap')}</button>
           <input ref={mapInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={uploadBackground} />
-          <button className="button primary" onClick={() => void addToken()} disabled={!scene} title={t('addToken')}><InstrumentIcon name="token" />{t('addToken')}</button>
-          {scene&&<AreaTools key={scene.id} ru={language==='ru'} sceneId={scene.id} objects={objects} tokens={tokens} canCreate={connected&&layers.some(l=>l.id===activeLayerId&&!l.locked&&l.kind!=='BACKGROUND')} add={addSceneObject} change={updateSceneObject} remove={deleteSceneObject}/>}
+          <button className="button secondary" disabled={!scene} onClick={()=>{setQuickNpc(true);void fetchLiveAssets();}}>{language==='ru'?'Быстрый NPC':'Quick NPC'}</button>
           {scene?.isActive && connected && <PlayerView sceneId={scene.id} members={members} />}
           <label className="quiet-button"><input type="checkbox" checked={Boolean(campaign.campaign.playersCanDraw)}
             onChange={(event) => void setPlayerDrawingPermission(event.target.checked)} />{t('playersCanDraw')}</label>
         </div>
       </details>}
+      {canManage && <button className="quiet-button scene-bar-tool" onClick={() => void addToken()} disabled={!scene}
+        title={t('addToken')} aria-label={t('addToken')}><InstrumentIcon name="token" /></button>}
 
-      {!canManage && scene && (canDraw || objects.some((object) => object.kind === 'FREEHAND' && object.ownedByMe)) && <div className="player-drawing-tools">{canDraw && <><label>{t('drawingColor')} <input aria-label={t('drawingColor')} type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label><label>{t('drawingWidth')} <input aria-label={t('drawingWidth')} type="range" min="1" max="16" value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))} /></label><button className={drawMode ? 'button primary' : 'button secondary'} aria-pressed={drawMode} disabled={!drawingLayer || drawingLayer.kind !== 'OBJECTS' || drawingLayer.locked || !drawingLayer.visibleToPlayers} onClick={() => { setDrawMode((enabled) => !enabled); setRulerActive(false); setPointerActive(false); }}>{t(drawMode ? 'finishDrawing' : 'drawFreehand')}</button></>}{objects.filter((object) => object.kind === 'FREEHAND' && object.ownedByMe).map((object) => <button className="quiet-button" key={object.id} onClick={() => void deleteSceneObject(object)}>{t('deleteMyDrawing')}</button>)}<button className="quiet-button" disabled={!objects.some((object) => object.kind === 'FREEHAND' && object.ownedByMe)} onClick={() => void clearMyDrawings()}>{t('clearMyDrawings')}</button></div>}      <div className="scene-workbench">{canManage&&<SceneShelf key={user.id+campaign.campaign.id} scope={user.id+':'+campaign.campaign.id} current={scene?.id??''} scenes={scenes} ru={language==='ru'} open={openScene}/>}<div className="scene-tabs">{scenes.map((item) => <div className={`scene-tab-wrap ${scene?.id === item.id ? 'selected' : ''}`} key={item.id} onContextMenu={(event) => { event.preventDefault(); if (canManage) setSceneMenu({ x: event.clientX, y: event.clientY, scene: item }); }}><button className="scene-tab" onClick={() => void openScene(item)}><span className="scene-thumbnail" style={item.backgroundAssetId ? { backgroundImage: `url(/api/assets/${item.backgroundAssetId})` } : undefined} /><span className="scene-tab-copy">{item.title}<small className={item.isActive ? 'scene-live' : 'scene-draft'}>{canManage ? t(item.isActive ? 'live' : 'draft') : t('scene')}</small></span></button>{canManage && <button className="scene-menu-trigger" aria-label={`Actions for ${item.title}`} onClick={(event) => setSceneMenu({ x: event.currentTarget.getBoundingClientRect().left, y: event.currentTarget.getBoundingClientRect().bottom, scene: item })}>•••</button>}</div>)}{!scenes.length && <span className="muted">{canManage ? experience.noScenes : experience.waitingForScene}</span>}</div>{canManage && scene && <div className="scene-actions"><button className="quiet-button" onClick={() => { setSceneTitle(scene.title); setSceneDialog('rename'); }}>{t('renameScene')}</button><button className="quiet-button" onClick={() => void duplicateScene(scene)}>{t('duplicateScene')}</button><button className="quiet-button" onClick={() => setSceneDialog('grid')}>{t('gridSettings')}</button><button className="quiet-button" disabled={scene.isActive} onClick={() => activateScene(scene)}>{scene.isActive ? t('activeForPlayers') : t('setActive')}</button><button className="quiet-button" onClick={() => void reorderScene(scene, -1)}>←</button><button className="quiet-button" onClick={() => void reorderScene(scene, 1)}>→</button><button className="quiet-button" onClick={() => void archiveScene(scene)}>{t('archive')}</button><button className="quiet-button" onClick={() => void loadArchivedScenes()}>{showArchivedScenes ? t('hideArchived') : t('archived')}</button></div>}{canManage && showArchivedScenes && archivedScenes.length > 0 && <div className="archived-scenes">{archivedScenes.map((item) => <span key={item.id}>{item.title}<button className="quiet-button" onClick={() => void restoreScene(item)}>{t('restore')}</button></span>)}</div>}</div>
-      {canManage && scene && <details className="layer-tools"><summary>{t('layers')} · {objects.length} {t('sceneObjects')}</summary><div className="layer-tools-body"><div className="layer-list">{layers.map((layer) => <div className={`layer-row ${activeLayerId === layer.id ? 'selected' : ''}`} key={layer.id}><button className="layer-select" onClick={() => { setActiveLayerId(layer.id); setSelectedObjectId(''); setSelectedObjectIds([]); }}>{layer.name}<small>{layer.kind}</small></button><label><input type="checkbox" checked={layer.visibleToPlayers} disabled={layer.kind === 'GM'} onChange={(event) => void updateSceneLayer(layer, { visibleToPlayers: event.target.checked })} />{t('visibleForPlayers')}</label><button className="quiet-button" title={t('raiseLayer')} onClick={() => void updateSceneLayer(layer, { sortOrder: layer.sortOrder + 1 })}>↑</button><button className="quiet-button" title={t('lowerLayer')} onClick={() => void updateSceneLayer(layer, { sortOrder: layer.sortOrder - 1 })}>↓</button><button className="quiet-button" onClick={() => void updateSceneLayer(layer, { locked: !layer.locked })}>{t(layer.locked ? 'unlock' : 'lock')}</button>{layer.kind === 'CUSTOM' && <button className="quiet-button" onClick={() => void deleteCustomLayer(layer)}>×</button>}</div>)}<button className="quiet-button add-layer" onClick={() => void addCustomLayer()}>＋ {t('addCustomLayer')}</button></div><div className="layer-object-tools"><div className="draw-style-controls"><label>{t('drawingColor')} <input type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label><label>{t('drawingWidth')} <input type="range" min="1" max="16" step="1" value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))} /></label></div><div className="object-tool-actions"><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('RECTANGLE')}>{t('addRectangle')}</button><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('ELLIPSE')}>{t('addEllipse')}</button><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('LINE')}>{t('addLine')}</button><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={addTextObject}>{t('addText')}</button><button className={drawMode ? 'button primary' : 'button secondary'} aria-pressed={drawMode} disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => { setDrawMode((enabled) => !enabled); setRulerActive(false); setSelectionMode(false); setPointerActive(false); }}>{t(drawMode ? 'finishDrawing' : 'drawFreehand')}</button></div><div className="object-clipboard-actions"><button className="quiet-button" disabled={selectedObjectIds.length === 0} onClick={() => { const selected = objects.filter((object) => selectedObjectIds.includes(object.id)); if (selected.length) setObjectClipboard(selected); }}>{t('copyObject')}</button><button className="quiet-button" disabled={objectClipboard.length === 0 || !activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void pasteSceneObject()}>{t('pasteObject')}</button></div><div className="scene-object-list">{objects.filter((object) => object.layerId === activeLayerId).map((object) => <div className={`scene-object-row ${selectedObjectIds.includes(object.id) ? 'selected' : ''}`} key={object.id} data-object-id={object.id}><button className="quiet-button object-select" aria-label={t('multiSelectObjects')} aria-pressed={selectedObjectIds.includes(object.id)} onClick={(event) => { const multi = event.shiftKey || event.ctrlKey || event.metaKey; setSelectedObjectId(object.id); setSelectedObjectIds((current) => { if (!multi) return [object.id]; if (current.includes(object.id)) return current.filter((id) => id !== object.id); return [...current, object.id].slice(-50); }); }}>{t(object.kind.toLowerCase())}</button>{object.kind === 'TEXT' && <button className="quiet-button" title={t('editText')} onClick={() => editTextObject(object)}>✎</button>}<button className="quiet-button" title={t(object.visible ? 'hideObject' : 'showObject')} onClick={() => void updateSceneObject(object, { visible: !object.visible })}>{object.visible ? '◉' : '◎'}</button><button className="quiet-button" title={t('rotateObject')} onClick={() => void updateSceneObject(object, { rotation: (object.rotation + 15) % 360 })}>↻</button><input aria-label={t('objectColor')} type="color" value={object.color ?? '#c8794a'} onChange={(event) => void updateSceneObject(object, { color: event.target.value })} /><input aria-label={t('objectOpacity')} type="range" min="0" max="1" step="0.05" value={object.opacity} onChange={(event) => void updateSceneObject(object, { opacity: Number(event.target.value) })} /><button className="quiet-button" title={t('raiseObject')} onClick={() => void updateSceneObject(object, { zIndex: object.zIndex + 1 })}>↑</button><button className="quiet-button" title={t('lowerObject')} onClick={() => void updateSceneObject(object, { zIndex: object.zIndex - 1 })}>↓</button><select aria-label={t('moveToLayer')} value={object.layerId} onChange={(event) => void updateSceneObject(object, { layerId: event.target.value })}>{layers.map((layer) => <option key={layer.id} value={layer.id} disabled={layer.locked}>{layer.name}</option>)}</select><button className="quiet-button" title={t('duplicateObject')} onClick={() => void duplicateSceneObject(object)}>⧉</button><button className="quiet-button" onClick={() => void updateSceneObject(object, { locked: !object.locked })}>{t(object.locked ? 'unlock' : 'lock')}</button><button className="quiet-button" onClick={() => void deleteSceneObject(object)}>{t('deleteObject')}</button></div>)}{objects.every((object) => object.layerId !== activeLayerId) && <span className="muted">{t('noObjects')}</span>}</div></div></div></details>}
-      <div className={`table-content ${rightRailCollapsed ? 'rail-collapsed' : ''}`} style={{ '--rail-width': `${rightRailWidth}px` } as React.CSSProperties}>
+        <div className="scene-workbench">{canManage&&<SceneShelf key={user.id+campaign.campaign.id} scope={user.id+':'+campaign.campaign.id} current={scene?.id??''} scenes={scenes} ru={language==='ru'} open={openScene}/>}<div className="scene-tabs">{scenes.map((item) => <div className={`scene-tab-wrap ${scene?.id === item.id ? 'selected' : ''}`} key={item.id} onContextMenu={(event) => { event.preventDefault(); if (canManage) setSceneMenu({ x: event.clientX, y: event.clientY, scene: item }); }}><button className="scene-tab" onClick={() => void openScene(item)}><span className="scene-thumbnail" style={item.backgroundAssetId ? { backgroundImage: `url(/api/assets/${item.backgroundAssetId})` } : undefined} /><span className="scene-tab-copy">{item.title}<small className={item.isActive ? 'scene-live' : 'scene-draft'}>{canManage ? t(item.isActive ? 'live' : 'draft') : t('scene')}</small></span></button>{canManage && <button className="scene-menu-trigger" aria-label={`Actions for ${item.title}`} onClick={(event) => setSceneMenu({ x: event.currentTarget.getBoundingClientRect().left, y: event.currentTarget.getBoundingClientRect().bottom, scene: item })}>•••</button>}</div>)}{!scenes.length && <span className="muted">{canManage ? experience.noScenes : experience.waitingForScene}</span>}</div>{canManage && scene && <details className="scene-commands table-disclosure"><summary>{t('sceneSettings')}</summary><div className="scene-actions"><button className="quiet-button" onClick={() => { setSceneTitle(scene.title); setSceneDialog('rename'); }}>{t('renameScene')}</button><button className="quiet-button" onClick={() => void duplicateScene(scene)}>{t('duplicateScene')}</button><button className="quiet-button" onClick={() => setSceneDialog('grid')}>{t('gridSettings')}</button><button className="quiet-button" disabled={scene.isActive} onClick={() => activateScene(scene)}>{scene.isActive ? t('activeForPlayers') : t('setActive')}</button><button className="quiet-button" onClick={() => void reorderScene(scene, -1)}>←</button><button className="quiet-button" onClick={() => void reorderScene(scene, 1)}>→</button><button className="quiet-button" onClick={() => void archiveScene(scene)}>{t('archive')}</button><button className="quiet-button" onClick={() => void loadArchivedScenes()}>{showArchivedScenes ? t('hideArchived') : t('archived')}</button></div></details>}{canManage && showArchivedScenes && archivedScenes.length > 0 && <div className="archived-scenes">{archivedScenes.map((item) => <span key={item.id}>{item.title}<button className="quiet-button" onClick={() => void restoreScene(item)}>{t('restore')}</button></span>)}</div>}</div>
+      {canManage && scene && <AreaTools key={scene.id} ru={language==='ru'} sceneId={scene.id} objects={objects} tokens={tokens} canCreate={connected&&layers.some(l=>l.id===activeLayerId&&!l.locked&&l.kind!=='BACKGROUND')} add={addSceneObject} change={updateSceneObject} remove={deleteSceneObject}/>}
+      {canManage && scene && <details className="layer-tools table-disclosure"><summary>{t('layers')} · {objects.length} {t('sceneObjects')}</summary><div className="layer-tools-body"><div className="layer-list">{layers.map((layer) => <div className={`layer-row ${activeLayerId === layer.id ? 'selected' : ''}`} key={layer.id}><button className="layer-select" onClick={() => { setActiveLayerId(layer.id); setSelectedObjectId(''); setSelectedObjectIds([]); }}>{layer.name}<small>{layer.kind}</small></button><label><input type="checkbox" checked={layer.visibleToPlayers} disabled={layer.kind === 'GM'} onChange={(event) => void updateSceneLayer(layer, { visibleToPlayers: event.target.checked })} />{t('visibleForPlayers')}</label><button className="quiet-button" title={t('raiseLayer')} onClick={() => void updateSceneLayer(layer, { sortOrder: layer.sortOrder + 1 })}>↑</button><button className="quiet-button" title={t('lowerLayer')} onClick={() => void updateSceneLayer(layer, { sortOrder: layer.sortOrder - 1 })}>↓</button><button className="quiet-button" onClick={() => void updateSceneLayer(layer, { locked: !layer.locked })}>{t(layer.locked ? 'unlock' : 'lock')}</button>{layer.kind === 'CUSTOM' && <button className="quiet-button" onClick={() => void deleteCustomLayer(layer)}>×</button>}</div>)}<button className="quiet-button add-layer" onClick={() => void addCustomLayer()}>＋ {t('addCustomLayer')}</button></div><div className="layer-object-tools"><div className="draw-style-controls"><label>{t('drawingColor')} <input type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label><label>{t('drawingWidth')} <input type="range" min="1" max="16" step="1" value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))} /></label></div><div className="object-tool-actions"><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('RECTANGLE')}>{t('addRectangle')}</button><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('ELLIPSE')}>{t('addEllipse')}</button><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('LINE')}>{t('addLine')}</button><button className="button secondary" disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={addTextObject}>{t('addText')}</button><button className={drawMode ? 'button primary' : 'button secondary'} aria-pressed={drawMode} disabled={!activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => { setDrawMode((enabled) => !enabled); setRulerActive(false); setSelectionMode(false); setPointerActive(false); }}>{t(drawMode ? 'finishDrawing' : 'drawFreehand')}</button></div><div className="object-clipboard-actions"><button className="quiet-button" disabled={selectedObjectIds.length === 0} onClick={() => { const selected = objects.filter((object) => selectedObjectIds.includes(object.id)); if (selected.length) setObjectClipboard(selected); }}>{t('copyObject')}</button><button className="quiet-button" disabled={objectClipboard.length === 0 || !activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void pasteSceneObject()}>{t('pasteObject')}</button></div><div className="scene-object-list">{objects.filter((object) => object.layerId === activeLayerId).map((object) => <div className={`scene-object-row ${selectedObjectIds.includes(object.id) ? 'selected' : ''}`} key={object.id} data-object-id={object.id}><button className="quiet-button object-select" aria-label={t('multiSelectObjects')} aria-pressed={selectedObjectIds.includes(object.id)} onClick={(event) => { const multi = event.shiftKey || event.ctrlKey || event.metaKey; setSelectedObjectId(object.id); setSelectedObjectIds((current) => { if (!multi) return [object.id]; if (current.includes(object.id)) return current.filter((id) => id !== object.id); return [...current, object.id].slice(-50); }); }}>{t(object.kind.toLowerCase())}</button>{object.kind === 'TEXT' && <button className="quiet-button" title={t('editText')} onClick={() => editTextObject(object)}>✎</button>}<button className="quiet-button" title={t(object.visible ? 'hideObject' : 'showObject')} onClick={() => void updateSceneObject(object, { visible: !object.visible })}>{object.visible ? '◉' : '◎'}</button><button className="quiet-button" title={t('rotateObject')} onClick={() => void updateSceneObject(object, { rotation: (object.rotation + 15) % 360 })}>↻</button><input aria-label={t('objectColor')} type="color" value={object.color ?? '#c8794a'} onChange={(event) => void updateSceneObject(object, { color: event.target.value })} /><input aria-label={t('objectOpacity')} type="range" min="0" max="1" step="0.05" value={object.opacity} onChange={(event) => void updateSceneObject(object, { opacity: Number(event.target.value) })} /><button className="quiet-button" title={t('raiseObject')} onClick={() => void updateSceneObject(object, { zIndex: object.zIndex + 1 })}>↑</button><button className="quiet-button" title={t('lowerObject')} onClick={() => void updateSceneObject(object, { zIndex: object.zIndex - 1 })}>↓</button><select aria-label={t('moveToLayer')} value={object.layerId} onChange={(event) => void updateSceneObject(object, { layerId: event.target.value })}>{layers.map((layer) => <option key={layer.id} value={layer.id} disabled={layer.locked}>{layer.name}</option>)}</select><button className="quiet-button" title={t('duplicateObject')} onClick={() => void duplicateSceneObject(object)}>⧉</button><button className="quiet-button" onClick={() => void updateSceneObject(object, { locked: !object.locked })}>{t(object.locked ? 'unlock' : 'lock')}</button><button className="quiet-button" onClick={() => void deleteSceneObject(object)}>{t('deleteObject')}</button></div>)}{objects.every((object) => object.layerId !== activeLayerId) && <span className="muted">{t('noObjects')}</span>}</div></div></div></details>}
+      </div>
+
+      {canManage&&quickNpc&&scene&&<QuickNpc ru={language==='ru'} assets={assets} close={()=>setQuickNpc(false)}
+        choose={(draft,file)=>{setQuickNpc(false);setNpcPlacement({sceneId:scene.id,draft,file});}}/>}
+      {npcPlacement?.sceneId===scene?.id&&npcPlacement&&<div className="npc-placement-bar" role="status">
+        {language==='ru'?'Щёлкните на карте, чтобы поставить NPC':'Click the map to place the NPC'}
+        {error&&npcPlacement.point&&<button type="button" onClick={()=>void placeQuickNpc(npcPlacement.point!)}>{language==='ru'?'Повторить':'Retry placement'}</button>}
+        <button type="button" onClick={()=>{if(!npcSending.current)setNpcPlacement(null);}}>{language==='ru'?'Отмена':'Cancel placement'}</button>
+      </div>}
+      <div className={`table-content ${rightRailCollapsed ? 'rail-collapsed' : ''} ${liveLibraryOpen&&canManage?'with-library':''}`} style={{ '--rail-width': `${rightRailWidth}px`, '--library-width': `${liveLibraryWidth}px` } as React.CSSProperties}>
+        {liveLibraryOpen&&canManage&&<aside className="recovery-library" aria-label={language==='ru'?'Библиотека игровой сессии':'Live session library'}>
+          <label className="rail-width-control">{language==='ru'?'Ширина библиотеки':'Library width'}
+            <input type="range" min={205} max={360} value={liveLibraryWidth} onChange={e=>setLiveLibraryWidth(e.currentTarget.valueAsNumber)}/>
+          </label>
+          <LiveLibrary campaignId={campaign.campaign.id} {...(scene&&{sceneId:scene.id})} language={language} socket={socket}
+            assets={assets} folders={assetFolders} tokens={tokens} onAsset={useLiveAsset}
+            onManageAssets={()=>void openAssetLibrary()} onMapCreated={id=>void showLibraryMap(id)}
+            onPlaced={()=>{if(scene)void reloadSceneContent(scene.id,true);}}/>
+        </aside>}
         <section className="table-main">
-          {canManage && scene && <GeometryEditor editor={geometry} onOpen={openGeometry} onResetFog={() => {
+      {!canManage && scene && (canDraw || objects.some((object) => object.kind === 'FREEHAND' && object.ownedByMe)) && <details className="player-drawing-disclosure table-disclosure"><summary>{t('drawFreehand')}</summary><div className="player-drawing-tools">{canDraw && <><label>{t('drawingColor')} <input aria-label={t('drawingColor')} type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label><label>{t('drawingWidth')} <input aria-label={t('drawingWidth')} type="range" min="1" max="16" value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))} /></label><button className={drawMode ? 'button primary' : 'button secondary'} aria-pressed={drawMode} disabled={!drawingLayer || drawingLayer.kind !== 'OBJECTS' || drawingLayer.locked || !drawingLayer.visibleToPlayers} onClick={() => { setDrawMode((enabled) => !enabled); setRulerActive(false); setPointerActive(false); }}>{t(drawMode ? 'finishDrawing' : 'drawFreehand')}</button></>}{objects.filter((object) => object.kind === 'FREEHAND' && object.ownedByMe).map((object) => <button className="quiet-button" key={object.id} onClick={() => void deleteSceneObject(object)}>{t('deleteMyDrawing')}</button>)}<button className="quiet-button" disabled={!objects.some((object) => object.kind === 'FREEHAND' && object.ownedByMe)} onClick={() => void clearMyDrawings()}>{t('clearMyDrawings')}</button></div></details>}
+           {canManage && scene && <GeometryEditor editor={geometry} sceneId={scene.id} onOpen={openGeometry} onEditMap={projectId => {
+             if (!leaveWorkspace(language === 'ru')) return;
+             const returnUrl = new URL(location.href);
+             returnUrl.hash = 'campaigns/' + campaign.campaign.id + '/table';
+             history.replaceState(null, '', returnUrl);
+             location.hash = 'maps/' + projectId;
+           }} onResetFog={() => {
             setConfirmText(t('fogResetConfirm'));
             setConfirmAction(() => () => { setConfirmAction(null); geometry.resetFog(); });
-          }} lighting={geometry.visibilityPolicy?.enabled &&
-            <SceneLightingEditor key={scene.id} sceneId={scene.id} width={scene.width} height={scene.height} connected={connected} />} />}
+          }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height}
+              placement={placement} onPlace={kind => setLightPlacement(kind ? { sceneId: scene.id, kind } : null)} />} />}
           {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
             sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-              <TableCanvas onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&scene.isActive&&!token.hidden&&<button onClick={()=>void patchScene({focusCamera:true,cameraX:Math.round(token.x*scene.gridSize),cameraY:Math.round(token.y*scene.gridSize),cameraZoom:scene.cameraZoom||1}).catch(e=>setError(e.message))}>{language==='ru'?'Центрировать камеры группы':'Center party cameras'}</button>}{canManage&&scenes.length>1&&<label>{language==='ru'?'Перенести токен в сцену':'Transfer token to scene'} <select value="" onChange={e=>{const dest=scenes.find(s=>s.id===e.target.value);if(dest)void transferToken(token,dest);}}>
+              <TableCanvas rememberView lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
+                onObjectCommand={commandForObject}
+                onDropLiveMaterial={(data,x,y)=>window.dispatchEvent(new CustomEvent('everdoor-live-library-drop',{detail:{campaignId:campaign.campaign.id,sceneId:scene.id,data,x,y}}))}
+                 lighting={lightingCanvas} {...(npcPlacement?.sceneId===scene.id&&geometry.mode!=='LIGHT'&&{onPlaceAt:(point:{x:number;y:number})=>void placeQuickNpc(point)})} onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&<>
+                  <button type="button" onClick={()=>inspectPlacedToken(token)}>{language==='ru'?'Свойства токена':'Token properties'}</button>
+                  {!token.locked&&<button type="button" onClick={()=>void deletePlacementTokens([token])}>{language==='ru'?'Удалить токен со сцены':'Remove token from scene'}</button>}
+                </>}{canManage&&scene.isActive&&!token.hidden&&<button onClick={()=>void patchScene({focusCamera:true,cameraX:Math.round(token.x*scene.gridSize),cameraY:Math.round(token.y*scene.gridSize),cameraZoom:scene.cameraZoom||1}).catch(e=>setError(e.message))}>{language==='ru'?'Центрировать камеры группы':'Center party cameras'}</button>}{canManage&&scenes.length>1&&<label>{language==='ru'?'Перенести токен в сцену':'Transfer token to scene'} <select value="" onChange={e=>{const dest=scenes.find(s=>s.id===e.target.value);if(dest)void transferToken(token,dest);}}>
                   <option value="">—</option>{scenes.filter(s=>s.id!==scene.id).map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}{canManage&&<TokenAppearance key={token.id} token={token} ru={language==='ru'} scope={user.id+':'+campaign.campaign.id} save={updateToken}/>}
                 {(canManage||token.ownerUserId===user.id)&&<Suspense fallback={null}><TokenCharacterActions key={token.id} initialToken={token.id} onTrade={characterId=>setExchange({scope:exchangeScope,characterId})} campaignId={campaign.campaign.id} tokens={[token]} socket={socket} connected={connected} canManage={canManage} onOpenSheet={openTokenSheet}/></Suspense>}</>} projection={scene.projection} viewAsUserId={user.id} geometry={geometry.canvas} interactionScope={[user.id, campaign.campaign.id, role, scene.id].join(':')} connected={connected} tokens={tokens} objects={objects} canManage={canManage} selectedTokenIds={selectedTokenIds} onMoveGroup={moveTokenGroup} activeLayerId={activeLayerId} layerSortOrder={layerSortOrder} canEditObject={canEditObject} onEditObject={(id, patch) => { const object = objects.find((item) => item.id === id); if (object) void updateSceneObject(object, patch); }} gridSize={scene.gridSize} gridColor={scene.gridColor} gridOpacity={scene.gridOpacity} gridOffsetX={scene.gridOffsetX} gridOffsetY={scene.gridOffsetY} gridEnabled={scene.gridEnabled} snapToGrid={scene.snapToGrid} backgroundUrl={fogSceneId ? fogBackground : scene.backgroundAssetId ? '/api/assets/' + scene.backgroundAssetId : undefined} sceneId={scene.id} sceneWidth={scene.width} sceneHeight={scene.height} cameraX={scene.cameraX} cameraY={scene.cameraY} cameraZoom={scene.cameraZoom} unitsPerCell={scene.unitsPerCell} unitLabel={scene.unitLabel} onMove={moveToken} fitLabel={t('fitScene')} rulerActive={rulerActive} rulerLabel={t(rulerActive ? 'finishRuler' : 'measureDistance')} selectionMode={canManage && selectionMode} selectionLabel={t(selectionMode ? 'finishSelection' : 'selectArea')} onSelectTokens={setSelectedTokenIds} pointerActive={pointerActive} pointerLabel={t(pointerActive ? 'stopPointer' : 'sharePointer')} onSharePointer={(x, y) => { if (scene) socket.emit('scene:pointer', { campaignId: scene.campaignId, sceneId: scene.id, x, y }); }} calibrationActive={calibrationActive} gridPreviewSize={gridPreviewSize} gridPreviewOffsetX={gridPreviewOffsetX} gridPreviewOffsetY={gridPreviewOffsetY} onCalibrationComplete={finishGridCalibration} onRendererError={() => setError(t('rendererFailed'))} drawMode={canDraw && drawMode && drawingLayer?.kind === 'OBJECTS' && !drawingLayer.locked && drawingLayer.visibleToPlayers} onCreateDrawing={(points) => void addFreehandDrawing(points)} canEdit={(token) => canManage || token.ownerUserId === user.id} onDropTokenAsset={dropTokenAsset} />
             </Suspense>
@@ -1296,7 +1545,21 @@ export function App() {
             setRightRailCollapsed(false); setInspectRail(target);
           }} />}
           <div className="canvas-toolbar"><span key={scene?.id}>{scene?.title ?? t('mapLabel')}</span><span className="zoom-hint">{calibrationActive ? t('calibrationPrompt') : t('canvasHelp')}</span>{calibrationActive && <button className="quiet-button calibration-cancel" onClick={() => setCalibrationActive(false)}>{t('cancel')}</button>}</div>
-        </section><aside ref={rightRail} className={`right-rail ${rightRailCollapsed ? 'collapsed' : ''}`}><div className="rail-header"><span className="online-dot" /><span className="rail-title">{canManage ? experience.gmScreen : experience.playerTable}</span>{!rightRailCollapsed && <span className="role-badge">{role}</span>}<button className="quiet-button rail-toggle" aria-label={t(rightRailCollapsed ? 'expandPanel' : 'collapsePanel')} title={t(rightRailCollapsed ? 'expandPanel' : 'collapsePanel')} onClick={() => setRightRailCollapsed((value) => !value)}>{rightRailCollapsed ? '‹' : '›'}</button></div>{!rightRailCollapsed && <><label className="rail-width-control">{t('panelWidth')}<input type="range" min="220" max="480" step="10" value={rightRailWidth} onChange={(event) => setRightRailWidth(Number(event.target.value))} /></label>{canManage && <section className="rail-section token-owners"><div className="section-title">♙ {t('tokenProperties')}</div><div className="token-group-tools"><span>{t('selectedTokens', { count: selectedTokenIds.length })}</span><button className="quiet-button" onClick={() => setSelectedTokenIds(tokens.slice(0, 50).map((token) => token.id))}>{t('selectAllTokens')}</button><button className="quiet-button" onClick={() => setSelectedTokenIds([])}>{t('clearTokenSelection')}</button><button className="quiet-button" disabled={selectedTokenIds.length === 0} onClick={() => { const selected = tokens.filter((item) => selectedTokenIds.includes(item.id)); if (selected.length) { setTokenClipboard(selected); setObjectClipboard([]); } }}>{t('copyToken')}</button><button className="quiet-button" disabled={tokenClipboard.length === 0} onClick={() => void pasteToken()}>{t('pasteToken')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ locked: true })}>{t('groupLock')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ locked: false })}>{t('groupUnlock')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ hidden: true })}>{t('groupHide')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ hidden: false })}>{t('groupShow')}</button></div>{tokens.map((token) => <TokenPropertyDetails key={`${token.id}-${token.version}`} summary={<summary><input type="checkbox" checked={selectedTokenIds.includes(token.id)} aria-label={t('selectToken', { name: token.name })} onClick={(event) => event.stopPropagation()} onChange={(event) => setSelectedTokenIds((ids) => event.target.checked ? ids.length >= 50 ? ids : [...ids, token.id] : ids.filter((id) => id !== token.id))} /><span>{token.name}</span></summary>}>{() => <><label>{t('tokenName')}<input defaultValue={token.name} maxLength={48} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== token.name) void updateToken(token, { name: event.target.value }); }} /></label><label>{t('tokenColor')}<input type="color" defaultValue={token.color} onBlur={(event) => { if (event.target.value !== token.color) void updateToken(token, { color: event.target.value }); }} /></label><label>{t('tokenImage')}<select value={token.imageAssetId ?? ''} onChange={(event) => void updateToken(token, { imageAssetId: event.target.value || null })}><option value="">{t('noTokenImage')}</option>{assets.filter((asset) => asset.category === 'TOKEN').map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></label><label>{t('tokenBorder')}<input type="color" defaultValue={token.borderColor} onBlur={(event) => { if (event.target.value !== token.borderColor) void updateToken(token, { borderColor: event.target.value }); }} /></label><div className="token-size-fields"><label>{t('tokenWidth')}<input type="number" min="0.25" max="100" step="0.25" defaultValue={token.width} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== token.width) void updateToken(token, { width: value }); }} /></label><label>{t('tokenHeight')}<input type="number" min="0.25" max="100" step="0.25" defaultValue={token.height} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== token.height) void updateToken(token, { height: value }); }} /></label></div><label>{t('tokenRotation')}<input type="number" min="-360000" max="360000" step="15" defaultValue={token.rotation} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== token.rotation) void updateToken(token, { rotation: value }); }} /></label><label>{t('tokenOpacity')}<input type="range" min="0" max="1" step="0.05" defaultValue={token.opacity} onBlur={(event) => { const value = Number(event.target.value); if (value !== token.opacity) void updateToken(token, { opacity: value }); }} /></label><label>{t('visionRadius')}<input type='number' min='0' max='64' step='1' defaultValue={token.visionRadius ?? 0} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== (token.visionRadius ?? 0)) void updateToken(token, { visionRadius: value }); }} /></label><label>{t('tokenOrder')}<input type="number" min="-100000" max="100000" defaultValue={token.zIndex} onBlur={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value !== token.zIndex) void updateToken(token, { zIndex: value }); }} /></label><label><input type="checkbox" checked={token.showName} onChange={(event) => void updateToken(token, { showName: event.target.checked })} />{t('showTokenName')}</label><label><input type="checkbox" checked={token.locked} onChange={(event) => void updateToken(token, { locked: event.target.checked })} />{t(token.locked ? 'unlock' : 'lock')}</label><label><input type="checkbox" checked={Boolean(token.hidden)} onChange={(event) => void updateToken(token, { hidden: event.target.checked })} />{t('hideToken')}</label><label>{t('tokenOwner')}<select aria-label={`${t('tokenOwner')} ${token.name}`} value={token.ownerUserId ?? ''} onChange={(event) => void assignToken(token, event.target.value)}><option value="">GM controlled</option>{members.filter((member) => member.role === 'PLAYER').map((member) => <option value={member.userId} key={member.userId}>{member.displayName}</option>)}</select></label><button className="quiet-button token-delete-button" onClick={() => requestDeleteToken(token)}>{t('deleteToken')}</button><label>{t('gmNote')}<textarea maxLength={4000} defaultValue={token.gmNote ?? ''} onBlur={(event) => { if (event.target.value !== token.gmNote) void updateToken(token, { gmNote: event.target.value }); }} /></label><label>{t('ownerNote')}<textarea maxLength={4000} defaultValue={token.ownerNote ?? ''} onBlur={(event) => { if (event.target.value !== token.ownerNote) void updateToken(token, { ownerNote: event.target.value }); }} /></label>{token.resources.map((resource, index) => resource && <fieldset className="token-resource-editor" key={index}><legend>{t('resource')} {index + 1}</legend><label>{t('resourceName')}<input defaultValue={resource?.label ?? `${t('resource')} ${index + 1}`} maxLength={24} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== resource?.label) void updateTokenResource(token, index as 0 | 1, { label: event.target.value }); }} /></label><div className="token-size-fields"><label>{t('currentValue')}<input type="number" min="0" max="9999" step="1" defaultValue={resource?.current ?? 0} onBlur={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value !== resource?.current) void updateTokenResource(token, index as 0 | 1, { current: value }); }} /></label><label>{t('maximumValue')}<input type="number" min="0" max="9999" step="1" defaultValue={resource?.maximum ?? 0} onBlur={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value !== resource?.maximum) void updateTokenResource(token, index as 0 | 1, { maximum: value }); }} /></label></div><label><input type="checkbox" checked={Boolean(resource?.visible)} onChange={(event) => void updateTokenResource(token, index as 0 | 1, { visible: event.target.checked })} />{t('visibleForPlayers')}</label><div className="token-resource-quick"><button className="quiet-button" disabled={!resource || resource.current <= 0} onClick={() => void adjustTokenResource(token, index as 0 | 1, -1)}>−</button><span>{resource?.current ?? 0} / {resource?.maximum ?? 0}</span><button className="quiet-button" disabled={!resource || resource.current >= resource.maximum} onClick={() => void adjustTokenResource(token, index as 0 | 1, 1)}>＋</button></div></fieldset>)}</>}</TokenPropertyDetails>)}</section>}{!canManage && tokens.some((token) => token.ownerUserId === user.id && token.ownerNote) && <section className="rail-section token-owner-notes"><div className="section-title">{t('tokenNotes')}</div>{tokens.filter((token) => token.ownerUserId === user.id && token.ownerNote).map((token) => <article key={token.id}><strong>{token.name}</strong><p>{token.ownerNote}</p></article>)}</section>}{tokens.some((token) => canManage || token.ownerUserId === user.id) && <section className="rail-section token-resource-controls"><div className="section-title">{t('resourceTracks')}</div> {scene && <Suspense fallback={null}><TokenCharacterActions key={currentCharacterStudioScope + ':' + scene.id} campaignId={campaign.campaign.id} tokens={tokens.filter((token) => canManage || token.ownerUserId === user.id)} socket={socket} connected={connected} canManage={canManage} onOpenSheet={openTokenSheet} /></Suspense>}{tokens.filter((token) => canManage || token.ownerUserId === user.id).map((token) => <div className="owned-token-resources" key={token.id}><strong>{token.name}</strong>{token.resources.map((resource, index) => resource && <div className="token-resource-quick" key={index}><span>{resource.label}</span><button className="quiet-button" disabled={resource.current <= 0} onClick={() => void adjustTokenResource(token, index as 0 | 1, -1)}>−</button><output className="live-resource-value" key={resource.current}>{resource.current} / {resource.maximum}</output><button className="quiet-button" disabled={resource.current >= resource.maximum} onClick={() => void adjustTokenResource(token, index as 0 | 1, 1)}>＋</button></div>)}</div>)}</section>}{scene && <section className="rail-section initiative-section"><div className="section-title">⚑ {t('initiative')}</div>{initiative.tracker?.active ? <><p className="guide-copy">{t('initiativeRound', { round: initiative.tracker.round })}</p><div className="initiative-list">{initiative.entries.map((entry) => <div className={initiative.tracker?.currentEntryId === entry.id ? "initiative-row active" : "initiative-row"} key={entry.id}><span>{entry.label}</span><strong>{entry.score}</strong></div>)}</div>{canManage && <div className="initiative-actions"><button className="button secondary" disabled={initiativePending} onClick={() => void advanceInitiative()}>{t('initiativeNext')} ↗</button><button className="quiet-button" disabled={initiativePending} onClick={() => void stopInitiative()}>{t('initiativeStop')}</button></div>}</> : canManage ? <><p className="guide-copy">{t('initiativeHint')}</p>{tokens.map((token) => <label className="initiative-score" key={token.id}>{token.name}<input type="number" min="-9999" max="9999" value={initiativeScores[token.id] ?? "0"} onChange={(event) => setInitiativeScores((scores) => ({ ...scores, [token.id]: event.target.value }))} /></label>)}<button className="button secondary" disabled={initiativePending || !tokens.length} onClick={() => void startInitiative()}>{t('initiativeStart')}</button></> : <p className="guide-copy">{t('initiativeInactive')}</p>}</section>}<section className="rail-section roll-section"><div className="section-title"><InstrumentIcon name="dice" /> {i18n.language.startsWith('ru') ? 'Броски' : 'Dice'}</div>{canManage && <label className="secret-roll-toggle"><input type="checkbox" aria-label={t('secretRoll')} checked={hiddenRoll} onChange={(event) => setHiddenRoll(event.target.checked)} />{t('secretRoll')}</label>}<button className="roll-button" onClick={rollDice} disabled={pendingRoll?.state === 'sending'} title={pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить тот же запрос' : 'Retry the same request') : undefined}>d20 <span>{pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : t('roll')} ↗</span></button>{rolls.slice(-4).reverse().map((roll, i) => <div className="roll-row" key={roll.id ?? i}><span>{roll.displayName} · {roll.expression}{roll.hidden && <small> · {t('secretRoll')}</small>}</span><strong>{roll.result}</strong></div>)}</section>{campaignChat}</>}</aside></div>
+        </section><aside ref={rightRail} className={`right-rail ${rightRailCollapsed ? 'collapsed' : ''}`}><div className="rail-header"><span className="online-dot" /><span className="rail-title">{canManage ? experience.gmScreen : experience.playerTable}</span>{!rightRailCollapsed && <span className="role-badge">{role}</span>}<button className="quiet-button rail-toggle" aria-label={t(rightRailCollapsed ? 'expandPanel' : 'collapsePanel')} title={t(rightRailCollapsed ? 'expandPanel' : 'collapsePanel')} onClick={() => setRightRailCollapsed((value) => !value)}>{rightRailCollapsed ? '‹' : '›'}</button></div>{!rightRailCollapsed && <><label className="rail-width-control">{t('panelWidth')}<input type="range" min="220" max="480" step="10" value={rightRailWidth} onChange={(event) => setRightRailWidth(Number(event.target.value))} /></label>{canManage && <section className="rail-section token-owners"><div className="section-title">♙ {t('tokenProperties')}</div><div className="token-group-tools"><span>{t('selectedTokens', { count: selectedTokenIds.length })}</span><button className="quiet-button" onClick={() => setSelectedTokenIds(tokens.slice(0, 50).map((token) => token.id))}>{t('selectAllTokens')}</button><button className="quiet-button" onClick={() => setSelectedTokenIds([])}>{t('clearTokenSelection')}</button><button className="quiet-button" disabled={selectedTokenIds.length === 0} onClick={() => { const selected = tokens.filter((item) => selectedTokenIds.includes(item.id)); if (selected.length) { setTokenClipboard(selected); setObjectClipboard([]); } }}>{t('copyToken')}</button><button className="quiet-button" disabled={tokenClipboard.length === 0} onClick={() => void pasteToken()}>{t('pasteToken')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ locked: true })}>{t('groupLock')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ locked: false })}>{t('groupUnlock')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ hidden: true })}>{t('groupHide')}</button><button className="quiet-button" disabled={selectedTokenIds.length < 2} onClick={() => void updateTokenGroup({ hidden: false })}>{t('groupShow')}</button></div>{tokens.map((token) => <TokenPropertyDetails key={`${token.id}-${token.version}`} tokenId={token.id} editing={editingTokenId===token.id} summary={<summary><input type="checkbox" checked={selectedTokenIds.includes(token.id)} aria-label={t('selectToken', { name: token.name })} onClick={(event) => event.stopPropagation()} onChange={(event) => setSelectedTokenIds((ids) => event.target.checked ? ids.length >= 50 ? ids : [...ids, token.id] : ids.filter((id) => id !== token.id))} /><span>{token.name}</span></summary>}>{() => <><label>{t('tokenName')}<input defaultValue={token.name} maxLength={48} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== token.name) void updateToken(token, { name: event.target.value }); }} /></label><label>{t('tokenColor')}<input type="color" defaultValue={token.color} onBlur={(event) => { if (event.target.value !== token.color) void updateToken(token, { color: event.target.value }); }} /></label><label>{t('tokenImage')}<select value={token.imageAssetId ?? ''} onChange={(event) => void updateToken(token, { imageAssetId: event.target.value || null })}><option value="">{t('noTokenImage')}</option>{assets.filter((asset) => asset.category === 'TOKEN').map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></label><label>{t('tokenBorder')}<input type="color" defaultValue={token.borderColor} onBlur={(event) => { if (event.target.value !== token.borderColor) void updateToken(token, { borderColor: event.target.value }); }} /></label><div className="token-size-fields"><label>{t('tokenWidth')}<input type="number" min="0.25" max="100" step="0.25" defaultValue={token.width} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== token.width) void updateToken(token, { width: value }); }} /></label><label>{t('tokenHeight')}<input type="number" min="0.25" max="100" step="0.25" defaultValue={token.height} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== token.height) void updateToken(token, { height: value }); }} /></label></div><label>{t('tokenRotation')}<input type="number" min="-360000" max="360000" step="15" defaultValue={token.rotation} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== token.rotation) void updateToken(token, { rotation: value }); }} /></label><label>{t('tokenOpacity')}<input type="range" min="0" max="1" step="0.05" defaultValue={token.opacity} onBlur={(event) => { const value = Number(event.target.value); if (value !== token.opacity) void updateToken(token, { opacity: value }); }} /></label><label>{t('visionRadius')}<input type='number' min='0' max='64' step='1' defaultValue={token.visionRadius ?? 0} onBlur={(event) => { const value = Number(event.target.value); if (Number.isFinite(value) && value !== (token.visionRadius ?? 0)) void updateToken(token, { visionRadius: value }); }} /></label><label>{t('tokenOrder')}<input type="number" min="-100000" max="100000" defaultValue={token.zIndex} onBlur={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value !== token.zIndex) void updateToken(token, { zIndex: value }); }} /></label><label><input type="checkbox" checked={token.showName} onChange={(event) => void updateToken(token, { showName: event.target.checked })} />{t('showTokenName')}</label><label><input type="checkbox" checked={token.locked} onChange={(event) => void updateToken(token, { locked: event.target.checked })} />{t(token.locked ? 'unlock' : 'lock')}</label><label><input type="checkbox" checked={Boolean(token.hidden)} onChange={(event) => void updateToken(token, { hidden: event.target.checked })} />{t('hideToken')}</label><label>{t('tokenOwner')}<select aria-label={`${t('tokenOwner')} ${token.name}`} value={token.ownerUserId ?? ''} onChange={(event) => void assignToken(token, event.target.value)}><option value="">GM controlled</option>{members.filter((member) => member.role === 'PLAYER').map((member) => <option value={member.userId} key={member.userId}>{member.displayName}</option>)}</select></label><button className="quiet-button token-delete-button" onClick={() => requestDeleteToken(token)}>{t('deleteToken')}</button><label>{t('gmNote')}<textarea maxLength={4000} defaultValue={token.gmNote ?? ''} onBlur={(event) => { if (event.target.value !== token.gmNote) void updateToken(token, { gmNote: event.target.value }); }} /></label><label>{t('ownerNote')}<textarea maxLength={4000} defaultValue={token.ownerNote ?? ''} onBlur={(event) => { if (event.target.value !== token.ownerNote) void updateToken(token, { ownerNote: event.target.value }); }} /></label>{token.resources.map((resource, index) => resource && <fieldset className="token-resource-editor" key={index}><legend>{t('resource')} {index + 1}</legend><label>{t('resourceName')}<input defaultValue={resource?.label ?? `${t('resource')} ${index + 1}`} maxLength={24} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== resource?.label) void updateTokenResource(token, index as 0 | 1, { label: event.target.value }); }} /></label><div className="token-size-fields"><label>{t('currentValue')}<input type="number" min="0" max="9999" step="1" defaultValue={resource?.current ?? 0} onBlur={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value !== resource?.current) void updateTokenResource(token, index as 0 | 1, { current: value }); }} /></label><label>{t('maximumValue')}<input type="number" min="0" max="9999" step="1" defaultValue={resource?.maximum ?? 0} onBlur={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value !== resource?.maximum) void updateTokenResource(token, index as 0 | 1, { maximum: value }); }} /></label></div><label><input type="checkbox" checked={Boolean(resource?.visible)} onChange={(event) => void updateTokenResource(token, index as 0 | 1, { visible: event.target.checked })} />{t('visibleForPlayers')}</label><div className="token-resource-quick"><button className="quiet-button" disabled={!resource || resource.current <= 0} onClick={() => void adjustTokenResource(token, index as 0 | 1, -1)}>−</button><span>{resource?.current ?? 0} / {resource?.maximum ?? 0}</span><button className="quiet-button" disabled={!resource || resource.current >= resource.maximum} onClick={() => void adjustTokenResource(token, index as 0 | 1, 1)}>＋</button></div></fieldset>)}</>}</TokenPropertyDetails>)}</section>}{!canManage && tokens.some((token) => token.ownerUserId === user.id && token.ownerNote) && <section className="rail-section token-owner-notes"><div className="section-title">{t('tokenNotes')}</div>{tokens.filter((token) => token.ownerUserId === user.id && token.ownerNote).map((token) => <article key={token.id}><strong>{token.name}</strong><p>{token.ownerNote}</p></article>)}</section>}{tokens.some((token) => canManage || token.ownerUserId === user.id) && <section className="rail-section token-resource-controls"><div className="section-title">{t('resourceTracks')}</div> {scene && <Suspense fallback={null}><TokenCharacterActions key={currentCharacterStudioScope + ':' + scene.id} campaignId={campaign.campaign.id} tokens={tokens.filter((token) => canManage || token.ownerUserId === user.id)} socket={socket} connected={connected} canManage={canManage} onOpenSheet={openTokenSheet} /></Suspense>}{tokens.filter((token) => canManage || token.ownerUserId === user.id).map((token) => <div className="owned-token-resources" key={token.id}><strong>{token.name}</strong>{token.resources.map((resource, index) => resource && <div className="token-resource-quick" key={index}><span>{resource.label}</span><button className="quiet-button" disabled={resource.current <= 0} onClick={() => void adjustTokenResource(token, index as 0 | 1, -1)}>−</button><output className="live-resource-value" key={resource.current}>{resource.current} / {resource.maximum}</output><button className="quiet-button" disabled={resource.current >= resource.maximum} onClick={() => void adjustTokenResource(token, index as 0 | 1, 1)}>＋</button></div>)}</div>)}</section>}{scene && <section className="rail-section initiative-section"><div className="section-title">⚑ {t('initiative')}</div>{initiative.tracker?.active ? <><p className="guide-copy">{t('initiativeRound', { round: initiative.tracker.round })}</p><div className="initiative-list">{initiative.entries.map((entry) => <div className={initiative.tracker?.currentEntryId === entry.id ? "initiative-row active" : "initiative-row"} key={entry.id}><span>{entry.label}</span><strong>{entry.score}</strong></div>)}</div>{canManage && <div className="initiative-actions"><button className="button secondary" disabled={initiativePending} onClick={() => void advanceInitiative()}>{t('initiativeNext')} ↗</button><button className="quiet-button" disabled={initiativePending} onClick={() => void stopInitiative()}>{t('initiativeStop')}</button></div>}</> : canManage ? <><p className="guide-copy">{t('initiativeHint')}</p>{tokens.map((token) => <label className="initiative-score" key={token.id}>{token.name}<input type="number" min="-9999" max="9999" value={initiativeScores[token.id] ?? "0"} onChange={(event) => setInitiativeScores((scores) => ({ ...scores, [token.id]: event.target.value }))} /></label>)}<button className="button secondary" disabled={initiativePending || !tokens.length} onClick={() => void startInitiative()}>{t('initiativeStart')}</button></> : <p className="guide-copy">{t('initiativeInactive')}</p>}</section>}<section className="rail-section roll-section"><div className="section-title"><InstrumentIcon name="dice" /> {i18n.language.startsWith('ru') ? 'Броски' : 'Dice'}</div>{canManage && <label className="secret-roll-toggle"><input type="checkbox" aria-label={t('secretRoll')} checked={hiddenRoll} onChange={(event) => setHiddenRoll(event.target.checked)} />{t('secretRoll')}</label>}<button className="roll-button" onClick={()=>rollDice()} disabled={pendingRoll?.state === 'sending'} title={pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить тот же запрос' : 'Retry the same request') : undefined}>d20 <span>{pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : t('roll')} ↗</span></button><details className="manual-roll">
+          <summary>{language==='ru'?'Свободный бросок':'Custom roll'}</summary>
+          <form onSubmit={event=>{
+            event.preventDefault();
+            const data=new FormData(event.currentTarget),modifier=Number(data.get('modifier'));
+            rollDice(String(data.get('diceCount'))+'d'+String(data.get('diceSides'))+(modifier?(modifier>0?'+':'')+modifier:''));
+          }}>
+            <label>{language==='ru'?'Кубиков':'Dice count'}<input name="diceCount" type="number" min={1} max={20} required defaultValue={1}/></label>
+            <label htmlFor="manual-dice-sides">{language==='ru'?'Тип кубика':'Die type'}
+              <select id="manual-dice-sides" name="diceSides" defaultValue="6">{[4,6,8,10,12,20,100].map(sides=><option key={sides} value={sides}>d{sides}</option>)}</select>
+            </label>
+            <label>{language==='ru'?'Модификатор':'Modifier'}<input name="modifier" type="number" min={-1000} max={1000} required defaultValue={0}/></label>
+            <button type="submit" className="quiet-button" disabled={Boolean(pendingRoll)}>{language==='ru'?'Бросить кубики':'Roll selected dice'}</button>
+          </form>
+        </details>{rolls.slice(-4).reverse().map((roll, i) => <div className="roll-row" key={roll.id ?? i}><span>{roll.displayName} · {roll.expression}{roll.hidden && <small> · {t('secretRoll')}</small>}</span><strong>{roll.result}</strong></div>)}</section>{campaignChat}</>}</aside></div>
       {tokenTrashOpen && <div className="modal-backdrop" onClick={() => setTokenTrashOpen(false)}><section className="dialog-card" onClick={(event) => event.stopPropagation()}><header><div><p className="eyebrow">{t('tokenTrash')}</p><h2>{campaign.campaign.title}</h2></div><button className="quiet-button" onClick={() => setTokenTrashOpen(false)}>×</button></header><div className="token-trash-list">{deletedTokens.map((item) => <article key={item.id}><div><strong>{item.name}</strong><small>{item.sceneTitle}</small></div><button className="button secondary" disabled={Boolean(item.sceneArchivedAt)} onClick={() => void restoreToken(item)}>{t('restoreToken')}</button></article>)}{deletedTokens.length === 0 && <p className="empty-state">{t('tokenTrashEmpty')}</p>}</div></section></div>}
       {assetLibraryOpen && <div className="modal-backdrop" onClick={() => setAssetLibraryOpen(false)} onDragOver={(event) => { if (event.dataTransfer.types.includes('application/x-nri-token-asset')) event.preventDefault(); }} onDrop={dropAssets}><section className="dialog-card asset-library-dialog" onClick={(event) => event.stopPropagation()}><header><div><p className="eyebrow">{t('assetLibrary')}</p><h2>{campaign.campaign.title}</h2></div><button className="quiet-button" onClick={() => setAssetLibraryOpen(false)}>×</button></header><div className="asset-library-tools"><p className="asset-storage-summary">{t('assetStorage')}: {(assetStorageBytes / 1024 / 1024).toFixed(2)} MB · {assets.length}</p><input aria-label={t('assetSearch')} placeholder={t('assetSearch')} value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} /><select aria-label={t('assetCategory')} value={assetCategoryFilter} onChange={(event) => setAssetCategoryFilter(event.target.value)}><option value="ALL">{t('allCategories')}</option><option value="MAP">{t('assetMap')}</option><option value="TOKEN">{t('assetToken')}</option><option value="DECORATION">{t('assetDecoration')}</option><option value="PORTRAIT">{t('assetPortrait')}</option><option value="OTHER">{t('assetOther')}</option></select><select aria-label={t('assetSort')} value={assetSort} onChange={(event) => setAssetSort(event.target.value as 'NAME' | 'SIZE')}><option value="NAME">{t('sortByName')}</option><option value="SIZE">{t('sortBySize')}</option></select><select aria-label={t('uploadCategory')} value={assetUploadCategory} onChange={(event) => setAssetUploadCategory(event.target.value as CampaignAsset['category'])}><option value="MAP">{t('assetMap')}</option><option value="TOKEN">{t('assetToken')}</option><option value="DECORATION">{t('assetDecoration')}</option><option value="PORTRAIT">{t('assetPortrait')}</option><option value="OTHER">{t('assetOther')}</option></select><input ref={assetInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={uploadAssets} /><button className="button primary" onClick={() => assetInput.current?.click()}>{t('uploadAssets')}</button></div><div className="asset-folder-toolbar"><select aria-label={t('assetFolderFilter')} value={assetFolderFilter} onChange={(event) => setAssetFolderFilter(event.target.value)}><option value="ALL">{t('allFolders')}</option><option value="ROOT">{t('folderRoot')}</option>{assetFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select><input aria-label={t('newAssetFolder')} placeholder={t('newAssetFolder')} value={newAssetFolderName} maxLength={48} onChange={(event) => setNewAssetFolderName(event.target.value)} /><button type="button" className="button secondary" disabled={!newAssetFolderName.trim()} onClick={() => void createAssetFolder()}>{t('createAssetFolder')}</button>{assetFolders.find((folder) => folder.id === assetFolderFilter) && <><button type="button" className="quiet-button" onClick={() => void renameAssetFolder(assetFolders.find((folder) => folder.id === assetFolderFilter)!)}>{t('renameAssetFolder')}</button><button type="button" className="quiet-button" onClick={() => void deleteAssetFolder(assetFolders.find((folder) => folder.id === assetFolderFilter)!)}>{t('deleteAssetFolder')}</button></>}</div><div className={`asset-drop-zone${assetDropActive ? ' active' : ''}`} data-testid="asset-drop-zone" onDragOver={(event) => { event.preventDefault(); setAssetDropActive(true); }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setAssetDropActive(false); }} onDrop={dropAssets}><span>{t('uploadAssets')}</span></div><div className="asset-library-grid">{visibleAssets.map((asset) => <article className="asset-card" key={asset.id} draggable={canManage && asset.category === 'TOKEN'} onDragStart={(event) => { if (asset.category !== 'TOKEN') return; event.dataTransfer.setData('application/x-nri-token-asset', asset.id); event.dataTransfer.effectAllowed = 'copy'; }} title={asset.category === 'TOKEN' ? t('dragTokenToTable') : undefined}><a className="asset-preview-link" href={`/api/assets/${asset.id}`} target="_blank" rel="noreferrer"><img src={`/api/assets/${asset.id}?variant=thumbnail`} alt={asset.name} loading="lazy" /></a><label>{t('assetName')}<input defaultValue={asset.name} maxLength={120} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== asset.name) void updateAsset(asset, { name: event.target.value }); }} /></label><label>{t('assetCategory')}<select value={asset.category} onChange={(event) => void updateAsset(asset, { category: event.target.value as CampaignAsset['category'] })}><option value="MAP">{t('assetMap')}</option><option value="TOKEN">{t('assetToken')}</option><option value="DECORATION">{t('assetDecoration')}</option><option value="PORTRAIT">{t('assetPortrait')}</option><option value="OTHER">{t('assetOther')}</option></select></label><label>{t('assetFolder')}<select aria-label={`${t('assetFolder')}: ${asset.name}`} value={asset.folderId ?? ''} onChange={(event) => void updateAsset(asset, { folderId: event.target.value || null })}><option value="">{t('folderRoot')}</option>{assetFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label><small>{(asset.size / 1024 / 1024).toFixed(2)} MB · {t('assetUsage', { count: asset.usageCount })}</small>{canManage && <button className="quiet-button" disabled={!scene || !activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('IMAGE', asset.id)}>{t('addToScene')}</button>}{asset.usageCount === 0 && <button className="quiet-button" onClick={() => void deleteAsset(asset)}>{t('deleteUnusedAsset')}</button>}</article>)}</div>{visibleAssets.length === 0 && <p className="empty-state">{t('noAssets')}</p>}</section></div>}
       {sceneDialog === 'create' && <div className="modal-backdrop"><form className="dialog-card" onSubmit={(event) => { event.preventDefault(); void addScene(); }}><p className="eyebrow">{t('newLocation')}</p><h2>{t('addScene')}</h2><label>{t('sceneName')}<input autoFocus value={sceneTitle} onChange={(event) => setSceneTitle(event.target.value)} maxLength={80} required /></label><div className="dialog-actions"><button type="button" className="button secondary" onClick={() => { setSceneTitle(''); setSceneDialog(null); }}>{t('cancel')}</button><button className="button primary">{t('create')}</button></div></form></div>}
@@ -1308,7 +1571,8 @@ export function App() {
     </section>}
     {campaign && atTable && scene && exchange?.scope===exchangeScope && <ExchangeDialog close={()=>setExchange(null)} ru={language==='ru'}>
       <Suspense fallback={<p role="status">{t('loading')}</p>}><ItemExchange campaignId={campaign.campaign.id} sceneId={scene.id}
-        {...(exchange.objectId && {objectId:exchange.objectId})} {...(exchange.characterId && {characterId:exchange.characterId})} canManage={canManage}/></Suspense>
+        {...(exchange.objectId && {objectId:exchange.objectId})} {...(exchange.characterId && {characterId:exchange.characterId})}
+        mapPlacements={objects.map(object=>object.id).sort().join(',')} canManage={canManage}/></Suspense>
     </ExchangeDialog>}
     {campaign && characterStudioScope === currentCharacterStudioScope && <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected}
@@ -1319,7 +1583,11 @@ export function App() {
       <label>{experience.inviteManual}<input readOnly value={manualInvite.link} onFocus={(event) => event.currentTarget.select()} /></label>
       <button className="quiet-button" onClick={() => setManualInvite(null)}>{t('cancel')}</button>
     </div>}
-    {notice && <button className="toast-notice" onClick={() => setNotice('')}>{notice} ×</button>}
-    {error && <div className="toast-error" role="alert"><button type="button" onClick={() => setError('')}>{error === 'OUTCOME_UNKNOWN' ? t('outcomeUnknown') : error === 'RESULT_UNAVAILABLE' ? (i18n.language === 'ru' ? 'Результат операции больше недоступен. Проверьте текущее состояние стола.' : 'The saved result is no longer available. Check the current table state.') : error} ×</button></div>}
+    {notice && <div className="toast-notice"><span role="status">{notice}</span>
+      {!atTable && <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть уведомление' : 'Dismiss notification'} onClick={() => setNotice('')}>×</button>}</div>}
+    {error && <div className="toast-error" role="alert">
+      <span>{error === 'OUTCOME_UNKNOWN' ? t('outcomeUnknown') : error === 'RESULT_UNAVAILABLE' ? (language === 'ru' ? 'Результат операции больше недоступен. Проверьте текущее состояние стола.' : 'The saved result is no longer available. Check the current table state.') : error}</span>
+      {!atTable && <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть сообщение об ошибке' : 'Dismiss error'} onClick={() => setError('')}>×</button>}
+    </div>}
   </main>;
 }

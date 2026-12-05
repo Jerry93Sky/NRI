@@ -10,7 +10,7 @@ const nightAmbient = 0.30;
 export function createLightShading(scene: { width: number; height: number }, lighting: SceneLighting,
   blockers: VisionBlocker[], playerCanSee: (point: ScenePoint) => boolean,
   visiblePath: (origin: ScenePoint, point: ScenePoint) => boolean = () => true) {
-  const lights = lighting.lights.filter(({ position }) => playerCanSee(position)).map((light) => ({
+  const lights = lighting.lights.filter(({ enabled, position }) => enabled !== false && playerCanSee(position)).map((light) => ({
     ...light,
     tintChannels: channels.map((channel) => Number.parseInt(light.tint.slice(1 + 2 * channel, 3 + 2 * channel), 16) / 255),
     sight: createSceneSight(scene, [{ origin: light.position, radius: light.radius }], blockers),

@@ -1,5 +1,10 @@
+import type { CampaignDoor } from '@nri/contracts/campaign-doors';
+
 export type User = { id: string; email: string; displayName: string };
-export type Campaign = { campaign: { id: string; title: string; description: string; playersCanDraw?: boolean }; role: string };
+export type Campaign = {
+  campaign: { id: string; title: string; description: string; playersCanDraw?: boolean; doorSettings?: CampaignDoor; doorVersion?: number };
+  role: string;
+};
 export type Scene = { id: string; campaignId: string; title: string; gridSize: number; width: number; height: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean; unitsPerCell: number; unitLabel: string; backgroundAssetId: string | null; projection?: 'TOP_DOWN' | 'DIMETRIC'; fogEnabled?: boolean; isActive: boolean; published: boolean; sortOrder: number; cameraX: number; cameraY: number; cameraZoom: number; version: number; archivedAt: string | null };
 export type Member = { userId: string; displayName: string; role: string };
 export type AssetFolder = { id: string; campaignId: string; name: string; createdAt: string };

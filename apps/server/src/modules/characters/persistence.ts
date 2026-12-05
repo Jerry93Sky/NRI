@@ -11,7 +11,7 @@ import {
   commandSessionIsActive, lockCampaign, lockCampaignRoles, lockCommandSession, type Transaction,
 } from '../../security/commandAccess.js';
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
-import { characterStarters, loadBuiltInCharacterPackages } from './builtInPackages.js';
+import { characterStarters, loadBuiltInCharacterPackages,manualSheet } from './builtInPackages.js';
 import {effectiveRuleValues} from '../inventory/effective.js';
 
 export class CharacterRequestError extends Error {
@@ -501,7 +501,7 @@ export async function bindCharacterPlacement(ctx: CampaignContext, key: string, 
     if (token.version === 2147483647) fail(409, 'INVALID_TRANSITION');
     const row = await activeCharacter(ctx, input.characterId);
     if (input.characterId && !row) fail(404, 'NOT_FOUND');
-    const [updated] = await ctx.tx.update(tokens).set({ characterId: input.characterId, version: token.version + 1 })
+    const [updated] = await ctx.tx.update(tokens).set({ characterId: input.characterId,manualCharacter:row?.packageId===manualSheet.pin.packageId, version: token.version + 1 })
       .where(and(eq(tokens.id, token.id), eq(tokens.version, token.version))).returning({ version: tokens.version });
     if (!updated) fail(409, 'REVISION_CONFLICT');
     return { id: token.id, data: { tokenVersion: updated.version, linked: Boolean(row), sheet: row ? await sheetView(ctx, row) : null } };

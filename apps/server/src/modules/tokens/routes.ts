@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { transferTokenSchema,adjustTokenResourceSchema, createTokenSchema, duplicateTokenSchema, duplicateTokensSchema, idSchema, updateTokenSchema } from '@nri/contracts';
+import { transferTokenSchema,adjustTokenResourceSchema, createTokenSchema, duplicateTokenSchema, duplicateTokensSchema, idSchema, sceneTokenLifecycleSchema, updateTokenSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
 import { assets, auditEvents, scenes, tokens,initiatives,initiativeEntries } from '../../db/schema.js';
 import { canReadSceneTokens, type CampaignSceneRole } from '../../domain/sceneAccess.js';
@@ -318,6 +318,44 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       return action === 'delete' ? reply.code(204).send() : { token: publicToken(token, true) };
     });
   }
+  app.patch('/api/scenes/:sceneId/token-lifecycle', async (request, reply) => {
+    const cookie = request.cookies[cookieName];
+    if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
+    const sceneId = parseBody(idSchema, (request.params as { sceneId: string }).sceneId);
+    const { action, tokens: targets } = parseBody(sceneTokenLifecycleSchema, request.body);
+    const hash = digest(cookie);
+    const versions = new Map(targets.map(({ tokenId, expectedVersion }) => [tokenId, expectedVersion]));
+    const result = await db.transaction(async (tx) => {
+      const context = await lockCampaignSceneActor(tx, hash, sceneId);
+      if ('error' in context) return context;
+      if (context.role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
+      const { scene, userId } = context;
+      const rows = await tx.select().from(tokens)
+        .where(and(eq(tokens.sceneId, scene.id), inArray(tokens.id, [...versions.keys()])))
+        .orderBy(asc(tokens.id)).for('no key update');
+      if (rows.length !== targets.length) return { error: 'NOT_FOUND' } as const;
+      if (!await commandSessionIsActive(tx, hash)) return { error: 'UNAUTHENTICATED' } as const;
+      if (rows.some((token) => token.version !== versions.get(token.id) || Boolean(token.deletedAt) !== (action === 'restore'))) {
+        return { error: 'CONFLICT' } as const;
+      }
+      if (action === 'delete' && rows.some((token) => token.locked)) return { error: 'TOKEN_LOCKED' } as const;
+      const updated = await tx.update(tokens)
+        .set({ deletedAt: action === 'delete' ? new Date() : null, version: sql`${tokens.version} + 1` })
+        .where(and(eq(tokens.sceneId, scene.id), inArray(tokens.id, rows.map(({ id }) => id)))).returning();
+      if (updated.length !== targets.length) throw new Error('Locked tokens changed before lifecycle update');
+      await tx.insert(auditEvents).values(updated.map(({ id }) => ({
+        campaignId: scene.campaignId, actorId: userId, action: action === 'delete' ? 'token.deleted' : 'token.restored', targetId: id,
+      })));
+      return { tokens: updated, scene };
+    });
+    if ('error' in result) return reply.code(result.error === 'TOKEN_LOCKED' ? 409 : movementErrorStatus[result.error]).send({ error: result.error });
+    void publishTokenState(io, result.scene.campaignId, result.scene.id, result.tokens.map((token) => ({
+      ...token, publication: action === 'delete' ? 'delete' : 'create',
+      wasPublic: action === 'delete' && result.scene.isActive && !token.hidden, note: action === 'restore',
+    }))).catch(() => request.log.error('Committed group token lifecycle could not be published'));
+    void publishInitiative(io, result.scene.campaignId).catch(() => request.log.error('Token initiative could not be published'));
+    return { tokens: result.tokens.map((token) => publicToken(token, true)) };
+  });
   app.patch('/api/scenes/:sceneId/tokens/group', async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
@@ -342,7 +380,7 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       const { token, scene, role, userId } = context;
       if (token.deletedAt) return { error: 'NOT_FOUND' } as const;
       if (role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
-      if (token.characterId && patch.resources !== undefined) return { error: 'RESOURCE_LINKED' } as const;
+      if (token.characterId && !token.manualCharacter && patch.resources !== undefined) return { error: 'RESOURCE_LINKED' } as const;
       if (patch.imageAssetId) {
         const [asset] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, patch.imageAssetId), eq(assets.campaignId, scene.campaignId), eq(assets.category, 'TOKEN'))).limit(1);
         if (!asset) return { error: 'INVALID_ASSET' } as const;
@@ -375,7 +413,7 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       const { token, scene, role, userId } = context;
       if (token.deletedAt) return { error: 'NOT_FOUND' } as const;
       if (role === 'PLAYER' && (token.hidden || !scene.isActive || token.ownerUserId !== userId || !token.resources[input.resourceIndex].visible)) return { error: 'FORBIDDEN' } as const;
-      if (token.characterId) return { error: role === 'PLAYER' ? 'FORBIDDEN' : 'RESOURCE_LINKED' } as const;
+      if (token.characterId && !token.manualCharacter) return { error: role === 'PLAYER' ? 'FORBIDDEN' : 'RESOURCE_LINKED' } as const;
       if (token.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
       const resources = structuredClone(token.resources);
       const resource = resources[input.resourceIndex];

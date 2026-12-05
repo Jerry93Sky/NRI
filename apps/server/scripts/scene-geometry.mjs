@@ -275,6 +275,137 @@ try {
     assert.equal(legacyMap.status, 200);
     assert.deepEqual(Buffer.from(await legacyMap.arrayBuffer()), mapBytes);
   });
+  await scenario('obstacle history restores every patch, cut, gap and grouped move with the original identities and properties', async () => {
+    const target = await createScene(owner, campaign.id, 'Geometry history');
+    const route = `/api/scenes/${target.id}/geometry`;
+    const load = async () => (await request(owner, `${route}?history=1`)).result;
+    const shape = ({ obstacles }) => obstacles.map(({ version, ...value }) => value);
+    const states = [shape(await load())];
+    async function perform(suffix, method, data, status) {
+      const { revision } = await load();
+      const changed = await request(owner, route + suffix, method, { ...data, expectedRevision: revision }, status);
+      const snapshot = await load();
+      assert.equal(snapshot.revision, revision + 1);
+      states.push(shape(snapshot));
+      return changed.result?.obstacle;
+    }
+    const edit = (entity, fields) => {
+      const { id, version, sceneId, campaignId, ...input } = entity;
+      return perform(`/${id}`, 'PATCH', { ...input, ...fields, expectedVersion: version });
+    };
+    let source = await perform('', 'POST', { ...wall, visibility: 'SECRET', start: { x: 96, y: 120 }, end: { x: 768, y: 120 } }, 201);
+    source = await edit(source, { end: { x: 816, y: 120 } });
+    source = await edit(source, { start: { x: 96, y: 144 }, end: { x: 816, y: 144 } });
+    await perform(`/${source.id}`, 'DELETE', { expectedVersion: source.version }, 204);
+    source = await perform('', 'POST', { ...wall, visibility: 'SECRET', start: { x: 96, y: 144 }, end: { x: 816, y: 144 } }, 201);
+    let opening = await perform(`/${source.id}/opening`, 'POST', { kind: 'DOOR', expectedVersion: source.version, from: .2, to: .3 }, 201);
+    opening = await edit(opening, { doorState: 'OPEN' });
+    const right = (await load()).obstacles.find(item => item.kind === 'WALL' && item.end.x === 816);
+    let window = await perform(`/${right.id}/opening`, 'POST', { kind: 'WINDOW', expectedVersion: right.version, from: .45, to: .6 }, 201);
+    const farRight = (await load()).obstacles.find(item => item.kind === 'WALL' && item.end.x === 816);
+    await perform(`/${farRight.id}/opening`, 'POST', { kind: 'DOOR', expectedVersion: farRight.version, from: .25, to: .55 }, 201);
+    opening = await edit(opening, { start: { x: opening.start.x + 8, y: 144 }, end: { x: opening.end.x + 8, y: 144 } });
+    await edit(opening, { end: { x: opening.end.x + 12, y: 144 } });
+    const beforeGroup = await load();
+    source = beforeGroup.obstacles.find(item => item.id === source.id);
+    await perform(`/${source.id}/move-group`, 'POST', { expectedVersion: source.version, offset: { x: 24, y: 72 } });
+    const moved = await load();
+    assert.deepEqual(shape(moved), shape(beforeGroup).map(row => ({ ...row,
+      start: { x: row.start.x + 24, y: row.start.y + 72 }, end: { x: row.end.x + 24, y: row.end.y + 72 } })));
+    window = moved.obstacles.find(item => item.id === window.id);
+    await edit(window, { kind: 'WALL', doorState: null });
+    opening = (await load()).obstacles.find(item => item.id === opening.id);
+    await perform(`/${opening.id}`, 'DELETE', { expectedVersion: opening.version }, 204);
+
+    const playerPacketCount = playerWire.packets.length;
+    const versions = new Map((await load()).obstacles.map(item => [item.id, item.version]));
+    async function step(direction, expected) {
+      const { revision } = await load();
+      const key = randomUUID();
+      const input = { direction, expectedRevision: revision };
+      await request(owner, `${route}/history`, 'POST', input, 204, key);
+      await request(owner, `${route}/history`, 'POST', input, 204, key);
+      const value = await load();
+      assert.equal(value.revision, revision + 1);
+      assert.deepEqual(shape(value), expected);
+      for (const obstacle of value.obstacles) {
+        assert.ok(obstacle.version >= (versions.get(obstacle.id) ?? 0));
+        versions.set(obstacle.id, obstacle.version);
+      }
+    }
+    for (const expected of states.slice(0, -1).reverse()) await step('undo', expected);
+    assert.deepEqual((await load()).history, { canUndo: false, canRedo: true, stale: false });
+    for (const expected of states.slice(1)) await step('redo', expected);
+    assert.deepEqual((await load()).history, { canUndo: true, canRedo: false, stale: false });
+    const { revision } = await load();
+    await request(player, `${route}?history=1`, 'GET', undefined, 403);
+    await request(player, `${route}/history`, 'POST', { direction: 'undo', expectedRevision: revision }, 403);
+    await request(stranger, `${route}/history`, 'POST', { direction: 'undo', expectedRevision: revision }, 403);
+    assert.equal(playerWire.packets.length, playerPacketCount);
+  });
+  await scenario('a second GM cannot be overwritten by undo and a wall junction rejects the entire move', async () => {
+    const target = await createScene(owner, campaign.id, 'Concurrent obstacle history');
+    const route = `/api/scenes/${target.id}/geometry`;
+    const input = { ...wall, start: { x: 96, y: 144 }, end: { x: 576, y: 144 } };
+    const { result: { obstacle: source } } = await request(owner, route, 'POST', input, 201);
+    await request(owner, `${route}/${source.id}/opening`, 'POST', { kind: 'DOOR', expectedVersion: source.version, from: .3, to: .5 }, 201);
+    await request(owner, route, 'POST', { ...wall, start: input.end, end: { x: 576, y: 240 } }, 201);
+    const snapshot = await view(owner, target.id);
+    const anchor = snapshot.obstacles.find(item => item.id === source.id);
+    assert.deepEqual((await request(owner, `${route}/${source.id}/move-group`, 'POST', {
+      expectedVersion: anchor.version, expectedRevision: snapshot.revision, offset: { x: 48, y: 48 },
+    }, 409)).result, { error: 'GEOMETRY_GROUP_JUNCTION' });
+    assert.deepEqual(await view(owner, target.id), snapshot);
+    const latest = { expectedRevision: snapshot.revision };
+    const concurrent = await Promise.all([
+      request(owner, `${route}/history`, 'POST', { ...latest, direction: 'undo' }, [204, 409]),
+      request(gm, route, 'POST', { ...input, ...latest, start: { x: 96, y: 400 }, end: { x: 280, y: 400 } }, [201, 409]),
+    ]);
+    assert.equal(concurrent.filter(item => item.status === 409).length, 1);
+    if (concurrent[1].status === 409) {
+      await request(gm, route, 'POST', { ...input, expectedRevision: snapshot.revision + 1, start: { x: 96, y: 400 }, end: { x: 280, y: 400 } }, 201);
+    }
+    const after = (await request(owner, `${route}?history=1`)).result;
+    assert.deepEqual(after.history, { canUndo: false, canRedo: false, stale: true });
+    await request(owner, `${route}/history`, 'POST', { direction: 'undo', expectedRevision: after.revision }, 409);
+    assert.deepEqual((await request(owner, `${route}?history=1`)).result, after);
+  });
+  await scenario('mixed geometry and lighting history preserves source identity, disabled state and revision guards', async () => {
+    const scene = await createScene(owner, campaign.id, 'Light history');
+    const geometry = `/api/scenes/${scene.id}/geometry`;
+    const path = `/api/scenes/${scene.id}/lighting`;
+    const historyPath = geometry + '/history';
+    const saved = () => request(owner, path).then(r => r.result);
+    const light = { id: randomUUID(), position: { x: 200, y: 120 }, radius: 128, tint: '#dfa785', intensity: .65 };
+    const turnedOff = { ...light, enabled: false };
+    const duplicate = { ...light, id: randomUUID(), position: { x: 290, y: 180 }, radius: 192, tint: '#82cfff', intensity: .3 };
+    const first = { ambient: 'NIGHT', lights: [light] };
+    const second = { ambient: 'NIGHT', lights: [turnedOff, duplicate] };
+    const key = randomUUID();
+    const put = (actor, lighting, expectedRevision, status = 200, identity) =>
+      request(actor, path, 'PUT', { lighting, expectedRevision }, status, identity);
+    await request(player, path, 'GET', null, 403);
+    await put(player, first, 0, 403);
+    assert.deepEqual((await put(owner, first, 0, 200, key)).result, (await put(owner, first, 0, 200, key)).result);
+    assert.equal((await saved()).revision, 1);
+    await request(owner, geometry, 'POST', wall, 201);
+    await put(owner, second, 2);
+    const history = async (direction) => request(owner, historyPath, 'POST', {
+      expectedRevision: (await saved()).revision, direction,
+    }, 204);
+    await history('undo');
+    assert.deepEqual((await saved()).lighting, first);
+    await history('undo');
+    assert.equal((await request(owner, geometry)).result.obstacles.length, 0);
+    await history('redo');
+    await history('redo');
+    assert.deepEqual((await saved()).lighting, second);
+    const { revision } = await saved();
+    await put(gm, { ambient: 'DAY', lights: [turnedOff] }, revision);
+    await request(owner, historyPath, 'POST', { expectedRevision: revision + 1, direction: 'undo' }, 409);
+    assert.deepEqual((await saved()).lighting, { ambient: 'DAY', lights: [turnedOff] });
+  });
+
   await scenario('role demotion and membership removal stop invalidations to already-open sockets', async () => {
     const gmCount = gmWire.packets.length;
     const memberPath = `/api/campaigns/${campaign.id}/members/${gm.id}`;
@@ -291,6 +422,33 @@ try {
     await until(() => signals.length === 2);
     assert.equal(gmWire.packets.length, gmCount);
     assert.equal(playerWire.packets.length, 0);
+  });
+  await scenario('cutting a diagonal secret wall saves the opening and both remnants once under scene permissions', async () => {
+    const target = await createScene(owner, campaign.id, 'Wall opening fixture');
+    const basePath = `/api/scenes/${target.id}/geometry`;
+    const original = { ...wall, visibility: 'SECRET', blocksMovement: false,
+      start: { x: 576, y: 400 }, end: { x: 96, y: 112 } };
+    const { result: { obstacle: source } } = await request(owner, basePath, 'POST', original, 201);
+    const cutPath = `${basePath}/${source.id}/opening`;
+    const input = { expectedVersion: source.version, kind: 'WINDOW', from: .75, to: .25 };
+    await request(player, cutPath, 'POST', input, 403);
+    await request(stranger, cutPath, 'POST', input, 403);
+    await request(owner, `${path}/${source.id}/opening`, 'POST', input, 404);
+    const key = randomUUID();
+    const cut = await request(owner, cutPath, 'POST', input, 201, key);
+    assert.deepEqual(cut.result.obstacle, { id: cut.result.obstacle.id, campaignId: campaign.id, sceneId: target.id,
+      kind: 'WINDOW', doorState: null, blocksMovement: true, blocksVision: false, visibility: 'SECRET',
+      start: { x: 456, y: 328 }, end: { x: 216, y: 184 }, version: 1 });
+    const snapshot = await view(owner, target.id);
+    const remaining = snapshot.obstacles.filter(row => row.kind === 'WALL').sort((a, b) => b.start.x - a.start.x);
+    assert.equal(snapshot.revision, 2);
+    assert.equal(remaining.length, 2);
+    assert.deepEqual(remaining[0], { ...source, end: cut.result.obstacle.start, version: 2 });
+    assert.deepEqual(remaining[1], { ...source, id: remaining[1].id, start: cut.result.obstacle.end });
+    assert.deepEqual((await request(owner, cutPath, 'POST', input, 200, key)).result, cut.result);
+    await request(owner, cutPath, 'POST', input, 409);
+    await request(owner, `${basePath}/${cut.result.obstacle.id}/opening`, 'POST', input, 400);
+    assert.deepEqual(await view(owner, target.id), snapshot);
   });
 } finally {
   for (const socket of sockets) socket.disconnect();

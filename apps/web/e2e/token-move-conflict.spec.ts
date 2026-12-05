@@ -1,3 +1,4 @@
+import { revealTableControls } from './helpers/tabletop';
 import { expect, test, type Page } from '@playwright/test';
 import { io, type Socket } from 'socket.io-client';
 
@@ -202,7 +203,7 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
       const undoButton = gmPage.locator('.table-actions').getByRole('button', { name: 'Undo', exact: true });
       const redoButton = gmPage.locator('.table-actions').getByRole('button', { name: 'Redo', exact: true });
       await expect(undoButton).toBeEnabled();
-      await gmPage.getByRole('button', { name: 'Asset library', exact: true }).click();
+      await revealTableControls(gmPage, 'preparation-tools'); await gmPage.getByRole('button', { name: 'Asset library', exact: true }).click();
       const search = gmPage.getByRole('textbox', { name: 'Search assets' });
       for (const field of [search, tokenName, note, chat]) {
         const original = await field.inputValue();

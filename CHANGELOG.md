@@ -1,5 +1,23 @@
 # Changelog
 
+## Core Experience Recovery · IN_PROGRESS
+
+- The stability pass adds direct light manipulation in both projections and persistent lighting history alongside obstacles. Filled chest recovery retains current loot and access. An open loot panel now reports removal instead of silently switching to another placement. The Third Bell playtest comes with a short player brief. [Stability report](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)
+
+- P3 adds persistent per-GM obstacle history with revision guards and atomic restoration, plus an on-canvas preview and confirmation for moving straight walls with their openings. The obstacle inspector can be collapsed, and light sources can be positioned by clicking the map and restored in the lighting editor. [P3 scope and evidence](docs/releases/CORE_EXPERIENCE_RECOVERY_P3.md)
+
+- P2 puts preparation, scene settings and layers above the map in compact menus, with a vertical map toolbar and themed controls. The live library and side panel retain their widths and visibility on reload.
+- Drag a selected wall or opening, adjust its endpoints, and choose whether removal leaves a gap or fills it. The server updates adjacent wall segments in the same transaction and checks the geometry revision. Map Studio publications link their authors back to the source project.
+- Door Studio now shows selectable thumbnails for its original illustrations and visual components. [Scope and evidence](docs/releases/CORE_EXPERIENCE_RECOVERY_P2.md)
+
+- Doors and windows can cut directly into a tabletop wall. Click the wall for a standard opening or drag along it to choose the width. The server saves the split wall and opening in one transaction.
+
+- Added on-canvas deletion, recovery, selection, and properties for tokens and placed objects. Added a rapid NPC placement workflow.
+- Added a live session library, selective clues, manual character sheets and campaign-scoped items. The GM can run the tabletop without a ruleset lock.
+- Added configurable campaign doors, including private custom image uploads. Existing door art is preserved on upgrade. Migrations 0043–0045 cover recovery data and standalone manual characters.
+- Moved the obstacle tools off the map surface and added click-to-click drawing for walls, doors and windows alongside the drag gesture.
+- Improved desktop panel sizing, canvas focus, and navigation back to the current game. [Owner observations and verification](docs/releases/CORE_EXPERIENCE_RECOVERY_REPORT.md)
+
 ## Character & Item Studio Professional · MANUAL_ACCEPTANCE_PENDING
 
 - Added visual item authoring, immutable published revisions, and three compatible expedition rules packages with configurable slots, currencies and item properties.

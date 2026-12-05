@@ -126,6 +126,7 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     expect(await colors()).toEqual(moved);
 
     await gm.getByRole('button', { name: 'Obstacles', exact: true }).click();
+    await gm.getByText('Movement and vision', { exact: true }).click();
     await gm.getByText('Lighting', { exact: true }).click();
     await gm.getByRole('combobox', { name: 'Ambient light' }).selectOption('NIGHT');
     await gm.getByRole('button', { name: 'Save lighting' }).click();
@@ -135,6 +136,9 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     expect(night?.[1]?.[1]).toBeLessThan(moved![1]![1]!);
     expect(night?.[2]).toEqual(unseen);
     await gm.getByRole('button', { name: 'Add light' }).click();
+    const canvas = (await gm.locator('.table-canvas canvas').boundingBox())!;
+    await gm.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    await gm.getByText('Exact coordinates', { exact: true }).click();
     await gm.getByRole('spinbutton', { name: 'X', exact: true }).fill('1440');
     await gm.getByRole('spinbutton', { name: 'Y', exact: true }).fill('576');
     await gm.getByRole('button', { name: 'Save lighting' }).click();
@@ -179,6 +183,7 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     await player.screenshot({ path: testInfo.outputPath('player-fog-lantern.png') });
     await gm.screenshot({ path: testInfo.outputPath('gm-lighting.png') });
 
+    await gm.getByText('Movement and vision', { exact: true }).click();
     await gm.getByRole('button', { name: 'Reset explored map' }).click();
     await gm.getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect.poll(async () => (await colors())?.[0]).toEqual(unseen);

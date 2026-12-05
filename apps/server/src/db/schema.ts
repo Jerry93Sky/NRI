@@ -4,6 +4,7 @@ import type { CharacterPackagePin, CharacterState } from '@nri/contracts/charact
 import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
 import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
+import { defaultCampaignDoor, type CampaignDoor } from '@nri/contracts/campaign-doors';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(), email: varchar('email', { length: 254 }).notNull().unique(),
@@ -21,6 +22,8 @@ export const campaigns = pgTable('campaigns', {
   lobbyVersion: integer('lobby_version').notNull().default(1),
   lobbyPlaying: boolean('lobby_playing').notNull().default(false),
   lobbySceneFirst: boolean('lobby_scene_first').notNull().default(true),
+  doorSettings: jsonb('door_settings').$type<CampaignDoor>().notNull().default(defaultCampaignDoor),
+  doorVersion: integer('door_version').notNull().default(1),
   archivedAt: timestamp('archived_at', { withTimezone: true }), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('campaigns_owner_idx').on(t.ownerId)]);
 export const memberships = pgTable('campaign_memberships', {
@@ -88,6 +91,10 @@ export const sceneGeometry = pgTable('scene_geometry', {
   lighting: jsonb('lighting').$type<SceneLighting>().notNull().default(sql`'{"ambient":"DAY","lights":[]}'::jsonb`),
 }, (t) => [check('scene_geometry_revision_check', sql`${t.revision} >= 0`)]);
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+export const campaignDoorImages = pgTable('campaign_door_images', {
+  campaignId: uuid('campaign_id').primaryKey().references(() => campaigns.id, { onDelete: 'cascade' }),
+  image: bytea('image').notNull(),
+});
 export const sceneExploration = pgTable('scene_exploration', {
   sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
   campaignId: uuid('campaign_id').notNull(),
@@ -118,6 +125,20 @@ export const sceneObstacles = pgTable('scene_obstacles', {
   check('scene_obstacles_visibility_check', sql`${t.visibility} IN ('STANDARD', 'SECRET')`),
   check('scene_obstacles_version_check', sql`${t.version} > 0`),
 ]);
+export type GeometryHistoryEntry = { changes: { before: typeof sceneObstacles.$inferSelect | null;
+  after: typeof sceneObstacles.$inferSelect | null }[] } | { lighting: { before: SceneLighting; after: SceneLighting } };
+export const sceneGeometryHistory = pgTable('scene_geometry_history', {
+  sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  campaignId: uuid('campaign_id').notNull(), userId: uuid('user_id').notNull(),
+  revision: integer('revision').notNull(), cursor: integer('cursor').notNull(),
+  entries: jsonb('entries').$type<GeometryHistoryEntry[]>().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.sceneId, t.userId] }),
+  foreignKey({ name: 'scene_geometry_history_membership_fk', columns: [t.campaignId, t.userId],
+    foreignColumns: [memberships.campaignId, memberships.userId] }).onDelete('cascade'),
+  index('scene_geometry_history_membership_idx').on(t.campaignId, t.userId),
+  check('scene_geometry_history_cursor_check', sql`${t.revision} >= 0 AND ${t.cursor} BETWEEN 0 AND jsonb_array_length(${t.entries}) AND jsonb_array_length(${t.entries}) <= 50`),
+]);
 export const sceneLayers = pgTable('scene_layers', {
   id: uuid('id').defaultRandom().primaryKey(), sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 48 }).notNull(), kind: varchar('kind', { length: 16 }).notNull(), sortOrder: integer('sort_order').notNull().default(0),
@@ -141,6 +162,7 @@ export const tokens = pgTable('tokens', {
   resources: jsonb('resources').$type<[{ label: string; current: number; maximum: number; visible: boolean }, { label: string; current: number; maximum: number; visible: boolean }]>().notNull().default(sql`'[ {"label":"Resource 1","current":0,"maximum":0,"visible":false}, {"label":"Resource 2","current":0,"maximum":0,"visible":false} ]'::jsonb`),
   gmNote: text('gm_note').notNull().default(''), ownerNote: text('owner_note').notNull().default(''),
   characterId: uuid('character_id').references(() => characters.id, { onDelete: 'set null' }),
+  manualCharacter: boolean('manual_character').notNull().default(false),
   hidden: boolean('hidden').notNull().default(false), visionRadius: doublePrecision('vision_radius').notNull().default(0), ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }), deletedAt: timestamp('deleted_at', { withTimezone: true }), version: integer('version').notNull().default(1),
 }, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId),
   index('tokens_character_idx').on(t.characterId).where(sql`${t.characterId} IS NOT NULL`),
@@ -256,17 +278,22 @@ export const characters = pgTable('characters', {
   ...characterSheetColumns(),
   ...characterRevisionColumns(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
+  managedCampaignPinId: uuid('managed_campaign_pin_id').generatedAlwaysAs(sql`
+    CASE WHEN package_id = 'everdoor.manual' AND package_version = '1.0.0' AND format_version = 1 AND semantics_version = 1
+      AND digest = '1efc8f5c5a81e6c5b42062e2d4aa2563b8e424fc5668bc4a983bcbb25bcec4e9' AND admission_id IS NULL
+    THEN NULL ELSE campaign_id END`),
 }, (t) => [
   foreignKey({ name: 'characters_campaign_admission_fk', columns: [t.campaignId, t.admissionId],
     foreignColumns: [characterAdmissions.campaignId, characterAdmissions.id] }),
   foreignKey({ name: 'characters_campaign_exact_pin_fk',
-    columns: [t.campaignId, t.packageId, t.version, t.formatVersion, t.semanticsVersion, t.digest],
+    columns: [t.managedCampaignPinId, t.packageId, t.version, t.formatVersion, t.semanticsVersion, t.digest],
     foreignColumns: [campaignRulesLocks.campaignId, campaignRulesLocks.packageId, campaignRulesLocks.version,
       campaignRulesLocks.formatVersion, campaignRulesLocks.semanticsVersion, campaignRulesLocks.digest] }),
   index('characters_campaign_idx').on(t.campaignId, t.id),
   index('characters_owner_idx').on(t.campaignId, t.ownerUserId, t.id),
   check('characters_state_check', sql`${t.revision} > 0 AND length(btrim(${t.name})) > 0 AND jsonb_typeof(${t.values}) = 'object'`),
-  check('characters_kind_check', sql`(${t.kind} = 'PC' AND ${t.admissionId} IS NOT NULL AND ${t.originTemplateId} IS NOT NULL)
+  check('characters_kind_check', sql`(${t.kind} = 'PC' AND ((${t.admissionId} IS NOT NULL AND ${t.originTemplateId} IS NOT NULL)
+    OR (${t.packageId} = 'everdoor.manual' AND ${t.admissionId} IS NULL AND ${t.originTemplateId} IS NULL)))
     OR (${t.kind} = 'NPC' AND ${t.admissionId} IS NULL AND ${t.originTemplateId} IS NULL AND ${t.ownerUserId} IS NULL)`),
 ]);
 export const rulesetProjects = pgTable('ruleset_projects', {

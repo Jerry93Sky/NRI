@@ -1,12 +1,14 @@
 # Campaign Doors
 
-**Status: IN_PROGRESS.** The [Private Alpha catalogue](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) implements illustrated private campaign doors and lobby entry. Final artwork, motion, and the customization catalogue require owner review.
+**Status: IN_PROGRESS.** The [Private Alpha catalogue](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md) implements illustrated private campaign doors and lobby entry. The recovery branch adds persistent Door Studio controls. The owner evaluates this complete route in the recovery build.
 
 ## Campaign collection
 
 Campaigns appear like folders in Windows, arranged in a simple responsive grid of large illustrated doors. Do not build a virtual three-dimensional corridor or camera navigation through a space. Each door has its own appearance. Under it, show the campaign title and a one- or two-line description. Keep the page atmospheric while preserving a useful amount of information on screen. The surrounding page remains an ordinary, usable themed website.
 
-Masters will be able to customize their campaign door. Doors can represent any genre or setting, not only medieval fantasy. The materials, decoration catalog, editor controls, and final visual assets remain open.
+The host can customize the door while creating a campaign, in its catalogue details or in its lobby. A genre is optional. The host can apply its suggested starting composition and then choose a planked, panelled or bulkhead construction, frame, material, handle, decoration, symbol and colors. Timber, brushed metal and frosted glass have their own procedural textures. The preview has opening and closing states and a light intensity control.
+
+The host can also choose an illustrated door or upload PNG, JPEG or WebP imagery. Uploaded artwork is re-encoded as WebP and displayed at its original aspect ratio. Its opening transition crossfades into the light. The server stores door appearance and a version per campaign. Image reads check active membership and return private, uncached media. Migration 0043 preserves the existing illustrated selection for each previous campaign.
 
 ## Interaction direction
 
@@ -32,4 +34,4 @@ Payments, GM payouts, cancellations, refunds, fees, moderation, terms of service
 
 ## Delivery boundary
 
-Door Studio, Adventure Keys and marketplace remain `PLANNED`. Current browser evidence and limitations are tracked in the [Private Alpha report](../releases/PRODUCT_EXPERIENCE_ALPHA_REPORT.md).
+Adventure Keys and marketplace remain `PLANNED`. The Door Studio demonstration and remaining acceptance checks are tracked in the [Core Experience Recovery report](../releases/CORE_EXPERIENCE_RECOVERY_REPORT.md).

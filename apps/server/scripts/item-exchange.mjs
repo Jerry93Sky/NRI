@@ -158,4 +158,83 @@ try{
   await cmd(other,{type:'cancel',characterId:lose,tradeId:deal.id,version:deal.version});
   assert.equal((await read(winner,win)).trades.find(t=>t.id===deal.id).state,'CANCELLED');
   console.log('PASS stale approvals, whole-transaction rollback after second leg exceeds capacity, unchanged audit and cancellation');
+
+  const parcel = await site('CHEST', 'Parcel kept during map edits');
+  await stock(parcel.id);
+  const tools = (await ok(gm, '/item-studio/definitions')).items.filter(d => ids.includes(d.id) && !d.document.stackable);
+  const adjustable = tools.find(d => d.document.maxCharges > 0 || d.document.maxDurability > 0);
+  const second = tools.find(d => d.id !== adjustable?.id);
+  assert.ok(adjustable && second);
+  await cmd(gm, { type: 'stock', siteId: parcel.id, definitionId: second.id, revision: 1, quantity: 1 });
+  const personal = campaignPath + '/characters/' + lose + '/inventory';
+  const bag = await ok(gm, personal, 'POST', { kind: 'grant', definitionId: adjustable.id, revision: 1, quantity: 1 });
+  let tool = bag.items.find(i => i.definitionId === adjustable.id);
+  const state = tool.charges !== null && tool.charges > 0 ? { charges: tool.charges - 1 }
+    : tool.durability !== null && tool.durability > 0 ? { durability: tool.durability - 1 } : null;
+  assert.ok(state, 'Expected a fixture with individual state');
+  const adjusted = await ok(gm, personal, 'POST', { kind: 'adjust', id: tool.id, expectedVersion: tool.version, ...state });
+  tool = adjusted.items.find(i => i.id === tool.id);
+  await cmd(gm, { type: 'access', siteId: parcel.id, version: parcel.version, access: 'GRANTED', characterIds: [lose], reach: 4 });
+  await cmd(other, { type: 'deposit', siteId: parcel.id, characterId: lose, lines: [line(tool)] });
+  const view = p => read(p, p === other ? lose : win).then(result => result.sites.find(s => s.id === parcel.id));
+  const contents = () => db.execute(sql`SELECT id,origin_id,quantity,version,charges,durability,properties
+    FROM item_instances WHERE campaign_id=${campaign.id} AND holder_kind='CHEST' AND holder_id=${parcel.id} ORDER BY id`).then(r => r.rows);
+  let full = await view(other);
+  assert.equal(full.contents.length, 3);
+  assert.equal((await view(winner)).contents.length, 0);
+  const lot = full.contents.find(i => i.quantity === 4);
+  const partial = { type: 'take', siteId: parcel.id, characterId: lose, lines: [line(lot, 2)] };
+  await cmd(other, partial);
+  assert.equal((await request(other, base, 'POST', partial)).status, 409);
+  full = await view(other);
+  assert.equal(full.contents.find(i => i.id === lot.id).quantity, 2);
+  await cmd(gm, { type: 'access', siteId: parcel.id, version: full.version, access: 'CLOSED', characterIds: [lose], reach: 4 });
+  const chestState = await contents(), chestView = await view(gm);
+  assert.equal(chestState.find(i => i.id === tool.id).charges, tool.charges);
+  assert.equal(chestState.find(i => i.id === tool.id).durability, tool.durability);
+  const mapPath = '/scenes/' + scene.id;
+  const placed = (await ok(gm, mapPath + '/objects')).find(o => o.id === parcel.objectId);
+  const mutateMap = (action, expectedVersion) => request(gm, mapPath + '/object-lifecycle', 'PATCH',
+    { action, objects: [{ objectId: parcel.objectId, expectedVersion }] });
+  let removed = await mutateMap('delete', placed.version);
+  assert.equal(removed.status, 200);
+  assert.equal(await view(other), undefined);
+  assert.equal(await view(gm), undefined);
+  assert.equal((await request(other, base, 'POST', partial)).status, 404);
+  const heldStack = (await ok(other, personal)).items.find(i => i.originId === lot.id && i.quantity === 2);
+  assert.ok(heldStack);
+  const independent = await ok(other, personal, 'POST', { kind: 'split', id: heldStack.id, expectedVersion: heldStack.version, quantity: 1 });
+  assert.equal((await mutateMap('restore', placed.version)).status, 409);
+  for (let cycle = 0; cycle < 2; cycle++) {
+    const restored = await mutateMap('restore', removed.data.objects[0].version);
+    assert.equal(restored.status, 200);
+    assert.equal(restored.data.objects[0].id, parcel.objectId);
+    assert.deepEqual(await contents(), chestState);
+    assert.deepEqual(await view(gm), chestView);
+    assert.deepEqual((await view(other)).contents, []);
+    assert.deepEqual(await ok(other, personal), independent);
+    if (cycle === 0) {
+      removed = await mutateMap('delete', restored.data.objects[0].version);
+      assert.equal(removed.status, 200);
+      assert.equal(await view(other), undefined);
+    }
+  }
+  console.log('PASS filled chest restores map identity, customized item state and closed access without rolling back independent inventory');
+
+  const liveMap = (await ok(gm, mapPath + '/objects')).find(o => o.id === parcel.objectId);
+  await cmd(gm, { type: 'access', siteId: parcel.id, version: chestView.version, access: 'GRANTED', characterIds: [lose], reach: 4 });
+  const remaining = (await view(other)).contents.find(i => i.id === lot.id);
+  const [cut, claim] = await Promise.all([
+    mutateMap('delete', liveMap.version),
+    request(other, base, 'POST', { ...partial, lines: [line(remaining)] }),
+  ]);
+  assert.equal(cut.status, 200);
+  assert.ok([200, 404].includes(claim.status));
+  assert.equal(await view(other), undefined);
+  assert.equal((await mutateMap('restore', cut.data.objects[0].version)).status, 200);
+  const quantity = (await view(other)).contents.find(i => i.id === lot.id).quantity;
+  const transferred = (await ok(other, personal)).items.filter(i => i.originId === lot.id).reduce((sum, i) => sum + i.quantity, 0);
+  assert.equal(quantity + transferred, 4);
+  assert.equal(quantity, claim.status === 200 ? 1 : 2);
+  console.log('PASS simultaneous claim and map deletion serialize without duplicating loot');
 }finally{await app.close();}

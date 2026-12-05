@@ -77,7 +77,16 @@ export async function seedEncounterLoot(ctx:CampaignContext,sceneId:string,name:
   const map=await marker(ctx,sceneId,'▣');
   return seedAdventureChest(ctx,map.object.id,name,stock);
 }
-async function marker(ctx:CampaignContext,sceneId:string,title:string,characterId?:string):Promise<MapChange>{
+export async function placeLiveStock(ctx:CampaignContext,sceneId:string,name:string,stock:{definitionId:string;revision:number;quantity:number}[],
+  point?:{x:number;y:number},options?:{hidden:boolean;closed:boolean}){
+  manager(ctx);
+  const map=await marker(ctx,sceneId,'◇',undefined,point,options?.hidden);
+  const id=await addSite(ctx,map.object.id,name,'CHEST');
+  if(!options?.closed)await ctx.tx.execute(sql`UPDATE item_exchange_sites SET access='PARTY' WHERE id=${id}`);
+  for(const entry of stock)await grantHeld(ctx,{id,kind:'CHEST'},entry.definitionId,entry.revision,entry.quantity);
+  return map.object;
+}
+async function marker(ctx:CampaignContext,sceneId:string,title:string,characterId?:string,point?:{x:number;y:number},hidden=false):Promise<MapChange>{
   const scene=await sceneFor(ctx,sceneId);
   const [layer]=await ctx.tx.select().from(sceneLayers).where(and(eq(sceneLayers.sceneId,scene.id),eq(sceneLayers.kind,'OBJECTS'))).for('share');
   if(!layer||layer.locked||!layer.visibleToPlayers)return reject('LAYER_UNAVAILABLE');
@@ -93,10 +102,11 @@ async function marker(ctx:CampaignContext,sceneId:string,title:string,characterI
     cell=(center+offset)%total;
     if(!occupied.some(o=>Math.floor((o.x+o.width/2)/size)===cell%columns&&Math.floor((o.y+o.height/2)/size)===Math.floor(cell/columns)))break;
   }
-  const centerX=token?token.x*size:(cell%columns+.5)*size,centerY=token?token.y*size:(Math.floor(cell/columns)+.5)*size;
+  const centerX=point?.x??(token?token.x*size:(cell%columns+.5)*size);
+  const centerY=point?.y??(token?token.y*size:(Math.floor(cell/columns)+.5)*size);
   const [object]=await ctx.tx.insert(sceneObjects).values({sceneId:scene.id,layerId:layer.id,createdBy:ctx.userId,kind:'TEXT',
     x:Math.max(0,Math.min(scene.width-size,centerX-size/2)),y:Math.max(0,Math.min(scene.height-size,centerY-size/2)),
-    width:size,height:size,text:title,color:'#ddb979'}).returning({id:sceneObjects.id,layerId:sceneObjects.layerId,version:sceneObjects.version});
+    width:size,height:size,text:title,color:'#ddb979',visible:!hidden}).returning({id:sceneObjects.id,layerId:sceneObjects.layerId,version:sceneObjects.version});
   if(!object)throw Error('Missing map placement');
   return {scene,object};
 }

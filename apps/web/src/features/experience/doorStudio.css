@@ -1,0 +1,132 @@
+.door-studio-disclosure { border-block: 1px solid var(--line); padding-block: .45rem; }
+.door-studio-disclosure > summary { cursor: pointer; min-height: 36px; align-content: center; color: var(--accent); }
+.hearth-dialog.door-create-dialog, .hearth-dialog.door-settings-dialog {
+  width: min(810px,calc(100vw - 32px)); max-width: min(810px,calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+}
+.hearth-dialog.door-settings-dialog:not([open]) { display: none; }
+.door-studio { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(155px,1fr); align-items: start; gap: clamp(.85rem,2vw,1.4rem); padding-block: .55rem; }
+.door-studio-fields { display: grid; min-width: 0; gap: .55rem; }
+.door-studio-fields label { display: grid; min-width: 0; gap: .3rem; }
+.door-studio-fields :is(select,input) { width: 100%; min-width: 0; min-height: 36px; }
+.door-studio-fields select {
+  color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
+}
+.door-studio-fields input[type=range] { accent-color: var(--accent); }
+.door-studio-colors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem .65rem; }
+.door-choice-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .45rem; }
+.door-choice-grid button {
+  display: grid; grid-template-rows: auto 1fr; gap: .3rem; padding: 3px; align-items: center;
+  text-wrap: balance; overflow-wrap: anywhere; font-size: .75rem; background: var(--panel2); color: var(--cream);
+  border: 1px solid var(--line); border-radius: 6px;
+}
+.door-choice-grid button:is(:hover,[aria-pressed='true']) { border-color: var(--accent); }
+.door-choice-grid button[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--accent); }
+.door-choice-art { position: relative; display: block; overflow: hidden; aspect-ratio: 1.15; border-radius: 3px; background: #222421; }
+.door-choice-art .door-painting { inset: -2% -25%; }
+.door-studio-preview { display: grid; gap: .65rem; position: sticky; top: .5rem; min-width: 0; }
+.door-studio-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.door-studio :is(button,input[type=color]) { min-height: 36px; }
+.door-studio [role=alert], .door-studio [role=status] { margin: 0; }
+.door-studio-fields input::file-selector-button { cursor: pointer; }
+
+.door-card:is([data-phase='HOVER'],[data-phase='OPENING'],[data-phase='TRANSITION']) .door-painting[data-ready='true'] .door-inside {
+  opacity: var(--beam-strength,1);
+}
+.crafted-door {
+  --shape: inset(14% 25% 12%);
+  --hinge: 25%;
+  --portal-edge: 14% 25% 12%;
+  --portal-radius: 0;
+  background: #272826;
+  container-type: inline-size;
+}
+.crafted-door[data-frame='arched'] {
+  --shape: inset(14% 25% 12% round 25% 25% 0 0 / 25% 25% 0 0);
+  --portal-radius: 50% 50% 0 0 / 27% 27% 0 0;
+}
+.crafted-door[data-frame='bevelled'] {
+  --shape: polygon(31% 14%,69% 14%,75% 22%,75% 88%,25% 88%,25% 22%);
+  --portal-radius: 15% 15% 0 0 / 10% 10% 0 0;
+}
+.crafted-wall, .crafted-frame, .crafted-leaf { display: block; position: absolute; }
+.crafted-wall {
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 38%, transparent 11%, #090b09bf 93%),
+    repeating-linear-gradient(0deg,#17191242 0 2%,transparent 2.4% 18%),
+    linear-gradient(120deg,color-mix(in srgb,var(--frame-color) 85%,#36372c),#322b26);
+}
+.crafted-door[data-material='brushed-metal'] .crafted-wall {
+  background: radial-gradient(ellipse at 50% 38%,transparent 11%,#071016e8 93%),
+    repeating-linear-gradient(90deg, #121b25 0 2%, #354550 2.2% 20%);
+}
+.crafted-door[data-material='frosted-glass'] .crafted-wall {
+  background: radial-gradient(ellipse at 50% 38%,transparent 11%,#151f1bea 93%),
+    repeating-linear-gradient(0deg,#243832 0 1%,#5f6b59 1.4% 24%),
+    linear-gradient(120deg,#354641,#171b15);
+}
+.crafted-frame {
+  inset: 5.5% 18% 8%;
+  border-radius: var(--portal-radius);
+  border: clamp(4px,2.4cqw,20px) solid var(--frame-color);
+  background: #100e0b;
+  box-shadow: inset 0 0 0 1px var(--trim-color),0 0 0 1px var(--trim-color),0 7px 10px #100d0b;
+}
+.crafted-door[data-frame='bevelled'] .crafted-frame {
+  clip-path: polygon(16% 0,84% 0,100% 14%,100% 100%,0 100%,0 14%);
+}
+.crafted-leaf { inset: 0; transform-origin: var(--hinge) 50%; }
+.crafted-panel {
+  position: absolute;
+  inset: var(--portal-edge);
+  border-radius: var(--portal-radius);
+  border: 1px solid var(--trim-color);
+  box-shadow: inset 0 0 15px #16120ecc,0 1px 5px #090907d3;
+  background-color: var(--leaf-color);
+}
+.crafted-door[data-material='timber'] .crafted-panel {
+  background-image: repeating-linear-gradient(91deg,#20150a42 0 1.4%,transparent 1.7% 15%,#f0aa7233 15.5% 16.4%),
+    repeating-linear-gradient(88deg,transparent 0 3%,#311e1542 5% 5.7%,transparent 6.8% 10%),
+    linear-gradient(100deg,#181a14a1,transparent 38%,#e0ad5b4d 49%,#17120c7f 99%);
+}
+.crafted-door[data-material='brushed-metal'] .crafted-panel {
+  background-image: linear-gradient(147deg,#e1f3fc40,transparent 30%,#06151b77 53%,#bfd2ce66 71%,#1115364d),
+    repeating-linear-gradient(0deg,#c8daee28 0 1px,transparent 1px 3.2px);
+}
+.crafted-door[data-material='frosted-glass'] .crafted-panel {
+  background-image: linear-gradient(134deg,#ffffff77 0 20%,transparent 21% 40%,#d1fff5a8 42% 52%,transparent 54%),
+    linear-gradient(70deg,#162d3085,#dafbf636 62%,#7ba3a5a9);
+}
+.crafted-panel::before, .crafted-panel::after { content: ''; position: absolute; inset: 9% 9%; border: 1px solid var(--trim-color); border-radius: inherit; }
+.crafted-door[data-base='planked'] .crafted-panel::before { inset: 27% 0 26%; border-inline: 0; border-radius: 0; border-block-width: max(2px,1cqw); }
+.crafted-door[data-base='planked'] .crafted-panel::after { display: none; }
+.crafted-door[data-base='panelled'] .crafted-panel::before { bottom: 55%; }
+.crafted-door[data-base='panelled'] .crafted-panel::after { top: 57%; }
+.crafted-door[data-base='vault'] .crafted-panel::before { inset: 26% 17%; border-radius: 40%; box-shadow: 0 0 0 3px #16232386,0 0 15px #14141a6b; }
+.crafted-door[data-base='vault'] .crafted-panel::after { inset: 0 48%; border-width: 0 1px 0 0; }
+.crafted-leaf[data-ornament='inlay'] .crafted-panel { outline: 1px solid var(--trim-color); outline-offset: -5px; }
+.crafted-leaf[data-ornament='rivets'] .crafted-panel {
+  border-style: dotted;
+  border-width: clamp(2px,1.1cqw,10px);
+}
+.crafted-symbol {
+  position: absolute; top: 30%; left: 50%; transform: translate(-50%,-50%);
+  color: var(--trim-color); text-shadow: 1px 2px #1a170f;
+  font: 10cqw Georgia,serif;
+}
+.crafted-handle {
+  position: absolute; z-index: 1; left: 63.5%; top: 57%;
+  width: 5%; aspect-ratio: 1; border-radius: 50%;
+  border: max(1px,1cqw) solid var(--trim-color); transform: translateX(-50%); box-shadow: 0 1px 2px #191911;
+}
+.crafted-handle[data-hardware='lever'] { width: 8%; height: 2%; transform: translateX(-90%); border-radius: 4px; background: var(--trim-color); }
+.crafted-handle[data-hardware='pull'] { width: 3%; height: 12%; border-radius: 3px; border-block-width: 1.5cqw; }
+.photo-door .door-photo { object-fit: contain; transition: opacity var(--motion-door); }
+.photo-glow { position: absolute; inset: 0; background: radial-gradient(ellipse,var(--beam),#151a1896 70%); opacity: 0; transition: opacity var(--motion-door); }
+.door-card:is([data-phase='HOVER'],[data-phase='OPENING'],[data-phase='TRANSITION']) .photo-door[data-ready='true'] .photo-glow { opacity: var(--beam-strength,1); }
+.door-card[data-phase='HOVER'] .photo-door[data-ready='true'] .door-photo { opacity: .9; }
+.door-card:is([data-phase='OPENING'],[data-phase='TRANSITION']) .photo-door[data-ready='true'] .door-photo { opacity: .35; }
+@media(max-width:620px) {
+  .door-studio { grid-template-columns: 1fr; }
+  .door-studio-preview { position: static; grid-row: 1; width: min(200px,100%); margin-inline: auto; }
+}

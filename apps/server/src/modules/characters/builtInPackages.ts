@@ -1,5 +1,15 @@
 import type { CharacterPackage, CharacterState } from '@nri/contracts/characters';
-import { compileCharacterCatalog } from './rules.js';
+import { compileCharacterCatalog,compileCharacterPackage } from './rules.js';
+
+const manual={
+  packageId:'everdoor.manual',version:'1.0.0',formatVersion:1,semanticsVersion:1,
+  forms:[{id:'manual-sheet',label:'Manual sheet',fields:[
+    {id:'notes',label:'Notes',kind:'custom',valueType:'text',edit:'owner',maxLength:512},
+  ],equipmentSlots:[]}],
+} satisfies CharacterPackage;
+const compiledManual=compileCharacterPackage(manual);
+if(!compiledManual.ok)throw Error('Built-in manual sheet failed validation');
+export const manualSheet={pin:compiledManual.value.pin,formId:'manual-sheet',values:{notes:''}} as const;
 
 export const emberGuild = {
   packageId: 'everdoor.ember-guild',
@@ -64,5 +74,6 @@ export function loadBuiltInCharacterPackages() {
       digest: '9cca33646b4c38c9c55d0e3ed505bef4e707fdeca2046af84e866d365e07ffcc' } },
     { definition: tideSurvey, pin: { packageId: 'everdoor.tide-survey', version: '1.0.0', formatVersion: 1, semanticsVersion: 1,
       digest: 'ffb46f6c9441c16984b2a5bf9f4974ebaae0d90b2758fef44f2c1360775dc284' } },
+    {definition:manual,pin:manualSheet.pin},
   ]);
 }

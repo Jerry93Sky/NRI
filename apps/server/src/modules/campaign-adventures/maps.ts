@@ -22,7 +22,7 @@ export async function cleanRolledBackMedia(keys:string[]) {
     if(!existing) await unlink(resolve(uploadDirectory,key)).catch(error=>{if(error.code!=='ENOENT')throw error;});
   }
 }
-async function storeMedia(bytes:Buffer,files:string[]) {
+export async function storeMedia(bytes:Buffer,files:string[]) {
   const key=randomUUID()+'.webp';
   try {await writeFile(resolve(uploadDirectory,key),bytes,{flag:'wx'});}
   catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')files.push(key);throw error;}

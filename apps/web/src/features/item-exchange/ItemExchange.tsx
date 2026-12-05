@@ -6,12 +6,12 @@ import {api} from '../../services/api';
 import {currentLines,LotPicker} from './LotPicker';
 import './exchange.css';
 
-type Props={campaignId:string;canManage:boolean;characterId?:string|null|undefined;sceneId?:string|null|undefined;objectId?:string|null|undefined};
+type Props={campaignId:string;canManage:boolean;characterId?:string|null|undefined;sceneId?:string|null|undefined;objectId?:string|null|undefined;mapPlacements?:string};
 const empty:ExchangeState={controlled:[],contacts:[],listed:false,mayOffer:false,wallet:{},bag:[],sites:[],trades:[]};
 export function ItemExchange(props:Props){
   return <ExchangePanel key={[props.campaignId,props.characterId,props.sceneId,props.objectId].join('/')} {...props}/>;
 }
-function ExchangePanel({campaignId,characterId,sceneId,objectId,canManage}:Props){
+function ExchangePanel({campaignId,characterId,sceneId,objectId,canManage,mapPlacements}:Props){
   const ru=useTranslation().i18n.language.startsWith('ru'),t=(en:string,ruText:string)=>ru?ruText:en;
   const [char,setChar]=useState(characterId??''),[state,setState]=useState(empty),[siteId,setSiteId]=useState(''),[mode,setMode]=useState<'sites'|'trades'>('sites');
   const [bag,setBag]=useState<ExchangeLine[]>([]),[stock,setStock]=useState<ExchangeLine[]>([]),[recipient,setRecipient]=useState('');
@@ -29,7 +29,7 @@ function ExchangePanel({campaignId,characterId,sceneId,objectId,canManage}:Props
       if(ticket!==serial.current)return;
       setState(payload);setLoaded(true);
       if(!char&&payload.controlled.length)setChar(payload.controlled[0]!.id);
-      setSiteId(id=>payload.sites.some(site=>id===site.id)?id:payload.sites[0]?.id??'');
+      setSiteId(id=>id||payload.sites[0]?.id||'');
     }catch(e){if(ticket===serial.current){setState(empty);setLoaded(false);setError((e as Error).message);}}
   },[endpoint,char,objectId,sceneId]);
   useEffect(()=>{
@@ -38,7 +38,7 @@ function ExchangePanel({campaignId,characterId,sceneId,objectId,canManage}:Props
     const changed=()=>{if(!working.current)void refresh();};
     window.addEventListener('nri-inventory-changed',changed);
     return()=>{serial.current++;clearInterval(poll);window.removeEventListener('nri-inventory-changed',changed);};
-  },[refresh]);
+  },[refresh,mapPlacements]);
   useEffect(()=>{
     if(!canManage)return;
     let active=true;
@@ -48,7 +48,7 @@ function ExchangePanel({campaignId,characterId,sceneId,objectId,canManage}:Props
     void read();window.addEventListener('focus',read);
     return()=>{active=false;window.removeEventListener('focus',read);};
   },[canManage]);
-  function selectCharacter(id:string){serial.current++;setState(empty);setLoaded(false);setChar(id);setBag([]);setStock([]);setError('');setNotice('');}
+  function selectCharacter(id:string){serial.current++;setState(empty);setLoaded(false);setChar(id);setSiteId('');setBag([]);setStock([]);setError('');setNotice('');}
   async function send(c:ExchangeCommand){
     if(working.current)return;
     working.current=true;setBusy(true);setError('');setNotice('');
@@ -87,7 +87,9 @@ function ExchangePanel({campaignId,characterId,sceneId,objectId,canManage}:Props
         <label>{t('Map placement','Размещение на карте')}<select aria-label={t('Map placement','Размещение на карте')} value={kind} onChange={e=>setKind(e.target.value as SiteKind)}><option value="CHEST">{t('Chest','Сундук')}</option><option value="MERCHANT">{t('Merchant','Торговец')}</option></select></label>
         <label>{t('Placement name','Название на карте')}<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required/></label>
         <button>{objectId?t('Link selected object','Связать выбранный объект'):t('Place on map','Разместить на карте')}</button></form>}
-      {!!state.sites.length&&<label>{t('Map object','Объект карты')}<select aria-label={t('Map object','Объект карты')} value={siteId} onChange={e=>{setSiteId(e.target.value);setStock([]);}}>{state.sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+      {!!state.sites.length&&<label>{t('Map object','Объект карты')}<select aria-label={t('Map object','Объект карты')} value={site?.id??''} onChange={e=>{setSiteId(e.target.value);setStock([]);}}>
+        <option value="" disabled>—</option>{state.sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+      {siteId&&!site&&<p role="status">{t('Selected placement is unavailable.','Выбранный объект сейчас недоступен.')}</p>}
       {!state.sites.length&&<p>{t('No accessible placements here. Approach a map object with your character.','Здесь нет доступных объектов. Подойдите к объекту на карте своим персонажем.')}</p>}
       {site&&<>
         {canManage&&<details><summary>{t('Prepare placement','Подготовить объект')}</summary><SiteSettings key={site.id+':'+site.version} site={site} chars={state.controlled} ru={ru} send={send}/>

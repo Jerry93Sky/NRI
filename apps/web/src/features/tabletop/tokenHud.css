@@ -1,5 +1,18 @@
-.token-hud{position:absolute;z-index:5;display:grid;align-content:start;gap:.45rem;width:min(232px,95%);max-height:65%;overflow:auto;padding:.65rem;background:var(--panel,#282421);border:1px solid var(--line,#736656);border-radius:8px;box-shadow:0 6px 22px #0006}
+.token-hud{position:absolute;left:var(--hud-left,auto);z-index:5;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:.45rem;width:min(232px,95%);max-height:min(65%,calc(100% - var(--hud-top,8px) - 8px));overflow:auto;scrollbar-gutter:stable;padding:.65rem;background:var(--panel,#282421);border:1px solid var(--line,#736656);border-radius:8px;box-shadow:0 6px 22px #0006}
 .token-hud header{display:flex;align-items:center;justify-content:space-between}
+.token-hud header strong{min-width:0;overflow-wrap:anywhere}
+.token-hud :where(button,select){min-height:32px;background:var(--panel2,#322b25);color:var(--cream,#f4e3cc);border:1px solid var(--line,#736656);border-radius:5px;padding:4px 8px;font-size:.875rem}
+.token-hud :where(button):hover:not(:disabled){border-color:var(--accent,#c8794a)}
+.token-hud :where(button):focus-visible,.token-hud :where(select):focus-visible{outline:2px solid var(--accent,#c8794a);outline-offset:1px}
+.token-hud header button{min-width:32px;flex-shrink:0}
 .token-hud select{max-width:100%}.token-hud span,.token-hud label{font-size:.82rem}
 .token-route{position:absolute;inset:0;width:100%;height:100%;z-index:4;touch-action:none;cursor:crosshair}
 .adv-structure input[type=search]{width:100%;margin-bottom:5px}
+.object-hud{gap:.3rem}
+.object-hud button,.object-hud select{min-height:32px}
+.object-hud button{text-align:start}
+.object-hud header button{min-width:32px;text-align:center;padding:0}
+.object-hud label{display:grid;gap:.22rem}
+.object-hud p{margin:0;color:var(--muted);font-size:.875rem;line-height:1.35}
+.token-hud .object-hud-delete{color:var(--danger-text,#f19780)}
+.table-canvas.placement-active canvas{cursor:crosshair}

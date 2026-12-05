@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { PublicToken } from '@nri/contracts';
+import { waitForMovableToken } from './helpers/tabletop';
 
 const grid = 48;
 const startX = 672;
@@ -84,8 +85,10 @@ test('GM and Player use server-authoritative collision in Vault of Four Doors', 
     let playerPoint = await fit(player, scene);
     const editor = page.getByRole('button', { name: 'Obstacles', exact: true });
     const policy = page.getByLabel('Restrict movement', { exact: true });
+    const movementSettings = page.getByText('Movement and vision', { exact: true });
     const applyPolicy = async (enabled: boolean) => {
       await editor.click();
+      await movementSettings.click();
       await expect(policy).toBeEnabled();
       if ((await policy.isChecked()) !== enabled) await policy.click();
       await expect(policy).toBeChecked({ checked: enabled });
@@ -94,8 +97,8 @@ test('GM and Player use server-authoritative collision in Vault of Four Doors', 
     };
     const setDoor = async (state: string) => {
       await editor.click();
-      await expect(policy).toBeEnabled();
-      const point = gmPoint(750, 440);
+      await expect(page.locator('.geometry-editor [role=status]')).toHaveCount(0);
+      const point = (await fit(page, scene))(750, 440);
       await page.mouse.click(point.x, point.y);
       const select = page.getByRole('combobox', { name: 'Door state', exact: true });
       await expect(select).toBeEnabled();
@@ -116,7 +119,7 @@ test('GM and Player use server-authoritative collision in Vault of Four Doors', 
     await expectPosition(player, wallToken.id, 624);
     // Refresh a different token during a held drag. The mover and its version remain valid.
     const from = playerPoint(624, 336), to = playerPoint(startX, 336);
-    await player.mouse.move(from.x, from.y);
+    await waitForMovableToken(player, from);
     await player.mouse.down();
     await player.mouse.move(to.x, to.y, { steps: 6 });
     const updated = await page.request.patch(`/api/tokens/${doorToken.id}`, {
