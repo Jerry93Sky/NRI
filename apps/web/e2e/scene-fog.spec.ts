@@ -126,6 +126,7 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     expect(await colors()).toEqual(moved);
 
     await gm.getByRole('button', { name: 'Obstacles', exact: true }).click();
+    await gm.getByText('Movement and vision', { exact: true }).click();
     await gm.getByText('Lighting', { exact: true }).click();
     await gm.getByRole('combobox', { name: 'Ambient light' }).selectOption('NIGHT');
     await gm.getByRole('button', { name: 'Save lighting' }).click();

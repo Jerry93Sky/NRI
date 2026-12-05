@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import type { SceneObstacle, ScenePoint } from '@nri/contracts/geometry';
 
-export function obstacleColor(obstacle: SceneObstacle) {
+export function obstacleColor(obstacle: Pick<SceneObstacle, 'kind' | 'visibility' | 'doorState'>) {
   if (obstacle.visibility === 'SECRET') return 0xd298ef;
   if (obstacle.kind === 'WINDOW') return 0x7bcbe0;
   if (obstacle.doorState === 'OPEN') return 0x8ac29a;
@@ -20,7 +20,26 @@ export function drawObstacles(graphics: Graphics, obstacles: SceneObstacle[]) {
   }
   for (const [color, group] of colors) {
     for (const { start, end } of group) graphics.moveTo(start.x, start.y).lineTo(end.x, end.y);
+    graphics.stroke({ color: 0x251f1a, width: 8, alpha: 0.9, cap: 'round' });
+    for (const { start, end } of group) graphics.moveTo(start.x, start.y).lineTo(end.x, end.y);
     graphics.stroke({ color, width: 4, alpha: 0.95, cap: 'round' });
+    for (const { kind, start, end } of group) {
+      if (kind === 'WALL') continue;
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      if (length < 8) continue;
+      const marker = Math.min(12, length / 4);
+      const nx = (end.y - start.y) / length * marker;
+      const ny = (start.x - end.x) / length * marker;
+      if (kind === 'DOOR') {
+        const x = (start.x + end.x) / 2;
+        const y = (start.y + end.y) / 2;
+        graphics.moveTo(x - nx, y - ny).lineTo(x + nx, y + ny);
+      } else {
+        graphics.moveTo(start.x + nx, start.y + ny).lineTo(end.x + nx, end.y + ny)
+          .moveTo(start.x - nx, start.y - ny).lineTo(end.x - nx, end.y - ny);
+      }
+      graphics.stroke({ color, width: 3, cap: 'round' });
+    }
   }
 }
 

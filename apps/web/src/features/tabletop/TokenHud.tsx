@@ -20,7 +20,11 @@ export function TokenHud({pick,tokens,grid,snap,units,label,projection,editable,
   const sending=useRef(false);
   const token=tokens.find(t=>t.id===id);
   useEffect(()=>{
-    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!sending.current){e.preventDefault();close();}}
+    function escape(e:KeyboardEvent){
+      if(e.key==='Escape'&&!sending.current&&!document.querySelector('dialog[open]')){
+        e.preventDefault();close();
+      }
+    }
     window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);
   },[close]);
   const [check,setCheck]=useState<'ready'|'checking'|'blocked'|'unknown'>('ready');

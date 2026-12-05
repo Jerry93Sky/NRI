@@ -1,5 +1,7 @@
 # Current execution state
 
+**Core Experience Recovery · IN_PROGRESS.** The owner reported blockers in tabletop placement, deletion, live improvisation, navigation and campaign door design. The recovery branch starts from `1fece8d`. The current product priority is running an unprepared session from the tabletop. PR #6, #7 and #8 remain pending owner acceptance. [Owner feedback and requirements](../audits/CORE_EXPERIENCE_RECOVERY.md)
+
 **Character & Item Studio Professional · MANUAL_ACCEPTANCE_PENDING.** Development continues on a separate branch based on `134ef49` (Tabletop Professional). It covers revisioned item authoring and the campaign lifecycle from loot through equipment, item use and exchange. Decisions on PR #6 and PR #7 remain with the owner. [Review build, measured workflows and limits](../releases/CHARACTER_ITEM_STUDIO_PROFESSIONAL_REPORT.md)
 
 **Tabletop Professional · MANUAL_ACCEPTANCE_PENDING.** PR #7 is stacked on the published Product Maturity head `d7a7981`. Its review installation contains six authenticated views, three populated adventures and an independent campaign. The game loop covers multi-point movement, character actions from a token, private area previews and transfer between scenes. The local mixed-movement fog run on a 2048-square scene measured 394.7 ms at HTTP P95 against the historical 350 ms target. The owner decides PR #6 separately. [Walkthrough, regression evidence and outstanding limits](../releases/TABLETOP_PROFESSIONAL_REPORT.md) · [PR checks](https://github.com/Jerry93Sky/NRI/pull/7/checks)

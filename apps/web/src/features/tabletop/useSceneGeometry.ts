@@ -135,6 +135,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     move: update,
   } : null;
   return { mode, setMode: updateMode, canvas, selected, editable, update, remove, setMovementPolicy, setVisibilityPolicy, resetFog,
+    saving: waiting?.sending ?? false,
     movementPolicy: snapshot?.scope === scope && connected ? snapshot.value.obstacleMovementEnabled : undefined,
     visibilityPolicy: snapshot?.scope === scope && connected ? {
       enabled: snapshot.value.tacticalVisibilityEnabled, backgroundMapPublic: snapshot.value.backgroundMapPublic,

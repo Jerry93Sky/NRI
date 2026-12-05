@@ -227,6 +227,7 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
             ...tokenValues,
             sceneId: sceneIds.get(sourceSceneId)!,
             characterId: null,
+            manualCharacter: false,
             imageAssetId: imageAssetId ? assetIds.get(imageAssetId) ?? null : null,
             ownerUserId: null,
             ownerNote: '',

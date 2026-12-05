@@ -84,8 +84,10 @@ test('GM and Player use server-authoritative collision in Vault of Four Doors', 
     let playerPoint = await fit(player, scene);
     const editor = page.getByRole('button', { name: 'Obstacles', exact: true });
     const policy = page.getByLabel('Restrict movement', { exact: true });
+    const movementSettings = page.getByText('Movement and vision', { exact: true });
     const applyPolicy = async (enabled: boolean) => {
       await editor.click();
+      await movementSettings.click();
       await expect(policy).toBeEnabled();
       if ((await policy.isChecked()) !== enabled) await policy.click();
       await expect(policy).toBeChecked({ checked: enabled });
@@ -94,8 +96,8 @@ test('GM and Player use server-authoritative collision in Vault of Four Doors', 
     };
     const setDoor = async (state: string) => {
       await editor.click();
-      await expect(policy).toBeEnabled();
-      const point = gmPoint(750, 440);
+      await expect(page.locator('.geometry-editor [role=status]')).toHaveCount(0);
+      const point = (await fit(page, scene))(750, 440);
       await page.mouse.click(point.x, point.y);
       const select = page.getByRole('combobox', { name: 'Door state', exact: true });
       await expect(select).toBeEnabled();

@@ -1,5 +1,13 @@
 # Changelog
 
+## Core Experience Recovery · IN_PROGRESS
+
+- Added on-canvas deletion, recovery, selection, and properties for tokens and placed objects. Added a rapid NPC placement workflow.
+- Added a live session library, selective clues, manual character sheets and campaign-scoped items. The GM can run the tabletop without a ruleset lock.
+- Added configurable campaign doors, including private custom image uploads. Existing door art is preserved on upgrade. Migrations 0043–0045 cover recovery data and standalone manual characters.
+- Moved the obstacle tools off the map surface and added click-to-click drawing for walls, doors and windows alongside the drag gesture.
+- Improved desktop panel sizing, canvas focus, and navigation back to the current game. [Owner observations and verification](docs/releases/CORE_EXPERIENCE_RECOVERY_REPORT.md)
+
 ## Character & Item Studio Professional · MANUAL_ACCEPTANCE_PENDING
 
 - Added visual item authoring, immutable published revisions, and three compatible expedition rules packages with configurable slots, currencies and item properties.
