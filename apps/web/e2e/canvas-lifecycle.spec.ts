@@ -116,8 +116,13 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       await control(page, 'Undo').click();
       await expect.poll(async () => (await objects()).map(o => o.id)).toEqual([source.id]);
 
-      await page.mouse.click(middle.x, middle.y, { button: 'right' });
-      await objectMenu.getByRole('button', { name: 'Delete object', exact: true }).click();
+      const deleteObject = objectMenu.getByRole('button', { name: 'Delete object', exact: true });
+      await expect(async () => {
+        // The API can acknowledge Undo before Pixi replaces the selectable objects.
+        await page.mouse.click(middle.x, middle.y, { button: 'right' });
+        await expect(deleteObject).toBeVisible({ timeout: 350 });
+      }).toPass({ timeout: 5000, intervals: [100, 250, 500] });
+      await deleteObject.click();
       await expect.poll(async () => (await objects()).length).toBe(0);
       await control(page, 'Undo').click();
       await expect.poll(async () => (await objects()).map(o => o.id)).toEqual([source.id]);
