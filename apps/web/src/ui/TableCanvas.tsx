@@ -21,6 +21,7 @@ type Props = {
   geometry: GeometryCanvasControls | null;
   interactionScope: string; connected: boolean;
   tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: Props['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
+  onObjectMenu?: (id:string)=>void;
   previewOnly?: boolean;
   assetBase?: string;
   backgroundUrl?: string | undefined; sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
@@ -783,6 +784,14 @@ export function TableCanvas(props: Props) {
           const localX=dx*Math.cos(r)-dy*Math.sin(r),localY=dx*Math.sin(r)+dy*Math.cos(r);
           return (localX/(token.width*.5))**2+(localY/(token.height*.5))**2<=1;
         });
+        if(!hits.length && state.onObjectMenu){
+          const picked=[...state.objects].filter(o=>o.visible||state.canManage).sort((a,b)=>
+            (state.layerSortOrder[b.layerId]??0)-(state.layerSortOrder[a.layerId]??0)||b.zIndex-a.zIndex||b.y-a.y||b.x-a.x).find(o=>{
+              const dx=point.x-o.x-o.width/2,dy=point.y-o.y-o.height/2,r=-o.rotation*Math.PI/180;
+              return Math.abs(dx*Math.cos(r)-dy*Math.sin(r))<=o.width/2 && Math.abs(dx*Math.sin(r)+dy*Math.cos(r))<=o.height/2;
+            });
+          if(picked)state.onObjectMenu(picked.id);
+        }
         if(hits.length)setPick({scope:state.interactionScope,ids:hits.map(t=>t.id),x:Math.max(4,Math.min(x+8,bounds.width-244)),y:Math.max(4,Math.min(y+8,bounds.height-205))});
       });
     };

@@ -349,6 +349,10 @@ export function compileRuleset(input: unknown): RuleResult<RulesetDefinition> {
     unique(d.actions, ['actions']);
     unique(d.states, ['states']);
     d.forms.forEach((f, i) => inspectForm(f, ['forms', i], budget));
+    for (const currency of d.itemPolicy?.currencies ?? []) {
+      if (!d.forms.some(form=>form.fields.some(f=>f.id===currency&&f.kind==='resource'&&f.read!=='manager'&&f.edit==='owner')))
+        fail('INVALID_REFERENCE',['itemPolicy','currencies'],'A currency must reference an owner-accessible resource.');
+    }
     d.actions.forEach((a, i) => inspectAction(a, d, ['actions', i], budget));
     freezeDefinition(d);
     compiledDefinitions.add(d);

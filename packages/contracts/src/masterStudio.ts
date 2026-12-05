@@ -25,8 +25,10 @@ export const materialDocumentSchema = z.strictObject({
   appearance:clean(3000).optional(), biography:clean(6000).optional(), personality:clean(3000).optional(),
   relationships:clean(3000).optional(), documentTemplate:z.enum(documentTemplates).optional(),
   conditions: lines, goals: lines, outcomes: lines, actions: lines,
+  loot: z.strictObject({name:short,stock:z.array(z.strictObject({definitionId:z.uuid(),revision:z.int().positive(),quantity:z.int().min(1).max(1000)})).min(1).max(16)}).optional(),
   placements: z.array(placementSchema).max(48).default([]),
 }).superRefine((d, ctx) => {
+  if(d.loot && d.kind!=='ENCOUNTER')ctx.addIssue({code:'custom',message:'Only encounters hold loot',path:['loot']});
   if (d.characterPin && d.kind !== 'NPC') ctx.addIssue({code:'custom', message:'Only NPCs use character sheets', path:['characterPin']});
   if(d.coverImage && d.kind!=='LOCATION')ctx.addIssue({code:'custom',message:'Only locations use a separate cover',path:['coverImage']});
   if (d.placements.length && (d.kind !== 'ENCOUNTER' || d.mapPins.length !== 1))

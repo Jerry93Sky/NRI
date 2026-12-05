@@ -12,6 +12,7 @@ import {
 } from '../../security/commandAccess.js';
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { characterStarters, loadBuiltInCharacterPackages } from './builtInPackages.js';
+import {effectiveRuleValues} from '../inventory/effective.js';
 
 export class CharacterRequestError extends Error {
   constructor(readonly status: number, readonly response: CharacterPersistenceError) {
@@ -109,8 +110,14 @@ function characterCard(row: Character) {
 async function characterView(ctx:CampaignContext,row: Character) {
   const sheet = await validate(ctx,row, row, true);
   const values=await projectValues(ctx,row,sheet.state);
-  const visible=await projectValues(ctx,row,sheet.state,sheet.derived);
-  const derived=Object.fromEntries(Object.entries(sheet.derived).filter(([id])=>Object.hasOwn(visible,id)));
+  let derived=sheet.derived;
+  if(row.formatVersion===2) {
+    const rules=await publishedPackage(ctx.tx,row);
+    const effective=await effectiveRuleValues(ctx.tx,row,ruleForm(rules,row.formId));
+    if(effective!==row.values) derived=validateRulesState(rules,{formId:row.formId,values:effective},true).derived;
+  }
+  const visible=await projectValues(ctx,row,sheet.state,derived);
+  derived=Object.fromEntries(Object.entries(derived).filter(([id])=>Object.hasOwn(visible,id)));
   return { ...characterCard(row), pin: sheet.pin, formId:row.formId,values,derived,
     originTemplateId: row.originTemplateId, admissionId: row.admissionId };
 }

@@ -103,7 +103,7 @@ export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,charact
   const tools=[
     ['#campaigns',ru?'Кампании':'Campaigns'],['#master-studio',ru?'Мастерская ведущего':'Master Studio'],
     ['#adventures',ru?'Конструктор приключений':'Adventure Builder'],['#maps',ru?'Мастерская карт':'Map Studio'],
-    ['#characters',ru?'Личные персонажи':'Character templates'],['#rulesets',ru?'Системы и Homebrew':'Rules and Homebrew'],
+    ['#item-studio',ru?'Мастерская предметов':'Item Studio'],['#characters',ru?'Личные персонажи':'Character templates'],['#rulesets',ru?'Системы и Homebrew':'Rules and Homebrew'],
   ] as const;
   const link=(href:string,label:string)=> <a key={href} href={href} onClick={e=>{
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;

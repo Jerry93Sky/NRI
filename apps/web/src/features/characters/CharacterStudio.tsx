@@ -7,6 +7,9 @@ import {
 import type { CharacterState } from '@nri/contracts/characters';
 import { api } from '../../services/api';
 import type { Member } from '../tabletop/models';
+import {sheetProfileSchema,type SheetProfile} from '@nri/contracts/sheet-profile';
+import {InventoryPanel} from './InventoryPanel';
+import {SheetFolio} from './SheetFolio';
 import { CharacterRuleActions } from './CharacterRuleActions';
 import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetGroups } from './CharacterFields';
@@ -28,10 +31,19 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
   return patch.name !== undefined || patch.values ? patch : null;
 }
 
-function CampaignSheet({ path, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId }: {
-  path: string; compact: boolean; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
+function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId }: {
+  path: string; campaignId:string; compact: boolean; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
   portraitAssetId: string | null;
 }) {
+  const ru=copy===russian;
+  const [tab,setTab]=useState<'sheet'|'inventory'|'equipment'|'profile'>('sheet');
+  const [profile,setProfile]=useState<SheetProfile|null>(null);
+  const [profileError,setProfileError]=useState('');
+  useEffect(()=>{
+    const c=new AbortController();
+    void api(path+'/profile',{signal:c.signal}).then(v=>{if(!c.signal.aborted){setProfile(sheetProfileSchema.parse(v));setProfileError('');}})
+      .catch(e=>{if(!c.signal.aborted){setProfile(null);setProfileError(e.message);}});return()=>c.abort();
+  },[path,externalRefresh]);
   const [sheet, setSheet] = useState<CharacterSheetView | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -132,10 +144,17 @@ function CampaignSheet({ path, compact, copy, onBack, externalRefresh, managerMe
     {error && <p className="form-error" role="alert">{characterMessage(error, copy)}</p>}
     {saved && <p className="character-studio-status" role="status">{copy.saved}</p>}
     {loading && !sheet && <p className="muted" role="status">{copy.loadingSheet}</p>}
-    {sheet && <form key={sheet.character.revision} className="character-studio-sheet" onSubmit={submit}
+    {sheet&&<nav aria-label={ru?'Разделы листа':'Sheet sections'} className="pack-tabs">{([
+      ['sheet',ru?'Лист':'Sheet'],['inventory',ru?'Инвентарь':'Inventory'],['equipment',ru?'Экипировка':'Equipment'],['profile',ru?'Досье':'Profile']
+    ] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={changed||saving||Boolean(pending)} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
+    {sheet&&(tab==='inventory'||tab==='equipment')&&<InventoryPanel key={sheet.character.id} characterId={sheet.character.id} campaignId={campaignId}
+      manager={!!managerMembers} equipment={tab==='equipment'} onChange={()=>setLoadAttempt(n=>n+1)}/>}
+    {sheet&&tab==='profile'&&(profile?<SheetFolio key={sheet.character.id} path={path} profile={profile} ru={ru} saved={setProfile} archived={!!sheet.character.archivedAt}/>:<p role="status">{profileError||(ru?'Загрузка…':'Loading…')}</p>)}
+    <div hidden={tab!=='sheet'}>
+    {sheet && <form data-columns={profile?.columns??1} key={sheet.character.revision} className="character-studio-sheet" onSubmit={submit}
       onChange={() => { dirty.current = true; setChanged(true); setSaved(false); }}>
       <div className="character-studio-caption" data-package={sheet.character.pin.packageId}>
-        {portraitAssetId && <img className="sheet-portrait" src={'/api/assets/' + portraitAssetId + '?variant=thumbnail'} alt="" />}
+        {(profile?.portrait||portraitAssetId) && <img className="sheet-portrait" src={profile?.portrait||'/api/assets/' + portraitAssetId + '?variant=thumbnail'} alt="" />}
         <div><h3>{sheet.character.name}</h3>
           <span>{sheet.form.label} · {copy[sheet.character.kind]}{sheet.character.archivedAt ? ' · ' + copy.archived : ''}</span>
         </div>
@@ -176,6 +195,7 @@ function CampaignSheet({ path, compact, copy, onBack, externalRefresh, managerMe
         {sheet.character.archivedAt ? copy.restoreSheet : copy.archiveSheet}
       </button>
     </div>}
+    </div>
   </>;
 }
 
@@ -262,7 +282,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
           ? <CharacterAdmissions campaignId={campaignId} canManage={canManage} copy={copy}
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
-        ? <CampaignSheet compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
+        ? <CampaignSheet campaignId={campaignId} compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
           portraitAssetId={selected === initialCharacterId ? portraitAssetId : null}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>

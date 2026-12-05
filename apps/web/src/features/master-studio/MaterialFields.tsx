@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Material, type MaterialDocument, type MaterialRow } from '@nri/contracts/master-studio';
 import type { MapProjectRow } from '@nri/contracts/map-studio';
 import { api } from '../../services/api';
+import {PreparedLoot} from './PreparedLoot';
 import { EncounterCanvas } from './EncounterCanvas';
 import { HandoutAuthor } from './HandoutAuthor';
 import { editableMaterial } from '@nri/contracts/master-studio';
@@ -100,6 +101,7 @@ export function MaterialFields({document:d,rows,id,change,t,report,snapshot}:Pro
           <label>{t('Проекция','Projection')}<select aria-label={t('Проекция','Projection')} value={projection} onChange={e=>setProjection(e.target.value as MapPin['projection'])}><option value="TOP_DOWN">2D</option><option value="DIMETRIC">2.5D</option></select></label></>}
         <button type="button" disabled={!mapId} onClick={()=>pinMap()}>{t('Закрепить карту','Pin map')}</button></div>
     </section>}
+    {d.kind==='ENCOUNTER'&&<PreparedLoot value={d.loot} change={loot=>change({loot})} t={t}/>}
     {d.kind==='ENCOUNTER'&&<div id="ms-placement"><EncounterCanvas document={d} rows={rows} change={change} t={t}/></div>}
     <section id="ms-links"><h3>{d.kind==='NPC_GROUP'?t('Участники группы','Group members'):t('Связанные материалы','Related materials')}</h3>
       {d.links.map((pin,i)=><div className="ms-pin" key={pin.id} draggable onDragStart={e=>e.dataTransfer.setData('application/x-everdoor-link',pin.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();moveLink(d.links.findIndex(p=>p.id===e.dataTransfer.getData('application/x-everdoor-link')),i)}}>

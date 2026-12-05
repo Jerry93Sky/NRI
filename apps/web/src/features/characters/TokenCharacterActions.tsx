@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Socket } from 'socket.io-client';
 import type { PublicToken } from '@nri/contracts';
 import { characterPersistenceResponses, type AdjustLinkedCharacterResource, type BindTokenCharacter } from '@nri/contracts/character-persistence';
+import {InventoryPanel} from './InventoryPanel';
 import {CharacterRuleActions} from './CharacterRuleActions';
 import { api } from '../../services/api';
 import { characterMessage, english, russian } from './characterCopy';
@@ -11,9 +12,9 @@ type Link = ReturnType<typeof characterPersistenceResponses.tokenCharacter.parse
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
 type Intent = { method: 'PATCH' | 'POST'; path: string; body: BindTokenCharacter | AdjustLinkedCharacterResource };
 
-export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, initialToken, onOpenSheet }: {
+export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, initialToken, onOpenSheet, onTrade }: {
   campaignId: string; tokens: PublicToken[]; socket: Socket; connected: boolean; canManage: boolean;
-  initialToken?: string;
+  initialToken?: string; onTrade?:(characterId:string)=>void;
   onOpenSheet: (characterId: string, tokenId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -132,6 +133,8 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
       <strong>{sheet.character.name}</strong>
       <button type="button" className="quiet-button" disabled={!connected}
         onClick={() => onOpenSheet(sheet.character.id, tokenId)}>{t('tokenCharacterOpenSheet')}</button>
+      {initialToken&&onTrade&&<button type="button" onClick={()=>onTrade(sheet.character.id)}>{i18n.language.startsWith('ru')?'Обмен и добыча':'Trade and loot'}</button>}
+      {initialToken&&<HudPack key={sheet.character.id} campaignId={campaignId} characterId={sheet.character.id} manager={canManage} ru={i18n.language.startsWith('ru')}/>}
       {sheet.form.fields.filter((field) => field.kind === 'resource').map((field) => {
         const value = Number(sheet.character.values[field.id]);
         const adjust = (delta: -1 | 1) => void send({ method: 'POST', path: path + '/resources/adjust',
@@ -151,4 +154,11 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
     {intent && <button className="quiet-button" type="button" disabled={busy || !connected}
       onClick={() => void send(intent)}>{t('tokenCharacterRetry')}</button>}
   </details>;
+}
+
+function HudPack({campaignId,characterId,manager,ru}:{campaignId:string;characterId:string;manager:boolean;ru:boolean}){
+  const [mode,setMode]=useState<'inventory'|'equipment'|null>(null);
+  return <div><button type="button" aria-expanded={mode==='inventory'} onClick={()=>setMode(mode==='inventory'?null:'inventory')}>{ru?'Инвентарь':'Inventory'}</button>
+    <button type="button" aria-expanded={mode==='equipment'} onClick={()=>setMode(mode==='equipment'?null:'equipment')}>{ru?'Экипировка':'Equipment'}</button>
+    {mode&&<InventoryPanel campaignId={campaignId} characterId={characterId} manager={manager} equipment={mode==='equipment'}/>}</div>;
 }

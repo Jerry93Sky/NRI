@@ -1,5 +1,12 @@
 # Changelog
 
+## Character & Item Studio Professional · MANUAL_ACCEPTANCE_PENDING
+
+- Added visual item authoring, immutable published revisions, and three compatible expedition rules packages with configurable slots, currencies and item properties.
+- Added inventories, containers, equipment modifiers and item actions with server-side receipts and an item journal. Character sheets support a portrait, biography, a column preference and dedicated inventory and equipment tabs.
+- Added closed and audience-scoped loot, independent adventure chests, a bilateral trade and a merchant with stock and ledger-backed transactions. The tabletop connects to these tools through the token panel and map.
+- Added PostgreSQL migrations 0039–0042. [Release evidence, constraints and owner walkthrough](docs/releases/CHARACTER_ITEM_STUDIO_PROFESSIONAL_REPORT.md)
+
 ## Tabletop Professional · MANUAL_ACCEPTANCE_PENDING
 
 - Added searchable adventure transitions and distinct paths between the same nodes. The owner fixture includes a 36-node coastal adventure.

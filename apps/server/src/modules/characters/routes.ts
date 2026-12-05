@@ -8,6 +8,7 @@ import {
   updateCharacterSheetSchema,
 } from '@nri/contracts/character-persistence';
 import { actor, command, param, parse } from './request.js';
+import { registerSheetProfile } from './profile.js';
 import { registerRulesRoutes } from '../rulesets/routes.js';
 import { RulesFault } from '../rulesets/packages.js';
 import { publishTokenState } from '../../realtime/tokenEvents.js';
@@ -38,6 +39,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     throw error;
   });
 
+  registerSheetProfile(app);
   registerRulesRoutes(app,io);
   app.get(personal, async (request) => responses.templates.parse(await personalScope(actor(request),
     (ctx) => listTemplates(ctx, parse(characterPageQuerySchema, request.query)))));
