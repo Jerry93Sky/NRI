@@ -1,6 +1,7 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
 import { type PublicSceneObject, type PublicToken } from '@nri/contracts';
 import { mapProjectPoint, newMap, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
+import { waitForMovableToken } from './helpers/tabletop';
 
 type Scene = { id: string; version: number; width: number; height: number; gridSize: number; projection: MapProjection };
 type Point = { x: number; y: number };
@@ -147,6 +148,7 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       await expect.poll(async () => (await tokens(player)).length).toBe(0);
       await control(page, 'Undo').click();
       await expect.poll(async () => (await tokens(player)).map(t => t.id).sort()).toEqual([first.id, second.id].sort());
+      await waitForMovableToken(page, t1);
       await page.mouse.click(t1.x, t1.y, { button: 'right' });
       const tokenMenu = page.getByRole('region', { name: 'Token actions' });
       await expect(tokenMenu.getByRole('button', { name: 'Remove token from scene', exact: true })).toBeVisible();

@@ -1,6 +1,7 @@
 import {test,expect,type Page,type TestInfo} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {waitForMovableToken} from './helpers/tabletop';
 
 test.use({actionTimeout:10000});
 
@@ -119,7 +120,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     await capture(gm,info,'removed');
     const recovered=gm.waitForResponse(r=>r.url().endsWith('/token-lifecycle')&&r.ok());
     await gm.keyboard.press('Control+z');await recovered;
-    pt=await tokenPoint();await gm.mouse.click(pt.x,pt.y,{button:'right'});
+    pt=await tokenPoint();await waitForMovableToken(gm,pt);await gm.mouse.click(pt.x,pt.y,{button:'right'});
     await expect(hud.getByText('Stranded conductor',{exact:true})).toBeVisible();
     await gm.keyboard.press('Escape');
     const resolve=gm.locator('.owned-token-resources').filter({hasText:'Stranded conductor'})
