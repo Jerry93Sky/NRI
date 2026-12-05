@@ -118,7 +118,11 @@ test('GM and Player use server-authoritative collision in Vault of Four Doors', 
     await expectPosition(player, wallToken.id, 624);
     // Refresh a different token during a held drag. The mover and its version remain valid.
     const from = playerPoint(624, 336), to = playerPoint(startX, 336);
-    await player.mouse.move(from.x, from.y);
+    await expect.poll(async () => {
+      await player.mouse.move(from.x - 12, from.y);
+      await player.mouse.move(from.x, from.y);
+      return player.locator('.table-canvas canvas').evaluate((canvas) => getComputedStyle(canvas).cursor);
+    }).toBe('grab');
     await player.mouse.down();
     await player.mouse.move(to.x, to.y, { steps: 6 });
     const updated = await page.request.patch(`/api/tokens/${doorToken.id}`, {
