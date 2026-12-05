@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import type { SceneObstacle, ScenePoint } from '@nri/contracts/geometry';
+import { projectOntoSegment, type SceneObstacle, type ScenePoint } from '@nri/contracts/geometry';
 
 export function obstacleColor(obstacle: Pick<SceneObstacle, 'kind' | 'visibility' | 'doorState'>) {
   if (obstacle.visibility === 'SECRET') return 0xd298ef;
@@ -47,11 +47,8 @@ export function pickObstacle(point: ScenePoint, obstacles: SceneObstacle[], tole
   let nearest: SceneObstacle | undefined;
   let distance = tolerance;
   for (const obstacle of obstacles) {
-    const { start, end } = obstacle;
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const projection = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy)));
-    const gap = Math.hypot(point.x - (start.x + projection * dx), point.y - (start.y + projection * dy));
+    const { point: nearestPoint } = projectOntoSegment(point, obstacle);
+    const gap = Math.hypot(point.x - nearestPoint.x, point.y - nearestPoint.y);
     if (gap < distance) { nearest = obstacle; distance = gap; }
   }
   return nearest;

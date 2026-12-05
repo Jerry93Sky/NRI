@@ -7,7 +7,7 @@ import '../features/tabletop/tokenHud.css';
 import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text } from 'pixi.js';
 import type { FederatedPointerEvent, Texture } from 'pixi.js';
 import { isGeometryArtwork, type PublicSceneObject, type PublicToken } from '@nri/contracts';
-import { isDegenerateSegment, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
+import { isDegenerateSegment, pointAlongSegment, projectOntoSegment, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
 import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
 import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
@@ -730,6 +730,7 @@ export function TableCanvas(props: Props) {
       const cameraChanged = projectionChanged || props.cameraX !== prior?.cameraX || props.cameraY !== prior?.cameraY || props.cameraZoom !== prior?.cameraZoom;
       const scopeChanged = props.interactionScope !== prior?.interactionScope;
       if ((scopeChanged || cameraChanged) && !(scopeChanged && recalledCamera())) restoreCamera();
+      if (props.geometry?.mode !== prior?.geometry?.mode) obstaclePreview.clear();
       if (sceneChanged || props.geometry?.obstacles !== prior?.geometry?.obstacles) {
         drawObstacles(obstacleDisplay, props.geometry?.obstacles ?? []);
       }
@@ -786,11 +787,41 @@ export function TableCanvas(props: Props) {
       if (geometryAnchor && geometry?.editable && geometry.mode === geometryAnchor.mode && geometryAnchor.scope === interactionScope) return geometryAnchor;
       clearGeometryAnchor();
     };
+    const openingWallAt = (point: ScenePoint) => {
+      const { geometry } = latest.current;
+      if (!geometry?.editable || (geometry.mode !== 'DOOR' && geometry.mode !== 'WINDOW')) return;
+      const wall = pickObstacle(point, geometry.obstacles, 10 / camera.scale.x);
+      if (wall?.kind !== 'WALL') return;
+      const { fraction } = projectOntoSegment(point, wall);
+      const screenLength = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) * camera.scale.x;
+      // The joint remains available for starting a standalone opening in an existing gap.
+      if (Math.min(fraction, 1 - fraction) * screenLength > Math.min(3, screenLength * 0.15)) return wall;
+    };
+    const standardOpening = (wall: SceneObstacle, point: ScenePoint) => {
+      const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+      const half = Math.min(0.4, latest.current.gridSize * 0.375 / length);
+      const center = Math.max(half, Math.min(1 - half, projectOntoSegment(point, wall).fraction));
+      return { from: Math.max(0, center - half), to: Math.min(1, center + half) };
+    };
+    const openingSegment = (wall: SceneObstacle, { from, to }: { from: number; to: number }): SceneSegment =>
+      ({ start: pointAlongSegment(wall, from), end: pointAlongSegment(wall, to) });
+    const clearHover = () => {
+      if (gesture || geometryAnchor) return;
+      obstaclePreview.clear();
+      requestFrame();
+    };
     const onGeometryHover = (event: FederatedPointerEvent) => {
       if (gesture) return;
+      const raw = world.toLocal(event.global);
       const anchor = activeGeometryAnchor();
-      if (!anchor) return;
-      drawGeometryPreview({ start: anchor.point, end: geometryPoint(world.toLocal(event.global)) }, anchor.mode);
+      if (anchor) drawGeometryPreview({ start: anchor.point, end: geometryPoint(raw) }, anchor.mode);
+      else {
+        const mode = latest.current.geometry?.mode;
+        if (mode !== 'DOOR' && mode !== 'WINDOW') return;
+        const wall = openingWallAt(raw);
+        if (wall) drawGeometryPreview(openingSegment(wall, standardOpening(wall, raw)), mode);
+        else obstaclePreview.clear();
+      }
       requestFrame();
     };
     const onGeometryStart = (event: FederatedPointerEvent) => {
@@ -808,25 +839,36 @@ export function TableCanvas(props: Props) {
       if (!geometry.editable || !endpoint && (raw.x < 0 || raw.x > sceneWidth || raw.y < 0 || raw.y > sceneHeight)) return;
       const initial = geometryPoint(raw);
       const anchor = activeGeometryAnchor();
+      const wall = anchor ? undefined : openingWallAt(raw);
+      const from = wall ? projectOntoSegment(initial, wall).fraction : 0;
+      const edited = wall ?? (endpoint ? selected : undefined);
       const screenStart = { x: event.global.x, y: event.global.y };
       const getSegment = (point: ScenePoint): SceneSegment => selected && endpoint
         ? { start: selected.start, end: selected.end, [endpoint]: point } : { start: anchor?.point ?? initial, end: point };
       const valid = () => {
         const current = latest.current.geometry;
         return Boolean(current?.editable && current.mode === geometry.mode &&
-          (!endpoint || selected && current.obstacles.some(({ id, version }) => id === selected.id && version === selected.version)));
+          (!edited || current.obstacles.some(({ id, version }) => id === edited.id && version === edited.version)));
       };
       startGesture(event, 'geometry', valid, (update) => {
-        drawGeometryPreview(getSegment(geometryPoint(world.toLocal(update.global))), selected && endpoint ? selected.kind : geometry.mode === 'select' ? 'WALL' : geometry.mode);
+        const point = geometryPoint(world.toLocal(update.global));
+        const segment = wall ? openingSegment(wall, { from, to: projectOntoSegment(point, wall).fraction }) : getSegment(point);
+        drawGeometryPreview(segment, selected && endpoint ? selected.kind : geometry.mode === 'select' ? 'WALL' : geometry.mode);
       }, (update) => {
-        const segment = getSegment(geometryPoint(world.toLocal(update.global)));
+        const point = geometryPoint(world.toLocal(update.global));
+        const segment = getSegment(point);
         if (selected && endpoint) {
           if (isDegenerateSegment(segment)) return;
           const point = segment[endpoint];
           if (point.x !== selected[endpoint].x || point.y !== selected[endpoint].y) latest.current.geometry?.move(selected, segment);
         } else if (geometry.mode !== 'select') {
           const travel = Math.hypot(update.global.x - screenStart.x, update.global.y - screenStart.y);
-          if (!anchor && travel < 4) {
+          if (wall && (geometry.mode === 'DOOR' || geometry.mode === 'WINDOW')) {
+            const range = travel < 4 ? standardOpening(wall, raw) : { from, to: projectOntoSegment(point, wall).fraction };
+            if (!isDegenerateSegment(openingSegment(wall, range))) {
+              latest.current.geometry?.cutOpening(wall, geometry.mode, range.from, range.to);
+            }
+          } else if (!anchor && travel < 4) {
             geometryAnchor = { point: initial, mode: geometry.mode, scope: latest.current.interactionScope };
           } else if (!isDegenerateSegment(segment)) {
             clearGeometryAnchor();
@@ -966,6 +1008,7 @@ export function TableCanvas(props: Props) {
       app.canvas.addEventListener('nri-refresh', update);
       app.canvas.addEventListener('webglcontextrestored', requestFrame);
       app.canvas.addEventListener('pointermove', onPointerMove);
+      app.canvas.addEventListener('pointerleave', clearHover);
       app.canvas.addEventListener('pointercancel', onPointerInterrupted);
       app.canvas.addEventListener('lostpointercapture', onPointerInterrupted);
       window.addEventListener('pointerup', onPointerReleasedOutside, true);

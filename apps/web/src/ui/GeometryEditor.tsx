@@ -51,8 +51,8 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting }: {
           onChange={(event) => editor.update(selected, { blocksVision: event.target.checked })} />{t('geometryBlocksVision')}</label>
         <button type="button" className="quiet-button" disabled={!editable} onClick={() => editor.remove(selected)}>{t('geometryDelete')}</button>
       </div> : <div>
-        <p className="geometry-hint">{t(mode === 'select' ? 'geometrySelectHint' : 'geometryDrawHint')}</p>
-        {(mode === 'DOOR' || mode === 'WINDOW') && <p className="geometry-hint">{t('geometryOpeningHint')}</p>}
+        <p className="geometry-hint">{t(mode === 'select' ? 'geometrySelectHint' : mode === 'WALL' ? 'geometryDrawHint' : 'geometryOpeningHint')}</p>
+        {(mode === 'DOOR' || mode === 'WINDOW') && <p className="geometry-hint">{t('geometryFreeOpeningHint')}</p>}
       </div>}
       {(loading || saving) && <small role="status">{t(loading ? 'loading' : 'geometrySaving')}</small>}
       {editor.error && <small role="status">{t(`geometryError_${editor.error}`, { defaultValue: editor.error })}</small>}

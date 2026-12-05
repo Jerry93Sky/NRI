@@ -1,6 +1,6 @@
 # NRI Platform
 
-**Core Experience Recovery.** Right-click a token or a placed object on the GM tabletop to open its actions. Delete removes a selected placement and Undo restores it. Quick NPC and Live Library work within the session. Choose campaign door art when starting a campaign or edit it in settings. [Findings and owner walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_REPORT.md)
+**Core Experience Recovery.** Right-click a token or a placed object on the GM tabletop to open its actions. Delete removes a selected placement and Undo restores it. The obstacle tools cut a door or window opening into an existing wall. Quick NPC and Live Library work within the session. Choose campaign door art when starting a campaign or edit it in settings. [Findings and owner walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_REPORT.md)
 
 **Character & Item Studio Professional.** Open Item Studio from Workspaces, install an expedition collection and publish your own revision. Right-click a character for inventory and equipment or an accessible chest to inspect its loot. The server persists shop purchases and confirmed trades. [Demo and owner walkthrough](docs/releases/CHARACTER_ITEM_STUDIO_PROFESSIONAL_REPORT.md)
 

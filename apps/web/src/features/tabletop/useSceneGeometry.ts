@@ -11,6 +11,7 @@ export type GeometryCanvasControls = {
   editable: boolean;
   select: (id: string) => void;
   create: (kind: ObstacleFields['kind'], segment: SceneSegment) => void;
+  cutOpening: (wall: SceneObstacle, kind: 'DOOR' | 'WINDOW', from: number, to: number) => void;
   move: (obstacle: SceneObstacle, segment: SceneSegment) => void;
 };
 
@@ -131,6 +132,11 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
       if (!editable) return;
       void send({ path: base, method: 'POST', body: JSON.stringify({ ...segment, kind, doorState: kind === 'DOOR' ? 'CLOSED' : null,
         visibility: 'STANDARD', blocksMovement: true, blocksVision: kind !== 'WINDOW' }) });
+    },
+    cutOpening(wall, kind, from, to) {
+      if (!editable) return;
+      void send({ path: `${base}/${wall.id}/opening`, method: 'POST',
+        body: JSON.stringify({ kind, from, to, expectedVersion: wall.version }) });
     },
     move: update,
   } : null;

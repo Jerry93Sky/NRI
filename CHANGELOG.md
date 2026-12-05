@@ -2,6 +2,8 @@
 
 ## Core Experience Recovery · IN_PROGRESS
 
+- Doors and windows can cut directly into a tabletop wall. Click the wall for a standard opening or drag along it to choose the width. The server saves the split wall and opening in one transaction.
+
 - Added on-canvas deletion, recovery, selection, and properties for tokens and placed objects. Added a rapid NPC placement workflow.
 - Added a live session library, selective clues, manual character sheets and campaign-scoped items. The GM can run the tabletop without a ruleset lock.
 - Added configurable campaign doors, including private custom image uploads. Existing door art is preserved on upgrade. Migrations 0043–0045 cover recovery data and standalone manual characters.

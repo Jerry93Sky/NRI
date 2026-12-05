@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
-import { sceneGeometryScale, segmentFitsScene, type ObstacleFields, type SceneObstacle } from '@nri/contracts/geometry';
+import { sceneGeometryScale, segmentFitsScene, splitWallOpening, type cutWallOpeningSchema, type ObstacleFields, type SceneObstacle } from '@nri/contracts/geometry';
+import type { z } from 'zod';
 import { db } from '../../db/index.js';
 import { auditEvents, sceneGeometry, sceneObstacles } from '../../db/schema.js';
 import { lockCampaignSceneActor, type Transaction } from '../../security/commandAccess.js';
@@ -7,6 +8,7 @@ import { lockOperationReceipt, saveOperationReceipt } from '../../security/opera
 
 type Command =
   | { kind: 'create'; fields: ObstacleFields }
+  | { kind: 'cut_opening'; id: string; opening: z.infer<typeof cutWallOpeningSchema> }
   | { kind: 'update'; id: string; expectedVersion: number; fields: ObstacleFields }
   | { kind: 'delete'; id: string; expectedVersion: number };
 
@@ -133,7 +135,7 @@ export async function applyObstacleCommand(tokenHash: string, sceneId: string, c
       return row ? { campaignId, obstacle: obstacleView(row, campaignId), replayed: true } as const
         : { error: 'RESULT_UNAVAILABLE' } as const;
     }
-    if (command.kind !== 'delete' && !segmentFitsScene(command.fields, actor.scene.width, actor.scene.height)) {
+    if ('fields' in command && !segmentFitsScene(command.fields, actor.scene.width, actor.scene.height)) {
       return { error: 'GEOMETRY_OUT_OF_BOUNDS' } as const;
     }
 
@@ -141,6 +143,27 @@ export async function applyObstacleCommand(tokenHash: string, sceneId: string, c
     if (command.kind === 'create') {
       [row] = await tx.insert(sceneObstacles).values({ sceneId, ...obstacleValues(command.fields) }).returning();
       if (!row) throw new Error('Obstacle insert returned no row');
+    } else if (command.kind === 'cut_opening') {
+      const { id, opening: { expectedVersion, kind, from, to } } = command;
+      const scope = and(eq(sceneObstacles.id, id), eq(sceneObstacles.sceneId, sceneId));
+      const [wall] = await tx.select().from(sceneObstacles).where(scope);
+      if (!wall) return { error: 'NOT_FOUND' } as const;
+      if (wall.version !== expectedVersion) return { error: 'CONFLICT' } as const;
+      const split = wall.kind === 'WALL' && splitWallOpening(obstacleSegment(wall), from, to);
+      if (!split) return { error: 'INVALID_WALL_OPENING' } as const;
+      const opening = obstacleValues({ ...split.opening, kind, doorState: kind === 'DOOR' ? 'CLOSED' : null,
+        visibility: wall.visibility, blocksMovement: true, blocksVision: kind === 'DOOR' });
+      const [first, second] = split.remaining;
+      if (first) {
+        const wallFields = { kind: wall.kind, doorState: wall.doorState, visibility: wall.visibility,
+          blocksMovement: wall.blocksMovement, blocksVision: wall.blocksVision };
+        await tx.update(sceneObstacles).set({ ...obstacleValues({ ...wallFields, ...first }), version: wall.version + 1 }).where(scope);
+        if (second) await tx.insert(sceneObstacles).values({ sceneId, ...obstacleValues({ ...wallFields, ...second }) });
+        [row] = await tx.insert(sceneObstacles).values({ sceneId, ...opening }).returning();
+      } else {
+        [row] = await tx.update(sceneObstacles).set({ ...opening, version: wall.version + 1 }).where(scope).returning();
+      }
+      if (!row) throw new Error('Wall opening mutation returned no row');
     } else {
       const scope = and(eq(sceneObstacles.id, command.id), eq(sceneObstacles.sceneId, sceneId));
       const [current] = await tx.select({ version: sceneObstacles.version }).from(sceneObstacles).where(scope);

@@ -26,7 +26,8 @@ const geometryEn = {
   geometryKind_WALL: 'Wall', geometryKind_DOOR: 'Door', geometryKind_WINDOW: 'Window', geometrySaving: 'Saving geometry…',
   geometrySelectHint: 'Click a segment, then drag an endpoint to reshape it.',
   geometryDrawHint: 'Click both ends or drag between them. Press Esc to cancel.',
-  geometryOpeningHint: 'Place the opening in a gap between walls. A wall underneath still blocks the passage.',
+  geometryOpeningHint: 'Click a wall to cut a standard opening, or drag along it to set the width.',
+  geometryFreeOpeningHint: 'Away from a wall, click both ends of a standalone opening. Press Esc to cancel.',
   geometryDoorState: 'Door state', geometryDoor_OPEN: 'Open', geometryDoor_CLOSED: 'Closed', geometryDoor_LOCKED: 'Locked',
   geometrySecret: 'Secret', geometryBlocksMovement: 'Blocks movement', geometryBlocksVision: 'Blocks vision',
   geometryDelete: 'Delete obstacle', geometryRetry: 'Retry obstacle change',
@@ -34,6 +35,7 @@ const geometryEn = {
   geometryError_OUTCOME_UNKNOWN: 'The action may have been saved. Retry uses the same request.',
   geometryError_RESULT_UNAVAILABLE: 'The previous result is no longer available.',
   geometryError_GEOMETRY_OUT_OF_BOUNDS: 'Both endpoints must be inside the scene.',
+  geometryError_INVALID_WALL_OPENING: 'Choose two different points along the same wall.',
   geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Remove the private map or explicitly make it public before disabling line of sight.',
 };
 const geometryRu = {
@@ -61,7 +63,8 @@ const geometryRu = {
   geometryKind_WALL: 'Стена', geometryKind_DOOR: 'Дверь', geometryKind_WINDOW: 'Окно', geometrySaving: 'Сохраняем геометрию…',
   geometrySelectHint: 'Нажмите на отрезок и перетащите один из его концов.',
   geometryDrawHint: 'Нажмите на оба конца отрезка или протяните линию. Esc отменяет жест.',
-  geometryOpeningHint: 'Разместите проём в разрыве между стенами. Стена под проёмом всё равно перекроет проход.',
+  geometryOpeningHint: 'Щёлкните по стене для стандартного проёма или протяните вдоль неё, чтобы задать ширину.',
+  geometryFreeOpeningHint: 'Вне стены нажмите на оба конца отдельного проёма. Esc отменяет жест.',
   geometryDoorState: 'Состояние двери', geometryDoor_OPEN: 'Открыта', geometryDoor_CLOSED: 'Закрыта', geometryDoor_LOCKED: 'Заперта',
   geometrySecret: 'Секретное', geometryBlocksMovement: 'Блокирует движение', geometryBlocksVision: 'Перекрывает обзор',
   geometryDelete: 'Удалить препятствие', geometryRetry: 'Повторить изменение',
@@ -69,6 +72,7 @@ const geometryRu = {
   geometryError_OUTCOME_UNKNOWN: 'Действие могло сохраниться. Повтор использует тот же запрос.',
   geometryError_RESULT_UNAVAILABLE: 'Результат предыдущей команды больше недоступен.',
   geometryError_GEOMETRY_OUT_OF_BOUNDS: 'Обе точки должны находиться в границах сцены.',
+  geometryError_INVALID_WALL_OPENING: 'Укажите две разные точки на одной стене.',
   geometryError_BACKGROUND_MAP_NOT_PUBLIC: 'Чтобы отключить линию видимости, уберите закрытую карту или явно откройте её целиком.',
 };
 

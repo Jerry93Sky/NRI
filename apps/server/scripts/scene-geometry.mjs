@@ -292,6 +292,33 @@ try {
     assert.equal(gmWire.packets.length, gmCount);
     assert.equal(playerWire.packets.length, 0);
   });
+  await scenario('cutting a diagonal secret wall saves the opening and both remnants once under scene permissions', async () => {
+    const target = await createScene(owner, campaign.id, 'Wall opening fixture');
+    const basePath = `/api/scenes/${target.id}/geometry`;
+    const original = { ...wall, visibility: 'SECRET', blocksMovement: false,
+      start: { x: 576, y: 400 }, end: { x: 96, y: 112 } };
+    const { result: { obstacle: source } } = await request(owner, basePath, 'POST', original, 201);
+    const cutPath = `${basePath}/${source.id}/opening`;
+    const input = { expectedVersion: source.version, kind: 'WINDOW', from: .75, to: .25 };
+    await request(player, cutPath, 'POST', input, 403);
+    await request(stranger, cutPath, 'POST', input, 403);
+    await request(owner, `${path}/${source.id}/opening`, 'POST', input, 404);
+    const key = randomUUID();
+    const cut = await request(owner, cutPath, 'POST', input, 201, key);
+    assert.deepEqual(cut.result.obstacle, { id: cut.result.obstacle.id, campaignId: campaign.id, sceneId: target.id,
+      kind: 'WINDOW', doorState: null, blocksMovement: true, blocksVision: false, visibility: 'SECRET',
+      start: { x: 456, y: 328 }, end: { x: 216, y: 184 }, version: 1 });
+    const snapshot = await view(owner, target.id);
+    const remaining = snapshot.obstacles.filter(row => row.kind === 'WALL').sort((a, b) => b.start.x - a.start.x);
+    assert.equal(snapshot.revision, 2);
+    assert.equal(remaining.length, 2);
+    assert.deepEqual(remaining[0], { ...source, end: cut.result.obstacle.start, version: 2 });
+    assert.deepEqual(remaining[1], { ...source, id: remaining[1].id, start: cut.result.obstacle.end });
+    assert.deepEqual((await request(owner, cutPath, 'POST', input, 200, key)).result, cut.result);
+    await request(owner, cutPath, 'POST', input, 409);
+    await request(owner, `${basePath}/${cut.result.obstacle.id}/opening`, 'POST', input, 400);
+    assert.deepEqual(await view(owner, target.id), snapshot);
+  });
 } finally {
   for (const socket of sockets) socket.disconnect();
   await db.end();
