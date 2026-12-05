@@ -1,4 +1,5 @@
 import { rollServerDie } from '../../domain/serverDice.js';
+import {applyModifiers,baseAfterAction,effectiveRuleValues,equippedEffects} from '../inventory/effective.js';
 import { lockCampaignRoles } from '../../security/commandAccess.js';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import {
@@ -32,7 +33,9 @@ export type ActionRecord = {
   policyRevision: number;
   target: number | null;
   inputs: RuleValues;
+  baseResult?: RuleValues;
   initialStates: string[];
+  baseStates?: string[];
   result: Computed;
 };
 function runtimeValue<T>(ctx: CampaignContext, result: RuleResult<T>, code: string): T {
@@ -124,7 +127,9 @@ export async function availableActions(ctx: CampaignContext, id: string) {
   if (row.formatVersion !== 2) return { actions: [], conditions: [], history: [], policy };
   const d = await publishedPackage(ctx.tx, row);
   const form = ruleForm(d, row.formId);
-  const states = await currentStates(ctx, id);
+  const gear=await equippedEffects(ctx.tx,row);
+  const values=applyModifiers(row.values,form,gear.modifiers);
+  const states = [...new Set([...(await currentStates(ctx,id)),...gear.states])];
   const actions = row.archivedAt
     ? []
     : d.actions
@@ -137,7 +142,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
           const availability = checkRuleActionAvailability(d, {
             formId: row.formId,
             actionId: action.id,
-            values: row.values,
+            values,
             states,
             difficulty,
           });
@@ -202,8 +207,9 @@ async function targetValue(
   if (target.archivedAt || target.digest !== row.digest || target.formId !== row.formId)
     throw new RulesFault(404, 'NOT_FOUND');
   if (target.revision !== revision) fail(409, 'REVISION_CONFLICT');
-  const derived = runtimeValue(ctx, evaluateRuleFields(d, target.formId, target.values), 'INVALID_CHARACTER_STATE');
-  const value = derived[action.targetFieldId] ?? target.values[action.targetFieldId];
+  const targetValues=await effectiveRuleValues(ctx.tx,target,ruleForm(d,target.formId));
+  const derived = runtimeValue(ctx, evaluateRuleFields(d, target.formId, targetValues), 'INVALID_CHARACTER_STATE');
+  const value = derived[action.targetFieldId] ?? targetValues[action.targetFieldId];
   if (typeof value !== 'number') throw new RulesFault(422, 'INVALID_TARGET');
   return value;
 }
@@ -220,14 +226,15 @@ async function applyResult(ctx: CampaignContext, row: Character, run: Run) {
   const result = run.record.result;
   const [updated] = await ctx.tx
     .update(characters)
-    .set({ values: result.values, revision: row.revision + 1, updatedAt: new Date() })
+    .set({ values: run.record.baseResult??result.values, revision: row.revision + 1, updatedAt: new Date() })
     .where(and(eq(characters.id, row.id), eq(characters.revision, row.revision)))
     .returning({ id: characters.id });
   if (!updated) fail(409, 'REVISION_CONFLICT');
+  const states=run.record.baseStates??result.states;
   await ctx.tx
     .insert(ruleCharacterStates)
-    .values({ characterId: row.id, states: result.states })
-    .onConflictDoUpdate({ target: ruleCharacterStates.characterId, set: { states: result.states } });
+    .values({ characterId: row.id, states })
+    .onConflictDoUpdate({ target: ruleCharacterStates.characterId, set: { states } });
   await ctx.tx.update(ruleRuns).set({ status: 'applied' }).where(eq(ruleRuns.id, run.id));
   await recordPublicResult(ctx, run);
   return { run: view({ ...run, status: 'applied' }) };
@@ -259,7 +266,11 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         (action.audience === 'manager' && policy.revision
           ? (policy.difficulty ?? action.difficulty)
           : action.difficulty);
-      const states = await currentStates(ctx, id);
+      const activeStates = await currentStates(ctx,id);
+      const form=ruleForm(def,row.formId);
+      const {modifiers,states:gearStates}=await equippedEffects(ctx.tx,row);
+      const states=[...new Set([...activeStates,...gearStates])];
+      const values=applyModifiers(row.values,form,modifiers);
       const result = runtimeValue(
         ctx,
         executeRuleAction(
@@ -267,7 +278,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
           {
             formId: row.formId,
             actionId: action.id,
-            values: row.values,
+            values,
             states,
             difficulty,
             ...(target !== undefined && { target }),
@@ -285,6 +296,13 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         .filter(Boolean)
         .join(' · ')
         .slice(0, 1950);
+      const baseResult=modifiers.length ? baseAfterAction(row.values,values,result.values,modifiers,form) : undefined;
+      if(baseResult===null || baseResult&&!evaluateRuleFields(def,row.formId,baseResult).ok) throw new RulesFault(422,'EQUIPMENT_EFFECT_OUT_OF_RANGE');
+      const baseStates=new Set(activeStates);
+      for(const effect of result.effects) {
+        if(effect.type==='addState') baseStates.add(effect.id);
+        else if(effect.type==='removeState') baseStates.delete(effect.id);
+      }
       const record: ActionRecord = {
         pin: exactPin(row),
         audience: action.audience,
@@ -292,8 +310,10 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         label: action.label,
         summary,
         formId: row.formId,
-        inputs: row.values,
+        inputs: values,
+        ...(baseResult && {baseResult}),
         initialStates: states,
+        ...(gearStates.length&&{baseStates:[...baseStates].sort()}),
         difficulty,
         policyRevision: policy.revision,
         target: target ?? null,

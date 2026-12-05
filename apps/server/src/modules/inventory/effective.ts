@@ -1,0 +1,54 @@
+import {sql} from 'drizzle-orm';
+import type {ItemDocument} from '@nri/contracts/item-studio';
+import type {RuleForm,RuleValues} from '@nri/contracts/rules';
+import type {Transaction} from '../../security/commandAccess.js';
+
+type Modifier=ItemDocument['modifiers'][number];
+
+function offsets(modifiers:Modifier[]) {
+  const totals=new Map<string,{sum:number;highest:number|null}>();
+  for(const mod of modifiers) {
+    const total=totals.get(mod.fieldId)??{sum:0,highest:null};
+    if(mod.stack==='sum') total.sum+=mod.amount;
+    else total.highest=total.highest===null?mod.amount:Math.max(total.highest,mod.amount);
+    totals.set(mod.fieldId,total);
+  }
+  return totals;
+}
+
+export function applyModifiers(base:RuleValues,form:RuleForm,modifiers:Modifier[]):RuleValues {
+  if(!modifiers.length) return base;
+  const totals=offsets(modifiers),values={...base};
+  for(const field of form.fields) {
+    const mod=totals.get(field.id),value=base[field.id];
+    if(!mod || typeof value!=='number' || !('min' in field) || field.kind==='derived' || field.read==='manager') continue;
+    values[field.id]=Math.max(field.min,Math.min(field.max,value+mod.sum+(mod.highest??0)));
+  }
+  return values;
+}
+
+/** Query only mechanical fields for Rules Engine execution; the character sheet keeps its editable base. */
+export async function equippedEffects(tx:Transaction,row:{id:string;campaignId:string;digest:string}) {
+  const {rows}=await tx.execute<{mods:Modifier[];states:string[]|null}>(sql`SELECT r.document->'modifiers' AS mods,r.document->'equippedStates' AS states
+      FROM item_instances i JOIN item_revisions r ON r.definition_id=i.definition_id AND r.revision=i.definition_revision
+      WHERE i.campaign_id=${row.campaignId} AND i.holder_kind='CHARACTER' AND i.holder_id=${row.id}
+        AND i.equipped_slot IS NOT NULL AND r.document->'rulesPin'->>'digest'=${row.digest}`);
+  return {modifiers:rows.flatMap(r=>r.mods),states:rows.flatMap(r=>r.states??[])};
+}
+
+export async function effectiveRuleValues(tx:Transaction,row:{id:string;campaignId:string;digest:string;values:RuleValues},form:RuleForm) {
+  return applyModifiers(row.values,form,(await equippedEffects(tx,row)).modifiers);
+}
+
+/** Strip transient bonuses before persisting a rules action's result. Saturated unchanged scores keep their original base. */
+export function baseAfterAction(base:RuleValues,before:RuleValues,after:RuleValues,modifiers:Modifier[],form:RuleForm) {
+  const changes={...base},totals=offsets(modifiers);
+  for(const [id,value] of Object.entries(after)) {
+    if(value===before[id]) continue;
+    const mod=totals.get(id);
+    changes[id]=typeof value==='number'&&mod ? value-mod.sum-(mod.highest??0) : value;
+  }
+  const projected=applyModifiers(changes,form,modifiers);
+  if(Object.keys(after).some(key=>after[key]!==projected[key])) return null;
+  return changes;
+}
