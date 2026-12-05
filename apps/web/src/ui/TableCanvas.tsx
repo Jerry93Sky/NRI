@@ -320,6 +320,7 @@ export function TableCanvas(props: Props) {
       return !state.previewOnly && !state.pointerActive && !state.geometry && !state.calibrationActive &&
         !state.rulerActive && !state.drawMode && !state.selectionMode && !state.onPlaceAt;
     };
+    const objectGestures = new WeakMap<Container, (event: FederatedPointerEvent, inside: boolean) => void>();
     const bindObjectInteraction = (item: PublicSceneObject, shape: Container, resizeSpace = shape) => {
       const state = latest.current;
       const canMove = () => toolsIdle() && latest.current.objects.some((current) =>
@@ -335,7 +336,7 @@ export function TableCanvas(props: Props) {
         outline.eventMode = 'none';
         resizeSpace.addChild(outline);
       }
-      shape.on('pointerdown', (event) => {
+      const startMove = (event: FederatedPointerEvent) => {
         if (event.button !== 0 || !toolsIdle()) return;
         event.stopPropagation();
         const additive = isAdditive(event);
@@ -357,7 +358,8 @@ export function TableCanvas(props: Props) {
         startGesture(event, 'object', canMove, move, finish, () => {
           shape.position.copyFrom(origin); shape.cursor = 'grab';
         }, new Set([item.id]));
-      });
+      };
+      shape.on('pointerdown', startMove);
       if (!editable) return true;
       const resize = new Graphics().rect(-6, -6, 12, 12).fill({ color: 0xf3c78b })
         .stroke({ color: 0x342a24, width: 1 });
@@ -369,7 +371,7 @@ export function TableCanvas(props: Props) {
         return Math.abs(x) <= Math.min(radius, Math.max(6, item.width / 4)) &&
           Math.abs(y) <= Math.min(radius, Math.max(6, item.height / 4));
       } };
-      resize.on('pointerdown', (event) => {
+      const startResize = (event: FederatedPointerEvent) => {
         if (event.button !== 0 || !toolsIdle()) return;
         event.stopPropagation();
         const move = (incoming: FederatedPointerEvent) => {
@@ -391,9 +393,27 @@ export function TableCanvas(props: Props) {
         };
         const origin = resize.position.clone();
         startGesture(event, 'object', canMove, move, finish, () => resize.position.copyFrom(origin), new Set([item.id]));
+      };
+      resize.on('pointerdown', startResize);
+      objectGestures.set(shape, (event, inside) => {
+        const point = resize.toLocal(event.global);
+        if (resize.hitArea?.contains(point.x, point.y)) startResize(event);
+        else if (inside) startMove(event);
       });
       resizeSpace.addChild(resize);
       return true;
+    };
+    const onSelectedObjectDown = (event: FederatedPointerEvent) => {
+      // Keep direct manipulation on the object chosen underneath another placement.
+      const state = latest.current;
+      if (event.button !== 0 || !state.canManage || !toolsIdle() || isAdditive(event) || state.selectedObjectIds?.length !== 1) return;
+      const id = state.selectedObjectIds[0];
+      const item = state.objects.find(object => object.id === id);
+      if (!item || !state.canEditObject(item)) return;
+      const shape = decorations.get(item.id)?.graphic ?? objectsDisplay.children.find(child => child.label === item.id);
+      if (!shape || event.composedPath().includes(shape)) return;
+      const inside = includesObjectPoint(item, world.toLocal(event.global));
+      objectGestures.get(shape)?.(event, inside);
     };
     const redrawObjects = () => {
       const captured = gesture?.kind === 'object' ? objectsDisplay.children.find(child => gesture?.capturedIds?.has(child.label)) : undefined;
@@ -1021,6 +1041,7 @@ export function TableCanvas(props: Props) {
       canvas = app.canvas;
       if (cancelled || !host.current) { if (!destroyed) { destroyed = true; app.destroy(true, { children: true }); } return; }
       app.stage.hitArea = app.screen;
+      app.stage.on('pointerdowncapture', onSelectedObjectDown);
       app.stage.on('pointerdown', onCalibrationClick);
       app.stage.on('pointerdown', onRulerClick);
       app.stage.on('pointerdown', onDrawStart);

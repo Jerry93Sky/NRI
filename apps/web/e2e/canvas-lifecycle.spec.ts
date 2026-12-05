@@ -141,6 +141,10 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       await stacked.getByRole('button', { name: 'Objects at this point', exact: true }).click();
       await expect(objectMenu.getByRole('button', { name: 'Delete object', exact: true })).toBeVisible();
       await page.screenshot({ path: info.outputPath(projection.toLowerCase() + '-overlap.png') });
+      await objectMenu.getByRole('button', { name: 'Close', exact: true }).click();
+      await drag(page, overlapPoint, coordinate({ x: overlap.x * scene.gridSize + 64, y: overlap.y * scene.gridSize - 48 }));
+      await expect.poll(async () => (await objects()).find(o => o.id === source.id)?.x).toBeGreaterThan(updated.x + 45);
+      expect((await tokens(page)).find(t => t.id === overlap.id)).toMatchObject({ x: overlap.x, y: overlap.y });
       await page.keyboard.press('Escape');
       await page.mouse.click(overlapPoint.x, overlapPoint.y, { button: 'right' });
       await stacked.getByRole('button', { name: 'Remove token from scene' }).click();
