@@ -234,6 +234,11 @@ export function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   useEffect(() => {
+    if (!atTable || !error) return;
+    const timer = window.setTimeout(() => setError(''), 10000);
+    return () => window.clearTimeout(timer);
+  }, [atTable, error]);
+  useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 6500);
     return () => window.clearTimeout(timer);
@@ -1515,10 +1520,10 @@ export function App() {
       <button className="quiet-button" onClick={() => setManualInvite(null)}>{t('cancel')}</button>
     </div>}
     {notice && <div className="toast-notice"><span role="status">{notice}</span>
-      <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть уведомление' : 'Dismiss notification'} onClick={() => setNotice('')}>×</button></div>}
+      {!atTable && <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть уведомление' : 'Dismiss notification'} onClick={() => setNotice('')}>×</button>}</div>}
     {error && <div className="toast-error" role="alert">
       <span>{error === 'OUTCOME_UNKNOWN' ? t('outcomeUnknown') : error === 'RESULT_UNAVAILABLE' ? (language === 'ru' ? 'Результат операции больше недоступен. Проверьте текущее состояние стола.' : 'The saved result is no longer available. Check the current table state.') : error}</span>
-      <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть сообщение об ошибке' : 'Dismiss error'} onClick={() => setError('')}>×</button>
+      {!atTable && <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть сообщение об ошибке' : 'Dismiss error'} onClick={() => setError('')}>×</button>}
     </div>}
   </main>;
 }
