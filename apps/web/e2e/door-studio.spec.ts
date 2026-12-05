@@ -33,7 +33,7 @@ test('campaign doors retain chosen genres, construction, uploads and authorized 
       await dialog.getByText('Genre and door appearance', { exact: true }).click();
       await dialog.getByLabel('Genre', { exact: true }).selectOption(genre);
       await dialog.getByRole('button', { name: 'Use genre suggestion' }).click();
-      await expect(dialog.locator('.crafted-door')).toHaveAttribute('data-material', material);
+      await expect(dialog.locator('.door-studio-preview .crafted-door')).toHaveAttribute('data-material', material);
       if (process.env.NRI_DOOR_EVIDENCE === '1' && genre === 'science-fiction') {
         await dialog.getByRole('button', { name: 'Preview opening' }).click();
         await owner.screenshot({ path: info.outputPath('door-studio-orbital.png'), animations: 'disabled' });
@@ -74,8 +74,10 @@ test('campaign doors retain chosen genres, construction, uploads and authorized 
       await owner.keyboard.press('Escape');
     }
     const studio = await edit(guild);
-    await studio.getByLabel('Door frame').selectOption('square');
-    await studio.getByLabel('Handle', { exact: true }).selectOption('lever');
+    await studio.getByLabel('Detail to edit').selectOption('frame');
+    await studio.getByRole('button', { name: 'Square', exact: true }).click();
+    await studio.getByLabel('Detail to edit').selectOption('hardware');
+    await studio.getByRole('button', { name: 'Lever', exact: true }).click();
     await studio.getByLabel('Light color').fill('#52a364');
     await save(studio, guildId);
     await owner.reload();

@@ -2,6 +2,10 @@
 
 ## Core Experience Recovery · IN_PROGRESS
 
+- P2 puts preparation, scene settings and layers above the map in compact menus, with a vertical map toolbar and themed controls. The live library and side panel retain their widths and visibility on reload.
+- Drag a selected wall or opening, adjust its endpoints, and choose whether removal leaves a gap or fills it. The server updates adjacent wall segments in the same transaction and checks the geometry revision. Map Studio publications link their authors back to the source project.
+- Door Studio now shows selectable thumbnails for its original illustrations and visual components. [Scope and evidence](docs/releases/CORE_EXPERIENCE_RECOVERY_P2.md)
+
 - Doors and windows can cut directly into a tabletop wall. Click the wall for a standard opening or drag along it to choose the width. The server saves the split wall and opening in one transaction.
 
 - Added on-canvas deletion, recovery, selection, and properties for tokens and placed objects. Added a rapid NPC placement workflow.

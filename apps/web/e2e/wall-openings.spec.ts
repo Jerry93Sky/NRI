@@ -87,7 +87,7 @@ test('GM cuts a door and window into an existing wall and the saved door control
     await button(gm, 'Draw window').click();
     await drag(gm, gmPoint(960, 1152), gmPoint(960, 1056));
     await expect(selected.locator('strong')).toHaveText('Window');
-    await expect(button(gm, 'Delete obstacle')).toBeEnabled();
+    await expect(button(gm, 'Remove and leave gap')).toBeEnabled();
 
     const pieces = (await readGeometry()).obstacles.sort((a, b) => a.start.y - b.start.y);
     expect(pieces.map(({ kind }) => kind)).toEqual(['WALL', 'DOOR', 'WALL', 'WINDOW', 'WALL']);
@@ -148,5 +148,36 @@ test('GM cuts a door and window into an existing wall and the saved door control
     expect(await readGeometry()).toEqual(closedSnapshot);
     playerPoint = await fit(player);
     await checkMove(walker, 720, 18, 22, false);
+
+    await editor.click();
+    await expect(gm.locator('.geometry-editor [role=status]')).toHaveCount(0);
+    gmPoint = await fit(gm);
+    await selectDoor();
+    await drag(gm, gmPoint(960, 720), gmPoint(1008, 816));
+    const doorId = pieces[1]!.id;
+    await expect.poll(async () => (await readGeometry()).obstacles.find(item => item.id === doorId)?.start).toEqual({ x: 960, y: 798 });
+    const moved = (await readGeometry()).obstacles.sort((a, b) => a.start.y - b.start.y);
+    expect(moved.slice(1).map(({ start }) => start)).toEqual(moved.slice(0, -1).map(({ end }) => end));
+    await drag(gm, gmPoint(960, 834), gmPoint(960, 912));
+    await expect.poll(async () => (await readGeometry()).obstacles.find(item => item.id === doorId)?.end).toEqual({ x: 960, y: 912 });
+
+    await gm.reload();
+    await waitForBoard(gm);
+    await editor.click();
+    await expect(gm.locator('.geometry-editor [role=status]')).toHaveCount(0);
+    gmPoint = await fit(gm);
+    const movedDoor = gmPoint(960, 852);
+    await gm.mouse.click(movedDoor.x, movedDoor.y);
+    await expect(gm.getByLabel('Door state')).toHaveValue('CLOSED');
+    await button(gm, 'Remove and fill with wall').click();
+    await expect(selected.locator('strong')).toHaveText('Wall');
+    expect((await readGeometry()).obstacles.find(item => item.id === doorId)).toMatchObject({ kind: 'WALL', end: { x: 960, y: 912 } });
+
+    const windowAt = gmPoint(960, 1104);
+    await gm.mouse.click(windowAt.x, windowAt.y);
+    await expect(selected.locator('strong')).toHaveText('Window');
+    await button(gm, 'Remove and leave gap').click();
+    await expect.poll(async () => (await readGeometry()).obstacles.some(item => item.kind === 'WINDOW')).toBe(false);
+    await checkMove(windowTrial, 1104, 18, 22, true);
   } finally { await guest.close(); }
 });

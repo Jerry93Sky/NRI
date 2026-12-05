@@ -53,3 +53,12 @@ export function pickObstacle(point: ScenePoint, obstacles: SceneObstacle[], tole
   }
   return nearest;
 }
+
+export function obstaclesAt(point: ScenePoint, obstacles: SceneObstacle[], tolerance: number) {
+  const hits = obstacles.map(obstacle => {
+    const nearest = projectOntoSegment(point, obstacle).point;
+    return { obstacle, distance: Math.hypot(point.x - nearest.x, point.y - nearest.y) };
+  }).filter(hit => hit.distance < tolerance).sort((a, b) => a.distance - b.distance);
+  const nearest = hits[0]?.distance ?? 0;
+  return hits.filter(hit => hit.distance - nearest <= tolerance / 5).map(hit => hit.obstacle);
+}

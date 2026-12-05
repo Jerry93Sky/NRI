@@ -15,7 +15,7 @@ const obstaclePath = `${base}/:obstacleId`;
 const sceneParams = z.object({ sceneId: idSchema });
 const obstacleParams = sceneParams.extend({ obstacleId: idSchema });
 const statuses = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, RESULT_UNAVAILABLE: 409,
-  GEOMETRY_OUT_OF_BOUNDS: 400, INVALID_WALL_OPENING: 400 };
+  GEOMETRY_OUT_OF_BOUNDS: 400, INVALID_WALL_OPENING: 400, CONNECTED_OPENING: 409 };
 
 export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
   function publish(campaignId: string, sceneId: string, request: FastifyRequest, forceVisibilityRefresh = false) {
@@ -91,8 +91,9 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
   });
   app.patch(obstaclePath, (request, reply) => {
     const { sceneId, obstacleId } = parseBody(obstacleParams, request.params);
-    const { expectedVersion, ...fields } = parseBody(updateObstacleSchema, request.body);
-    return mutate(request, reply, sceneId, { kind: 'update', id: obstacleId, expectedVersion, fields });
+    const { expectedVersion, expectedRevision, ...fields } = parseBody(updateObstacleSchema, request.body);
+    return mutate(request, reply, sceneId, { kind: 'update', id: obstacleId, expectedVersion,
+      ...(expectedRevision !== undefined && { expectedRevision }), fields });
   });
   app.delete(obstaclePath, (request, reply) => {
     const { sceneId, obstacleId } = parseBody(obstacleParams, request.params);

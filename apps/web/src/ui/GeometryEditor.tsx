@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SceneObstacle } from '@nri/contracts/geometry';
 import type { useSceneGeometry } from '../features/tabletop/useSceneGeometry';
+import { api } from '../services/api';
 
-export function GeometryEditor({ editor, onOpen, onResetFog, lighting }: {
+export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, onEditMap }: {
   editor: ReturnType<typeof useSceneGeometry>; onOpen: () => void; onResetFog: () => void; lighting?: ReactNode;
+  sceneId: string; onEditMap: (projectId: string) => void;
 }) {
   const { t } = useTranslation();
   const { mode, selected, editable, loading, saving } = editor;
@@ -49,15 +51,34 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting }: {
           onChange={(event) => editor.update(selected, { blocksMovement: event.target.checked })} />{t('geometryBlocksMovement')}</label>
         <label><input type="checkbox" checked={selected.blocksVision} disabled={!editable}
           onChange={(event) => editor.update(selected, { blocksVision: event.target.checked })} />{t('geometryBlocksVision')}</label>
-        <button type="button" className="quiet-button" disabled={!editable} onClick={() => editor.remove(selected)}>{t('geometryDelete')}</button>
+        <button type="button" className="quiet-button" disabled={!editable} onClick={() => editor.remove(selected)}>{t(selected.kind === 'WALL' ? 'geometryDelete' : 'geometryLeaveGap')}</button>
+        {selected.kind !== 'WALL' && <button type="button" className="quiet-button" disabled={!editable}
+          onClick={() => editor.update(selected, { kind: 'WALL', doorState: null })}>{t('geometryFillGap')}</button>}
       </div> : <div>
         <p className="geometry-hint">{t(mode === 'select' ? 'geometrySelectHint' : mode === 'WALL' ? 'geometryDrawHint' : 'geometryOpeningHint')}</p>
         {(mode === 'DOOR' || mode === 'WINDOW') && <p className="geometry-hint">{t('geometryFreeOpeningHint')}</p>}
       </div>}
+      <MapSource key={sceneId} sceneId={sceneId} onEditMap={onEditMap} />
       {(loading || saving) && <small role="status">{t(loading ? 'loading' : 'geometrySaving')}</small>}
       {editor.error && <small role="status">{t(`geometryError_${editor.error}`, { defaultValue: editor.error })}</small>}
       {editor.retry && <button type="button" className="quiet-button" onClick={editor.retry}>{t('geometryRetry')}</button>}
       </div>
     </div>}
+  </div>;
+}
+
+function MapSource({ sceneId, onEditMap }: { sceneId: string; onEditMap: (projectId: string) => void }) {
+  const { t } = useTranslation();
+  const [source, setSource] = useState<{ published: boolean; editableProjectId: string | null } | null>(null);
+  useEffect(() => {
+    const request = new AbortController();
+    void api<{ published: boolean; editableProjectId: string | null }>(`/api/scenes/${sceneId}/map-source`, { signal: request.signal })
+      .then(result => { if (!request.signal.aborted) setSource(result); }).catch(() => undefined);
+    return () => request.abort();
+  }, [sceneId]);
+  const projectId = source?.editableProjectId;
+  return <div className="geometry-source">
+    <small>{t(source?.published ? 'geometryPublishedMap' : 'geometrySeparateMap')}</small>
+    {projectId && <button type="button" className="quiet-button" onClick={() => onEditMap(projectId)}>{t('geometryOpenMapSource')}</button>}
   </div>;
 }

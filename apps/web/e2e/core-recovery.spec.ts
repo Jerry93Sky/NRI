@@ -1,3 +1,4 @@
+import { revealTableControls } from './helpers/tabletop';
 import {test,expect,type Page,type TestInfo} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -79,9 +80,10 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
       g.fillStyle='#504c47';g.fillRect(0,0,640,480);g.fillStyle='#6b6955';g.fillRect(20,100,580,275);
       g.fillStyle='#a08a5d';g.fillRect(44,352,550,16);return c.toDataURL('image/png').split(',')[1]!;
     });
-    const map=gm.waitForEvent('filechooser');await exact(gm,'Upload map').click();
+    const map=gm.waitForEvent('filechooser');await revealTableControls(gm, 'preparation-tools'); await exact(gm,'Upload map').click();
     await (await map).setFiles({name:'arrival.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
     await expect(gm.getByRole('status').filter({hasText:'Map uploaded'})).toBeVisible();
+    await revealTableControls(gm, 'scene-commands');
     await exact(gm,'Grid & size').click();await gm.locator('input[name=gridSize]').fill('50');
     await gm.locator('.settings-dialog button.primary').click();await expect(gm.locator('.settings-dialog')).toHaveCount(0);
     await exact(gm,'Add token').click();
@@ -89,7 +91,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     await Promise.all(guests.map(async p=>{await p.getByRole('button',{name:/Open table/}).click();await expect(p.locator('.live-status')).toHaveText('Live');}));
     await capture(guests[0]!,info,'player');
     const board=gm.locator('.table-canvas canvas');
-    await exact(gm,'Quick NPC').click();
+    await revealTableControls(gm, 'preparation-tools'); await exact(gm,'Quick NPC').click();
     const form=gm.getByRole('dialog',{name:'Quick NPC'});
     await form.getByLabel('NPC name').fill('Stranded conductor');
     await form.locator('summary').click();await form.getByLabel('Resource 1',{exact:true}).fill('Resolve');
@@ -149,7 +151,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     await library.getByRole('button',{name:'Create and give',exact:true}).click();
     await expect(library.getByText(/Added to inventory|Item granted/)).toBeVisible();
     await capture(gm,info,'library');
-    await gm.locator('.preparation-actions').getByRole('button',{name:'Live Library',exact:true}).click();
+    await exact(gm,'Live Library').click();
     const [rowan,ari]=guests as [Page,Page];
     await exact(rowan,'Adventure journal').click();
     await expect(rowan.getByText('Ticket for a closed station',{exact:true})).toBeVisible();
@@ -184,7 +186,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
       await exact(gm,tool).click();
       await clickMap(start,700);await clickMap(end,700);
       await expect(selectedObstacle.locator('strong')).toHaveText(label);
-      await expect(exact(gm,'Delete obstacle')).toBeEnabled();
+      await expect(exact(gm,label==='Wall'?'Delete obstacle':'Remove and leave gap')).toBeEnabled();
     }
     await obstacleEditor.click();
     await expect(gm.getByRole('group',{name:'Obstacle tools'})).toBeVisible();

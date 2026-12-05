@@ -7,13 +7,13 @@ import '../features/tabletop/tokenHud.css';
 import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text } from 'pixi.js';
 import type { FederatedPointerEvent, Texture } from 'pixi.js';
 import { isGeometryArtwork, type PublicSceneObject, type PublicToken } from '@nri/contracts';
-import { isDegenerateSegment, pointAlongSegment, projectOntoSegment, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
+import { isDegenerateSegment, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
 import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
 import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
 import type { GeometryCanvasControls } from '../features/tabletop/useSceneGeometry';
 import { measureSceneDistance, zoomToPointer } from './canvasMath';
-import { drawObstacles, obstacleColor, pickObstacle } from './geometryOverlay';
+import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
 type Props = {
   saveCamera?:(x:number,y:number,zoom:number)=>void; saveCameraLabel?:string;
@@ -138,6 +138,9 @@ export function TableCanvas(props: Props) {
     };
     const onGestureKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if ((gesture?.kind === 'geometry' || geometryAnchor) && !inEditableControl(event.target) && !document.querySelector('dialog[open]')) {
+        event.preventDefault();
+      }
       cancelGesture();
       clearGeometryAnchor();
       if (!inEditableControl(event.target) && !document.querySelector('dialog[open]') && !latest.current.previewOnly) {
@@ -830,37 +833,47 @@ export function TableCanvas(props: Props) {
       const raw = world.toLocal(event.global);
       const tolerance = 10 / camera.scale.x;
       const selected = geometry.obstacles.find(({ id }) => id === geometry.selectedId);
+      const handleRadius = selected ? Math.min(8 / camera.scale.x,
+        Math.hypot(selected.start.x - selected.end.x, selected.start.y - selected.end.y) / 3) : 0;
       const endpoint = geometry.mode === 'select' && selected
-        ? (['start', 'end'] as const).find((key) => Math.hypot(raw.x - selected[key].x, raw.y - selected[key].y) < tolerance) : undefined;
-      if (geometry.mode === 'select' && !endpoint) {
-        geometry.select(pickObstacle(raw, geometry.obstacles, tolerance)?.id ?? '');
-        return;
-      }
+        ? (['start', 'end'] as const).find((key) => Math.hypot(raw.x - selected[key].x, raw.y - selected[key].y) < handleRadius) : undefined;
+      const hits = geometry.mode === 'select' ? obstaclesAt(raw, geometry.obstacles, tolerance) : [];
+      const selectNext = () => geometry.select(hits.length ? hits[(hits.findIndex(hit => hit.id === selected?.id) + 1) % hits.length]!.id : '');
+      const dragTarget = geometry.mode === 'select' && selected && (endpoint || hits.some(hit => hit.id === selected.id)) ? selected : undefined;
+      if (geometry.mode === 'select' && (!dragTarget || !geometry.editable)) { selectNext(); return; }
       if (!geometry.editable || !endpoint && (raw.x < 0 || raw.x > sceneWidth || raw.y < 0 || raw.y > sceneHeight)) return;
       const initial = geometryPoint(raw);
       const anchor = activeGeometryAnchor();
       const wall = anchor ? undefined : openingWallAt(raw);
       const from = wall ? projectOntoSegment(initial, wall).fraction : 0;
-      const edited = wall ?? (endpoint ? selected : undefined);
+      const edited = wall ?? dragTarget;
       const screenStart = { x: event.global.x, y: event.global.y };
-      const getSegment = (point: ScenePoint): SceneSegment => selected && endpoint
-        ? { start: selected.start, end: selected.end, [endpoint]: point } : { start: anchor?.point ?? initial, end: point };
+      const getSegment = (point: ScenePoint): SceneSegment => {
+        if (!dragTarget) return { start: anchor?.point ?? initial, end: point };
+        if (endpoint) return { start: dragTarget.start, end: dragTarget.end, [endpoint]: point };
+        const translate = (at: ScenePoint) => ({ x: at.x + point.x - initial.x, y: at.y + point.y - initial.y });
+        return { start: translate(dragTarget.start), end: translate(dragTarget.end) };
+      };
       const valid = () => {
         const current = latest.current.geometry;
-        return Boolean(current?.editable && current.mode === geometry.mode &&
+        return Boolean(current?.editable && current.mode === geometry.mode && current.revision === geometry.revision &&
           (!edited || current.obstacles.some(({ id, version }) => id === edited.id && version === edited.version)));
       };
       startGesture(event, 'geometry', valid, (update) => {
         const point = geometryPoint(world.toLocal(update.global));
         const segment = wall ? openingSegment(wall, { from, to: projectOntoSegment(point, wall).fraction }) : getSegment(point);
-        drawGeometryPreview(segment, selected && endpoint ? selected.kind : geometry.mode === 'select' ? 'WALL' : geometry.mode);
+        if (dragTarget && dragTarget.kind !== 'WALL') {
+          const plan = reshapeConnectedOpening(dragTarget, segment, geometry.obstacles);
+          if (plan) drawGeometryPreview(plan.segment, dragTarget.kind);
+          else obstaclePreview.clear();
+        } else drawGeometryPreview(segment, dragTarget?.kind ?? (geometry.mode === 'select' ? 'WALL' : geometry.mode));
       }, (update) => {
         const point = geometryPoint(world.toLocal(update.global));
         const segment = getSegment(point);
-        if (selected && endpoint) {
-          if (isDegenerateSegment(segment)) return;
-          const point = segment[endpoint];
-          if (point.x !== selected[endpoint].x || point.y !== selected[endpoint].y) latest.current.geometry?.move(selected, segment);
+        if (dragTarget) {
+          if (Math.hypot(update.global.x - screenStart.x, update.global.y - screenStart.y) < 4) { selectNext(); return; }
+          if (isDegenerateSegment(segment) || !segmentFitsScene(segment, sceneWidth, sceneHeight)) return;
+          if (!sameScenePoint(segment.start, dragTarget.start) || !sameScenePoint(segment.end, dragTarget.end)) latest.current.geometry?.move(dragTarget, segment);
         } else if (geometry.mode !== 'select') {
           const travel = Math.hypot(update.global.x - screenStart.x, update.global.y - screenStart.y);
           if (wall && (geometry.mode === 'DOOR' || geometry.mode === 'WINDOW')) {
@@ -1012,7 +1025,7 @@ export function TableCanvas(props: Props) {
       app.canvas.addEventListener('pointercancel', onPointerInterrupted);
       app.canvas.addEventListener('lostpointercapture', onPointerInterrupted);
       window.addEventListener('pointerup', onPointerReleasedOutside, true);
-      window.addEventListener('keydown', onGestureKey);
+      window.addEventListener('keydown', onGestureKey, true);
       window.addEventListener('blur', cancelGesture);
       app.canvas.addEventListener('nri-fit-preview', fit);
       if (!latest.current.previewOnly) {
@@ -1115,7 +1128,7 @@ export function TableCanvas(props: Props) {
       cancelGesture();
       endPan?.();
       window.removeEventListener('pointerup', onPointerReleasedOutside, true);
-      window.removeEventListener('keydown', onGestureKey);
+      window.removeEventListener('keydown', onGestureKey, true);
       window.removeEventListener('blur', cancelGesture);
       window.removeEventListener('nri-fit-scene', fit);
       window.removeEventListener('nri-focus-camera',focusCamera);

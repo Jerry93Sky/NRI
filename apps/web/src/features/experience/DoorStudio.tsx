@@ -52,10 +52,12 @@ export function DoorStudio({ draft, onChange, savedImage, onPending }: {
   const ru = useTranslation().i18n.language.startsWith('ru');
   const label = (en: string, local: string) => ru ? local : en;
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [detail, setDetail] = useState<(typeof fields)[number]['field']>('material');
   const [pending, setPending] = useState(false);
   const [uploadError, setUploadError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const door = draft.appearance;
+  const choices = fields.find(({ field }) => field === detail) ?? fields[0];
   const image = draft.image ?? savedImage;
   const update = (appearance: CampaignDoor) => onChange(appearance.mode === 'image' && draft.image ? { appearance, image: draft.image } : { appearance });
   const selectMode = (mode: CampaignDoor['mode']) => {
@@ -81,11 +83,18 @@ export function DoorStudio({ draft, onChange, savedImage, onPending }: {
         <option value="image">{label('My image', 'Моё изображение')}</option>
       </select></label>
       {door.mode === 'studio' && <>
-        <div className="door-studio-selects">
-          {fields.map(({ field, label: title, values }) => <label key={field}>{label(title[0], title[1])}<select aria-label={label(title[0], title[1])} value={door[field]}
-            onChange={event => update({ ...door, [field]: event.currentTarget.value } as StudioDoor)}>
-            {values.map(([value, en, local]) => <option key={value} value={value}>{label(en, local)}</option>)}
-          </select></label>)}
+        <label>{label('Detail to edit', 'Деталь двери')}
+          <select value={detail} onChange={event => setDetail(event.currentTarget.value as typeof detail)}>
+            {fields.map(({ field, label: title }) => <option key={field} value={field}>{label(title[0], title[1])}</option>)}
+          </select>
+        </label>
+        <div className="door-choice-grid" role="group" aria-label={label(choices.label[0], choices.label[1])}>
+          {choices.values.map(([value, en, local]) => {
+            const appearance = { ...door, [choices.field]: value } as StudioDoor;
+            return <button key={value} type="button" aria-pressed={door[choices.field] === value} onClick={() => update(appearance)}>
+              <span className="door-choice-art"><DoorArt appearance={appearance} /></span><span>{label(en, local)}</span>
+            </button>;
+          })}
         </div>
         <div className="door-studio-colors">
           {colorControl('leafColor', ['Leaf color', 'Цвет полотна'], door)}
@@ -93,10 +102,12 @@ export function DoorStudio({ draft, onChange, savedImage, onPending }: {
           {colorControl('trimColor', ['Hardware color', 'Цвет фурнитуры'], door)}
         </div>
       </>}
-      {door.mode === 'illustrated' && <label>{label('Illustration', 'Иллюстрация')}<select aria-label={label('Illustration', 'Иллюстрация')} value={door.illustration}
-        onChange={event => update({ ...door, illustration: event.currentTarget.value as typeof door.illustration })}>
-        {doorIllustrations.map((value, i) => <option key={value} value={value}>{label(illustrations[i]![0], illustrations[i]![1])}</option>)}
-      </select></label>}
+      {door.mode === 'illustrated' && <div className="door-choice-grid" role="group" aria-label={label('Illustration', 'Иллюстрация')}>
+        {doorIllustrations.map((value, i) => <button key={value} type="button" aria-pressed={door.illustration === value}
+          onClick={() => update({ ...door, illustration: value })}>
+          <span className="door-choice-art"><DoorArt appearance={{ ...door, illustration: value }} /></span><span>{label(illustrations[i]![0], illustrations[i]![1])}</span>
+        </button>)}
+      </div>}
       {door.mode === 'image' && <>
         <label>{label('Door image', 'Изображение двери')}<input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" disabled={pending}
           onChange={async event => {
