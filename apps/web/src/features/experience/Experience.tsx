@@ -1,23 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CharacterPackagePin } from '@nri/contracts/characters';
+import { suggestedCampaignDoor, type CampaignDoorDraft } from '@nri/contracts/campaign-doors';
 import type { Campaign } from '../tabletop/models';
 import { english, roleLabel, russian } from './experienceCopy';
 import { motionEnabled, useMotionPreference } from './motion';
 import { useDoorTransition } from './useDoorTransition';
+import { DoorArt } from './DoorArt';
+import { CampaignDoorSettings, DoorStudio, doorImageUrl } from './DoorStudio';
 
 type Submit = (event: FormEvent<HTMLFormElement>) => void;
 type Filter = 'all' | 'owned' | 'joined' | 'archive';
 const filters: Filter[] = ['all', 'owned', 'joined', 'archive'];
-const doorPaintings = ['hearth', 'gothic', 'victorian', 'orbital', 'neon', 'salvage'] as const;
-type Painting = typeof doorPaintings[number] | 'new';
-
-function paintingFor(id: string): Painting {
-  let hash = 0;
-  for (const character of id) hash = (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0;
-  return doorPaintings[hash % doorPaintings.length]!;
-}
-
 export function useExperienceCopy() {
   const { i18n } = useTranslation();
   return i18n.resolvedLanguage?.startsWith('ru') ? russian : english;
@@ -94,18 +88,7 @@ export function SignIn({ mode, busy, error, onSubmit, onToggle }: {
   </main>;
 }
 
-function DoorPainting({ theme, eager = false }: { theme: Painting; eager?: boolean }) {
-  const [loadedTheme, setLoadedTheme] = useState<Painting | null>(null);
-  const source = '/everdoor/doors/' + theme + '.webp';
-  const loading = eager ? 'eager' : 'lazy';
-  return <span className="door-painting" data-painting={theme} data-ready={loadedTheme === theme} aria-hidden="true">
-    <img className="door-wall" src={source} alt="" decoding="async" loading={loading} />
-    <span className="door-inside" />
-    <img className="door-leaf" src={source} alt="" decoding="async" loading={loading} onLoad={() => setLoadedTheme(theme)} />
-  </span>;
-}
-
-function CampaignDialog({ title, children, onClose }: { title: string; children: (close: () => void) => ReactNode; onClose: () => void }) {
+function CampaignDialog({ title, children, onClose, wide }: { title: string; children: (close: () => void) => ReactNode; onClose: () => void; wide?: boolean }) {
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const exit = useRef<Animation | null>(null);
@@ -121,24 +104,29 @@ function CampaignDialog({ title, children, onClose }: { title: string; children:
     exit.current = dialog.current.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(4px)' }], { duration: 100, fill: 'forwards' });
     exit.current.onfinish = finish;
   };
-  return <dialog ref={dialog} className="dialog-card hearth-dialog" aria-modal="true" aria-labelledby={heading}
+  return <dialog ref={dialog} className={wide ? 'dialog-card hearth-dialog door-create-dialog' : 'dialog-card hearth-dialog'} aria-modal="true" aria-labelledby={heading}
     onCancel={(event) => { event.preventDefault(); close(); }}>
     <h2 id={heading}>{title}</h2>
     {children(close)}
   </dialog>;
 }
 
-export function CampaignDoors({ initialPin, onCancelCreation, campaigns, archived, loading, busy, onOpen, onCreate, onCopy, onArchive, onRestore, onLoadArchived }: {
+export function CampaignDoors({ initialPin, onCancelCreation, campaigns, archived, loading, busy, onOpen, onCreate, onCopy, onArchive, onRestore, onLoadArchived, onDoorSaved }: {
   initialPin?: CharacterPackagePin | null; onCancelCreation?: () => void;
   campaigns: Campaign[]; archived: Campaign[]; loading: boolean; busy: boolean;
-  onOpen: (entry: Campaign) => void; onCreate: (event: FormEvent<HTMLFormElement>) => Promise<string | undefined>; onCopy: (entry: Campaign) => void;
+  onOpen: (entry: Campaign) => void; onCreate: (event: FormEvent<HTMLFormElement>, door?: CampaignDoorDraft) => Promise<string | undefined>; onCopy: (entry: Campaign) => void;
   onArchive: (entry: Campaign) => void; onRestore: (entry: Campaign) => void; onLoadArchived: () => void;
+  onDoorSaved?: (campaign: Campaign['campaign']) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ru = i18n.language.startsWith('ru');
   const copy = useExperienceCopy();
   const [filter, setFilter] = useState<Filter>('all');
   const [creating, setCreating] = useState(Boolean(initialPin));
   const [createError, setCreateError] = useState('');
+  const [draft, setDraft] = useState<CampaignDoorDraft>({ appearance: suggestedCampaignDoor(null) });
+  const [pendingImage, setPendingImage] = useState(false);
+  const [overrides, setOverrides] = useState<Record<string, Campaign['campaign']>>({});
   const [selected, setSelected] = useState<{ entry: Campaign; archiving: boolean } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const dialogOpener = useRef<HTMLButtonElement>(null);
@@ -165,15 +153,21 @@ export function CampaignDoors({ initialPin, onCancelCreation, campaigns, archive
     <div className="doors-grid">
       {visible.map((entry, index) => {
         const { id, title, description } = entry.campaign;
+        const adjusted = overrides[id];
+        const current = adjusted && (adjusted.doorVersion ?? 0) > (entry.campaign.doorVersion ?? 0)
+          ? { ...entry, campaign: { ...entry.campaign, ...adjusted } } : entry;
+        const art = current.campaign.doorSettings;
+        const custom = doorImageUrl(current.campaign);
+        const painting = <DoorArt {...(art && { appearance: art })} {...(custom && { image: custom })} eager={index < 6} />;
         const phase = door.transition.id === id ? door.transition.phase : 'CLOSED';
         const firstSentence = description?.split(/(?<=[.!?…])\s+/u, 1)[0]?.trim() ?? '';
         const story = firstSentence.length > 150 ? firstSentence.slice(0, 149) + '…' : firstSentence;
         return <article key={id} className="door-card" data-phase={phase}>
-          {filter === 'archive' ? <DoorPainting theme={paintingFor(id)} eager={index < 6} />
+          {filter === 'archive' ? painting
             : <button className="door-open" type="button" aria-label={title} aria-busy={entering && door.transition.id === id}
               onPointerEnter={() => door.hover(id)} onPointerLeave={(event) => { if (!event.currentTarget.matches(':focus-visible')) door.leave(id); }}
               onFocus={() => door.hover(id)} onBlur={(event) => { if (!event.currentTarget.matches(':hover')) door.leave(id); }} onClick={() => void door.open(id)}>
-              <DoorPainting theme={paintingFor(id)} eager={index < 6} />
+              {painting}
               <span className="door-seal" aria-hidden="true">↗</span>
             </button>}
           <div className="door-card-detail">
@@ -183,7 +177,7 @@ export function CampaignDoors({ initialPin, onCancelCreation, campaigns, archive
             </div>
             <div className="door-title-wrap"><button type="button" className="door-title" aria-label={copy.details}
               aria-describedby={story ? 'door-story-' + id : undefined}
-              onClick={(event) => { door.cancel(); dialogOpener.current = event.currentTarget; setSelected({ entry, archiving: false }); }}>{title}</button>
+              onClick={(event) => { door.cancel(); dialogOpener.current = event.currentTarget; setSelected({ entry: current, archiving: false }); }}>{title}</button>
               {story && <span className="door-story" role="tooltip" id={'door-story-' + id}>{story}</span>}
             </div>
             {description && <p>{description}</p>}
@@ -193,24 +187,36 @@ export function CampaignDoors({ initialPin, onCancelCreation, campaigns, archive
         </article>;
       })}
       {filter !== 'archive' && <article className="door-card create-adventure">
-        <button type="button" className="new-door" onClick={(event) => { door.cancel(); dialogOpener.current = event.currentTarget; setCreateError(''); setCreating(true); }}>
-          <DoorPainting theme="new" eager={visible.length < 6} /><span className="create-caption"><span aria-hidden="true">＋</span>{copy.createAdventure}</span>
+        <button type="button" className="new-door" onClick={(event) => {
+          door.cancel(); dialogOpener.current = event.currentTarget; setCreateError(''); setDraft({ appearance: suggestedCampaignDoor(null) }); setCreating(true);
+        }}>
+          <DoorArt createDoor eager={visible.length < 6} /><span className="create-caption"><span aria-hidden="true">＋</span>{copy.createAdventure}</span>
         </button>
       </article>}
     </div>
-    {creating && <CampaignDialog title={copy.createAdventure} onClose={() => { setCreating(false); onCancelCreation?.(); (dialogOpener.current ?? heading.current)?.focus(); }}>{(close) =>
-      <form className="hearth-create" onSubmit={async (event) => { setCreateError(''); const failure = await onCreate(event); if (failure) setCreateError(failure); }}>
+    {creating && <CampaignDialog wide title={copy.createAdventure} onClose={() => { setCreating(false); onCancelCreation?.(); (dialogOpener.current ?? heading.current)?.focus(); }}>{(close) =>
+      <form className="hearth-create" onSubmit={async (event) => { setCreateError(''); const failure = await onCreate(event, draft); if (failure) setCreateError(failure); }}>
         {initialPin && <p className="muted">{initialPin.packageId} · {initialPin.version}</p>}
         <label>{t('title')}<input name="title" autoFocus maxLength={80} required /></label>
         <label>{t('description')}<textarea name="description" maxLength={500} rows={3} /></label>
+        <details className="door-studio-disclosure">
+          <summary>{ru ? 'Жанр и оформление двери' : 'Genre and door appearance'}</summary>
+          <DoorStudio draft={draft} onChange={setDraft} onPending={setPendingImage} />
+        </details>
         {createError && <p role="alert" className="form-error">{createError === 'OUTCOME_UNKNOWN' ? t('outcomeUnknown') : copy.requestFailed}</p>}
         <div className="dialog-actions"><button type="button" className="button secondary" onClick={close}>{t('cancel')}</button>
-          <button className="button primary" disabled={busy || loading}>{t('create')}</button></div>
+          <button className="button primary" disabled={busy || loading || pendingImage || (draft.appearance.mode === 'image' && !draft.image)}>{t('create')}</button></div>
       </form>}
     </CampaignDialog>}
     {selected && <CampaignDialog title={selected.archiving ? copy.archiveCampaign : selected.entry.campaign.title}
       onClose={() => { setSelected(null); dialogOpener.current?.focus(); }}>{(close) => <>
       <p>{selected.archiving ? copy.archiveHelp : selected.entry.campaign.description || copy.noDescription}</p>
+      {filter !== 'archive' && !selected.archiving && <CampaignDoorSettings key={selected.entry.campaign.id} entry={selected.entry}
+        onSaved={campaign => {
+          setOverrides(current => ({ ...current, [campaign.id]: campaign }));
+          setSelected(current => current ? { ...current, entry: { ...current.entry, campaign } } : null);
+          onDoorSaved?.(campaign);
+        }} />}
       <div className="dialog-actions">
         <button type="button" className="button secondary" onClick={close}>{t('cancel')}</button>
         {selected.archiving

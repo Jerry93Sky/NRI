@@ -7,7 +7,7 @@ import { campaignDrawingPermissionSchema, createCampaignSchema } from '@nri/cont
 import { assertSelectablePin, CharacterRequestError } from '../characters/persistence.js';
 import { RulesFault } from '../rulesets/packages.js';
 import { db } from '../../db/index.js';
-import { assetFolders, assets, auditEvents, campaigns, campaignRulesLocks, memberships, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assetFolders, assets, auditEvents, campaigns, campaignDoorImages, campaignRulesLocks, memberships, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { digest, parseBody, requireUser, roleFor } from '../../security/access.js';
@@ -17,6 +17,7 @@ import { publishDrawingPermission } from '../../realtime/campaignEvents.js';
 import { commandSessionIsActive, lockCampaignActor, lockCommandSession, type Transaction } from '../../security/commandAccess.js';
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { copySceneGeometry } from '../geometry/service.js';
+import { encodeDoorImage, registerCampaignDoorRoutes } from './doors.js';
 
 async function readCampaignCopy(tx: Transaction, actorId: string, resultId: string) {
   const [existing] = await tx.select().from(campaigns)
@@ -26,6 +27,7 @@ async function readCampaignCopy(tx: Transaction, actorId: string, resultId: stri
 }
 
 export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
+  registerCampaignDoorRoutes(app);
   app.get('/api/campaigns', async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
@@ -50,7 +52,7 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
     if ('error' in result) return reply.code(401).send({ error: result.error });
     return result.campaigns;
   });
-  app.post('/api/campaigns', async (request, reply) => {
+  app.post('/api/campaigns', { bodyLimit: 160 * 1024 }, async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const input = parseBody(createCampaignSchema, request.body);
@@ -75,8 +77,14 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
           throw error;
         }
       }
-      const [campaign] = await tx.insert(campaigns).values({ title: input.title, description: input.description, ownerId: session.userId }).returning();
+      const image = input.door?.image ? await encodeDoorImage(input.door.image) : null;
+      if (input.door?.image && !image) return { error: 'INVALID_IMAGE' } as const;
+      const [campaign] = await tx.insert(campaigns).values({
+        title: input.title, description: input.description, ownerId: session.userId,
+        ...(input.door && { doorSettings: input.door.appearance }),
+      }).returning();
       if (!campaign) throw new Error('Campaign creation failed');
+      if (image) await tx.insert(campaignDoorImages).values({ campaignId: campaign.id, image });
       if (input.rulesPin) await tx.insert(campaignRulesLocks).values({ ...input.rulesPin, campaignId: campaign.id, setByUserId: session.userId });
       await tx.insert(memberships).values({ campaignId: campaign.id, userId: session.userId, role: 'OWNER' });
       await tx.insert(auditEvents).values({ campaignId: campaign.id, actorId: session.userId, action: 'campaign.created', targetId: campaign.id });
@@ -156,8 +164,14 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
           title: `Copy of ${source.title}`.slice(0, 80),
           description: source.description,
           playersCanDraw: source.playersCanDraw,
+          doorSettings: source.doorSettings,
         }).returning();
         if (!campaign) throw new Error('Campaign copy creation failed.');
+        if (source.doorSettings.mode === 'image') {
+          const [image] = await tx.select().from(campaignDoorImages).where(eq(campaignDoorImages.campaignId, source.id));
+          if (!image) throw new Error('Campaign door image is missing.');
+          await tx.insert(campaignDoorImages).values({ campaignId: campaign.id, image: image.image });
+        }
         await tx.insert(memberships).values({ campaignId: campaign.id, userId: user.id, role: 'OWNER' });
         if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [campaign.id]);
 

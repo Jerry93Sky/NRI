@@ -4,6 +4,7 @@ import type { CharacterPackagePin, CharacterState } from '@nri/contracts/charact
 import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
 import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
+import { defaultCampaignDoor, type CampaignDoor } from '@nri/contracts/campaign-doors';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(), email: varchar('email', { length: 254 }).notNull().unique(),
@@ -21,6 +22,8 @@ export const campaigns = pgTable('campaigns', {
   lobbyVersion: integer('lobby_version').notNull().default(1),
   lobbyPlaying: boolean('lobby_playing').notNull().default(false),
   lobbySceneFirst: boolean('lobby_scene_first').notNull().default(true),
+  doorSettings: jsonb('door_settings').$type<CampaignDoor>().notNull().default(defaultCampaignDoor),
+  doorVersion: integer('door_version').notNull().default(1),
   archivedAt: timestamp('archived_at', { withTimezone: true }), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('campaigns_owner_idx').on(t.ownerId)]);
 export const memberships = pgTable('campaign_memberships', {
@@ -88,6 +91,10 @@ export const sceneGeometry = pgTable('scene_geometry', {
   lighting: jsonb('lighting').$type<SceneLighting>().notNull().default(sql`'{"ambient":"DAY","lights":[]}'::jsonb`),
 }, (t) => [check('scene_geometry_revision_check', sql`${t.revision} >= 0`)]);
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+export const campaignDoorImages = pgTable('campaign_door_images', {
+  campaignId: uuid('campaign_id').primaryKey().references(() => campaigns.id, { onDelete: 'cascade' }),
+  image: bytea('image').notNull(),
+});
 export const sceneExploration = pgTable('scene_exploration', {
   sceneId: uuid('scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
   campaignId: uuid('campaign_id').notNull(),
