@@ -60,6 +60,8 @@
 .recovery-table .preparation-actions > button { justify-content: flex-start; text-align: start; }
 .recovery-table .scene-commands > .scene-actions { width: min(230px, 85vw); display: grid; }
 .recovery-table .scene-actions button { text-align: start; }
+.recovery-table .area-tools > .area-controls { width: min(270px, 85vw); display: grid; gap: 5px; }
+.recovery-table .area-controls label { display: grid; gap: 4px; }
 .recovery-table .table-disclosure > .layer-tools-body { display: grid; gap: 8px; }
 .recovery-table .layer-tools :is(.layer-list,.layer-row) { min-width: 0; }
 .recovery-table .player-drawing-disclosure { position: absolute; top: 8px; inset-inline-start: 62px; z-index: 4; }

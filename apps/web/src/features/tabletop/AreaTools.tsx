@@ -21,7 +21,8 @@ export function AreaTools({ru,sceneId,objects,tokens,canCreate,add,change,remove
       if(seq===request.current)setPreview(data.targets.map(t=>t.name).join(', ')||(ru?'Целей нет':'No targets'));
     }catch{if(seq===request.current)setPreview(ru?'Обновите область и повторите проверку':'Refresh the area and try again');}
   }
-  return <details className="area-tools"><summary>{ru?'Области воздействия':'Effect areas'}</summary>
+  return <details className="area-tools table-disclosure"><summary>{ru?'Области воздействия':'Effect areas'}</summary>
+    <div className="area-controls">
     <label>{ru?'Форма':'Shape'} <select value={kind} onChange={e=>setKind(e.target.value as AreaKind)}>{areaKinds.map((k,i)=><option key={k} value={k}>{names[i]}</option>)}</select></label>
     <button disabled={!canCreate||busy} onClick={async()=>{setBusy(true);try{const created=await add(kind);if(created)setId(created.id);}finally{setBusy(false);}}}>{ru?'Разместить область':'Place area'}</button>
     {!!areas.length&&<label>{ru?'Область':'Area'} <select value={current?.id??''} onChange={e=>setId(e.target.value)}><option value="">—</option>{areas.map((a,i)=><option key={a.id} value={a.id}>{names[areaKinds.indexOf(a.kind as AreaKind)]} · {i+1}</option>)}</select></label>}
@@ -29,5 +30,6 @@ export function AreaTools({ru,sceneId,objects,tokens,canCreate,add,change,remove
       <button onClick={()=>void targets()}>{ru?'Проверить цели':'Preview targets'}</button>
       <button disabled={current.locked} onClick={()=>remove(current)}>{ru?'Удалить область':'Delete area'}</button>
       <output>{preview}</output></>}
+    </div>
   </details>;
 }
