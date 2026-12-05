@@ -8,6 +8,7 @@ allowBuilds:
   pixi.js: false
 
 overrides:
+  'socket.io@4.8.4>engine.io': 6.6.13
   '@esbuild-kit/core-utils>esbuild': 0.25.12
   'cross-env@10.1.0>cross-spawn': 7.1.1
   ws: 8.23.1
