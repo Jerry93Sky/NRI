@@ -33,6 +33,8 @@ export async function makeItemAdventure(pages,ru=false){
   const {campaignId}=await send(gm,'/api/adventures/'+project.id+'/releases/1/deploy',{requestId:randomUUID()});
   const cp='/api/campaigns/'+campaignId;
   const scene=(await (await gm.request.get(cp+'/scenes')).json()).find(s=>s.isActive);
+  const placement=(await (await gm.request.get(cp+'/item-exchange?sceneId='+scene.id)).json()).sites.find(s=>s.kind==='CHEST');
+  const chest=(await (await gm.request.get('/api/scenes/'+scene.id+'/objects')).json()).find(o=>o.id===placement.objectId);
   const x=Math.floor(scene.width/scene.gridSize/2),y=Math.floor(scene.height/scene.gridSize/2);
   const characters=[],tokens=[];
   for(const [i,page] of players.entries()){
@@ -46,5 +48,5 @@ export async function makeItemAdventure(pages,ru=false){
     const assigned=await send(gm,'/api/tokens/'+token.id+'/owner',{ownerUserId:users[i+1]});
     await send(gm,cp+'/tokens/'+token.id+'/character',{expectedTokenVersion:assigned.token.version,characterId:id},'PATCH');tokens.push(token.id);
   }
-  return {campaignId,scene,characters,tokens,users,title,names,ids,projectId:project.id,materialId:material.id};
+  return {campaignId,scene,chest,characters,tokens,users,title,names,ids,projectId:project.id,materialId:material.id};
 }

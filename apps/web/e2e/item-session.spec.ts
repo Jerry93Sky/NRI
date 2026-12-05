@@ -29,7 +29,13 @@ test('two travellers recover a light, equip it, signal, trade and visit the pier
     const hud=(p:Page)=>p.getByRole('region',{name:'Token actions'});
     const pack=(p:Page)=>p.getByRole('region',{name:'Character inventory'});
     async function bag(p:Page,dx:number){await button(p,'Fit scene').click();const pt=await coord(p,dx);await p.mouse.click(pt.x,pt.y,{button:'right'});await button(hud(p),'Inventory').click();await expect(pack(p)).toBeVisible();}
-    async function chest(p:Page){await button(p,'Fit scene').click();const pt=await coord(p,0);await p.mouse.click(pt.x,pt.y,{button:'right'});await expect(screen(p)).toBeVisible();}
+    async function chest(p:Page){
+      await button(p,'Fit scene').click();
+      const {x,y,width,height}=game.chest,scene=game.scene;
+      const pt=await coord(p,(x+width/2)/scene.gridSize-Math.floor(scene.width/scene.gridSize/2),
+        (y+height/2)/scene.gridSize-Math.floor(scene.height/scene.gridSize/2));
+      await p.mouse.click(pt.x,pt.y,{button:'right'});await expect(screen(p)).toBeVisible();
+    }
     const matching=(p:Page,area:string,name:string)=>screen(p).getByRole('group',{name:area,exact:true}).getByRole('checkbox',{name:new RegExp(name)});
     async function prepare(p:Page){const section=screen(p).locator('details').filter({hasText:'Prepare placement'});if(await section.getAttribute('open')===null)await section.locator('summary').click();}
     async function stock(name:string,n:number){const ui=screen(gm),sel=ui.getByRole('combobox',{name:/^Published item/});
