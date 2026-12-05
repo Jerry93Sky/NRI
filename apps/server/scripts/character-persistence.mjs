@@ -12,6 +12,7 @@ import { io } from 'socket.io-client';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { doorIllustrations } from '@nri/contracts/campaign-doors';
 import { loadBuiltInCharacterPackages, emberGuildExample, tideSurveyExample } from '../dist/modules/characters/builtInPackages.js';
 
 const url = new URL(process.env.DATABASE_URL);
@@ -157,8 +158,14 @@ try {
   const { rows: [legacyScene] } = await pool.query("insert into scenes(campaign_id,title) values ($1,'Existing scene') returning *", [legacy.id]);
   await migrate(drizzle(pool), { migrationsFolder: source });
   await migrate(drizzle(pool), { migrationsFolder: source });
+  let legacyDoorHash = 0;
+  for (const character of legacy.id) legacyDoorHash = (Math.imul(legacyDoorHash, 31) + character.charCodeAt(0)) >>> 0;
+  const legacyDoorIndex = legacyDoorHash % doorIllustrations.length;
+  const legacyDoorColors = ['#ffc87e', '#ca98f8', '#f9d99d', '#a7edf2', '#fa9ac6', '#ffd794'];
   assert.deepEqual((await pool.query('select * from campaigns where id=$1', [legacy.id])).rows[0],
-    { ...legacy, lobby_version: 1, lobby_playing: false, lobby_scene_first: true });
+    { ...legacy, lobby_version: 1, lobby_playing: false, lobby_scene_first: true, door_version: 1,
+      door_settings: { mode: 'illustrated', genre: null, illustration: doorIllustrations[legacyDoorIndex],
+        lightColor: legacyDoorColors[legacyDoorIndex], lightIntensity: 100 } });
   assert.deepEqual((await pool.query('select * from campaign_memberships where campaign_id=$1 and user_id=$2', [legacy.id, legacyOwner.id])).rows[0],
     { ...legacyMembership, lobby_ready: false });
   assert.deepEqual((await pool.query('select * from scenes where id=$1', [legacyScene.id])).rows[0],
