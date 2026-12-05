@@ -115,6 +115,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     await gm.mouse.click(pt.x,pt.y,{button:'right'});
     const hud=gm.getByRole('region',{name:'Token actions'});
     const remove=hud.getByRole('button',{name:'Remove token from scene'});await expect(remove).toBeVisible();
+    await expect.poll(()=>hud.evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThan(2);
     await capture(gm,info,'token');
     await remove.click();
     await expect(hud).toHaveCount(0);
