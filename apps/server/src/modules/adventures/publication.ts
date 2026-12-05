@@ -5,6 +5,7 @@ import type { Material } from '@nri/contracts/master-studio';
 import type { Transaction } from '../../security/commandAccess.js';
 import { assertSelectablePin, CharacterRequestError } from '../characters/persistence.js';
 import { RulesFault } from '../rulesets/packages.js';
+import {getPublishedItemForGrant} from '../item-studio/service.js';
 import { readMasterMaterial } from '../master-studio/service.js';
 
 export function adventureFault(statusCode:number,code:string):never {throw Object.assign(new Error(code),{statusCode,code});}
@@ -14,7 +15,7 @@ export async function collectAdventureMaterials(tx:Transaction,ownerId:string,do
   const pending:AdventurePin[]=document.nodes.flatMap(node=>node.materials);
   const maps=new Map<string,number>();
   let rulesPin=document.rulesPin;
-  let bytes=0;
+  let bytes=0,stockLines=0;
   while(pending.length){
     const pin=pending.pop()!;
     const seen=materials.get(pin.id);
@@ -28,6 +29,15 @@ export async function collectAdventureMaterials(tx:Transaction,ownerId:string,do
     bytes+=Buffer.byteLength(JSON.stringify(material));
     if(materials.size>256 || bytes>8*1024*1024) adventureFault(413,'ADVENTURE_LIMIT');
     pending.push(...material.links,...material.placements.flatMap(p=>p.npc?[p.npc]:[]));
+    for(const entry of material.loot?.stock??[]){
+      if(++stockLines>96)adventureFault(422,'ADVENTURE_LOOT_LIMIT');
+      const spec=await getPublishedItemForGrant(tx,ownerId,entry.definitionId,entry.revision);
+      if(!spec.stackable&&entry.quantity!==1)adventureFault(422,'INVALID_QUANTITY');
+      if(spec.rulesPin){
+        if(rulesPin&&!isDeepStrictEqual(rulesPin,spec.rulesPin))adventureFault(422,'RULES_CONFLICT');
+        rulesPin=spec.rulesPin;
+      }
+    }
     const characterRules=material.characterSnapshot?.pin;
     if(characterRules){
       if(rulesPin&&!isDeepStrictEqual(rulesPin,characterRules)) adventureFault(422,'RULES_CONFLICT');

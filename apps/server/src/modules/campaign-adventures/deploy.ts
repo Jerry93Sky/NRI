@@ -1,3 +1,4 @@
+import {seedEncounterLoot} from '../item-exchange/sites.js';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { adventureDeploySchema } from '@nri/contracts/campaign-adventures';
@@ -87,6 +88,12 @@ export async function deployAdventure(hash:string,id:string,revision:number,inpu
       await applyRules(tx,campaignId,ownerId,release.document.rulesPin,state);
       await createNpcPortraits(tx,campaignId,ownerId,state,files);
       await createAdventureScenes(tx,campaignId,ownerId,release.document,state,files);
+      for(const material of state.materials){
+        const loot=material.source.loot;
+        if(!loot||!material.encounterSceneId)continue;
+        await seedEncounterLoot({tx,userId:ownerId,campaignId,tokenHash:hash,manager:true,members:new Map([[ownerId,'OWNER']])},
+          material.encounterSceneId,loot.name,loot.stock);
+      }
       const [active]=await tx.select({id:scenes.id}).from(scenes).where(and(eq(scenes.campaignId,campaignId),eq(scenes.isActive,true),isNull(scenes.archivedAt)));
       const start=state.nodes.find(n=>n.id===state.currentNodeId)?.sceneId;
       if(start&&!active)await tx.update(scenes).set({isActive:true,published:true}).where(eq(scenes.id,start));

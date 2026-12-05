@@ -574,6 +574,13 @@ jobs:
           UPLOAD_DIR: /tmp/nri-product-experience-media
           DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_product_experience_test
           SESSION_SECRET: ci-secret-is-not-for-deployment
+      - name: Verify inventory authority and atomic item exchange on isolated databases
+        run: |
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_inventory_test
+          PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_item_exchange_test
+          cd apps/server
+          DATABASE_URL=postgres://nri:ci-only-password@127.0.0.1:5432/nri_inventory_test node scripts/inventory-authority.mjs
+          DATABASE_URL=postgres://nri:ci-only-password@127.0.0.1:5432/nri_item_exchange_test node scripts/item-exchange.mjs
       - name: Verify ruleset publishing and transactional character actions
         run: |
           PGPASSWORD=ci-only-password createdb -h 127.0.0.1 -U nri nri_ruleset_test

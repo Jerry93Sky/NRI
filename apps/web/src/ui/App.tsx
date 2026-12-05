@@ -1,6 +1,7 @@
 import {TokenAppearance} from '../features/tabletop/TokenAppearance';
 import {SceneShelf} from '../features/tabletop/SceneShelf';
 import {AreaTools} from '../features/tabletop/AreaTools';
+import { ExchangeDialog } from '../features/characters/ExchangeDialog';
 import { WorkspaceMenu, leaveWorkspace, useWorkspaceGuard } from '../features/experience/WorkspaceMenu';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
@@ -29,6 +30,8 @@ import type { CharacterPackagePin } from '@nri/contracts/characters';
 type GroupPatch = Partial<Pick<PublicToken, 'x' | 'y' | 'color' | 'hidden' | 'locked' | 'showName' | 'opacity' | 'zIndex'>>;
 const RulesetLibrary = lazy(() => import('../features/rules/RulesetLibrary').then(({ RulesetLibrary: component }) => ({ default: component })));
 const PersonalSheets = lazy(() => import('../features/characters/PersonalSheets'));
+const ItemStudio = lazy(() => import('../features/item-studio/ItemStudio').then(m => ({ default: m.ItemStudio })));
+const ItemExchange = lazy(() => import('../features/item-exchange/ItemExchange').then(m => ({ default: m.ItemExchange })));
 const MasterStudio = lazy(() => import('../features/master-studio/MasterStudio').then(m => ({ default: m.MasterStudio })));
 const AdventureBuilder = lazy(() => import('../features/adventures/AdventureBuilder').then(m => ({ default: m.AdventureBuilder })));
 const CampaignAdventure = lazy(() => import('../features/campaign-adventures/CampaignAdventure').then(m => ({ default: m.CampaignAdventure })));
@@ -59,7 +62,7 @@ function studioRoute() {
 
 function authoringRoute() {
   const section = window.location.hash.slice(1).split('/')[0];
-  return section === 'master-studio' || section === 'adventures' ? section : null;
+  return section === 'item-studio' || section === 'master-studio' || section === 'adventures' ? section : null;
 }
 
 export function App() {
@@ -69,6 +72,7 @@ export function App() {
   const [library, setLibrary] = useState(libraryRoute);
   const [studio, setStudio] = useState(studioRoute);
   const [authoring, setAuthoring] = useState(authoringRoute);
+  const [exchange,setExchange]=useState<{scope:string;objectId?:string;characterId?:string}|null>(null);
   const [workspacePath,setWorkspacePath]=useState(()=>location.hash);
   const personalRoute=/^#characters(?:\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))?$/.exec(workspacePath);
   const campaignLink=/^#campaigns\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/(table|characters))?$/.exec(workspacePath);
@@ -1152,6 +1156,7 @@ export function App() {
     onSubmit={(event) => void submitAuth(event)}
     onToggle={() => { setError(''); setAuthMode(authMode === 'login' ? 'register' : 'login'); }} />;
 
+  const exchangeScope=[user?.id,campaign?.campaign.id,campaign?.role,scene?.id].join('/');
   function openCharacters(section: 'characters' | 'admissions' = 'characters') {
     setStudioSection(section);
     setPortraitToken(null);
@@ -1203,7 +1208,7 @@ export function App() {
     {!campaign && personalRoute ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <PersonalSheets key={user.id+workspacePath} language={language} id={personalRoute[1]??null}/>
     </Suspense> : !campaign && authoring ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
-      {authoring === 'master-studio' ? <MasterStudio key={user.id} ownerId={user.id} language={language} onBack={() => navigateAuthoring(null)}
+      {authoring === 'item-studio' ? <ItemStudio language={language}/> : authoring === 'master-studio' ? <MasterStudio key={user.id} ownerId={user.id} language={language} onBack={() => navigateAuthoring(null)}
         onMaps={() => navigateStudio(true)} onRules={() => setLibraryOpen(true)} onCharacters={()=>{if(leaveWorkspace(language==='ru'))location.hash='characters';}}
         onAdventures={() => navigateAuthoring('adventures')} /> :
         <AdventureBuilder key={user.id} ownerId={user.id} language={language} onBack={() => navigateAuthoring('master-studio')}
@@ -1243,6 +1248,7 @@ export function App() {
         </div>
         <div className="table-actions">
           {adventurePanel}
+          <button className="quiet-button" onClick={()=>setExchange({scope:exchangeScope})}>{language==='ru'?'Добыча и обмен':'Loot and trade'}</button>
           <button className="button secondary" title={t('characterStudio')} onClick={() => openCharacters()}><InstrumentIcon name="sheet" />{t('characterStudio')}</button>
           <button className="button secondary" onClick={() => void toggleFullscreen()} title={t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}><InstrumentIcon name="expand" />{t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}</button>
           <button className="quiet-button" disabled={Boolean(geometry.mode) || !commandHistory.canUndo} onClick={() => void commandHistory.apply('undo')} title={t('undoMove')}><InstrumentIcon name="undo" />{t('undoMove')}</button>
@@ -1279,9 +1285,9 @@ export function App() {
             sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-              <TableCanvas {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&scene.isActive&&!token.hidden&&<button onClick={()=>void patchScene({focusCamera:true,cameraX:Math.round(token.x*scene.gridSize),cameraY:Math.round(token.y*scene.gridSize),cameraZoom:scene.cameraZoom||1}).catch(e=>setError(e.message))}>{language==='ru'?'Центрировать камеры группы':'Center party cameras'}</button>}{canManage&&scenes.length>1&&<label>{language==='ru'?'Перенести токен в сцену':'Transfer token to scene'} <select value="" onChange={e=>{const dest=scenes.find(s=>s.id===e.target.value);if(dest)void transferToken(token,dest);}}>
+              <TableCanvas onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&scene.isActive&&!token.hidden&&<button onClick={()=>void patchScene({focusCamera:true,cameraX:Math.round(token.x*scene.gridSize),cameraY:Math.round(token.y*scene.gridSize),cameraZoom:scene.cameraZoom||1}).catch(e=>setError(e.message))}>{language==='ru'?'Центрировать камеры группы':'Center party cameras'}</button>}{canManage&&scenes.length>1&&<label>{language==='ru'?'Перенести токен в сцену':'Transfer token to scene'} <select value="" onChange={e=>{const dest=scenes.find(s=>s.id===e.target.value);if(dest)void transferToken(token,dest);}}>
                   <option value="">—</option>{scenes.filter(s=>s.id!==scene.id).map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}{canManage&&<TokenAppearance key={token.id} token={token} ru={language==='ru'} scope={user.id+':'+campaign.campaign.id} save={updateToken}/>}
-                {(canManage||token.ownerUserId===user.id)&&<Suspense fallback={null}><TokenCharacterActions key={token.id} initialToken={token.id} campaignId={campaign.campaign.id} tokens={[token]} socket={socket} connected={connected} canManage={canManage} onOpenSheet={openTokenSheet}/></Suspense>}</>} projection={scene.projection} viewAsUserId={user.id} geometry={geometry.canvas} interactionScope={[user.id, campaign.campaign.id, role, scene.id].join(':')} connected={connected} tokens={tokens} objects={objects} canManage={canManage} selectedTokenIds={selectedTokenIds} onMoveGroup={moveTokenGroup} activeLayerId={activeLayerId} layerSortOrder={layerSortOrder} canEditObject={canEditObject} onEditObject={(id, patch) => { const object = objects.find((item) => item.id === id); if (object) void updateSceneObject(object, patch); }} gridSize={scene.gridSize} gridColor={scene.gridColor} gridOpacity={scene.gridOpacity} gridOffsetX={scene.gridOffsetX} gridOffsetY={scene.gridOffsetY} gridEnabled={scene.gridEnabled} snapToGrid={scene.snapToGrid} backgroundUrl={fogSceneId ? fogBackground : scene.backgroundAssetId ? '/api/assets/' + scene.backgroundAssetId : undefined} sceneId={scene.id} sceneWidth={scene.width} sceneHeight={scene.height} cameraX={scene.cameraX} cameraY={scene.cameraY} cameraZoom={scene.cameraZoom} unitsPerCell={scene.unitsPerCell} unitLabel={scene.unitLabel} onMove={moveToken} fitLabel={t('fitScene')} rulerActive={rulerActive} rulerLabel={t(rulerActive ? 'finishRuler' : 'measureDistance')} selectionMode={canManage && selectionMode} selectionLabel={t(selectionMode ? 'finishSelection' : 'selectArea')} onSelectTokens={setSelectedTokenIds} pointerActive={pointerActive} pointerLabel={t(pointerActive ? 'stopPointer' : 'sharePointer')} onSharePointer={(x, y) => { if (scene) socket.emit('scene:pointer', { campaignId: scene.campaignId, sceneId: scene.id, x, y }); }} calibrationActive={calibrationActive} gridPreviewSize={gridPreviewSize} gridPreviewOffsetX={gridPreviewOffsetX} gridPreviewOffsetY={gridPreviewOffsetY} onCalibrationComplete={finishGridCalibration} onRendererError={() => setError(t('rendererFailed'))} drawMode={canDraw && drawMode && drawingLayer?.kind === 'OBJECTS' && !drawingLayer.locked && drawingLayer.visibleToPlayers} onCreateDrawing={(points) => void addFreehandDrawing(points)} canEdit={(token) => canManage || token.ownerUserId === user.id} onDropTokenAsset={dropTokenAsset} />
+                {(canManage||token.ownerUserId===user.id)&&<Suspense fallback={null}><TokenCharacterActions key={token.id} initialToken={token.id} onTrade={characterId=>setExchange({scope:exchangeScope,characterId})} campaignId={campaign.campaign.id} tokens={[token]} socket={socket} connected={connected} canManage={canManage} onOpenSheet={openTokenSheet}/></Suspense>}</>} projection={scene.projection} viewAsUserId={user.id} geometry={geometry.canvas} interactionScope={[user.id, campaign.campaign.id, role, scene.id].join(':')} connected={connected} tokens={tokens} objects={objects} canManage={canManage} selectedTokenIds={selectedTokenIds} onMoveGroup={moveTokenGroup} activeLayerId={activeLayerId} layerSortOrder={layerSortOrder} canEditObject={canEditObject} onEditObject={(id, patch) => { const object = objects.find((item) => item.id === id); if (object) void updateSceneObject(object, patch); }} gridSize={scene.gridSize} gridColor={scene.gridColor} gridOpacity={scene.gridOpacity} gridOffsetX={scene.gridOffsetX} gridOffsetY={scene.gridOffsetY} gridEnabled={scene.gridEnabled} snapToGrid={scene.snapToGrid} backgroundUrl={fogSceneId ? fogBackground : scene.backgroundAssetId ? '/api/assets/' + scene.backgroundAssetId : undefined} sceneId={scene.id} sceneWidth={scene.width} sceneHeight={scene.height} cameraX={scene.cameraX} cameraY={scene.cameraY} cameraZoom={scene.cameraZoom} unitsPerCell={scene.unitsPerCell} unitLabel={scene.unitLabel} onMove={moveToken} fitLabel={t('fitScene')} rulerActive={rulerActive} rulerLabel={t(rulerActive ? 'finishRuler' : 'measureDistance')} selectionMode={canManage && selectionMode} selectionLabel={t(selectionMode ? 'finishSelection' : 'selectArea')} onSelectTokens={setSelectedTokenIds} pointerActive={pointerActive} pointerLabel={t(pointerActive ? 'stopPointer' : 'sharePointer')} onSharePointer={(x, y) => { if (scene) socket.emit('scene:pointer', { campaignId: scene.campaignId, sceneId: scene.id, x, y }); }} calibrationActive={calibrationActive} gridPreviewSize={gridPreviewSize} gridPreviewOffsetX={gridPreviewOffsetX} gridPreviewOffsetY={gridPreviewOffsetY} onCalibrationComplete={finishGridCalibration} onRendererError={() => setError(t('rendererFailed'))} drawMode={canDraw && drawMode && drawingLayer?.kind === 'OBJECTS' && !drawingLayer.locked && drawingLayer.visibleToPlayers} onCreateDrawing={(points) => void addFreehandDrawing(points)} canEdit={(token) => canManage || token.ownerUserId === user.id} onDropTokenAsset={dropTokenAsset} />
             </Suspense>
           ) : (
             <div className="empty-table"><div className="brand-mark">✳</div><h2>{t('guide')}</h2><p>{canManage ? t('guideText') : experience.waitingForScene}</p>{canManage && <button className="button primary" onClick={openSceneCreator}>{t('addScene')}</button>}</div>
@@ -1300,6 +1306,10 @@ export function App() {
       {confirmAction && <div className="modal-backdrop"><div className="dialog-card"><p className="eyebrow">{t('confirmChange')}</p><h2>{confirmText}</h2><div className="dialog-actions"><button className="button secondary" onClick={() => setConfirmAction(null)}>{t('cancel')}</button><button className="button primary" onClick={() => confirmAction()}>{t('confirm')}</button></div></div></div>}
       {sceneMenu && <div className="scene-context-backdrop" onClick={() => setSceneMenu(null)} onContextMenu={(event) => { event.preventDefault(); setSceneMenu(null); }}><div className="scene-context-menu" style={{ left: Math.min(sceneMenu.x, window.innerWidth - 190), top: Math.min(sceneMenu.y, window.innerHeight - 250) }} onClick={(event) => event.stopPropagation()}><button onClick={() => { setSceneTitle(sceneMenu.scene.title); setSceneDialog('rename'); setSceneMenu(null); }}>{t('renameScene')}</button><button onClick={() => { void duplicateScene(sceneMenu.scene); setSceneMenu(null); }}>{t('duplicateAsDraft')}</button><button onClick={() => { const target = sceneMenu.scene; setSceneMenu(null); if (scene?.id === target.id) setSceneDialog('grid'); else void openScene(target).then(() => setSceneDialog('grid')); }}>{t('gridSettings')}</button><button disabled={sceneMenu.scene.isActive} onClick={() => { activateScene(sceneMenu.scene); setSceneMenu(null); }}>{t('makeActive')}</button><button onClick={() => { void archiveScene(sceneMenu.scene); setSceneMenu(null); }}>{t('archive')}</button></div></div>}
     </section>}
+    {campaign && atTable && scene && exchange?.scope===exchangeScope && <ExchangeDialog close={()=>setExchange(null)} ru={language==='ru'}>
+      <Suspense fallback={<p role="status">{t('loading')}</p>}><ItemExchange campaignId={campaign.campaign.id} sceneId={scene.id}
+        {...(exchange.objectId && {objectId:exchange.objectId})} {...(exchange.characterId && {characterId:exchange.characterId})} canManage={canManage}/></Suspense>
+    </ExchangeDialog>}
     {campaign && characterStudioScope === currentCharacterStudioScope && <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected}
         canManage={canManage} socket={socket} members={members} compact={atTable} initialSection={studioSection} initialCharacterId={characterStudioSheet}

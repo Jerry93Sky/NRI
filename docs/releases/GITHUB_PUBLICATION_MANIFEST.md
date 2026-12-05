@@ -1,5 +1,11 @@
 # Публикация EVERDOOR
 
+## Character & Item Studio Professional
+
+Ветка `codex/character-item-studio-professional` начата от `134ef49d78bfac651f357ed9faa4d0f4b314b1ec`. При старте сверены девять локальных веток, восемь удалённых, четыре рабочих дерева и пустой stash. Отдельные копии привязаны к опубликованным ревизиям. Итоговый SHA после push и fetch и результат CI фиксируются в описании черновика PR.
+
+В Git входят исходники, миграции, тесты, шесть иллюстраций, результаты и записи синтетической кампании. Дампы, конфигурации с секретами, cookie-файлы Playwright, рабочие загрузки и необработанные трассы хранятся в .data. [Отчёт и материалы](CHARACTER_ITEM_STUDIO_PROFESSIONAL_REPORT.md)
+
 ## Tabletop Professional
 
 От `d7a798128b96336cc079c14c8f20f29d95adcedb` создана ветка `codex/tabletop-professional`. Игровые функции и браузерные сценарии опубликованы в `0e0abea30d4485ffe1a21e5e7cf6a0cdb7760764`, измерение дверей и наполненная сборка для владельца входят в `9c4cc0d54f2b3aef4a2faf838c06d863dae49d03`. Итоговая ревизия с отчётом и результат проверки привязаны к PR. [PR №7](https://github.com/Jerry93Sky/NRI/pull/7) · [Проверки](https://github.com/Jerry93Sky/NRI/pull/7/checks)
