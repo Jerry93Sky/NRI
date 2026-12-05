@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {api} from '../../services/api';
 import {useTranslation} from 'react-i18next';
 import type {PublicToken} from '@nri/contracts';
@@ -6,10 +6,11 @@ import type {ScenePoint} from '@nri/contracts/geometry';
 
 export type TokenPick={ids:string[];x:number;y:number;scope:string};
 export type BoardProjection={world:(p:ScenePoint)=>ScenePoint;screen:(p:ScenePoint)=>ScenePoint};
-export function TokenHud({pick,tokens,grid,snap,units,label,projection,editable,manage,close,move,controls}:{
+export function TokenHud({pick,tokens,grid,snap,units,label,projection,editable,manage,close,move,controls,choose}:{
   pick:TokenPick;manage:boolean;tokens:PublicToken[];grid:number;snap:boolean;units:number;label:string;
   projection:BoardProjection;editable:(t:PublicToken)=>boolean;close:()=>void;
   move:(t:PublicToken,x:number,y:number,via:ScenePoint[])=>unknown;controls?:(token:PublicToken)=>ReactNode;
+  choose?:(id:string)=>void;
 }){
   const ru=useTranslation().i18n.language.startsWith('ru');
   const [id,setId]=useState(pick.ids[0]);
@@ -19,7 +20,11 @@ export function TokenHud({pick,tokens,grid,snap,units,label,projection,editable,
   const sending=useRef(false);
   const token=tokens.find(t=>t.id===id);
   useEffect(()=>{
-    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!sending.current){e.preventDefault();close();}}
+    function escape(e:KeyboardEvent){
+      if(e.key==='Escape'&&!sending.current&&!document.querySelector('dialog[open]')){
+        e.preventDefault();close();
+      }
+    }
     window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);
   },[close]);
   const [check,setCheck]=useState<'ready'|'checking'|'blocked'|'unknown'>('ready');
@@ -61,9 +66,10 @@ export function TokenHud({pick,tokens,grid,snap,units,label,projection,editable,
       <polyline points={pixels.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke={check==='blocked'?'#ff826d':'#ffd394'} strokeWidth="3" strokeDasharray="7 3"/>
       {pixels.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="4" fill="#ffe5ae" stroke="#493321"/>)}
     </svg>}
-    <section aria-label={ru?'Действия токена':'Token actions'} className="token-hud" style={route?{right:8,top:8}:{left:pick.x,top:pick.y}}>
+    <section aria-label={ru?'Действия токена':'Token actions'} className="token-hud"
+      style={route?{right:8,top:8}:{top:pick.y,'--hud-left':pick.x+'px','--hud-top':pick.y+'px'} as CSSProperties}>
       <header><strong>{token.name}</strong><button aria-label={ru?'Закрыть':'Close'} disabled={busy} onClick={close}>×</button></header>
-      {!route&&pick.ids.length>1&&<label>{ru?'Токены в этой точке':'Tokens at this point'} <select value={id} onChange={e=>setId(e.target.value)}>{pick.ids.map(key=>{const t=tokens.find(v=>v.id===key);return t&&<option key={key} value={key}>{t.name}</option>;})}</select></label>}
+      {!route&&pick.ids.length>1&&<label>{ru?'Токены в этой точке':'Tokens at this point'} <select value={id} onChange={e=>{setId(e.target.value);choose?.(e.target.value);}}>{pick.ids.map(key=>{const t=tokens.find(v=>v.id===key);return t&&<option key={key} value={key}>{t.name}</option>;})}</select></label>}
       {!route&&canMove&&<button onClick={again}>{ru?'Проложить маршрут':'Plan route'}</button>}
       {!route&&controls?.(token)}
       {route&&<><output>{distance.toFixed(1)} {label}</output>

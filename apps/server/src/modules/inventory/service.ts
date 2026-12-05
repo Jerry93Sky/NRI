@@ -53,7 +53,7 @@ function newItem(spec:ItemDocument,definitionId:string,revision:number,quantity:
 export async function grantHeld(ctx:CampaignContext,to:Holder,definitionId:string,revision:number,quantity:number,options?:{archivedRelease:true}) {
   assertQuantity(quantity);
   if(!ctx.manager) reject('FORBIDDEN',403);
-  const spec=await getPublishedItemForGrant(ctx.tx,ctx.userId,definitionId,revision,options?{publishedRelease:true}:undefined);
+  const spec=await getPublishedItemForGrant(ctx.tx,ctx.userId,definitionId,revision,{...options&&{publishedRelease:true},campaignId:ctx.campaignId});
   if(quantity!==1 && !pileAllowed(spec)) reject('ITEM_NOT_STACKABLE',422);
   const item=newItem(spec,definitionId,revision,quantity);
   checkInventory([...(await listHeld(ctx,to)),item]);

@@ -1,10 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { createObstacleSchema, isDegenerateSegment, pointOnSegment, segmentBounds, segmentFitsScene, segmentsIntersect, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
+import { createObstacleSchema, isDegenerateSegment, pointOnSegment, projectOntoSegment, segmentBounds, segmentFitsScene, segmentsIntersect, splitWallOpening, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
 
 const line = (x1: number, y1: number, x2: number, y2: number) => ({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 } });
 const wall = { ...line(0, 1, 40, 10), kind: 'WALL', doorState: null, visibility: 'STANDARD', blocksVision: true, blocksMovement: true };
 
 describe('scene geometry', () => {
+  it('joins projected cuts to both wall remnants on the same quantized points', () => {
+    const diagonal = line(12, 12, 0, 0);
+    expect(projectOntoSegment({ x: 7, y: 5 }, diagonal)).toEqual({ point: { x: 6, y: 6 }, fraction: .5 });
+    expect(splitWallOpening(diagonal, .9, .23456)).toEqual({
+      opening: line(9.185, 9.185, 1.2, 1.2),
+      remaining: [line(12, 12, 9.185, 9.185), line(1.2, 1.2, 0, 0)],
+    });
+  });
+
+  it('omits empty wall remnants and rejects an opening that collapses at precision limits', () => {
+    const horizontal = line(0, 2, 20, 2);
+    expect(splitWallOpening(horizontal, 0, .5)).toEqual({ opening: line(0, 2, 10, 2), remaining: [line(10, 2, 20, 2)] });
+    expect(splitWallOpening(horizontal, 0, 1)).toEqual({ opening: horizontal, remaining: [] });
+    expect(splitWallOpening(horizontal, .5, .500001)).toBeNull();
+  });
+
   it('finds a crossing and rejects parallel segments with overlapping bounds', () => {
     expect(segmentsIntersect(line(1, 1, 10, 10), line(1, 10, 10, 1))).toBe(true);
     expect(segmentsIntersect(line(1, 1, 10, 10), line(1, 2, 10, 11))).toBe(false);

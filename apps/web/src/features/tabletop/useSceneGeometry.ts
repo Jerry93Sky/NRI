@@ -8,9 +8,11 @@ export type GeometryCanvasControls = {
   mode: GeometryMode;
   obstacles: SceneObstacle[];
   selectedId: string;
+  revision: number | undefined;
   editable: boolean;
   select: (id: string) => void;
   create: (kind: ObstacleFields['kind'], segment: SceneSegment) => void;
+  cutOpening: (wall: SceneObstacle, kind: 'DOOR' | 'WINDOW', from: number, to: number) => void;
   move: (obstacle: SceneObstacle, segment: SceneSegment) => void;
 };
 
@@ -104,9 +106,9 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     }
   }
   function update(obstacle: SceneObstacle, fields: Partial<ObstacleFields>) {
-    if (!editable) return;
+    if (!editable || snapshot?.scope !== scope) return;
     void send({ path: `${base}/${obstacle.id}`, method: 'PATCH',
-      body: JSON.stringify({ ...fieldsOf(obstacle), ...fields, expectedVersion: obstacle.version }) });
+      body: JSON.stringify({ ...fieldsOf(obstacle), ...fields, expectedVersion: obstacle.version, expectedRevision: snapshot.value.revision }) });
   }
   function remove(obstacle: SceneObstacle) {
     if (editable) void send({ path: `${base}/${obstacle.id}`, method: 'DELETE', body: JSON.stringify({ expectedVersion: obstacle.version }) });
@@ -126,15 +128,22 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     void send({ path: `/api/scenes/${sceneId}/fog/reset`, method: 'POST',
       body: JSON.stringify({ expectedRevision: snapshot.value.revision }) });
   }
-  const canvas: GeometryCanvasControls | null = mode ? { mode, obstacles, selectedId: selected?.id ?? '', editable, select,
+  const canvas: GeometryCanvasControls | null = mode ? { mode, obstacles, selectedId: selected?.id ?? '',
+    revision: snapshot?.scope === scope ? snapshot.value.revision : undefined, editable, select,
     create(kind, segment) {
       if (!editable) return;
       void send({ path: base, method: 'POST', body: JSON.stringify({ ...segment, kind, doorState: kind === 'DOOR' ? 'CLOSED' : null,
         visibility: 'STANDARD', blocksMovement: true, blocksVision: kind !== 'WINDOW' }) });
     },
+    cutOpening(wall, kind, from, to) {
+      if (!editable) return;
+      void send({ path: `${base}/${wall.id}/opening`, method: 'POST',
+        body: JSON.stringify({ kind, from, to, expectedVersion: wall.version }) });
+    },
     move: update,
   } : null;
   return { mode, setMode: updateMode, canvas, selected, editable, update, remove, setMovementPolicy, setVisibilityPolicy, resetFog,
+    saving: waiting?.sending ?? false,
     movementPolicy: snapshot?.scope === scope && connected ? snapshot.value.obstacleMovementEnabled : undefined,
     visibilityPolicy: snapshot?.scope === scope && connected ? {
       enabled: snapshot.value.tacticalVisibilityEnabled, backgroundMapPublic: snapshot.value.backgroundMapPublic,

@@ -12,19 +12,20 @@ const columns=sql`d.id,d.revision,d.document,d.archived,d.favorite,ARRAY(
 ) AS published`;
 export async function listDefinitions(tx:Transaction,owner:string) {
   const result=await tx.execute<ItemRecord>(sql`SELECT ${columns} FROM item_definitions d
-    WHERE d.owner_id=${owner} ORDER BY d.updated_at DESC,d.id`);
+    WHERE d.owner_id=${owner} AND d.campaign_id IS NULL ORDER BY d.updated_at DESC,d.id`);
   return result.rows;
 }
 export async function readDefinition(tx:Transaction,owner:string,id:string,lock=false) {
   const result=await tx.execute<ItemRecord>(sql`SELECT ${columns} FROM item_definitions d
-    WHERE d.owner_id=${owner} AND d.id=${id} ${lock?sql`FOR UPDATE OF d`:sql``}`);
+    WHERE d.owner_id=${owner} AND d.id=${id} AND d.campaign_id IS NULL ${lock?sql`FOR UPDATE OF d`:sql``}`);
   return result.rows[0]??itemFault('NOT_FOUND',404);
 }
 export async function getPublishedItemForGrant(tx:Transaction,ownerId:string,definitionId:string,revision:number,
-  options?:{publishedRelease:true}):Promise<ItemDocument>{
+  options?:{publishedRelease?:true;campaignId?:string}):Promise<ItemDocument>{
   const {rows}=await tx.execute<{document:ItemDocument}>(sql`SELECT r.document FROM item_revisions r
     JOIN item_definitions d ON d.id=r.definition_id WHERE r.definition_id=${definitionId} AND r.revision=${revision}
-    AND d.owner_id=${ownerId} AND (${options?.publishedRelease===true} OR NOT d.archived) FOR SHARE OF d`);
+    AND ((d.owner_id=${ownerId} AND d.campaign_id IS NULL) OR d.campaign_id=${options?.campaignId??null}::uuid)
+    AND (${options?.publishedRelease===true} OR NOT d.archived) FOR SHARE OF d`);
   return rows[0]?.document??itemFault('NOT_FOUND',404);
 }
 export async function checkItemDraft(tx:Transaction,owner:string,doc:ItemDocument,publishing:boolean) {

@@ -302,6 +302,27 @@
       "when": 1796379000042,
       "tag": "0042_character_sheet_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796379000043,
+      "tag": "0043_campaign_door_studio",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796379000044,
+      "tag": "0044_live_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796379000045,
+      "tag": "0045_manual_sheet_pin",
+      "breakpoints": true
     }
   ]
 }

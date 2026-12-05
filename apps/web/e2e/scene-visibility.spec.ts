@@ -212,7 +212,9 @@ test('independent Players receive only their current server LOS projection', asy
     const visibility = gm.getByLabel('Enable tactical visibility', { exact: true });
     const doorState = gm.getByRole('combobox', { name: 'Door state', exact: true });
     await editor.click();
+    await gm.getByText('Movement and vision', { exact: true }).click();
     await expect(visibility).toBeChecked();
+    await gm.getByText('Movement and vision', { exact: true }).click();
     const gatePoint = (await fitScene(gm, scene))(15, actorY);
     await gm.mouse.click(gatePoint.x, gatePoint.y);
     await expect(doorState).toHaveValue('CLOSED');

@@ -144,6 +144,7 @@ test('Map Studio creates, edits and publishes a board in both projections', asyn
       const id = await register(view, 'Map Player ' + (i + 1));
       expect((await view.request.post('/api/invitations/' + encodeURIComponent(invitation) + '/accept')).status()).toBe(200);
       expect((await view.request.get(endpoint)).status()).toBe(404);
+      expect((await view.request.get(`/api/scenes/${dimetricId}/map-source`)).status()).toBe(403);
       expect((await view.request.get('/api/assets/' + both[0]!.backgroundAssetId)).status()).toBe(404);
       return { view, id };
     }));
@@ -155,6 +156,9 @@ test('Map Studio creates, edits and publishes a board in both projections', asyn
       await expect(view.locator('.table-canvas canvas')).toBeVisible();
     };
     for (const scene of both) {
+      const source = await page.request.get(`/api/scenes/${scene.id}/map-source`);
+      expect(source.status()).toBe(200);
+      expect(await source.json()).toEqual({ published: true, editableProjectId: endpoint.split('/').at(-1) });
       expect((await page.request.put('/api/scenes/' + scene.id + '/activate', { data: { expectedVersion: scene.version } })).status()).toBe(200);
       const geometry = await (await page.request.get('/api/scenes/' + scene.id + '/geometry')).json();
       expect(geometry.obstacles.some((item: { kind: string }) => item.kind === 'DOOR')).toBe(true);

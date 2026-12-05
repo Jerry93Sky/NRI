@@ -1,3 +1,4 @@
+import { revealTableControls } from './helpers/tabletop';
 import { expect, test } from '@playwright/test';
 
 async function register(page: import('@playwright/test').Page, name: string, email: string) {
@@ -125,10 +126,11 @@ test('separate GM and player contexts keep drafts and GM objects private', async
       return canvas.toDataURL('image/png');
     });
     const mapBuffer = Buffer.from(mapDataUrl.split(',')[1]!, 'base64');
-    await gmPage.getByRole('button', { name: /Upload map/ }).click();
+    await revealTableControls(gmPage, 'preparation-tools'); await gmPage.getByRole('button', { name: /Upload map/ }).click();
     const mapUploadResponse = gmPage.waitForResponse((response) => response.url().endsWith(`/api/campaigns/${activeScene.campaignId}/assets`) && response.request().method() === 'POST');
     await gmPage.locator('input[type="file"]').first().setInputFiles({ name: 'calibration-map.png', mimeType: 'image/png', buffer: mapBuffer });
     expect((await mapUploadResponse).status()).toBe(201);
+    await revealTableControls(gmPage, 'scene-commands');
     await gmPage.getByRole('button', { name: 'Grid & size' }).click();
     await gmPage.getByRole('button', { name: 'Calibrate grid from map' }).click();
     const calibrationCanvas = gmPage.locator('.table-canvas canvas');
@@ -216,7 +218,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     expect((afterStaleGroupCopy.body as unknown[]).length).toBe((beforeStaleGroupCopy.body as unknown[]).length);
 
     const inviteResponsePromise = gmPage.waitForResponse((response) => response.url().endsWith('/api/invitations') && response.request().method() === 'POST');
-    await gmPage.getByRole('button', { name: /Invite players/ }).click();
+    await revealTableControls(gmPage, 'preparation-tools'); await gmPage.getByRole('button', { name: /Invite players/ }).click();
     const inviteResponse = await inviteResponsePromise;
     const { invitation } = await inviteResponse.json() as { invitation: string };
 
@@ -458,9 +460,11 @@ test('separate GM and player contexts keep drafts and GM objects private', async
       layerId: objectsLayer!.id, kind: 'RECTANGLE', x: 10, y: 10, width: 64, height: 64,
     });
     expect(deniedObjectWrite.status).toBe(403);
+    await revealTableControls(gmPage, 'preparation-tools');
     const playerDrawingCheckbox = gmPage.getByLabel('Allow Players to draw');
     if (await playerDrawingCheckbox.isChecked()) await playerDrawingCheckbox.uncheck();
     await playerDrawingCheckbox.check();
+    await revealTableControls(playerPage, 'player-drawing-disclosure');
     await expect(playerPage.getByRole('button', { name: 'Draw', exact: true })).toBeVisible();
     await playerPage.getByRole('button', { name: 'Draw', exact: true }).click();
     const canvas = playerPage.locator('.table-canvas canvas');
@@ -479,7 +483,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     expect(ownStroke).toBeTruthy();
     expect(ownStroke).not.toHaveProperty('createdBy');
     const ownDrawingDelete = playerPage.waitForResponse((response) => response.url().endsWith(`/api/objects/${(ownStroke as { id: string }).id}`) && response.request().method() === 'DELETE');
-    await playerPage.getByRole('button', { name: 'Delete my drawing' }).click();
+    await revealTableControls(playerPage, 'player-drawing-disclosure'); await playerPage.getByRole('button', { name: 'Delete my drawing' }).click();
     expect((await ownDrawingDelete).status()).toBe(204);
     const afterOwnDrawingDelete = await requestJson(playerPage, `/api/scenes/${activeScene.id}/objects`);
     expect((afterOwnDrawingDelete.body as Array<{ id: string }>).some((object) => object.id === (ownStroke as { id: string }).id)).toBe(false);
@@ -488,12 +492,14 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     });
     expect(remainingOwnDrawing.status).toBe(201);
     const drawingRevocation = gmPage.waitForResponse((response) => response.url().endsWith(`/api/campaigns/${activeScene.campaignId}/player-drawing`) && response.request().method() === 'PUT' && response.request().postDataJSON()?.enabled === false);
+    await revealTableControls(gmPage, 'preparation-tools');
     await gmPage.getByLabel('Allow Players to draw').uncheck();
     expect((await drawingRevocation).status()).toBe(200);
     const revokedDrawingWrite = await requestJson(playerPage, `/api/scenes/${activeScene.id}/objects`, 'POST', {
       layerId: objectsLayer!.id, kind: 'FREEHAND', x: 10, y: 10, width: 20, height: 20, points: [{ x: 0, y: 0 }, { x: 20, y: 20 }],
     });
     expect(revokedDrawingWrite.status).toBe(403);
+    await revealTableControls(playerPage, 'player-drawing-disclosure');
     const clearMine = playerPage.getByRole('button', { name: 'Clear my drawings' });
     await expect(clearMine).toBeEnabled();
     playerPage.once('dialog', (dialog) => void dialog.accept());
@@ -864,7 +870,7 @@ test('GM can drag image files into the campaign asset library', async ({ browser
     await page.getByLabel('Scene name').fill('Asset table');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Add token' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Asset library' }).click();
+    await revealTableControls(page, 'preparation-tools'); await page.getByRole('button', { name: 'Asset library' }).click();
     await page.getByLabel('Upload as').selectOption('MAP');
 
     const uploadResponsePromise = page.waitForResponse((response) => response.url().includes('/api/campaigns/') && response.url().includes('/assets?category=MAP') && response.request().method() === 'POST');

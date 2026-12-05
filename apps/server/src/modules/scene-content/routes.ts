@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { areaContains,areaPreviewSchema,isArea,createSceneLayerSchema, createSceneObjectSchema, duplicateSceneObjectsSchema, idSchema, updateSceneLayerSchema, updateSceneObjectSchema } from '@nri/contracts';
+import { areaContains,areaPreviewSchema,isArea,createSceneLayerSchema, createSceneObjectSchema, duplicateSceneObjectsSchema, idSchema, isGeometryArtwork, updateSceneLayerSchema, updateSceneObjectSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
 import { assets, auditEvents, campaigns, sceneLayers, sceneObjects, tokens } from '../../db/schema.js';
 import { canReadSceneLayer, canReadSceneTokens } from '../../domain/sceneAccess.js';
@@ -287,11 +287,15 @@ export function registerSceneContentRoutes(app: FastifyInstance, io: Server) {
       const sources = new Map(sourceRows.map((object) => [object.id, object]));
       if (targets.some((item) => sources.get(item.objectId)?.version !== item.expectedVersion) ||
           sourceRows.some((object) => !layers.has(object.layerId))) return { error: 'CONFLICT' } as const;
+      if (sourceRows.some(isGeometryArtwork)) return { error: 'OBJECT_LOCKED' } as const;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
       const duplicateRows = targets.map((item) => {
         const source = sources.get(item.objectId)!;
-        const { id: _sourceId, version: _sourceVersion, ...copy } = source;
-        return { ...copy, id: randomUUID(), layerId: layer.id, x: item.x, y: item.y, visible: layer.kind !== 'GM' && source.visible && isPublicLayer(true, layers.get(source.layerId)!), locked: false, version: 1 };
+        const { id: _sourceId, version: _sourceVersion, mapAppearance, ...copy } = source;
+        const art = mapAppearance ? { ...mapAppearance } : null;
+        if (art) delete art.sourceElementId;
+        return { ...copy, mapAppearance: art, id: randomUUID(), layerId: layer.id,
+          x: item.x, y: item.y, visible: layer.kind !== 'GM' && source.visible && isPublicLayer(true, layers.get(source.layerId)!), locked: false, version: 1 };
       });
       const created = await tx.insert(sceneObjects).values(duplicateRows).returning();
       const createdById = new Map(created.map((object) => [object.id, object]));
@@ -347,7 +351,7 @@ export function registerSceneContentRoutes(app: FastifyInstance, io: Server) {
       if (object.layerId !== location.layerId || object.version !== expectedVersion) return { error: 'CONFLICT' } as const;
       if (!layer) return { error: 'NOT_FOUND' } as const;
       if (layer.locked) return { error: 'LAYER_LOCKED' } as const;
-      if (object.locked && !(patch.locked === false && requestedFields.length === 1 && requestedFields[0] === 'locked')) return { error: 'OBJECT_LOCKED' } as const;
+      if (isGeometryArtwork(object) || (object.locked && !(patch.locked === false && requestedFields.length === 1 && requestedFields[0] === 'locked'))) return { error: 'OBJECT_LOCKED' } as const;
       const target = patch.layerId ? layers.get(patch.layerId.toLowerCase()) : layer;
       if (!target) return { error: 'INVALID_LAYER' } as const;
       if (target.locked) return { error: 'LAYER_LOCKED' } as const;

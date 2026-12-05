@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Server } from 'socket.io';
 import { z } from 'zod';
 import { idSchema } from '@nri/contracts';
-import { createObstacleSchema, deleteObstacleSchema, updateMovementPolicySchema, updateObstacleSchema, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
+import { createObstacleSchema, cutWallOpeningSchema, deleteObstacleSchema, updateMovementPolicySchema, updateObstacleSchema, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
 import { cookieName } from '../../config/runtime.js';
 import { withSceneAudience } from '../../realtime/campaignAudience.js';
 import { digest, parseBody } from '../../security/access.js';
@@ -14,7 +14,8 @@ const base = '/api/scenes/:sceneId/geometry';
 const obstaclePath = `${base}/:obstacleId`;
 const sceneParams = z.object({ sceneId: idSchema });
 const obstacleParams = sceneParams.extend({ obstacleId: idSchema });
-const statuses = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, RESULT_UNAVAILABLE: 409, GEOMETRY_OUT_OF_BOUNDS: 400 };
+const statuses = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, RESULT_UNAVAILABLE: 409,
+  GEOMETRY_OUT_OF_BOUNDS: 400, INVALID_WALL_OPENING: 400, CONNECTED_OPENING: 409 };
 
 export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
   function publish(campaignId: string, sceneId: string, request: FastifyRequest, forceVisibilityRefresh = false) {
@@ -38,7 +39,8 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     if ('error' in result) return reply.code(statuses[result.error]).send({ error: result.error });
     if (!result.replayed) publish(result.campaignId, sceneId, request);
     if (!result.obstacle) return reply.code(204).send();
-    return reply.code(command.kind === 'create' && !result.replayed ? 201 : 200).send({ obstacle: result.obstacle });
+    const created = command.kind === 'create' || command.kind === 'cut_opening';
+    return reply.code(created && !result.replayed ? 201 : 200).send({ obstacle: result.obstacle });
   }
 
   app.get(base, async (request, reply) => {
@@ -53,6 +55,10 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
   app.post(base, (request, reply) => {
     const { sceneId } = parseBody(sceneParams, request.params);
     return mutate(request, reply, sceneId, { kind: 'create', fields: parseBody(createObstacleSchema, request.body) });
+  });
+  app.post(`${obstaclePath}/opening`, (request, reply) => {
+    const { sceneId, obstacleId } = parseBody(obstacleParams, request.params);
+    return mutate(request, reply, sceneId, { kind: 'cut_opening', id: obstacleId, opening: parseBody(cutWallOpeningSchema, request.body) });
   });
   app.patch(`${base}/movement-policy`, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
@@ -85,8 +91,9 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
   });
   app.patch(obstaclePath, (request, reply) => {
     const { sceneId, obstacleId } = parseBody(obstacleParams, request.params);
-    const { expectedVersion, ...fields } = parseBody(updateObstacleSchema, request.body);
-    return mutate(request, reply, sceneId, { kind: 'update', id: obstacleId, expectedVersion, fields });
+    const { expectedVersion, expectedRevision, ...fields } = parseBody(updateObstacleSchema, request.body);
+    return mutate(request, reply, sceneId, { kind: 'update', id: obstacleId, expectedVersion,
+      ...(expectedRevision !== undefined && { expectedRevision }), fields });
   });
   app.delete(obstaclePath, (request, reply) => {
     const { sceneId, obstacleId } = parseBody(obstacleParams, request.params);

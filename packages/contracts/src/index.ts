@@ -1,14 +1,18 @@
 import { z } from 'zod';
 import { characterPackagePinSchema } from '@nri/contracts/characters';
 import type { MapSceneAppearance } from './mapStudio.js';
+import { campaignDoorDraftSchema } from '@nri/contracts/campaign-doors';
 
 export const idSchema = z.string().uuid();
 export const registerSchema = z.object({ email: z.email().max(254), password: z.string().min(12).max(128), displayName: z.string().trim().min(1).max(48) });
 export const loginSchema = z.object({ email: z.email().max(254), password: z.string().min(1).max(128) });
-export const createCampaignSchema = z.object({ title: z.string().trim().min(1).max(80), description: z.string().trim().max(500).default(''), rulesPin: characterPackagePinSchema.optional() });
+export const createCampaignSchema = z.object({
+  title: z.string().trim().min(1).max(80), description: z.string().trim().max(500).default(''),
+  rulesPin: characterPackagePinSchema.optional(),
+  door: campaignDoorDraftSchema.refine(draft => draft.appearance.mode !== 'image' || draft.image !== undefined).optional(),
+});
 export const campaignDrawingPermissionSchema = z.object({ enabled: z.boolean() });
 export const createSceneSchema = z.object({ campaignId: idSchema, title: z.string().trim().min(1).max(80), gridSize: z.number().int().min(16).max(128).default(48) });
-export const createTokenSchema = z.object({ sceneId: idSchema, name: z.string().trim().min(1).max(48), x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#c8794a'), imageAssetId: idSchema.nullable().optional(), hidden: z.boolean().default(false), visionRadius: z.number().finite().min(0).max(64).default(0) });
 export const duplicateTokenSchema = z.object({ sceneId: idSchema, expectedVersion: z.number().int().positive(), x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000) });
 export const transferTokenSchema=z.strictObject({sourceSceneId:idSchema,destinationSceneId:idSchema,expectedVersion:z.number().int().positive(),
   x:z.number().finite().min(-10000).max(10000),y:z.number().finite().min(-10000).max(10000)}).refine(p=>p.sourceSceneId!==p.destinationSceneId);
@@ -19,6 +23,7 @@ export const updateAssetFolderSchema = createAssetFolderSchema;
 export const updateAssetSchema = z.object({ name: z.string().trim().min(1).max(120).optional(), category: assetCategorySchema.optional(), folderId: idSchema.nullable().optional() }).refine((patch) => Object.values(patch).some((value) => value !== undefined));
 export const tokenResourceSchema = z.object({ label: z.string().trim().min(1).max(24), current: z.number().int().min(0).max(9999), maximum: z.number().int().min(0).max(9999), visible: z.boolean() }).refine((resource) => resource.current <= resource.maximum);
 export const tokenResourcesSchema = z.tuple([tokenResourceSchema, tokenResourceSchema]);
+export const createTokenSchema = z.object({ sceneId: idSchema, name: z.string().trim().min(1).max(48), x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#c8794a'), imageAssetId: idSchema.nullable().optional(), hidden: z.boolean().default(false), resources: tokenResourcesSchema.optional(), gmNote: z.string().max(4000).refine(value=>!/[\u0000\uD800-\uDFFF]/u.test(value)).optional(), visionRadius: z.number().finite().min(0).max(64).default(0) });
 const tokenPropertyFields = { marker: z.string().trim().max(24), auraRadius: z.number().finite().min(0).max(32), name: z.string().trim().min(1).max(48), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), imageAssetId: idSchema.nullable(), width: z.number().finite().min(0.25).max(100), height: z.number().finite().min(0.25).max(100), rotation: z.number().finite().min(-360000).max(360000), opacity: z.number().finite().min(0).max(1), borderColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), zIndex: z.number().int().min(-100000).max(100000), locked: z.boolean(), showName: z.boolean(), visionRadius: z.number().finite().min(0).max(64), hidden: z.boolean(), resources: tokenResourcesSchema, gmNote: z.string().max(4000), ownerNote: z.string().max(4000) };
 export const updateTokenSchema = z.object(tokenPropertyFields).partial().extend({ expectedVersion: z.number().int().positive() }).refine(({ expectedVersion: _version, ...patch }) => Object.values(patch).some((value) => value !== undefined));
 export const tokenGroupPatchSchema = z.object({ color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), hidden: z.boolean().optional(), locked: z.boolean().optional(), showName: z.boolean().optional(), opacity: z.number().finite().min(0).max(1).optional(), zIndex: z.number().int().min(-100000).max(100000).optional(), x: z.number().finite().min(-10000).max(10000).optional(), y: z.number().finite().min(-10000).max(10000).optional() }).refine((patch) => Object.values(patch).some((value) => value !== undefined));
@@ -43,6 +48,11 @@ export const sceneObjectLifecycleSchema = z.object({
   action: z.enum(['delete', 'restore']),
   objects: z.array(z.object({ objectId: idSchema, expectedVersion: z.number().int().positive() })).min(1).max(50)
     .refine((items) => new Set(items.map(({ objectId }) => objectId)).size === items.length),
+});
+export const sceneTokenLifecycleSchema = z.strictObject({
+  action: z.enum(['delete', 'restore']),
+  tokens: z.array(z.strictObject({ tokenId: idSchema.transform((id) => id.toLowerCase()), expectedVersion: z.number().int().min(1).max(2147483646) }))
+    .min(1).max(50).refine((items) => new Set(items.map(({ tokenId }) => tokenId)).size === items.length),
 });
 const movementCoordinate = z.number().finite().min(-10000).max(10000);
 export const moveTokenSchema = z.object({ waypoints: z.array(z.strictObject({ x: movementCoordinate, y: movementCoordinate })).max(32).optional(), tokenId: idSchema, x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000), expectedVersion: z.number().int().positive(), expectedGeometryRevision });
@@ -80,6 +90,10 @@ export type PublicSceneObject = {
   visible: boolean; locked: boolean; version: number; ownedByMe?: boolean;
   mapAppearance?: MapSceneAppearance;
 };
+
+export function isGeometryArtwork(object: { mapAppearance?: MapSceneAppearance | null | undefined }) {
+  return object.mapAppearance?.asset === 'wall' && !object.mapAppearance.sourceElementId;
+}
 
 export function canMoveToken(role: string | null, actorId: string, ownerUserId: string | null, hidden: boolean): boolean {
   if (role === 'OWNER' || role === 'GM') return true;

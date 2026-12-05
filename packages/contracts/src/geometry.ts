@@ -46,8 +46,16 @@ const normalizeObstacle = <T extends ObstacleFields>(value: T): T =>
   ({ ...value, start: normalizeScenePoint(value.start), end: normalizeScenePoint(value.end) });
 const expectedVersion = z.number().int().positive().max(2147483647);
 export const createObstacleSchema = z.strictObject(obstacleFields).refine(validObstacle).transform(normalizeObstacle);
-export const updateObstacleSchema = z.strictObject({ ...obstacleFields, expectedVersion }).refine(validObstacle).transform(normalizeObstacle);
+export const updateObstacleSchema = z.strictObject({ ...obstacleFields, expectedVersion,
+  expectedRevision: z.number().int().min(0).max(2147483647).optional(),
+}).refine(validObstacle).transform(normalizeObstacle);
 export const deleteObstacleSchema = z.strictObject({ expectedVersion });
+export const cutWallOpeningSchema = z.strictObject({
+  expectedVersion,
+  kind: obstacleKindSchema.extract(['DOOR', 'WINDOW']),
+  from: z.number().min(0).max(1),
+  to: z.number().min(0).max(1),
+}).refine(({ from, to }) => from !== to);
 export const updateMovementPolicySchema = z.strictObject({
   enabled: z.boolean(),
   expectedRevision: z.number().int().min(0).max(2147483647),
@@ -78,6 +86,74 @@ export type SceneLightingView = { lighting: SceneLighting; revision: number };
 
 export function segmentBounds({ start, end }: SceneSegment) {
   return { minX: Math.min(start.x, end.x), maxX: Math.max(start.x, end.x), minY: Math.min(start.y, end.y), maxY: Math.max(start.y, end.y) };
+}
+
+export function pointAlongSegment({ start, end }: SceneSegment, fraction: number): ScenePoint {
+  return { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction };
+}
+
+export function projectOntoSegment(point: ScenePoint, segment: SceneSegment) {
+  const { start, end } = segment;
+  const dx = end.x - start.x, dy = end.y - start.y;
+  const squaredLength = dx * dx + dy * dy;
+  const fraction = Math.max(0, Math.min(1, squaredLength ? ((point.x - start.x) * dx + (point.y - start.y) * dy) / squaredLength : 0));
+  return { fraction, point: pointAlongSegment(segment, fraction) };
+}
+
+export const obstacleEndpoints = ['start', 'end'] as const;
+export const sameScenePoint = (a: ScenePoint, b: ScenePoint) => samePoint(ticks(a), ticks(b));
+
+export function openingWallConnections(opening: SceneObstacle, obstacles: readonly SceneObstacle[]) {
+  const connections = obstacleEndpoints.map(endpoint => {
+    const point = opening[endpoint];
+    const matches = obstacles.filter(other => other.id !== opening.id && obstacleEndpoints.some(end => sameScenePoint(other[end], point)));
+    if (!matches.length) return null;
+    const [wall] = matches;
+    if (matches.length !== 1 || !wall || wall.kind !== 'WALL') return false;
+    const joint = sameScenePoint(wall.start, point) ? 'start' : 'end';
+    const outer = wall[joint === 'start' ? 'end' : 'start'];
+    const opposite = opening[endpoint === 'start' ? 'end' : 'start'];
+    const dx = opposite.x - point.x, dy = opposite.y - point.y;
+    const ox = outer.x - point.x, oy = outer.y - point.y;
+    const tolerance = 0.002 * (Math.hypot(dx, dy) + Math.hypot(ox, oy));
+    if (dx * ox + dy * oy >= 0 || Math.abs(dx * oy - dy * ox) > tolerance) return false;
+    return { endpoint, joint, outer, wall };
+  });
+  const [start, end] = connections;
+  if (start === false || end === false || (start && end && start.wall.id === end.wall.id)) return null;
+  return { start: start || null, end: end || null };
+}
+
+export function reshapeConnectedOpening(opening: SceneObstacle, next: SceneSegment, obstacles: readonly SceneObstacle[]) {
+  const connections = openingWallConnections(opening, obstacles);
+  if (!connections) return null;
+  if (!connections.start && !connections.end) return { segment: next, walls: [] };
+  const bounds = { start: connections.start?.outer ?? opening.start, end: connections.end?.outer ?? opening.end };
+  const start = projectOntoSegment(next.start, bounds), end = projectOntoSegment(next.end, bounds);
+  if (start.fraction >= end.fraction) return null;
+  const segment = { start: normalizeScenePoint(start.point), end: normalizeScenePoint(end.point) };
+  if (isDegenerateSegment(segment)) return null;
+  const walls = [];
+  for (const endpoint of obstacleEndpoints) {
+    const connection = connections[endpoint];
+    if (!connection) {
+      if (!sameScenePoint(segment[endpoint], opening[endpoint])) return null;
+      continue;
+    }
+    const adjusted = { start: connection.wall.start, end: connection.wall.end, [connection.joint]: segment[endpoint] };
+    if (isDegenerateSegment(adjusted)) return null;
+    if (!sameScenePoint(segment[endpoint], opening[endpoint])) walls.push({ wall: connection.wall, segment: adjusted });
+  }
+  return { segment, walls };
+}
+
+export function splitWallOpening(wall: SceneSegment, from: number, to: number) {
+  const start = normalizeScenePoint(pointAlongSegment(wall, Math.min(from, to)));
+  const end = normalizeScenePoint(pointAlongSegment(wall, Math.max(from, to)));
+  const opening = { start, end };
+  if (isDegenerateSegment(opening)) return null;
+  return { opening, remaining: [{ start: wall.start, end: start }, { start: end, end: wall.end }]
+    .filter(segment => !isDegenerateSegment(segment)) };
 }
 
 const cross = (a: ScenePoint, b: ScenePoint, c: ScenePoint) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);

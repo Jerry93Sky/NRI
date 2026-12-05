@@ -1,0 +1,72 @@
+.scene-shelf > summary {
+  min-height: 32px;
+  padding: 6px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.scene-shelf-panel {
+  position: fixed;
+  inset: auto;
+  width: min(392px, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 24px #0007;
+  background: var(--panel);
+  color: var(--cream);
+  font-size: .9rem;
+  z-index: 20;
+}
+.scene-shelf-panel:popover-open { display: grid; }
+@supports not selector(:popover-open) {
+  .scene-shelf[open] .scene-shelf-panel { display: grid; }
+}
+.scene-shelf-panel {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.scene-shelf-panel > input[type="search"], .scene-shelf-results, .scene-shelf-panel > fieldset,
+.scene-shelf-panel > [role="alert"] {
+  grid-column: 1 / -1;
+}
+.scene-shelf-panel :where(input:not([type="checkbox"]), select, button) {
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel2);
+  color: inherit;
+}
+.scene-shelf-panel :where(input, select, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.scene-shelf-panel fieldset, .scene-shelf-results {
+  display: grid;
+  gap: 6px;
+}
+.scene-shelf-panel fieldset {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.scene-shelf-panel fieldset label {
+  display: grid;
+  gap: 4px;
+}
+.scene-shelf-panel fieldset label:first-of-type {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 8px;
+}
+.scene-shelf-results button {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.scene-shelf-results button[aria-pressed="true"] { border-color: var(--accent); }

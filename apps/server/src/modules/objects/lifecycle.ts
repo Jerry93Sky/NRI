@@ -1,4 +1,4 @@
-import { idSchema, sceneObjectLifecycleSchema } from '@nri/contracts';
+import { idSchema, isGeometryArtwork, sceneObjectLifecycleSchema } from '@nri/contracts';
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../db/index.js';
@@ -96,7 +96,7 @@ async function transactLifecycle(tokenHash: string, parse: () => Command | undef
     }
     // The permanent clear command keeps its existing cleanup semantics even after drawing is disabled.
     if (!drawings && objects.some(({ layerId }) => layers.get(layerId)!.locked)) return { error: 'LAYER_LOCKED' };
-    if (!drawings && objects.some(({ locked }) => locked)) return { error: 'OBJECT_LOCKED' };
+    if (!drawings && objects.some((object) => object.locked || isGeometryArtwork(object))) return { error: 'OBJECT_LOCKED' };
 
     let updated: ObjectRow[] = [];
     if (objects.length) {

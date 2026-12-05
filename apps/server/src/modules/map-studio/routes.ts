@@ -80,6 +80,17 @@ async function writeRevision(tx: Transaction, id: string, current: number, docum
 }
 
 export function registerMapStudioRoutes(app: FastifyInstance) {
+  app.get('/api/scenes/:id/map-source', async (request, reply) => {
+    const { id } = parseBody(pathId, request.params);
+    return authenticated(request, reply, async (tx, actorId) => {
+      const actor = await lockCampaignSceneActor(tx, digest(request.cookies[cookieName]!), id, { sceneStrength: 'share' });
+      if ('error' in actor) return actor;
+      if (actor.role === 'PLAYER') return { error: 'FORBIDDEN' };
+      const [source] = await tx.select({ projectId: mapProjects.id, ownerId: mapProjects.ownerId, archivedAt: mapProjects.archivedAt })
+        .from(mapPublications).innerJoin(mapProjects, eq(mapProjects.id, mapPublications.projectId)).where(eq(mapPublications.sceneId, id));
+      return { published: Boolean(source), editableProjectId: source?.ownerId === actorId && !source.archivedAt ? source.projectId : null };
+    });
+  });
   app.get('/api/map-studio/resources', async (request, reply) => authenticated(request, reply, async (tx, actorId) => {
     const found = await tx.execute(sql`
       select p.id as "projectId", p.title as "projectTitle", r.value->>'id' as id,
