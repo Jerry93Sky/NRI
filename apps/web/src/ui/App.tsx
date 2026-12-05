@@ -1516,6 +1516,9 @@ export function App() {
     </div>}
     {notice && <div className="toast-notice"><span role="status">{notice}</span>
       <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть уведомление' : 'Dismiss notification'} onClick={() => setNotice('')}>×</button></div>}
-    {error && <div className="toast-error" role="alert"><button type="button" onClick={() => setError('')}>{error === 'OUTCOME_UNKNOWN' ? t('outcomeUnknown') : error === 'RESULT_UNAVAILABLE' ? (i18n.language === 'ru' ? 'Результат операции больше недоступен. Проверьте текущее состояние стола.' : 'The saved result is no longer available. Check the current table state.') : error} ×</button></div>}
+    {error && <div className="toast-error" role="alert">
+      <span>{error === 'OUTCOME_UNKNOWN' ? t('outcomeUnknown') : error === 'RESULT_UNAVAILABLE' ? (language === 'ru' ? 'Результат операции больше недоступен. Проверьте текущее состояние стола.' : 'The saved result is no longer available. Check the current table state.') : error}</span>
+      <button type="button" className="toast-dismiss" aria-label={language === 'ru' ? 'Закрыть сообщение об ошибке' : 'Dismiss error'} onClick={() => setError('')}>×</button>
+    </div>}
   </main>;
 }

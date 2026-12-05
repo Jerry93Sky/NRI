@@ -90,6 +90,12 @@
 }
 .geometry-settings-body .geometry-properties { display:grid; }
 .table-main:has(.geometry-actions button:not(:first-child)[aria-pressed='true']) .table-canvas canvas { cursor:crosshair !important; }
-.app-shell .toast-notice { display:flex; gap:8px; align-items:center; pointer-events:none; }
-.app-shell:has(.recovery-table) .toast-notice { inset:auto 24px auto auto; top:54px; }
-.toast-notice .toast-dismiss { pointer-events:auto; background:none; color:inherit; border:0; padding:3px 6px; cursor:pointer; }
+.app-shell :is(.toast-notice,.toast-error) {
+  display:flex; gap:8px; align-items:center; max-width:calc(100vw - 48px);
+  overflow-wrap:anywhere; pointer-events:none;
+}
+.app-shell:has(.recovery-table) :is(.toast-notice,.toast-error) { top:54px; bottom:auto; }
+.app-shell .toast-error {
+  padding:12px 15px; background:#412d25; border:1px solid #815038; border-radius:9px; color:#f1c2a4; font-size:12px;
+}
+.app-shell .toast-dismiss { pointer-events:auto; background:none; color:inherit; border:0; padding:3px 6px; cursor:pointer; }
