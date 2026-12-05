@@ -271,9 +271,24 @@ export function createRulesetExample(
 }
 
 export function builtInRulesets(): RulesetDefinition[] {
-  return [
+  const historical = [
     { ...createRulesetExample('everdoor.ember-guild', 'Ember Guild', 'lantern'), version: '2.0.0' },
     { ...createRulesetExample('everdoor.tide-survey', 'Tide Survey', 'tide'), version: '2.0.0' },
     createRulesetExample('everdoor.glass-chorus', 'Glass Chorus', 'pool'),
   ];
+  const additions = [
+    {name:'Beacon Wardens',currency:'crowns',unit:'Guild crowns',slot:'hand',slotLabel:'Lantern hand',weighted:true},
+    {name:'Channel Keepers',currency:'scrip',unit:'Harbour scrip',slot:'rig',slotLabel:'Instrument rig',weighted:true},
+    {name:'Resonance Couriers',currency:'facets',unit:'Facets',slot:'voice',slotLabel:'Resonator',weighted:false},
+  ];
+  return [...historical,...historical.map((source,index) => {
+    const d=structuredClone(source), edition=additions[index]!;
+    d.packageId += '-expedition'; d.name=edition.name; d.version='1.0.0';
+    d.forms[0]!.fields.push(trait(edition.currency,edition.unit,'resource',1000,25));
+    d.itemPolicy={categories:[{id:'instrument',label:'Instrument'},{id:'supply',label:'Supply'},
+        {id:'keepsake',label:'Keepsake'},{id:'container',label:'Container'},{id:'weapon',label:'Weapon'},{id:'armour',label:'Armour'}],
+      slots:[{id:edition.slot,label:edition.slotLabel}],properties:[{id:'potency',label:'Potency',min:0,max:10}],
+      currencies:[edition.currency],allowWeight:edition.weighted};
+    return d;
+  })];
 }

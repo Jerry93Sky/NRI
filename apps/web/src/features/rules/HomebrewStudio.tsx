@@ -15,6 +15,7 @@ import { SheetGroups } from '../characters/CharacterFields';
 import { english, russian } from '../characters/characterCopy';
 import { ActionEditor, StatesEditor } from './ActionEditor';
 import { FormEditor, LayoutEditor } from './FormEditor';
+import { ItemPolicyEditor } from './ItemPolicyEditor';
 import { RulesSandbox } from './RulesSandbox';
 import { coverFor, exportVersion, unpackDetails, writeRules, type RulesetDetails } from './ruleLibraryData';
 import { Dialog, FieldLabel, messageFor, translator, type Language, type T } from './rulesUi';
@@ -25,6 +26,7 @@ const sections = [
   ['actions', 'dice', 'Actions', 'Действия'],
   ['states', 'flag', 'States', 'Состояния'],
   ['layout', 'layout', 'Sheet layout', 'Компоновка листа'],
+  ['items', 'archive', 'Item rules', 'Правила предметов'],
   ['sandbox', 'compass', 'Sandbox', 'Песочница'],
   ['versions', 'archive', 'Versions', 'Версии'],
 ] as const;
@@ -313,6 +315,7 @@ export function HomebrewStudio({ initial, language, onClose, onUseRuleset, onDup
             {section === 'fields' && <FormEditor {...edits} formId={form.id} setFormId={setFormId} />}
             {section === 'actions' && <ActionEditor key={form.id} {...edits} />}
             {section === 'states' && <StatesEditor {...edits} />}
+            {section === 'items' && <ItemPolicyEditor def={def} onChange={change} t={t}/>}
             {section === 'layout' && (
               <>
                 <LayoutEditor {...edits} />

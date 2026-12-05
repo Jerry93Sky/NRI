@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { itemPolicySchema } from '@nri/contracts/item-studio';
 import { characterFieldIdSchema, characterLimits, characterPackageIdentitySchema } from '@nri/contracts/characters';
 
 export const ruleLimits = Object.freeze({
@@ -180,6 +181,7 @@ export const rulesetDefinitionSchema = z.strictObject({
   license: clean(256, 1),
   forms: z.array(form).min(1).max(characterLimits.forms),
   actions: z.array(action).max(ruleLimits.actions),
+  itemPolicy: itemPolicySchema.optional(),
   states: z
     .array(
       z.strictObject({
