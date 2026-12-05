@@ -69,6 +69,7 @@ export function SceneLightingEditor({ editor, width, height, placement, onPlace 
       </details>
     </>}
     {editor.lightConflict && <small role="status">{t('lightingStatus_conflict')}</small>}
+    {editor.lightingSaved && <small role="status">{t('lightingStatus_saved')}</small>}
     <div className="lighting-actions">
       <button type="submit" className="button secondary" disabled={locked || !editor.lightingChanged}>{t('lightingSave')}</button>
       {editor.lightingChanged && !editor.saving && !editor.retry && <button type="button" className="quiet-button"

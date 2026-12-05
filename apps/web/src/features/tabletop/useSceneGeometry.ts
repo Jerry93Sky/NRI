@@ -47,6 +47,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
   const [preview, setPreview] = useState<GroupPreview | null>(null);
   const [lightDraft, setLightDraft] = useState<LightingDraft | null>(null);
   const [selectedLightId, setSelectedLightId] = useState('');
+  const [savedLighting, setSavedLighting] = useState<{ scope: string; revision: number } | null>(null);
   const request = useRef(0);
   const generation = useRef(0);
   const deniedAt = useRef(0);
@@ -57,6 +58,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
   const isCurrent = useCallback(() => current.current.scope === scope && Boolean(current.current.mode), [scope]);
   const updateMode = useCallback((next: GeometryMode | null) => {
     setPreview(null); setError({ scope, code: '' });
+    setSavedLighting(null);
     setEditor(scope && next ? { scope, mode: next } : null);
   }, [scope]);
   const select = (id: string) => setSelection({ scope, id });
@@ -87,6 +89,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     setPreview(null);
     setLightDraft(null);
     setSelectedLightId('');
+    setSavedLighting(null);
     setError({ scope: '', code: '' });
   }, [scope]);
   useEffect(() => {
@@ -121,12 +124,15 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     setError({ scope, code: '' });
     let code = '';
     try {
-      const result = await api<{ obstacle?: SceneObstacle } | null>(intent.path, {
+      const result = await api<{ obstacle?: SceneObstacle; revision?: number } | null>(intent.path, {
         method: intent.method, body: intent.body, recoverable: 'scene',
       });
       if (!isCurrent()) return;
       if (result?.obstacle) select(result.obstacle.id);
-      if (intent.method === 'PUT') setLightDraft((draft) => draft?.scope === scope ? null : draft);
+      if (intent.method === 'PUT') {
+        setLightDraft((draft) => draft?.scope === scope ? null : draft);
+        if (result?.revision !== undefined) setSavedLighting({ scope, revision: result.revision });
+      }
       await reload();
     } catch (cause) {
       code = (cause as Error).message;
@@ -157,6 +163,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
   function changeLighting(mutate: (value: SceneLighting) => SceneLighting) {
     if (!lightEditable || revision === undefined || !lighting) return;
     setLightDraft({ scope, revision, value: mutate(lighting) });
+    setSavedLighting(null);
     setError({ scope, code: '' });
   }
   function editLight(id: string, patch: Partial<SceneLight>) {
@@ -213,7 +220,9 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
   return { mode, setMode: updateMode, canvas, selected, editable, update, remove, setMovementPolicy, setVisibilityPolicy, resetFog,
     group, confirmGroup, cancelGroup: () => setPreview(null), canConfirmGroup: active && group?.revision === revision,
     applyHistory, canUndo: historyEditable && Boolean(history?.canUndo), canRedo: historyEditable && Boolean(history?.canRedo), historyStale: history?.stale,
-    lighting, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting), changeLighting, editLight, saveLighting,
+    lighting, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),
+    lightingSaved: !draftLighting && savedLighting?.scope === scope && savedLighting.revision === revision,
+    changeLighting, editLight, saveLighting,
     discardLighting: () => { setLightDraft(null); setError({ scope, code: '' }); }, selectedLightId, setSelectedLightId,
     saving: waiting?.sending ?? false,
     movementPolicy: snapshot?.scope === scope && connected ? snapshot.value.obstacleMovementEnabled : undefined,
