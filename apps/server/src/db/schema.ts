@@ -148,6 +148,7 @@ export const tokens = pgTable('tokens', {
   resources: jsonb('resources').$type<[{ label: string; current: number; maximum: number; visible: boolean }, { label: string; current: number; maximum: number; visible: boolean }]>().notNull().default(sql`'[ {"label":"Resource 1","current":0,"maximum":0,"visible":false}, {"label":"Resource 2","current":0,"maximum":0,"visible":false} ]'::jsonb`),
   gmNote: text('gm_note').notNull().default(''), ownerNote: text('owner_note').notNull().default(''),
   characterId: uuid('character_id').references(() => characters.id, { onDelete: 'set null' }),
+  manualCharacter: boolean('manual_character').notNull().default(false),
   hidden: boolean('hidden').notNull().default(false), visionRadius: doublePrecision('vision_radius').notNull().default(0), ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }), deletedAt: timestamp('deleted_at', { withTimezone: true }), version: integer('version').notNull().default(1),
 }, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId),
   index('tokens_character_idx').on(t.characterId).where(sql`${t.characterId} IS NOT NULL`),
@@ -263,17 +264,22 @@ export const characters = pgTable('characters', {
   ...characterSheetColumns(),
   ...characterRevisionColumns(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
+  managedCampaignPinId: uuid('managed_campaign_pin_id').generatedAlwaysAs(sql`
+    CASE WHEN package_id = 'everdoor.manual' AND package_version = '1.0.0' AND format_version = 1 AND semantics_version = 1
+      AND digest = '1efc8f5c5a81e6c5b42062e2d4aa2563b8e424fc5668bc4a983bcbb25bcec4e9' AND admission_id IS NULL
+    THEN NULL ELSE campaign_id END`),
 }, (t) => [
   foreignKey({ name: 'characters_campaign_admission_fk', columns: [t.campaignId, t.admissionId],
     foreignColumns: [characterAdmissions.campaignId, characterAdmissions.id] }),
   foreignKey({ name: 'characters_campaign_exact_pin_fk',
-    columns: [t.campaignId, t.packageId, t.version, t.formatVersion, t.semanticsVersion, t.digest],
+    columns: [t.managedCampaignPinId, t.packageId, t.version, t.formatVersion, t.semanticsVersion, t.digest],
     foreignColumns: [campaignRulesLocks.campaignId, campaignRulesLocks.packageId, campaignRulesLocks.version,
       campaignRulesLocks.formatVersion, campaignRulesLocks.semanticsVersion, campaignRulesLocks.digest] }),
   index('characters_campaign_idx').on(t.campaignId, t.id),
   index('characters_owner_idx').on(t.campaignId, t.ownerUserId, t.id),
   check('characters_state_check', sql`${t.revision} > 0 AND length(btrim(${t.name})) > 0 AND jsonb_typeof(${t.values}) = 'object'`),
-  check('characters_kind_check', sql`(${t.kind} = 'PC' AND ${t.admissionId} IS NOT NULL AND ${t.originTemplateId} IS NOT NULL)
+  check('characters_kind_check', sql`(${t.kind} = 'PC' AND ((${t.admissionId} IS NOT NULL AND ${t.originTemplateId} IS NOT NULL)
+    OR (${t.packageId} = 'everdoor.manual' AND ${t.admissionId} IS NULL AND ${t.originTemplateId} IS NULL)))
     OR (${t.kind} = 'NPC' AND ${t.admissionId} IS NULL AND ${t.originTemplateId} IS NULL AND ${t.ownerUserId} IS NULL)`),
 ]);
 export const rulesetProjects = pgTable('ruleset_projects', {

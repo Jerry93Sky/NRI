@@ -10,6 +10,7 @@ import { insertNpcSheet } from './deploy.js';
 import { emptyCampaignWorkspace,fault,instances,newInstanceMaterial,pinKey,type InstanceMaterial,type InstanceState } from './model.js';
 
 import { readMasterMaterial } from '../master-studio/service.js';
+import { materialDocumentSchema } from '@nri/contracts/master-studio';
 
 async function activate(tx:Transaction,campaignId:string,sceneId:string) {
   const [scene]=await tx.select().from(scenes).where(and(eq(scenes.id,sceneId),eq(scenes.campaignId,campaignId),isNull(scenes.archivedAt))).for('update');
@@ -72,11 +73,11 @@ export function mayRefresh(audiences:AdventureAudience[],playerId:string) {
 export async function runDirectorCommand(hash:string,campaignId:string,input:z.infer<typeof directorCommandSchema>){
   return db.transaction(async tx=>{
     const action=input.action;
-    const audience=action.type==='REVEAL'?action.audience:action.type==='CHRONICLE'?action.entry.audience:undefined;
+    const audience=action.type==='REVEAL'||action.type==='CREATE_HANDOUT'?action.audience:action.type==='CHRONICLE'?action.entry.audience:undefined;
     const actor=await lockCampaignActor(tx,hash,campaignId,{strength:'no key update',otherUsers:action.type==='SPAWN_PLAYER'?[action.playerId]:audience?.scope==='SELECTED'?audience.users:[]});
     if('error' in actor || actor.role==='PLAYER')fault('FORBIDDEN',403);
     let [instance]=await tx.select().from(instances).where(eq(instances.campaignId,campaignId)).for('update');
-    if(!instance&&action.type==='IMPORT'){
+    if(!instance&&(action.type==='IMPORT'||action.type==='CREATE_HANDOUT')){
       const [campaign]=await tx.select({title:campaigns.title}).from(campaigns).where(eq(campaigns.id,campaignId));
       [instance]=await tx.insert(instances).values({campaignId,state:emptyCampaignWorkspace(campaign!.title)}).returning();
     }
@@ -89,7 +90,17 @@ export async function runDirectorCommand(hash:string,campaignId:string,input:z.i
     const affected:AdventureAudience[]=[];
     let activeScene:string|null=null;
     let tokenChanges:Awaited<ReturnType<typeof spawn>>|undefined;
-    if(action.type==='IMPORT'){
+    if(action.type==='CREATE_HANDOUT'){
+      const {id,kind,title,publicText,gmNotes}=action;
+      if(state.materials.length>=256)fault('ADVENTURE_LIMIT',413);
+      if(state.materials.some(m=>m.id===id||m.source.id===id))fault('CONFLICT');
+      const parsed=materialDocumentSchema.safeParse({kind,title,publicText,gmNotes,documentTemplate:'NOTE'});
+      if(!parsed.success)fault('INVALID_REQUEST',400);
+      const material=newInstanceMaterial({...parsed.data,id,revision:1,characterSnapshot:null});
+      state.materials.push({...material,id,sessionOnly:true,audience:action.audience});
+      affected.push(action.audience);
+      if(Buffer.byteLength(JSON.stringify(state))>12*1024*1024)fault('ADVENTURE_LIMIT',413);
+    }else if(action.type==='IMPORT'){
       const source=await readMasterMaterial(tx,actor.userId,action.id,action.revision);
       if(!source || source.archived)fault('MATERIAL_UNAVAILABLE',404);
       if(!(campaignImportKinds as readonly string[]).includes(source.kind))fault('IMPORT_KIND_UNSUPPORTED',422);
@@ -126,7 +137,13 @@ export async function runDirectorCommand(hash:string,campaignId:string,input:z.i
     }else{
       const material=state.materials.find(m=>m.id===action.materialId);
       if(!material)fault('UNKNOWN_MATERIAL',422);
-      if(action.type==='EDIT_MATERIAL'){
+      if(action.type==='ARCHIVE_MATERIAL'){
+        affected.push(material.audience);
+        material.archived=action.archived;
+        if(action.archived)material.audience={scope:'GM'};
+      }else if(material.archived){
+        fault('MATERIAL_ARCHIVED',409);
+      }else if(action.type==='EDIT_MATERIAL'){
         const old=material.working??material.source;
         material.history=[...(material.history??[]),{version:instance.version,title:old.title,publicText:old.publicText,gmNotes:old.gmNotes,
           documentTemplate:old.documentTemplate??material.source.documentTemplate??null}].slice(-8);

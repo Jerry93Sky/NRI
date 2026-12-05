@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { documentTemplates } from '@nri/contracts/master-studio';
 
 const id = z.uuid();
+const safeText=(size:number)=>z.string().max(size).regex(/^[^\u0000\uD800-\uDFFF]*$/u);
 export const questStages = ['UNAVAILABLE', 'AVAILABLE', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'CANCELLED'] as const;
 export const audienceSchema = z.discriminatedUnion('scope', [
   z.object({scope:z.literal('GM')}).strict(),
@@ -35,6 +36,9 @@ export const campaignCopyRevisionSchema=z.strictObject({
 });
 export type CampaignCopyRevision=z.infer<typeof campaignCopyRevisionSchema>;
 export const directorActionSchema = z.discriminatedUnion('type', [
+  z.strictObject({type:z.literal('CREATE_HANDOUT'),id,kind:z.enum(['CLUE','NOTE','DOCUMENT']),title:safeText(120).trim().min(1),
+    publicText:safeText(16000),gmNotes:safeText(16000),audience:audienceSchema}),
+  z.strictObject({type:z.literal('ARCHIVE_MATERIAL'),materialId:id,archived:z.boolean()}),
   z.strictObject({type:z.literal('IMPORT'),id,revision:z.int().positive(),place:z.boolean()}),
   z.strictObject({type:z.literal('PIN'),materialId:id,pinned:z.boolean()}),
   z.object({type:z.literal('ACTIVATE'), nodeId:id, sceneId:id.optional()}).strict(),
@@ -51,6 +55,22 @@ export const directorActionSchema = z.discriminatedUnion('type', [
 export const directorCommandSchema = z.object({requestId:id, expectedVersion:z.number().int().positive(),action:directorActionSchema}).strict();
 export const adventureDeploySchema = z.object({requestId:id,title:z.string().trim().min(1).max(80).optional(),campaignId:id.optional()}).strict();
 export type DirectorAction = z.infer<typeof directorActionSchema>;
+const livePoint=z.strictObject({x:z.number().min(-32768).max(32768),y:z.number().min(-32768).max(32768)});
+const liveReference={id,revision:z.int().positive()};
+const liveTarget=z.discriminatedUnion('kind',[
+  z.strictObject({kind:z.literal('MAP'),point:livePoint.optional()}),
+  z.strictObject({kind:z.literal('CHARACTER'),characterId:id}),
+]);
+export const livePlacementSourceSchema=z.discriminatedUnion('kind',[
+  z.strictObject({kind:z.literal('MANUAL_SHEET'),id,version:z.int().positive()}),
+  z.strictObject({kind:z.literal('MATERIAL'),...liveReference,point:livePoint.optional(),hidden:z.boolean().default(false)}),
+  z.strictObject({kind:z.literal('CHARACTER'),id,point:livePoint.optional(),hidden:z.boolean().default(false)}),
+  z.strictObject({kind:z.literal('ITEM'),...liveReference,quantity:z.int().min(1).max(1000),target:liveTarget}),
+  z.strictObject({kind:z.literal('MANUAL_ITEM'),title:safeText(80).trim().min(1),description:safeText(2000),
+    quantity:z.int().min(1).max(1000),target:liveTarget}),
+]);
+export const livePlacementSchema=z.strictObject({sceneId:id,requestId:id,source:livePlacementSourceSchema});
+export type LivePlacement=z.infer<typeof livePlacementSchema>;
 export type QuestStage = typeof questStages[number];
 
 const publicMaterialSchema = z.object({
@@ -63,6 +83,7 @@ const memberSchema = z.object({id,name:z.string()});
 const nodeSchema = z.object({boards:z.array(z.object({id,title:z.string(),projection:z.enum(['TOP_DOWN','DIMETRIC'])})).default([]),id,title:z.string(),chapter:z.string(),publicText:z.string(),gmNotes:z.string(),materials:z.array(id),sceneId:id.nullable()});
 const edgeSchema = z.object({from:id,to:id,title:z.string(),condition:z.string()});
 const directorMaterialSchema = publicMaterialSchema.extend({
+  archived:z.boolean().optional(),sessionOnly:z.boolean().optional(),
   historyCount:z.int().nonnegative().default(0),pinned:z.boolean().default(false),sourceId:id,sourceRevision:z.int().positive(),relatedIds:z.array(id).default([]),gmNotes:z.string(),audience:audienceSchema,launched:z.boolean(),details:z.string(),
   spawns:z.array(z.object({id,label:z.string(),x:z.number(),y:z.number()})),
 }).strict();

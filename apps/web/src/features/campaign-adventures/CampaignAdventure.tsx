@@ -112,7 +112,7 @@ function AdventurePanel({language,campaignId,role,socket,showBoard=true}:Props){
       if(generation===scope.current){locked.current=false;mutation.current=null;setBusy(false);}
     }
   };
-  const materials=view.view==='DIRECTOR'?view.materials:view.handouts;
+  const materials=view.view==='DIRECTOR'?view.materials.filter(m=>!m.archived):view.handouts;
   const matches=materials.filter(m=>(m.title+' '+m.publicText).toLocaleLowerCase().includes(search.toLocaleLowerCase())&&
     (filter==='all'||filter==='personal'&&m.personal||filter==='pinned'&&'pinned' in m&&m.pinned||filter===m.kind));
   const current=matches.find(m=>m.id===selected)??matches[0];
@@ -180,11 +180,11 @@ function Direction({view,edit,choose,t}:{view:DirectorView;edit:Edit;choose:(id:
         {boards.map(b=><option key={b.id} value={b.id}>{b.title} · {b.projection==='TOP_DOWN'?'2D':'2.5D'}</option>)}</select></label>}
       <button>{t('Activate scene','Активировать сцену')}</button></form>
   </article><div className="adv-cues">{[
-    {name:t('Pinned','Закреплённые'),items:view.materials.filter(m=>m.pinned)},
-    {name:t('Active quests','Активные задания'),items:view.materials.filter(m=>m.stage==='IN_PROGRESS'||m.stage==='ACCEPTED')},
-    {name:t('Scene materials','Материалы сцены'),items:view.materials.filter(m=>node.materials.includes(m.id))},
-    {name:t('Prepared encounters','Подготовленные столкновения'),items:view.materials.filter(m=>m.kind==='ENCOUNTER'&&!m.launched)},
-    {name:t('NPCs','Персонажи'),items:view.materials.filter(m=>m.kind==='NPC')},
+    {name:t('Pinned','Закреплённые'),items:view.materials.filter(m=>!m.archived&&m.pinned)},
+    {name:t('Active quests','Активные задания'),items:view.materials.filter(m=>!m.archived&&(m.stage==='IN_PROGRESS'||m.stage==='ACCEPTED'))},
+    {name:t('Scene materials','Материалы сцены'),items:view.materials.filter(m=>!m.archived&&node.materials.includes(m.id))},
+    {name:t('Prepared encounters','Подготовленные столкновения'),items:view.materials.filter(m=>!m.archived&&m.kind==='ENCOUNTER'&&!m.launched)},
+    {name:t('NPCs','Персонажи'),items:view.materials.filter(m=>!m.archived&&m.kind==='NPC')},
   ].filter(group=>group.items.length).map(group=><details open={group.name!==t('NPCs','Персонажи')} key={group.name}><summary>{group.name} <small>{group.items.length}</small></summary>
     {group.items.map(m=><button className="adv-index-card" key={m.id} onClick={()=>choose(m.id)}>{m.title}</button>)}</details>)}
     {view.chronicle.length>0&&<section><h4>{t('Latest entry','Последняя запись')}</h4><p>{view.chronicle.at(-1)?.title}</p></section>}
