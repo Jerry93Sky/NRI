@@ -190,6 +190,7 @@ test('GM cuts a door and window into an existing wall and the saved door control
     await expect.poll(async () => (await readGeometry()).obstacles.find(item => item.id === doorId)?.start).toEqual({ x: 960, y: 798 });
     const moved = (await readGeometry()).obstacles.sort((a, b) => a.start.y - b.start.y);
     expect(moved.slice(1).map(({ start }) => start)).toEqual(moved.slice(0, -1).map(({ end }) => end));
+    await expect(gm.getByLabel('Door state')).toBeEnabled();
     await drag(gm, gmPoint(960, 834), gmPoint(960, 912));
     await expect.poll(async () => (await readGeometry()).obstacles.find(item => item.id === doorId)?.end).toEqual({ x: 960, y: 912 });
 
