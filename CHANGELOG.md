@@ -4,6 +4,7 @@
 
 - Added automatic token vision from pinned characters, explicit GM overrides, drawable light and fog areas, and replayable editing history. Profiled the approved map output through PixiJS.
 - Refined the play layouts, added shared browser favorites and map target selection, and extended both D&D editions with pinned `0.3.0` creation packages and GM-confirmed typed damage.
+- Recorded two complete 32-step Chromium journeys, verified the three sheet layouts across 96 viewport and locale combinations, and measured a 20-minute private fog session. The 350 ms latency target remains open.
 - Separated the D&D play sheet from its editor, arranged the three play layouts around the same saved sheet, and wired checks and saves to the existing rules actions.
 - Recorded browser timings for private fog from token movement through texture readiness, PixiJS rendering and the next animation frame. [Verification and open criteria](docs/releases/REBUILD_R3_R4_R51_CLOSURE_REPORT.md)
 
