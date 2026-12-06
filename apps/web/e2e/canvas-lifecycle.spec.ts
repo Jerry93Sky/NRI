@@ -89,6 +89,9 @@ test('ordinary canvas lifecycle in both projections preserves artwork and enforc
       const second = await actor('Roadside watch', 7);
       expect((await page.request.post('/api/tokens/' + first.id + '/owner', { data: { ownerUserId: playerId } })).ok()).toBe(true);
       await Promise.all([board(page, title), board(player, title)]);
+      await control(page, 'Roadside store LIVE').click();
+      await expect(page.locator('.scene-tab-wrap.selected')).toContainText('LIVE');
+      await control(page, 'Fit scene').click();
       const coordinate = await fitCoordinates(page, scene);
       const playerCoordinate = await fitCoordinates(player, scene);
       const center = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
