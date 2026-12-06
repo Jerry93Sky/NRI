@@ -193,19 +193,21 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       if (context.role !== 'OWNER' && context.role !== 'GM') return { error: 'FORBIDDEN' } as const;
       const scene = context.scene;
       if (scene.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
-      if (scene.isActive) return { activated: scene, campaignId: scene.campaignId, changed: false, initiativeVersion: undefined } as const;
-      await tx.update(scenes).set({ isActive: false, version: sql`${scenes.version} + 1` }).where(and(eq(scenes.campaignId, scene.campaignId), eq(scenes.isActive, true)));
+      if (scene.isActive) return { activated: scene, deactivated: null, campaignId: scene.campaignId, changed: false, initiativeVersion: undefined } as const;
+      const [deactivated] = await tx.update(scenes).set({ isActive: false, version: sql`${scenes.version} + 1` })
+        .where(and(eq(scenes.campaignId, scene.campaignId), eq(scenes.isActive, true)))
+        .returning({ id: scenes.id, version: scenes.version });
       const [updated] = await tx.update(scenes).set({ isActive: true, published: true, version: scene.version + 1 })
         .where(and(eq(scenes.id, scene.id), eq(scenes.version, input.expectedVersion), isNull(scenes.archivedAt))).returning();
       if (!updated) throw new Error('Scene activation lost its locked version');
       await tx.insert(auditEvents).values({ campaignId: scene.campaignId, actorId: context.userId, action: 'scene.activated', targetId: sceneId });
       const initiativeVersion = await invalidateSceneInitiative(tx, scene.campaignId, sceneId, 'activate');
-      return { activated: updated, campaignId: scene.campaignId, changed: true, initiativeVersion } as const;
+      return { activated: updated, deactivated: deactivated ?? null, campaignId: scene.campaignId, changed: true, initiativeVersion } as const;
     });
     if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' ? 409 : 403).send({ error: result.error });
     if (result.changed) void publishSceneActivation(io, result.campaignId).catch(() => request.log.error('Scene activation could not be published'));
     if (result.initiativeVersion !== undefined) void publishInitiative(io, result.campaignId, result.initiativeVersion).catch(() => request.log.error('Scene initiative could not be published'));
-    return { scene: result.activated };
+    return { scene: result.activated, deactivated: result.deactivated };
   });
   app.put('/api/scenes/:sceneId/restore', async (request, reply) => {
     const cookie = request.cookies[cookieName];

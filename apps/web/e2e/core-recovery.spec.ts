@@ -71,18 +71,19 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
       await exact(gm,'Station after sunset').click();
     }
     await gm.getByRole('button',{name:/Open table/}).click();
-    const createdScene=gm.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/scenes')&&r.status()===201);
     await scene(gm,'Arrival platform');
-    const sceneState=(await (await createdScene).json()).scene as {width:number;height:number;campaignId:string};
     await expect(gm.locator('.table-canvas canvas')).toBeVisible();
     const png=await gm.evaluate(()=>{
       const c=document.createElement('canvas');c.width=640;c.height=480;const g=c.getContext('2d')!;
       g.fillStyle='#504c47';g.fillRect(0,0,640,480);g.fillStyle='#6b6955';g.fillRect(20,100,580,275);
       g.fillStyle='#a08a5d';g.fillRect(44,352,550,16);return c.toDataURL('image/png').split(',')[1]!;
     });
+    const background=gm.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith('/background')&&r.ok());
     const map=gm.waitForEvent('filechooser');await revealTableControls(gm, 'preparation-tools'); await exact(gm,'Upload map').click();
     await (await map).setFiles({name:'arrival.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
     await expect(gm.getByRole('status').filter({hasText:'Map uploaded'})).toBeVisible();
+    const {scene:sceneState}=await (await background).json() as {scene:{width:number;height:number;campaignId:string}};
+    expect(sceneState.width/sceneState.height).toBeCloseTo(640/480,2);
     await revealTableControls(gm, 'scene-commands');
     await exact(gm,'Grid & size').click();await gm.locator('input[name=gridSize]').fill('50');
     await gm.locator('.settings-dialog button.primary').click();await expect(gm.locator('.settings-dialog')).toHaveCount(0);
@@ -116,6 +117,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     const tokenPoint=()=>point(token.x*50,token.y*50);
     pt=await tokenPoint();
     await expect(gm.getByRole('status').filter({hasText:'NPC placed on the map'})).toBeVisible();
+    await waitForMovableToken(gm,pt);
     await gm.mouse.click(pt.x,pt.y,{button:'right'});
     const hud=gm.getByRole('region',{name:'Token actions'});
     const remove=hud.getByRole('button',{name:'Remove token from scene'});await expect(remove).toBeVisible();
@@ -338,14 +340,25 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     await gm.locator('.workspace-menu > summary').click();
     await gm.getByRole('link',{name:'Return to tabletop',exact:true}).click();
     await expect(gm.locator('.scene-tab-wrap.selected')).toContainText('Service stairs');
-    await exact(gm,'Actions for Service stairs').click();
-    await exact(gm,'Make active for players').click();
-    await exact(gm,'Confirm').click();
-    await expect(ari.locator('.scene-tab-wrap.selected')).toContainText('Service stairs');
-    await exact(gm,'Actions for Arrival platform').click();
-    await exact(gm,'Make active for players').click();
-    await exact(gm,'Confirm').click();
-    await expect(ari.locator('.scene-tab-wrap.selected')).toContainText('Arrival platform');
+    const sceneList=`**/api/campaigns/${sceneState.campaignId}/scenes`;
+    let releaseSceneList!:()=>void;
+    const sceneListGate=new Promise<void>(resolve=>{releaseSceneList=resolve;});
+    await gm.route(sceneList,async route=>{await sceneListGate;await route.continue();});
+    try{
+      async function activate(title:string){
+        await exact(gm,`Actions for ${title}`).click();
+        await exact(gm,'Make active for players').click();
+        const activation=gm.waitForResponse(response=>response.url().endsWith('/activate')&&response.request().method()==='PUT');
+        await exact(gm,'Confirm').click();
+        expect((await activation).status()).toBe(200);
+        await expect(ari.locator('.scene-tab-wrap.selected')).toContainText(title);
+      }
+      await activate('Service stairs');
+      await activate('Arrival platform');
+    }finally{
+      releaseSceneList();
+      await gm.unrouteAll({behavior:'wait'});
+    }
     if(!(await gm.locator('.scene-tab-wrap.selected').textContent())?.includes('Arrival platform')){
       await gm.locator('.scene-tab').filter({hasText:'Arrival platform'}).click();
     }

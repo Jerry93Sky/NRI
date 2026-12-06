@@ -619,8 +619,17 @@ export function App() {
   function archiveScene(target: Scene) { setConfirmText(t('archiveConfirm', { title: target.title })); setConfirmAction(() => () => void performArchive(target)); }
   async function performActivation(target: Scene) {
     try {
-      const { scene: activated } = await api<{ scene: Scene }>(`/api/scenes/${target.id}/activate`, { method: 'PUT', body: JSON.stringify({ expectedVersion: target.version }) });
-      setScenes((items) => items.map((item) => ({ ...item, isActive: item.id === activated.id, published: item.id === activated.id || item.published })));
+      const { scene: activated, deactivated } = await api<{ scene: Scene; deactivated: Pick<Scene, 'id' | 'version'> | null }>(`/api/scenes/${target.id}/activate`, { method: 'PUT', body: JSON.stringify({ expectedVersion: target.version }) });
+      if (!isCurrentScope()) return;
+      const applyActivation = (item: Scene) => {
+        if (item.id === activated.id && item.version <= activated.version) return activated;
+        if (deactivated && item.id === deactivated.id && item.version <= deactivated.version) {
+          return { ...item, isActive: false, version: deactivated.version };
+        }
+        return item;
+      };
+      setScenes((items) => items.map(applyActivation));
+      if (scene) setScene(applyActivation(scene));
       setConfirmAction(null); setNotice(t('activeChanged'));
     } catch (e) { setError((e as Error).message); }
   }

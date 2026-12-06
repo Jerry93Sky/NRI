@@ -3,6 +3,7 @@
 ## EVERDOOR Rebuild · R2.1, R3, R4 and R5.1
 
 - Moved scene visibility controls into the tabletop header and put improvisation actions on the map. Added fill, token focus and camera restoration. The first map sets the aspect of an empty new scene.
+- Updated both scene revisions after activation so the GM can return players to the previous scene during a delayed scene list refresh.
 - Added opt-in illumination-aware projections and manual fog regions. The tabletop stores personal character drafts and sheet preferences, and Hearth includes independently pinned level-one packages for the two D&D editions. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Current checks and scope](docs/development/CURRENT_EXECUTION_STATE.md)
 
 ## EVERDOOR Rebuild · R2, D0 and C0
