@@ -280,6 +280,9 @@ test('R5.1 plays an approved level-one character in each edition', async ({ brow
       expect(initial.values['hit-points']).toBe(revised ? 14 : 12);
       expect(initial.derived['armour-class']).toBe(revised ? 18 : 17);
       const [gmSheet, playerSheet] = await Promise.all([openSheet(page, title, name), openSheet(player, title, name)]);
+      const currentTrack = (label: string) => playerSheet.locator('.sheet-identity-tracks > div')
+        .filter({ has: player.getByText(label, { exact: true }) }).locator('dd');
+      const maxHealth = initial.derived['hit-points-max'];
       const gmActions = gmSheet.getByRole('region', { name: 'Rule actions', exact: true });
       const actions = playerSheet.getByRole('region', { name: 'Rule actions', exact: true });
       const actionPath = character + '/rule-actions';
@@ -317,14 +320,19 @@ test('R5.1 plays an approved level-one character in each edition', async ({ brow
       expect(proposed.status).toBe('pending');
       expect((await snapshot()).values['hit-points']).toBe(initial.values['hit-points']);
       expect((await execute(page, gmActions, 200, true)).status).toBe('applied');
-      expect((await snapshot()).values['hit-points']).toBe(Number(initial.values['hit-points']) - 3);
+      const injuredHealth = Number(initial.values['hit-points']) - 3;
+      expect((await snapshot()).values['hit-points']).toBe(injuredHealth);
+      await expect(currentTrack('Health')).toHaveText(`${injuredHealth} / ${maxHealth}`);
 
       await select(actions, revised ? 'cast-level-one-slot' : 'second-wind');
       if (revised) await actions.getByLabel('Spell', { exact: true }).selectOption('bless');
       const spent = await execute(player, actions);
       expect(spent.status).toBe('applied');
       const resource = revised ? 'spell-slots' : 'second-wind';
-      expect((await snapshot()).values[resource]).toBe(Number(initial.values[resource]) - 1);
+      const afterSpend = (await snapshot()).values;
+      expect(afterSpend[resource]).toBe(Number(initial.values[resource]) - 1);
+      if (revised) await expect(currentTrack('Spell slots')).toHaveText(`${afterSpend[resource]} / ${afterSpend['spell-slots-max']}`);
+      else await expect(currentTrack('Health')).toHaveText(`${afterSpend['hit-points']} / ${maxHealth}`);
       if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') {
         await actions.getByText(spent.summary, { exact: true }).scrollIntoViewIfNeeded();
         await player.screenshot({ path: testInfo.outputPath('dnd-level-one-' + edition + '-resource.png') });
