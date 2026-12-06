@@ -14,9 +14,12 @@ type Link = ReturnType<typeof characterPersistenceResponses.tokenCharacter.parse
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
 type Intent = { method: 'PATCH' | 'POST'; path: string; body: BindTokenCharacter | AdjustLinkedCharacterResource };
 
-export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, initialToken, onOpenSheet, onTrade }: {
+export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, initialToken, onOpenSheet, onTrade, viewerId, boardTokens, pickBoardTarget }: {
   campaignId: string; tokens: PublicToken[]; socket: Socket; connected: boolean; canManage: boolean;
   initialToken?: string; onTrade?:(characterId:string)=>void;
+  viewerId?: string;
+  boardTokens?: readonly PublicToken[];
+  pickBoardTarget?: (select: (id: string) => void) => void;
   onOpenSheet: (characterId: string, tokenId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -42,6 +45,9 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
   const base = `/api/campaigns/${campaignId}`;
   const path = `${base}/tokens/${tokenId}/character`;
   const sheet = link?.sheet;
+  const board = selected && boardTokens ? { sceneId: selected.sceneId, sourceTokenId: selected.id, pick: pickBoardTarget,
+    targets: boardTokens.filter(token => token.sceneId === selected.sceneId && token.id !== selected.id)
+      .map((token, index) => ({ id: token.id, label: canManage || token.showName ? token.name : `${i18n.language.startsWith('ru') ? 'Токен' : 'Token'} ${index + 1}` })) } : undefined;
   const artwork = sheet && images?.characterId === sheet.character.id ? images.profile : null;
   const load = useCallback(async () => {
     const version = ++request.current;
@@ -207,7 +213,8 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
       })}
     </div>}
     {initialToken&&sheet?.character.pin.formatVersion===2&&!sheet.character.archivedAt&&<><button aria-expanded={actions} onClick={()=>setActions(!actions)}>{i18n.language.startsWith('ru')?'Игровые действия':'Game actions'}</button>
-      {actions&&<CharacterRuleActions key={sheet.character.id} path={base+'/characters/'+sheet.character.id} revision={sheet.character.revision} manager={canManage} disabled={disabled} refresh={link!.tokenVersion} onCommitted={()=>void load()}/>}</>}
+      {actions&&<CharacterRuleActions key={sheet.character.id} path={base+'/characters/'+sheet.character.id} revision={sheet.character.revision}
+        manager={canManage} disabled={disabled} refresh={link!.tokenVersion} onCommitted={()=>void load()} viewerId={viewerId} board={board}/>}</>}
     {selected && link && !link.linked && !canManage && <small>{t('tokenCharacterUnbound')}</small>}
     {status && <small role="status">{characterMessage(status, copy)}</small>}
     {intent && <button className="quiet-button" type="button" disabled={busy || !connected}

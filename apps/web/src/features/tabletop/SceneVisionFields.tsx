@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { PublicToken } from '@nri/contracts';
-import type { SceneObstacle, SceneVision } from '@nri/contracts/geometry';
+import type { LinkedSceneSight, SceneObstacle, SceneVision } from '@nri/contracts/geometry';
 import './sceneVision.css';
 
 type Profile = NonNullable<SceneVision['profiles']>[number]['profile'];
@@ -31,8 +31,9 @@ function NumberField({ name, value, min, max, step = 1, update }: {
   }}/></label>;
 }
 
-export function SceneVisionFields({ vision, tokens, obstacles, width, height, locked, tr, change }: {
+export function SceneVisionFields({ vision, linkedSight, tokens, obstacles, width, height, locked, tr, change }: {
   vision: SceneVision | undefined; tokens: readonly PublicToken[]; obstacles: readonly SceneObstacle[];
+  linkedSight?: LinkedSceneSight[] | undefined;
   width: number; height: number; locked: boolean; tr: Translate; change: ChangeVision;
 }) {
   const [tokenId, selectToken] = useState('');
@@ -40,15 +41,19 @@ export function SceneVisionFields({ vision, tokens, obstacles, width, height, lo
   const [fogId, selectFog] = useState('');
   const [obstacleId, selectObstacle] = useState('');
   const configuration = vision?.profiles?.find((entry) => entry.tokenId === tokenId);
-  const profile = configuration?.profile ?? defaultProfile;
+  const token = tokens.find(({ id }) => id === tokenId);
+  const linked = linkedSight?.find((entry) => entry.tokenId === tokenId);
+  const profile = configuration?.profile ?? linked?.profile ?? defaultProfile;
+  const normalRangeCells = configuration ? configuration.normalRangeCells ?? token?.visionRadius ?? 0 :
+    linked?.normalRangeCells ?? token?.visionRadius ?? 0;
   const zone = vision?.zones?.find((entry) => entry.id === zoneId);
   const fog = vision?.fogAreas?.find((entry) => entry.id === fogId);
   const obstacle = obstacles.find(({ id }) => id === obstacleId);
 
-  function updateProfile(patch: Partial<Profile>) {
+  function updateProfile(patch: Partial<Profile>, range = normalRangeCells) {
     if (!tokenId) return;
     change((value) => ({ ...value, profiles: [...(value.profiles ?? []).filter((entry) => entry.tokenId !== tokenId),
-      { tokenId, profile: { ...profile, ...patch } }] }));
+      { tokenId, profile: { ...profile, ...patch }, normalRangeCells: range }] }));
   }
   function updateZone(patch: Partial<Zone>) {
     change((value) => ({ ...value, zones: value.zones?.map((row) => row.id === zoneId ? { ...row, ...patch } : row) }));
@@ -75,7 +80,14 @@ export function SceneVisionFields({ vision, tokens, obstacles, width, height, lo
         <option value="">{tr('Choose a token', 'Выберите токен')}</option>
         {tokens.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
       </select></label>
-      {tokenId && tokens.some(({ id }) => id === tokenId) && <>
+      {token && <>
+        <p role="status">{configuration ? tr('Manual override', 'Ручное переопределение') : linked ?
+          tr('Vision from character sheet', 'Зрение из листа персонажа') : tr('Placement vision', 'Зрение из настроек токена')}</p>
+        {linked && <p>{tr(`Walking speed ${linked.speedFt} ft`, `Скорость ходьбы ${linked.speedFt} фт`)}
+          {linked.size === 'tiny' ? tr(' · Tiny', ' · Крошечный') : linked.size === 'small' ? tr(' · Small', ' · Маленький') :
+            linked.size === 'medium' ? tr(' · Medium', ' · Средний') : ''}</p>}
+        <NumberField name={tr('Normal sight range (squares)', 'Дальность обычного зрения (клетки)')}
+          value={normalRangeCells} min={0} max={64} step={0.1} update={(range) => updateProfile({}, range)}/>
         <label>{tr('Edition', 'Редакция')} <select value={profile.edition}
           onChange={(event) => updateProfile({ edition: event.currentTarget.value === '2014' ? '2014' : '2024' })}>
           <option value="2014">D&D 2014</option><option value="2024">D&D 2024</option>
@@ -92,7 +104,7 @@ export function SceneVisionFields({ vision, tokens, obstacles, width, height, lo
         })}
         {configuration && <button className="quiet-button" type="button" onClick={() => change((value) => ({ ...value,
           profiles: value.profiles?.filter((entry) => entry.tokenId !== tokenId),
-        }))}>{tr('Reset token vision', 'Сбросить особое зрение')}</button>}
+        }))}>{linked ? tr('Use character vision', 'Использовать зрение из листа') : tr('Reset token vision', 'Сбросить особое зрение')}</button>}
       </>}
     </fieldset>
     <fieldset disabled={locked}>

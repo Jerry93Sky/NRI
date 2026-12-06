@@ -8,6 +8,12 @@
   grid-column: 1 / -1;
 }
 
+.sheet-action-shortcuts { grid-column: 1 / -1; min-inline-size: 0; }
+.sheet-action-shortcuts h4 { margin: 0 0 5px; }
+.sheet-action-shortcuts div { display: flex; flex-wrap: wrap; gap: 5px; }
+.sheet-action-shortcuts button { border: 1px solid var(--line); padding: 5px 8px; border-radius: 4px; white-space: normal; }
+.sheet-action-shortcuts button[aria-pressed="true"] { border-color: var(--accent); color: var(--cream); }
+
 .sheet-rule-actions label {
   min-inline-size: 0;
 }
@@ -33,3 +39,7 @@
 .app-shell[data-theme="light"] .sheet-rule-actions { color-scheme: light; }
 
 .sheet-rule-actions .rules-command > .button { align-self: end; justify-self: start; }
+.rules-damage-toggle { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; }
+.rules-damage-components { grid-column: 1 / -1; display: grid; gap: 7px; }
+.rules-damage-components > button { justify-self: start; }
+.rules-damage-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 7px; align-items: end; }

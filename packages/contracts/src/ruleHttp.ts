@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { characterPackagePinSchema } from '@nri/contracts/characters';
-import { dndD20ContextSchema } from '@nri/contracts/dnd';
+import { dndD20ContextSchema, dndDamageComponentsSchema, dndDamageTypeSchema } from '@nri/contracts/dnd';
 import { ruleId, ruleLimits, rulesetDefinitionSchema } from '#rule-format';
 
 const integer = z.number().int(),
@@ -43,6 +43,7 @@ export const ruleActionsResponseSchema = z.strictObject({
       difficulty: integer.nullable(),
       d20: z.literal(true).optional(),
       manualDifficulty: z.enum(['armour-class', 'health']).optional(),
+      typedDamage: z.literal(true).optional(),
       spells: z.array(z.strictObject({ id: ruleId, label: z.string() })).optional(),
       targetFieldId: ruleId.optional(),
       costs: z.array(z.strictObject({ fieldId: ruleId, label: z.string(), amount: integer })),
@@ -61,10 +62,14 @@ export const ruleCommandSchema = z
     difficulty: integer.min(-ruleLimits.numeric).max(ruleLimits.numeric).optional(),
     targetCharacterId: z.uuid().optional(),
     expectedTargetRevision: revision.optional(),
+    boardTarget: z.strictObject({ sceneId: z.uuid(), sourceTokenId: z.uuid(), targetTokenId: z.uuid() }).optional(),
     d20: dndD20ContextSchema.optional(),
     spellId: ruleId.optional(),
+    damageComponents: dndDamageComponentsSchema.optional(),
   })
-  .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision));
+  .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision) &&
+    (!v.boardTarget || (!v.targetCharacterId && v.difficulty === undefined && v.mode === 'calculate')) &&
+    (!v.damageComponents || (v.actionId === 'adjust-health' && v.mode === 'confirm' && v.difficulty === undefined && !v.boardTarget && !v.targetCharacterId)));
 export const rulePolicyCommandSchema = z.strictObject({
   expectedRevision: integer.min(0),
   automatic: z.boolean(),
@@ -148,4 +153,6 @@ export const ruleReplayResponseSchema = z.strictObject({
     d20: dndD20ContextSchema.optional(),
   }),
   result: sandboxResult,
+  damage: z.strictObject({ total: integer.min(0).max(800), breakdown: z.array(z.strictObject({ type: dndDamageTypeSchema,
+    original: integer.min(1).max(400), applied: integer.min(0).max(800) })).min(1).max(8) }).optional(),
 });

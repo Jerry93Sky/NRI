@@ -1,5 +1,5 @@
 import {
-  dndAbilities, dndAbilitySchema, dndD20Expression, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
+  dndAbilities, dndAbilitySchema, dndD20Expression, dndExpandedLevelOneVersion, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
   type DndAbility, type DndEdition,
 } from '@nri/contracts/dnd';
 import type { RuleAction, RuleEffect, RuleExpr, RuleField, RuleOp, RulesetDefinition } from '#rule-format';
@@ -127,14 +127,17 @@ function attack(id: string, label: string, modifier: RuleExpr, available = isAli
     ] });
 }
 
-function levelOneActions(edition: DndEdition): RuleAction[] {
+function levelOneActions(edition: DndEdition, expanded = false): RuleAction[] {
   const failures = field('death-failures');
   const successes = field('death-successes');
-  const shortRestWind = edition === '2014' ? maxWind : op('min', maxWind, plus(secondWind, literal(1)));
+  const shortRestWind = edition === '2014' ? maxWind : expanded ? field('second-wind-after-short-rest') : op('min', maxWind, plus(secondWind, literal(1)));
+  const isRaging: RuleExpr = { op: 'state', stateId: 'rage-active' };
+  const shortRest = [set('second-wind', shortRestWind), ...(expanded ? [set('pact-slots', field('pact-slots-max')),
+    ...(edition === '2024' ? [set('rage', field('rage-after-short-rest'))] : [])] : [])];
   const healFromDie = (sides: number) => apply(`spend-hit-die-d${sides}`, `Short Rest · D${sides}`,
     'Spend the remaining Hit Die and add Constitution to determine healing. The GM adjudicates the rest.',
     op('max', literal(0), plus(die(sides), field('constitution-modifier'))),
-    [heals(score), set('second-wind', shortRestWind)], {
+    [heals(score), ...shortRest], {
       costs: [{ fieldId: 'hit-dice', amount: 1 }],
       available: op('and', isAlive, op('eq', field('hit-die'), literal(sides))),
     });
@@ -147,7 +150,7 @@ function levelOneActions(edition: DndEdition): RuleAction[] {
   const damage = apply('adjust-health', 'Adjudicate healing or damage',
     'Enter healing as a positive value or adjudicated damage as a negative value. Apply resistance, immunity or vulnerability first. Confirm the result.',
     difficulty, [], { automation: 'confirm', available: op('lt', failures, literal(3)), outcomes: [
-      { id: 'healing', label: 'Healing', when: op('gte', score, literal(0)), effects: [
+      { id: 'healing', label: 'Healing', when: op(expanded ? 'gt' : 'gte', score, literal(0)), effects: [
         set('hit-points', healAmount),
         set('death-successes', op('if', op('gt', healAmount, literal(0)), literal(0), successes)),
         set('death-failures', op('if', op('gt', healAmount, literal(0)), literal(0), failures)),
@@ -159,6 +162,11 @@ function levelOneActions(edition: DndEdition): RuleAction[] {
         set('death-successes', op('if', injuredAtZero, literal(0), successes)),
       ] },
     ] });
+  const restoreLong = expanded ? ['pact-slots', 'rage', 'bardic-inspiration', 'arcane-recovery', 'hunters-mark', 'innate-sorcery']
+    .map(id => set(id, field(id + '-max'))) : [];
+  const longRestEffects: RuleEffect[] = [...restoreLong, ...(expanded ? [{ type: 'removeState' as const, stateId: 'rage-active' },
+    set('innate-sorcery-active', literal(0)), set('mage-armour', literal(0))] : [])];
+  const enhancedSpellModifier = expanded ? op('if', op('eq', field('spell-ability'), literal(3)), field('wisdom-modifier'), spellModifier) : spellModifier;
   return [
     apply('death-save', 'Death saving throw', 'Roll while at zero Hit Points. The run is stored before confirmation.',
       plus(die(20), literal(0)), [], {
@@ -178,15 +186,15 @@ function levelOneActions(edition: DndEdition): RuleAction[] {
         available: isAlive, costs: [{ fieldId: 'second-wind', amount: 1 }],
       }),
     apply('short-rest', 'Short Rest · no Hit Die', 'Recover a used Second Wind if applicable. Spend a Hit Die with its separate rest action.',
-      literal(0), [set('second-wind', shortRestWind)], {
-        available: op('and', isAlive, enoughWind, op('lt', secondWind, maxWind)),
+      literal(0), shortRest, {
+        available: expanded ? isAlive : op('and', isAlive, enoughWind, op('lt', secondWind, maxWind)),
       }),
-    ...[6, 8, 10].map(healFromDie),
+    ...(expanded ? [6, 8, 10, 12] : [6, 8, 10]).map(healFromDie),
     apply('long-rest', 'Long Rest', 'Recover level-one health, Hit Die, spell slots and supported class resources.',
       literal(0), [
         set('hit-points', maxHealth), set('temporary-hit-points', literal(0)), set('hit-dice', literal(1)),
         set('second-wind', maxWind), set('spell-slots', field('spell-slots-max')),
-        set('lay-on-hands', field('lay-on-hands-max')), ...resetDeaths,
+        set('lay-on-hands', field('lay-on-hands-max')), ...resetDeaths, ...longRestEffects,
       ], { available: isAlive }),
     apply('lay-on-hands', 'Lay on Hands · heal self 1 HP',
       'Spend one point from the healing pool. Healing targets other than the Paladin is adjudicated by the GM.',
@@ -197,7 +205,7 @@ function levelOneActions(edition: DndEdition): RuleAction[] {
       'Choose a prepared spell. This spends one first-level spell slot. The GM resolves the spell’s target and effect.',
       literal(1), [], { available: op('and', isAlive, readyToCast), costs: [{ fieldId: 'spell-slots', amount: 1 }] }),
     attack('spell-attack', 'Cantrip attack',
-      plus(spellModifier, field('proficiency-bonus')), op('and', isAlive, readyToCast)),
+      plus(enhancedSpellModifier, field('proficiency-bonus')), op('and', isAlive, readyToCast)),
     attack('weapon-attack-strength', 'Proficient weapon attack · Strength',
       plus(field('strength-modifier'), field('proficiency-bonus'))),
     attack('weapon-attack-dexterity', 'Proficient weapon attack · Dexterity',
@@ -213,6 +221,56 @@ function levelOneActions(edition: DndEdition): RuleAction[] {
       op('max', literal(0), plus(die(6), field('strength-modifier')))),
     ruleAction('weapon-critical-strength', 'Critical damage · Strength', 'Double the equipped weapon’s damage dice.',
       op('max', literal(0), plus(die(6, 2), field('strength-modifier')))),
+    ...(expanded ? expandedClassActions(edition, enhancedSpellModifier, isRaging) : []),
+  ];
+}
+
+function expandedClassActions(edition: DndEdition, spellcasting: RuleExpr, raging: RuleExpr): RuleAction[] {
+  const isUnarmoured = op('eq', field('armour-grade'), literal(0));
+  const hasShield = op('gt', field('shield-equipped'), literal(0));
+  const monk = op('and', isAlive, isUnarmoured, op('not', hasShield), op('gt', field('martial-arts-die'), literal(0)));
+  const maxSlot = field('spell-slots-max');
+  const slots = field('spell-slots');
+  const castAvailable = op('and', isAlive, readyToCast);
+  const dexterity = field('dexterity-modifier');
+  const innate = field('innate-sorcery-active');
+  const mageArmour = field('mage-armour');
+  return [
+    apply('start-rage', 'Rage', 'Spend one Rage use and start Raging. End the effect when its duration or upkeep ends.',
+      literal(0), [{ type: 'addState', stateId: 'rage-active' }], { costs: [{ fieldId: 'rage', amount: 1 }],
+        available: op('and', isAlive, op('not', raging), op('lt', field('armour-grade'), literal(3))) }),
+    apply('end-rage', 'End Rage', 'End the active Rage.', literal(0), [{ type: 'removeState', stateId: 'rage-active' }], { available: raging }),
+    apply('grant-bardic-inspiration', 'Bardic Inspiration · grant d6',
+      'Record the grant to an eligible ally. Roll and apply their die at the table when they spend it.', literal(6), [],
+      { available: isAlive, costs: [{ fieldId: 'bardic-inspiration', amount: 1 }] }),
+    attack('martial-arts-attack', 'Martial Arts · Unarmed Strike', plus(dexterity, field('proficiency-bonus')), monk),
+    ruleAction('martial-arts-damage', 'Martial Arts · Damage', 'Roll unarmed bludgeoning damage. The GM applies the result.',
+      op('max', literal(0), plus(die(edition === '2014' ? 4 : 6), dexterity)), { available: monk }),
+    apply('arcane-recovery', 'Arcane Recovery', 'Recover one first-level spell slot after a short rest.',
+      literal(1), [set('spell-slots', plus(slots, literal(1)))], { costs: [{ fieldId: 'arcane-recovery', amount: 1 }],
+        available: op('and', isAlive, op('lt', slots, maxSlot)) }),
+    apply('cast-pact-spell', 'Cast with Pact Magic', 'Spend a Pact Magic slot. Resolve the spell at the table.', literal(1), [],
+      { available: castAvailable, costs: [{ fieldId: 'pact-slots', amount: 1 }] }),
+    ruleAction('cast-cantrip', 'Cast a non-attack cantrip', 'Record the cantrip. The GM resolves saving throws and its effects.', literal(0), { available: isAlive }),
+    { ...attack('guiding-bolt-attack', 'Guiding Bolt · spell attack', plus(spellcasting, field('proficiency-bonus')), castAvailable),
+      automation: 'auto', costs: [{ fieldId: 'spell-slots', amount: 1 }] },
+    ...(edition === '2014' ? [
+      apply('dark-ones-blessing', 'Dark One’s Blessing', 'The GM confirms that you reduced a hostile creature to zero Hit Points.', literal(0),
+        [set('temporary-hit-points', op('max', temporaryHealth, plus(field('charisma-modifier'), field('level'))))],
+        { automation: 'confirm', available: op('and', isAlive, op('gt', field('fiend-patron'), literal(0))) }),
+    ] : [
+      apply('hunters-mark-free', 'Hunter’s Mark · Favored Enemy', 'Spend a free use. The GM adjudicates its target, concentration and damage.', literal(1), [],
+        { available: isAlive, costs: [{ fieldId: 'hunters-mark', amount: 1 }] }),
+      apply('start-innate-sorcery', 'Innate Sorcery', 'Spend a use and record the active effect until its duration ends.', literal(0),
+        [set('innate-sorcery-active', literal(1))], { costs: [{ fieldId: 'innate-sorcery', amount: 1 }],
+        available: op('and', isAlive, op('eq', innate, literal(0))) }),
+      apply('end-innate-sorcery', 'End Innate Sorcery', 'End the active bonus to spell attacks and saving throw DC.', literal(0),
+        [set('innate-sorcery-active', literal(0))], { available: op('gt', innate, literal(0)) }),
+      apply('armour-of-shadows', 'Armor of Shadows · Mage Armor', 'Cast Mage Armor on yourself without spending a spell slot.', literal(0),
+        [set('mage-armour', literal(1))], { available: op('and', isAlive, isUnarmoured, op('gt', field('armour-of-shadows'), literal(0)), op('eq', mageArmour, literal(0))) }),
+      apply('end-mage-armour', 'End Mage Armor', 'Clear the Mage Armor effect when it expires.', literal(0),
+        [set('mage-armour', literal(0))], { available: op('gt', mageArmour, literal(0)) }),
+    ]),
   ];
 }
 
@@ -281,5 +339,76 @@ export function createDndLevelOneRules(edition: DndEdition): RulesetDefinition {
       slots: [{ id: 'armour', label: 'Armour' }, { id: 'main-hand', label: 'Main hand' }, { id: 'off-hand', label: 'Off hand' }],
       properties: [], currencies: ['gold'], allowWeight: true,
     },
+  };
+}
+
+export function createDndExpandedLevelOneRules(edition: DndEdition): RulesetDefinition {
+  const foundation = createDndLevelOneRules(edition);
+  const form = foundation.forms[0]!;
+  const grade = field('armour-grade');
+  const dexterity = field('dexterity-modifier');
+  const unarmoured = field('unarmoured-defence');
+  const shield = op('gt', field('shield-equipped'), literal(0));
+  const unarmouredBonus = op('if', op('eq', unarmoured, literal(1)), field('constitution-modifier'),
+    op('if', op('and', op('eq', unarmoured, literal(2)), op('not', shield)), field('wisdom-modifier'),
+      op('if', op('eq', unarmoured, literal(3)), literal(3), literal(0))));
+  const unarmouredBase = op('max', plus(literal(10), unarmouredBonus),
+    op('if', op('gt', field('mage-armour'), literal(0)), literal(13), literal(10)));
+  const wisdom = field('wisdom-modifier');
+  const casterModifier = op('if', op('eq', field('spell-ability'), literal(3)), wisdom, spellModifier);
+  const replacements = new Map<string, RuleField>([
+    ['hit-die', tracked('hit-die', 'Hit Die', 'recovery', 6, 12, 8)],
+    ['spell-ability', tracked('spell-ability', 'Spellcasting ability (1 INT · 2 CHA · 3 WIS)', 'magic', 0, 3, 0)],
+    ['spell-dc', derived('spell-dc', 'Spell save DC', 'magic', 5, 16, op('if', op('eq', field('spell-ability'), literal(0)),
+      literal(5), op('add', literal(8), field('proficiency-bonus'), casterModifier, field('innate-sorcery-active'))))],
+    ['armour-class', derived('armour-class', 'Armour Class', 'combat', 0, 50, op('max', literal(0),
+      op('add', field('armour-bonus'),
+        op('if', op('eq', grade, literal(0)), plus(unarmouredBase, dexterity),
+          plus(field('armour-base'), op('if', op('eq', grade, literal(1)), dexterity,
+            op('if', op('eq', grade, literal(2)), op('min', dexterity, literal(2)), literal(0))))),
+        op('if', op('and', op('gt', grade, literal(0)), enoughWind), literal(1), literal(0)))))],
+  ]);
+  form.fields = form.fields.map(existing => replacements.get(existing.id) ?? existing);
+  form.fields.push(
+    { ...tracked('armour-grade', 'Armour grade', 'combat', 0, 3, 0), kind: 'attribute' },
+    { ...tracked('shield-equipped', 'Shield equipped', 'combat', 0, 1, 0), kind: 'attribute' },
+    tracked('unarmoured-defence', 'Unarmoured defense method', 'combat', 0, 3, 0),
+    tracked('martial-arts-die', 'Martial Arts die', 'combat', 0, 6, 0),
+    tracked('fiend-patron', 'Fiend patron', 'magic', 0, 1, 0),
+    tracked('armour-of-shadows', 'Armor of Shadows', 'magic', 0, 1, 0),
+    tracked('mage-armour', 'Mage Armor active', 'magic', 0, 1, 0),
+    tracked('innate-sorcery-active', 'Innate Sorcery active', 'magic', 0, 1, 0),
+    tracked('thaumaturge', 'Divine Order · Thaumaturge', 'magic', 0, 1, 0),
+    tracked('magician', 'Primal Order · Magician', 'magic', 0, 1, 0),
+    { id: 'damage-traits', label: 'Damage traits', groupId: 'combat', kind: 'custom', valueType: 'multiline', read: 'manager',
+      edit: 'manager', useInFormula: false, maxLength: 512, default: '{"resistances":[],"immunities":[],"vulnerabilities":[]}' },
+  );
+  const pools = [
+    ['pact-slots', 'Pact Magic slots', 'magic', 1], ['rage', 'Rage uses', 'recovery', 2],
+    ['bardic-inspiration', 'Bardic Inspiration uses', 'recovery', 5], ['arcane-recovery', 'Arcane Recovery uses', 'magic', 1],
+    ['hunters-mark', 'Favored Enemy uses', 'magic', 2], ['innate-sorcery', 'Innate Sorcery uses', 'magic', 2],
+  ] as const;
+  for (const [id, label, group, maximum] of pools) form.fields.push(
+    tracked(id, label, group, 0, maximum, 0), tracked(id + '-max', label + ' maximum', group, 0, maximum, 0),
+  );
+  if (edition === '2024') form.fields.push(
+    derived('rage-after-short-rest', 'Rage after a short rest', 'recovery', 0, 2,
+      op('min', field('rage-max'), plus(field('rage'), literal(1)))),
+    derived('second-wind-after-short-rest', 'Second Wind after a short rest', 'recovery', 0, 2,
+      op('min', maxWind, plus(secondWind, literal(1)))),
+  );
+  const skills = foundation.actions.slice(0, createDndFoundation(edition).actions.length).map(action => {
+    const skill = action.id.replace(/-check$/, '');
+    if (!['arcana', 'nature', 'religion'].includes(skill)) return action;
+    const feature = skill === 'arcana' ? op('or', op('gt', field('thaumaturge'), literal(0)), op('gt', field('magician'), literal(0)))
+      : op('gt', field(skill === 'religion' ? 'thaumaturge' : 'magician'), literal(0));
+    return { ...action, check: plus(die(20), plus(testModifier('intelligence', skill + '-rank'),
+      op('if', feature, op('max', literal(1), wisdom), literal(0)))) };
+  });
+  return {
+    ...foundation, version: dndExpandedLevelOneVersion, name: `D&D ${edition} · Level one expanded`,
+    description: 'First-level character creation for twelve SRD classes, with class-specific checks, resources, magic and a bounded equipment catalog.',
+    actions: [...skills, ...levelOneActions(edition, true)],
+    states: [{ id: 'rage-active', label: 'Raging', description: 'The current Rage is active.', icon: 'flame', read: 'owner' }],
   };
 }

@@ -22,7 +22,7 @@ type Props = {
   rememberView?: boolean;
   cameraTools?: boolean;
   cameraTokenId?: string | undefined;
-  tokenControls?: (token: PublicToken)=>ReactNode;
+  tokenControls?: (token: PublicToken, pickTarget: (select: (id: string) => void) => void)=>ReactNode;
   selectedObjectIds?: string[];
   onSelectObjects?: (ids:string[])=>void;
   onObjectCommand?: (id:string,action:ObjectCommand)=>void;
@@ -856,12 +856,26 @@ export function TableCanvas(props: Props) {
       const { lighting, canManage } = latest.current;
       if (!canManage || !lighting) return;
       const unit = 1 / camera.scale.x;
+      for (const zone of lighting.vision?.zones ?? []) {
+        const color = zone.effect === 'MAGICAL_DARKNESS' ? 0xb68aea : 0x7d9de0;
+        lightDisplay.circle(zone.position.x, zone.position.y, zone.radius).fill({ color, alpha: .14 })
+          .stroke({ color, width: (zone.id === lighting.selectedAreaId ? 3 : 1.5) * unit });
+      }
+      for (const area of lighting.vision?.fogAreas ?? []) {
+        const color = area.effect === 'HIDE' ? 0x97a7d1 : 0x89d7aa;
+        lightDisplay.rect(area.position.x, area.position.y, area.width, area.height).fill({ color, alpha: .12 })
+          .stroke({ color, width: (area.id === lighting.selectedAreaId ? 3 : 1.5) * unit });
+      }
+      if (lighting.areaAnchor) {
+        lightDisplay.circle(lighting.areaAnchor.x, lighting.areaAnchor.y, 6 * unit).fill({ color: 0xf3cb83 })
+          .stroke({ color: 0x24251e, width: 2 * unit });
+      }
       for (const original of lighting.lights) {
         const light = preview?.id === original.id ? preview : displayLight(original);
         if (!usableLight(light)) continue;
         const { position: { x, y }, radius, enabled, tint, intensity, id } = light;
         const color = enabled === false ? 0x92978e : Number.parseInt(tint.slice(1), 16);
-        const selected = id === (preview?.id ?? lighting.selectedId);
+        const selected = id === (preview?.id ?? lighting.selectedId) || id === lighting.selectedAreaId;
         if (selected) {
           if (light.cone) {
             const start = (light.cone.heading - light.cone.spread / 2) * Math.PI / 180;
@@ -883,6 +897,10 @@ export function TableCanvas(props: Props) {
       const position = (point: ScenePoint) => normalizeScenePoint({
         x: Math.max(0, Math.min(sceneWidth, point.x)), y: Math.max(0, Math.min(sceneHeight, point.y)),
       });
+      if (lighting.placeArea) {
+        if (lighting.editable && raw.x >= 0 && raw.x <= sceneWidth && raw.y >= 0 && raw.y <= sceneHeight) lighting.placeArea(position(raw));
+        return;
+      }
       if (lighting.placement) {
         if (lighting.editable && raw.x >= 0 && raw.x <= sceneWidth && raw.y >= 0 && raw.y <= sceneHeight) lighting.place(position(raw));
         return;
@@ -1369,7 +1387,7 @@ export function TableCanvas(props: Props) {
     cameraMenu.current.open = false;
     cameraMenu.current.querySelector('summary')?.focus();
   };
-  return <div className={`table-canvas${props.pointerActive ? ' pointer-active' : ''}${props.onPlaceAt || props.lighting?.placement ? ' placement-active' : ''}`}
+  return <div className={`table-canvas${props.pointerActive ? ' pointer-active' : ''}${props.onPlaceAt || props.lighting?.placement || props.lighting?.placeArea ? ' placement-active' : ''}`}
     ref={host} onDragOver={event => {
       if (props.onDropLiveMaterial && event.dataTransfer.types.includes(materialMime)) {
         event.preventDefault();
@@ -1388,12 +1406,12 @@ export function TableCanvas(props: Props) {
       label={props.unitLabel} projection={projection.current} editable={canEdit} manage={props.canManage} move={onMove}
       close={() => { setPick(null); setUnderToken(null); }}
       choose={id => { if (props.canManage) { props.onSelectObjects?.([]); props.onSelectTokens([id]); } }}
-      controls={token => <>
+      controls={(token, pickTarget) => <>
         {underToken?.scope === props.interactionScope && <button type="button" onClick={() => {
           setPick(null); setObjectPick(underToken); setUnderToken(null);
           props.onSelectTokens([]); props.onSelectObjects?.([underToken.active]);
         }}>{ru ? 'Объекты в этой точке' : 'Objects at this point'}</button>}
-        {props.tokenControls?.(token)}
+        {props.tokenControls?.(token, pickTarget)}
       </>} />}
     {contextual && props.canManage && objectPick?.scope === props.interactionScope && props.onObjectCommand && <ObjectHud
       pick={objectPick} objects={props.objects} canEdit={props.canEditObject}

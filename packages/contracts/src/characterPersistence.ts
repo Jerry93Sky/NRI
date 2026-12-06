@@ -4,7 +4,7 @@ import {
 } from '@nri/contracts/characters';
 import { sheetImageSchema, sheetProfileContentSchema } from '@nri/contracts/sheet-profile';
 import { dndLevelOneCreationSchema } from '@nri/contracts/dnd-level-one';
-import { dndAbilitySchema } from '@nri/contracts/dnd';
+import { dndAbilitySchema, dndLevelOnePackageVersions } from '@nri/contracts/dnd';
 
 export const characterIdSchema = z.uuid().transform((value) => value.toLowerCase());
 // PostgreSQL text and jsonb reject NUL and unpaired UTF-16 surrogates.
@@ -66,6 +66,7 @@ const draftChoice = z.union([z.string().max(500).refine(databaseText), z.int().m
 export const characterDraftContentSchema = z.strictObject({
   name: z.string().max(80).refine(databaseText),
   edition: z.enum(['2014', '2024']).nullable(),
+  packageVersion: z.enum(dndLevelOnePackageVersions).optional(),
   step: z.int().min(0).max(13),
   choices: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,40}$/), draftChoice)
     .refine(fields => Object.keys(fields).length <= 48),
@@ -89,10 +90,10 @@ export const characterDraftResponses = {
 export type CharacterDraft = z.infer<typeof characterDraftViewSchema>;
 export type CharacterDraftContent = z.infer<typeof characterDraftContentSchema>;
 
-export function readDndDraftCreation({ choices, edition }: CharacterDraftContent) {
+export function readDndDraftCreation({ choices, edition, packageVersion }: CharacterDraftContent) {
   const scoreChoice = (ability: string) => choices[choices.method === 'rolled' ? 'rolled-' + ability : ability];
   return dndLevelOneCreationSchema.safeParse({
-    edition, classId: choices.classId, originId: choices.originId, backgroundId: choices.backgroundId,
+    edition, packageVersion, classId: choices.classId, originId: choices.originId, backgroundId: choices.backgroundId,
     abilityAllocation: {
       method: choices.method,
       scores: Object.fromEntries(dndAbilitySchema.options.map(ability => [ability, scoreChoice(ability)])),
@@ -102,6 +103,7 @@ export function readDndDraftCreation({ choices, edition }: CharacterDraftContent
     speciesSkill: choices.speciesSkill, speciesCantrip: choices.speciesCantrip,
     cantrips: choices.cantrips, spellbook: choices.spellbook, preparedSpells: choices.preparedSpells,
     languages: choices.languages,
+    equipment: choices.equipment, classFeature: choices.classFeature,
   });
 }
 export const campaignRulesLockViewSchema = z.strictObject({

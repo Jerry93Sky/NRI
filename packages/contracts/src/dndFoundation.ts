@@ -21,6 +21,24 @@ export const dndFoundations = {
   },
 } as const;
 export const dndLevelOneVersion = '0.2.0';
+export const dndExpandedLevelOneVersion = '0.3.0';
+export const dndLevelOnePackageVersions = [dndLevelOneVersion, dndExpandedLevelOneVersion] as const;
+export type DndLevelOnePackageVersion = typeof dndLevelOnePackageVersions[number];
+
+export function isDndLevelOnePackageVersion(version: string): version is DndLevelOnePackageVersion {
+  return version === dndLevelOneVersion || version === dndExpandedLevelOneVersion;
+}
+
+export const dndDamageTypeSchema = z.enum(['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic',
+  'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder']);
+export const dndDamageTraitsSchema = z.strictObject({
+  resistances: z.array(dndDamageTypeSchema).max(13), immunities: z.array(dndDamageTypeSchema).max(13),
+  vulnerabilities: z.array(dndDamageTypeSchema).max(13),
+});
+export const dndDamageComponentsSchema = z.array(z.strictObject({ type: dndDamageTypeSchema, amount: z.int().min(1).max(400) }))
+  .min(1).max(8).refine(components => components.reduce((total, component) => total + component.amount, 0) <= 400);
+export type DndDamageTraits = z.infer<typeof dndDamageTraitsSchema>;
+export type DndDamageComponents = z.infer<typeof dndDamageComponentsSchema>;
 
 export const dndAbilitySchema = z.enum([
   'strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma',
@@ -138,7 +156,7 @@ export function dndD20Expression(circumstances: DndD20Context): RuleExpr {
 export function dndEditionForPackage({ packageId, version }: Pick<RulesetDefinition, 'packageId' | 'version'>) {
   return dndEditionSchema.options.find((edition) => {
     const foundation = dndFoundations[edition];
-    return foundation.packageId === packageId && (foundation.version === version || dndLevelOneVersion === version);
+    return foundation.packageId === packageId && (foundation.version === version || isDndLevelOnePackageVersion(version));
   });
 }
 

@@ -39,14 +39,17 @@ async function readExploration(tx: Transaction, sceneId: string, userId: string,
 export async function readFogRaster(tokenHash: string, sceneId: string, render = renderFogRaster,
   { previewPlayerId, signal, profile }: { previewPlayerId?: string; signal?: AbortSignal; profile?: FogProfile } = {}) {
   const initial = await db.transaction(async (tx) => {
+    profile?.mark('waitInitialTransaction');
     const context = await lockPlayerFogContext(tx, tokenHash, sceneId, previewPlayerId);
     profile?.mark('authorizeInitial');
     if (!context.ok) return context;
     const { actor, viewerId, settings, layout, layoutKey } = context;
     const { backgroundAssetId, campaignId } = actor.scene;
     const { byViewer, lighting, blockers, depiction } = await readSceneSightForPlayers(tx, actor.scene, [viewerId]);
+    profile?.mark('readSight');
     const sight = byViewer.get(viewerId)!;
     const explored = await readExploration(tx, sceneId, viewerId, layoutKey, layout.bytes);
+    profile?.mark('readExploration');
     let storagePath: string | null = null;
     if (backgroundAssetId) {
       const [asset] = await tx.select({ storageKey: assets.storageKey }).from(assets)
@@ -54,10 +57,11 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
       if (!asset) return { ok: false, error: 'NOT_FOUND' } as const;
       storagePath = resolve(uploadDirectory, asset.storageKey);
     }
+    profile?.mark('readAsset');
     return { ok: true, userId: actor.userId, viewerId, campaignId, revision: settings.revision, layout, layoutKey, sight, explored, storagePath,
       lighting, blockers, depiction: depiction(viewerId) } as const;
   });
-  profile?.mark('readScene');
+  profile?.mark('commitInitialTransaction');
   if (!initial.ok) return { error: initial.error } as const;
   if (signal?.aborted) return { error: 'FOG_CANCELLED' } as const;
 
@@ -92,6 +96,7 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
   if (cached) profile?.mark('cachedRaster');
   if (signal?.aborted) return { error: 'FOG_CANCELLED' } as const;
   const result = await db.transaction(async (tx) => {
+    profile?.mark('waitFinalTransaction');
     const current = await lockPlayerFogContext(tx, tokenHash, sceneId, previewPlayerId);
     profile?.mark('authorizeFinal');
     if (!current.ok) return { error: current.error } as const;

@@ -53,10 +53,35 @@ const ruCharacteristics: Record<string, string> = {
   stealth: 'Скрытность', survival: 'Выживание',
 };
 
-export function DndSheetReadout({ values, derived, ru, mode, onAction, identity, actions }: {
+const classPools = [
+  ['second-wind', 'Second Wind', 'Второе дыхание'], ['lay-on-hands', 'Lay on Hands', 'Наложение рук'],
+  ['pact-slots', 'Pact Magic', 'Магия договора'], ['rage', 'Rage', 'Ярость'],
+  ['bardic-inspiration', 'Bardic Inspiration', 'Вдохновение барда'], ['arcane-recovery', 'Arcane Recovery', 'Магическое восстановление'],
+  ['hunters-mark', 'Hunter’s Mark', 'Метка охотника'], ['innate-sorcery', 'Innate Sorcery', 'Врождённая магия'],
+] as const;
+
+export function DndSheetResources({ values, ru }: { values: CharacterState['values']; ru: boolean }) {
+  const rows: { id: string; label: string; value: string }[] = classPools.flatMap(([id, en, label]) => {
+    const current = values[id], maximum = values[id + '-max'];
+    return typeof current === 'number' && typeof maximum === 'number' && maximum > 0 ?
+      [{ id, label: ru ? label : en, value: `${current} / ${maximum}` }] : [];
+  });
+  const dice = values['hit-dice'], die = values['hit-die'];
+  if (typeof dice === 'number' && typeof die === 'number') rows.unshift({ id: 'hit-dice', label: ru ? 'Кости хитов' : 'Hit Dice',
+    value: `${dice} / 1${ru ? 'к' : 'd'}${die}` });
+  const temporary = values['temporary-hit-points'];
+  if (typeof temporary === 'number' && temporary > 0) rows.unshift({ id: 'temporary-hit-points', label: ru ? 'Временные хиты' : 'Temporary HP', value: String(temporary) });
+  if (rows.length === 0) return null;
+  return <section className="dnd-player-resources"><h4>{ru ? 'Ресурсы' : 'Resources'}</h4>
+    <dl>{rows.map(row => <div key={row.id}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+  </section>;
+}
+
+export function DndSheetReadout({ values, derived, ru, mode, onAction, identity, actions, resources, magicOnly = false }: {
   values: CharacterState['values']; derived: Record<string, number>; ru: boolean; mode: SheetMode;
   onAction?: ((id: string) => void) | undefined;
-  identity?: ReactNode; actions?: ReactNode;
+  identity?: ReactNode; actions?: ReactNode; resources?: ReactNode;
+  magicOnly?: boolean;
 }) {
   const proficiency = derived['proficiency-bonus'];
   if (typeof proficiency !== 'number' || !dndAbilitySchema.options.every(ability => typeof values[ability] === 'number'))
@@ -85,11 +110,26 @@ export function DndSheetReadout({ values, derived, ru, mode, onAction, identity,
   const saves = list('saves', ru ? 'Спасброски' : 'Saving throws', dndAbilitySchema.options.map(ability => ({
     id: ability + '-save', label: text(ability, dndAbilities[ability]), amount: (derived[ability + '-modifier'] ?? 0) + Number(values[ability + '-save-rank'] ?? 0) * proficiency,
   })));
-  if (identity) return <div className="dnd-play-sheet" data-play-layout={mode}>
-    <div className="dnd-play-identity">{identity}</div>
-    {abilities}{skills}{saves}
-    <div className="dnd-play-actions">{actions}</div>
-  </div>;
+  if (identity) {
+    const abilityPanel = <section className="dnd-play-attributes">
+      {mode !== 'hybrid' && <h4>{ru ? 'Характеристики' : 'Ability scores'}</h4>}
+      {abilities}
+    </section>;
+    return <div className="dnd-play-sheet" data-play-layout={mode} data-magic-only={magicOnly}>
+      <div className="dnd-play-identity">{identity}</div>
+      {mode !== 'classic' && abilityPanel}
+      <div className="dnd-play-columns">
+        {mode === 'classic' && <div className="dnd-play-attributes-column">{abilityPanel}{saves}</div>}
+        {mode === 'classic' && <div className="dnd-play-skills-column">{skills}</div>}
+        <div className="dnd-play-actions">
+          {actions}
+          {mode === 'classic' && resources}
+          {mode !== 'classic' && skills}
+        </div>
+        {mode !== 'classic' && <div className="dnd-play-resources">{resources}{saves}</div>}
+      </div>
+    </div>;
+  }
   return <div className="dnd-sheet-readout">
     {abilities}
     <details open={mode === 'classic'}>
@@ -101,13 +141,14 @@ export function DndSheetReadout({ values, derived, ru, mode, onAction, identity,
   </div>;
 }
 
-export function SheetIdentity({ name, caption, portrait, values, derived, packageId, ru, workspaceId }: {
+export function SheetIdentity({ name, caption, portrait, values, derived, packageId, packageVersion, ru, workspaceId }: {
   name: string; caption: string; portrait: string | null | undefined; values: CharacterState['values'];
   derived?: Record<string, number> | undefined; packageId: string; ru: boolean; workspaceId?: string;
+  packageVersion?: string | undefined;
 }) {
   const edition = packageId === 'everdoor.dnd-2014' ? '2014' : packageId === 'everdoor.dnd-2024' ? '2024' : null;
   const profile = edition && readDndLevelOneProfile(values);
-  const options = edition && dndLevelOneOptions(edition);
+  const options = edition && dndLevelOneOptions(edition, packageVersion);
   const label = (id: string, fallback: string | undefined) => ru ? dossiers[id] ?? fallback ?? id : fallback ?? id;
   const milestones = profile && options ? [
     label(profile.classId, options.classes.find(item => item.id === profile.classId)?.label),
@@ -125,6 +166,9 @@ export function SheetIdentity({ name, caption, portrait, values, derived, packag
     typeof armour === 'number' && [ru ? 'КД' : 'AC', armour],
     typeof speed === 'number' && speed > 0 && [ru ? 'Скорость' : 'Speed', `${speed} ${ru ? 'фт.' : 'ft'}`],
     typeof slots === 'number' && typeof maxSlots === 'number' && maxSlots > 0 && [ru ? 'Ячейки' : 'Spell slots', `${slots} / ${maxSlots}`],
+    typeof derived?.['dexterity-modifier'] === 'number' && [ru ? 'Инициатива' : 'Initiative', signedTrack(derived['dexterity-modifier'])],
+    typeof derived?.['proficiency-bonus'] === 'number' && [ru ? 'Владение' : 'Proficiency', signedTrack(derived['proficiency-bonus'])],
+    typeof derived?.['passive-perception'] === 'number' && [ru ? 'Пассивная внимательность' : 'Passive Perception', derived['passive-perception']],
   ].filter((entry): entry is [string, string | number] => Array.isArray(entry));
   return <div className="sheet-identity">
     <div className="sheet-identity-portrait">{portrait ? <img src={portrait} alt="" /> : <InstrumentIcon name="token" />}</div>
@@ -140,4 +184,8 @@ export function SheetIdentity({ name, caption, portrait, values, derived, packag
       <meter className="sheet-health-meter" min={0} max={maxHealth} value={Math.min(maxHealth, Math.max(0, health))}
         aria-label={ru ? 'Текущее здоровье' : 'Current health'} />}
   </div>;
+}
+
+function signedTrack(value: number) {
+  return value >= 0 ? `+${value}` : String(value);
 }

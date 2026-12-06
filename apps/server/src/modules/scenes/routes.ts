@@ -1,8 +1,9 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
+import { dndEditionForPackage, dndExpandedLevelOneVersion } from '@nri/contracts/dnd';
 import { db } from '../../db/index.js';
-import { assets, auditEvents, sceneExploration, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assets, auditEvents, campaignRulesLocks, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
 import { canListScene } from '../../domain/sceneAccess.js';
 import { sceneMapSize } from '../../domain/sceneMapSize.js';
@@ -168,11 +169,16 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       }
       const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes).where(eq(scenes.campaignId, input.campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
       const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
+      const [rules] = await tx.select({ version: campaignRulesLocks.version, packageId: campaignRulesLocks.packageId })
+        .from(campaignRulesLocks).where(eq(campaignRulesLocks.campaignId, input.campaignId)).limit(1);
+      const dynamicVision = rules?.version === dndExpandedLevelOneVersion && Boolean(dndEditionForPackage(rules));
       const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize,
         backgroundAssetId: input.backgroundAssetId ?? null, ...backgroundSize,
         sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();
-      if (created) await tx.insert(sceneLayers).values(defaultLayerRows.map((layer) => ({ ...layer, sceneId: created.id })));
       if (!created) throw new Error('Scene creation failed');
+      await tx.insert(sceneLayers).values(defaultLayerRows.map((layer) => ({ ...layer, sceneId: created.id })));
+      if (dynamicVision) await tx.insert(sceneGeometry).values({ sceneId: created.id, tacticalVisibilityEnabled: true,
+        lighting: { ambient: 'DAY', lights: [], vision: { enabled: true } } });
       await tx.insert(auditEvents).values({ campaignId: input.campaignId, actorId: actor.userId, action: 'scene.created', targetId: created.id });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [created.id]);
       return { scene: created, replayed: false } as const;

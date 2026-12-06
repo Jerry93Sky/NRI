@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicSceneLayer, PublicSceneObject, PublicToken } from '@nri/contracts';
-import type { SceneVision } from '@nri/contracts/geometry';
+import type { LinkedSceneSight, SceneVision } from '@nri/contracts/geometry';
 
 import type { Member, Scene } from './models';
 import './playerView.css';
@@ -64,9 +64,10 @@ function ProjectedMap({ endpoint, ru, playerId, revision }: { endpoint: string; 
     onCalibrationComplete={ignore} onRendererError={() => setFailed(true)} /></Suspense></div>;
 }
 
-export function PlayerView({ sceneId, members, tokens, fog, vision, sceneRevision }: {
+export function PlayerView({ sceneId, members, tokens, fog, vision, sceneRevision, linkedSight }: {
   sceneId: string; members: Member[]; tokens?: PublicToken[]; fog?: boolean;
   vision?: SceneVision | undefined; sceneRevision?: number | undefined;
+  linkedSight?: LinkedSceneSight[] | undefined;
 }) {
   const { i18n } = useTranslation();
   const ru = i18n.resolvedLanguage?.startsWith('ru') ?? false;
@@ -76,26 +77,31 @@ export function PlayerView({ sceneId, members, tokens, fog, vision, sceneRevisio
   const players = members.filter(m => m.role === 'PLAYER');
   const player = players.find(m => m.userId === selection) ?? players[0];
   const dialog = useRef<HTMLDialogElement>(null);
-  const currentState = useRef({ tokens, sceneRevision });
+  const sightKey = JSON.stringify(linkedSight ?? []);
+  const currentState = useRef({ tokens, sceneRevision, sightKey });
   useEffect(() => {
     const el = dialog.current;
     if (open) el?.showModal();
     return () => el?.close();
   }, [open]);
   useEffect(() => {
-    const changed = currentState.current.tokens !== tokens || currentState.current.sceneRevision !== sceneRevision;
-    currentState.current = { tokens, sceneRevision };
+    const changed = currentState.current.tokens !== tokens || currentState.current.sceneRevision !== sceneRevision ||
+      currentState.current.sightKey !== sightKey;
+    currentState.current = { tokens, sceneRevision, sightKey };
     if (!open || !changed) return;
     const timer = setTimeout(() => refresh((value) => value + 1), 80);
     return () => clearTimeout(timer);
-  }, [open, tokens, sceneRevision]);
+  }, [open, tokens, sceneRevision, sightKey]);
   const party = vision?.enabled && vision.shareParty ? new Set(players.map(({ userId }) => userId)) : undefined;
   const canSee = tokens?.some((token) => {
     if (!token.ownerUserId || token.hidden || (token.ownerUserId !== player?.userId && !party?.has(token.ownerUserId))) return false;
-    const profile = vision?.enabled ? vision.profiles?.find(({ tokenId }) => tokenId === token.id)?.profile : undefined;
-    if (!profile) return (token.visionRadius ?? 0) > 0;
+    const override = vision?.enabled ? vision.profiles?.find(({ tokenId }) => tokenId === token.id) : undefined;
+    const linked = vision?.enabled ? linkedSight?.find(({ tokenId }) => tokenId === token.id) : undefined;
+    const profile = override?.profile ?? linked?.profile;
+    const range = (override ? override.normalRangeCells : linked?.normalRangeCells) ?? token.visionRadius ?? 0;
+    if (!profile) return range > 0;
     return profile.capabilities.some(({ sense }) => sense === 'blindsight' || (!profile.blinded &&
-      (sense === 'darkvision' || sense === 'truesight' || (sense === 'normal' && (token.visionRadius ?? 0) > 0))));
+      (sense === 'darkvision' || sense === 'truesight' || (sense === 'normal' && range > 0))));
   });
   const label = ru ? 'Глазами игрока' : 'Player view';
   return <><button type="button" className="quiet-button" onClick={() => setOpen(true)}>{label}</button>

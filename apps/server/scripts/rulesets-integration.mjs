@@ -526,6 +526,77 @@ try {
     await status(404, stranger, actions);
     pass();
   }
+
+  for (const edition of ['2014', '2024']) {
+    step = 'R5.1 expanded ' + edition + ' pinned draft, real starting equipment and typed damage';
+    const revised = edition === '2024';
+    const packageEntry = builtins.find(item => item.pin.packageId === 'everdoor.dnd-' + edition && item.pin.version === '0.3.0');
+    assert.ok(packageEntry);
+    const name = revised ? 'Hill Beacon' : 'Stone Watch';
+    const payload = {
+      name, edition, packageVersion: '0.3.0', step: 13,
+      profile: { biography: '', portrait: null, columns: 1 },
+      choices: {
+        classId: revised ? 'cleric' : 'barbarian', originId: 'dwarf', backgroundId: revised ? 'soldier' : 'acolyte',
+        method: 'standard-array', strength: 15, dexterity: 14, constitution: 13, intelligence: 12, wisdom: 10, charisma: 8,
+        classSkills: revised ? ['medicine', 'history'] : ['athletics', 'nature'], equipment: 'kit',
+        ...(revised && { classFeature: 'protector', 'increase-strength': 2, 'increase-constitution': 1,
+          cantrips: ['guidance', 'sacred-flame', 'thaumaturgy'], preparedSpells: ['bless', 'cure-wounds', 'guiding-bolt', 'sanctuary'] }),
+      },
+    };
+    const draft = await status(201, player, '/character-creation-drafts', 'POST', payload);
+    const sameDraft = '/character-creation-drafts/' + draft.id;
+    await status(409, player, sameDraft, 'PATCH', { content: { ...payload, packageVersion: '0.2.0' }, expectedRevision: draft.revision });
+    const { template } = await status(201, player, sameDraft + '/finish', 'POST', { expectedRevision: draft.revision });
+    assert.deepEqual(template.pin, packageEntry.pin);
+    const { campaign } = await status(201, gm, '/campaigns', 'POST', { title: name, rulesPin: packageEntry.pin });
+    const camp = '/campaigns/' + campaign.id;
+    const { invitation } = await status(201, gm, '/invitations', 'POST', { campaignId: campaign.id });
+    await status(200, player, '/invitations/' + invitation + '/accept', 'POST');
+    const { admission } = await status(201, player, camp + '/character-admissions', 'POST', {
+      templateId: template.id, expectedTemplateRevision: template.revision,
+    });
+    const accepted = await status(200, gm, camp + '/character-admissions/' + admission.id + '/decision', 'POST', {
+      expectedRevision: admission.revision, decision: 'APPROVE',
+    });
+    const sheet = camp + '/characters/' + accepted.admission.characterId;
+    const actions = sheet + '/rule-actions';
+    const current = async () => (await status(200, player, sheet)).character;
+    const equipment = await status(200, player, sheet + '/inventory');
+    assert.equal(equipment.items.find(item => item.equippedSlot === 'main-hand').spec.title, revised ? 'Mace' : 'Greataxe');
+    assert.ok(equipment.items.find(item => item.equippedSlot === 'main-hand').spec.weight > 0);
+    assert.equal(equipment.effectiveValues['armour-class'], revised ? 17 : 14);
+    assert.equal(Object.hasOwn((await current()).values, 'damage-traits'), false);
+    assert.equal((await status(200, gm, actions)).actions.find(entry => entry.id === 'adjust-health').typedDamage, true);
+    if (!revised) {
+      const { run } = await status(201, player, actions, 'POST', { actionId: 'start-rage', mode: 'confirm', expectedRevision: (await current()).revision });
+      await status(200, player, actions + '/' + run.id + '/confirm', 'POST', { expectedRevision: run.expectedRevision });
+      assert.equal((await current()).values.rage, 1);
+    }
+    const healthy = await current();
+    assert.equal(healthy.values['hit-points'], revised ? 11 : 15);
+    const damage = { actionId: 'adjust-health', expectedRevision: healthy.revision, mode: 'confirm', damageComponents: [
+      { type: 'fire', amount: 3 }, { type: 'poison', amount: 5 }, { type: 'slashing', amount: 5 },
+    ] };
+    await status(403, player, actions, 'POST', damage);
+    const { run: pending } = await status(201, gm, actions, 'POST', damage);
+    assert.equal(pending.score, revised ? -10 : -7);
+    assert.equal((await current()).values['hit-points'], healthy.values['hit-points']);
+    const confirmInput = { expectedRevision: pending.expectedRevision }, confirmKey = randomUUID();
+    const confirmPath = actions + '/' + pending.id + '/confirm';
+    const resolution = await status(200, gm, confirmPath, 'POST', confirmInput, confirmKey);
+    assert.deepEqual(await status(200, gm, confirmPath, 'POST', confirmInput, confirmKey), resolution);
+    assert.equal((await current()).values['hit-points'], revised ? 1 : 8);
+    const replay = await status(200, gm, actions + '/' + pending.id + '/replay');
+    assert.equal(replay.verified, true);
+    assert.deepEqual(replay.damage, { total: revised ? 10 : 7, breakdown: [
+      { type: 'fire', original: 3, applied: 3 }, { type: 'poison', original: 5, applied: 2 },
+      { type: 'slashing', original: 5, applied: revised ? 5 : 2 },
+    ] });
+    await status(403, player, actions + '/' + pending.id + '/replay');
+    await status(404, stranger, actions);
+    pass();
+  }
 } finally {
   for (const socket of sockets) socket.disconnect();
   await app.close();

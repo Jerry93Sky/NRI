@@ -15,7 +15,7 @@ import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetGroups } from './CharacterFields';
 import { characterMessage, english, russian, type CharacterCopy as Copy } from './characterCopy';
 import { InstrumentIcon } from '../experience/InstrumentIcon';
-import { DndSheetReadout, SheetIdentity, SheetModePicker, useSheetMode } from './SheetPresentation';
+import { DndSheetReadout, DndSheetResources, SheetIdentity, SheetModePicker, useSheetMode } from './SheetPresentation';
 import './characterStudio.css';
 
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
@@ -32,7 +32,7 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
   return patch.name !== undefined || patch.values ? patch : null;
 }
 
-type SheetTab = 'sheet' | 'inventory' | 'equipment' | 'profile';
+type SheetTab = 'sheet' | 'inventory' | 'equipment' | 'magic' | 'profile';
 function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId, initialTab, viewerId, embedded, onOpenFull }: {
   path: string; campaignId:string; compact: boolean; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
   portraitAssetId: string | null;
@@ -155,11 +155,13 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
   const identity = sheet && <SheetIdentity name={sheet.character.name}
     caption={`${sheet.form.label} · ${copy[sheet.character.kind]}${sheet.character.archivedAt ? ' · ' + copy.archived : ''}`}
     portrait={profile?.portrait ?? (portraitAssetId ? '/api/assets/' + portraitAssetId + '?variant=thumbnail' : null)}
-    packageId={sheet.character.pin.packageId} values={sheet.character.values} derived={sheet.character.derived} ru={ru} />;
+    packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}
+    values={sheet.character.values} derived={sheet.character.derived} ru={ru} />;
   const actions = sheet?.character.pin.formatVersion === 2 && !sheet.character.archivedAt &&
     <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)} requestedAction={requestedAction}
-      disabled={changed || saving || loading || Boolean(pending)} refresh={externalRefresh}
+      disabled={changed || saving || loading || Boolean(pending)} refresh={externalRefresh} viewerId={viewerId} magicOnly={tab === 'magic'}
       onCommitted={() => setLoadAttempt((attempt) => attempt + 1)} />;
+  const playTab = tab === 'sheet' || tab === 'magic';
 
   return <div className="shared-character-sheet" data-sheet-mode={editorMode.mode} ref={sheetRoot}>
     <div className="character-studio-navigation">
@@ -172,25 +174,29 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
     {saved && <p className="character-studio-status" role="status">{copy.saved}</p>}
     {loading && !sheet && <p className="muted" role="status">{copy.loadingSheet}</p>}
     {sheet && <>
-      {(!dnd || tab !== 'sheet') && identity}
+      {(!dnd || !playTab || editing) && identity}
       <SheetModePicker {...editorMode} ru={ru} />
     </>}
     {sheet&&<nav aria-label={ru?'Разделы листа':'Sheet sections'} className="pack-tabs">{([
-      ['sheet',ru?'Лист':'Sheet'],['inventory',ru?'Инвентарь':'Inventory'],['equipment',ru?'Экипировка':'Equipment'],['profile',ru?'Досье':'Profile']
-    ] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={changed||saving||Boolean(pending)} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
+      ['sheet',ru?'Лист':'Sheet'],['inventory',ru?'Инвентарь':'Inventory'],['equipment',ru?'Экипировка':'Equipment'],
+      ['magic',ru?'Заклинания':'Spells'],['profile',ru?'Биография':'Profile']
+    ] as const).filter(([id]) => id !== 'magic' || dnd && sheet.character.pin.formatVersion === 2)
+      .map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={changed||saving||Boolean(pending)}
+        onClick={() => { if (id === 'magic') setEditing(false); setTab(id); }}>{label}</button>)}</nav>}
     {sheet&&(tab==='inventory'||tab==='equipment')&&<InventoryPanel key={sheet.character.id} characterId={sheet.character.id} campaignId={campaignId}
       manager={!!managerMembers} equipment={tab==='equipment'} onChange={()=>setLoadAttempt(n=>n+1)}/>}
     {sheet && <div hidden={tab !== 'profile'}>{profile ? <SheetFolio key={sheet.character.id} path={path}
       profile={profile} ru={ru} saved={setProfile} archived={!!sheet.character.archivedAt} /> : <p role="status">{profileError || (ru ? 'Загрузка…' : 'Loading…')}</p>}</div>}
-    <div hidden={tab!=='sheet'}>
+    <div hidden={!playTab}>
     {sheet && dnd && <>
-      <button type="button" className="quiet-button sheet-edit-toggle" aria-expanded={editing}
+      {tab !== 'magic' && <button type="button" className="quiet-button sheet-edit-toggle" aria-expanded={editing}
         onClick={() => setEditing(value => !value)}>
         {editing ? (ru ? 'К игровому листу' : 'Back to play sheet') : (ru ? 'Редактировать лист' : 'Edit sheet')}
-      </button>
+      </button>}
       <div hidden={editing}>
         <DndSheetReadout values={sheet.character.values} derived={sheet.character.derived} ru={ru}
-          mode={editorMode.mode} identity={identity} actions={actions}
+          mode={editorMode.mode} identity={identity} actions={actions} magicOnly={tab === 'magic'}
+          resources={<DndSheetResources values={sheet.character.values} ru={ru} />}
           onAction={changed || saving || loading || Boolean(pending) || sheet.character.archivedAt ? undefined
             : id => setRequestedAction(current => ({ id, sequence: (current?.sequence ?? 0) + 1 }))} />
         {changed && <p role="status">{ru ? 'Сначала сохраните изменения на листе.' : 'Save your sheet changes first.'}</p>}

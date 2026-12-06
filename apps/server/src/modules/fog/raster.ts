@@ -114,8 +114,9 @@ export async function renderFogRaster(layout: FogLayout, visible: Buffer, explor
   profile?.mark('decodeMap');
   const composed = composeFogPixels(layout, visible, explored, source, shade);
   profile?.mark('composePixels');
+  // In lossless WebP this quality value controls compression effort. RGB values stay exact.
   const encoded = await sharp(composed.pixels, { raw: { width: composed.width, height: composed.height, channels } })
-    .webp({ lossless: true, effort: 1 }).toBuffer();
+    .webp({ lossless: true, effort: 1, quality: 20 }).toBuffer();
   profile?.mark('encodeWebp');
   return encoded;
 }

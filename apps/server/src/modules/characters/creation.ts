@@ -60,6 +60,7 @@ export function registerCharacterCreation(app: FastifyInstance) {
       { id, content, expectedRevision }, 200, async () => {
         const draft = await findDraft(ctx, id, true);
         if (draft.revision !== expectedRevision || draft.revision === 2147483647) fail(409, 'REVISION_CONFLICT');
+        if (content.packageVersion !== draft.content.packageVersion) fail(409, 'INVALID_TRANSITION');
         const profile = await normalizeProfile(content.profile, draft.content.profile);
         await updateDraft(ctx, id, expectedRevision, { ...content, profile }, draft.abilityRoll);
         return { id, data: await findDraft(ctx, id) };
@@ -100,7 +101,7 @@ export function registerCharacterCreation(app: FastifyInstance) {
         try { state = resolveDndLevelOne(request.data); }
         catch { fail(422, 'INVALID_CHARACTER_STATE'); }
         const pin = officialVersions.find(version => version.pin.packageId === 'everdoor.dnd-' + request.data.edition
-          && version.pin.version === dndLevelOneVersion)?.pin;
+          && version.pin.version === (request.data.packageVersion ?? dndLevelOneVersion))?.pin;
         if (!pin) fail(503, 'PINNED_PACKAGE_UNAVAILABLE');
         const input = parse(createCharacterTemplateSchema, { ...state, pin, name: draft.content.name });
         const template = await insertTemplate(ctx, input, true);

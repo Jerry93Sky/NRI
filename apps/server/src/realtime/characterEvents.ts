@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Server } from 'socket.io';
-import { characters, ruleRuns, tokens } from '../db/schema.js';
+import { characters, ruleRuns, sceneGeometry, scenes, tokens } from '../db/schema.js';
+import { lockCampaignRoles } from '../security/commandAccess.js';
 import { withCampaignAudience, withSceneAudience } from './campaignAudience.js';
 
 type Audience = Parameters<Parameters<typeof withCampaignAudience>[2]>[1];
@@ -15,7 +16,7 @@ function invalidate(campaignId: string, scope: Audience, playerIds: Set<string>)
 
 export async function publishCharacterChanged(io: Server, campaignId: string, characterId: string, previousOwnerId?: string | null, journalRunId?: string) {
   await withCampaignAudience(io, campaignId, async (tx, scope) => {
-    const [row] = await tx.select({ ownerUserId: characters.ownerUserId, archivedAt: characters.archivedAt })
+    const [row] = await tx.select({ ownerUserId: characters.ownerUserId, archivedAt: characters.archivedAt, packageId: characters.packageId })
       .from(characters).where(and(eq(characters.campaignId, campaignId), eq(characters.id, characterId))).limit(1);
     if (!row) return;
     const players = new Set<string>();
@@ -31,6 +32,29 @@ export async function publishCharacterChanged(io: Server, campaignId: string, ch
     // A previous owner must invalidate a displayed sheet after an archive or reassignment.
     if (previousOwnerId) players.add(previousOwnerId);
     invalidate(campaignId, scope, players);
+    if (journalRunId || (row.packageId !== 'everdoor.dnd-2014' && row.packageId !== 'everdoor.dnd-2024')) return;
+    const placements = await tx.select({ tokenId: tokens.id, sceneId: scenes.id, userId: tokens.ownerUserId, lighting: sceneGeometry.lighting })
+      .from(tokens).innerJoin(scenes, eq(scenes.id, tokens.sceneId)).innerJoin(sceneGeometry, eq(sceneGeometry.sceneId, scenes.id))
+      .where(and(eq(scenes.campaignId, campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt), eq(tokens.characterId, characterId),
+        eq(tokens.hidden, false), isNull(tokens.deletedAt), eq(sceneGeometry.tacticalVisibilityEnabled, true))).for('share', { of: scenes });
+    const affected = new Map<string, { viewers: Set<string>; shareParty: boolean }>();
+    for (const { tokenId, sceneId, userId, lighting } of placements) {
+      if (!lighting.vision?.enabled || !userId || (userId !== row.ownerUserId && userId !== previousOwnerId)) continue;
+      const state = affected.get(sceneId) ?? { viewers: new Set<string>(), shareParty: !!lighting.vision.shareParty };
+      if (!lighting.vision.profiles?.some(profile => profile.tokenId === tokenId)) state.viewers.add(userId);
+      affected.set(sceneId, state);
+    }
+    for (const [sceneId, { viewers, shareParty }] of affected) {
+      const sourceRoles = shareParty && viewers.size ? await lockCampaignRoles(tx, campaignId, [...viewers]) : undefined;
+      const hasSharedSource = sourceRoles && [...sourceRoles.values()].includes('PLAYER');
+      for (const recipient of scope.recipients) {
+        if (!scope.canSend(recipient)) continue;
+        if (recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });
+        else if (hasSharedSource || viewers.has(recipient.userId)) {
+          recipient.socket.emit('scene:visibility:invalidated', { sceneId, clearFog: true });
+        }
+      }
+    }
   });
 }
 
@@ -47,5 +71,18 @@ export async function publishPlacementChanged(io: Server, campaignId: string, sc
       if (owned) players.add(token.ownerUserId);
     }
     invalidate(campaignId, scope, players);
+    if (!scope.isActive || !scope.tacticalVisibilityEnabled || token.hidden) return;
+    const [settings] = await tx.select({ lighting: sceneGeometry.lighting }).from(sceneGeometry).where(eq(sceneGeometry.sceneId, sceneId));
+    if (!settings?.lighting.vision?.enabled) return;
+    const manual = settings.lighting.vision.profiles?.some(profile => profile.tokenId === tokenId);
+    const shared = !manual && settings.lighting.vision.shareParty && token.ownerUserId && players.size > 0 &&
+      (await lockCampaignRoles(tx, campaignId, [token.ownerUserId])).get(token.ownerUserId) === 'PLAYER';
+    for (const recipient of scope.recipients) {
+      if (!scope.canSend(recipient)) continue;
+      if (recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });
+      else if (!manual && (recipient.userId === token.ownerUserId || shared)) {
+        recipient.socket.emit('scene:visibility:invalidated', { sceneId, clearFog: true });
+      }
+    }
   });
 }

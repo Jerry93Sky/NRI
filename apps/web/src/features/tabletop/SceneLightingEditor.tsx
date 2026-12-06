@@ -3,16 +3,18 @@ import type { PublicToken } from '@nri/contracts';
 import { sceneAmbientSchema, type SceneLight } from '@nri/contracts/geometry';
 import type { LightingCanvasControls, useSceneGeometry } from './useSceneGeometry';
 import { SceneVisionFields } from './SceneVisionFields';
+import { SceneVisionCanvasFields, type useVisionCanvasTools } from './SceneVisionCanvasFields';
 
 const numeric = (value: number) => Number.isFinite(value) ? value : '';
 
-export function SceneLightingEditor({ editor, width, height, tokens, placement, onPlace }: {
+export function SceneLightingEditor({ editor, width, height, tokens, placement, onPlace, areaTools }: {
   editor: ReturnType<typeof useSceneGeometry>;
   width: number;
   height: number;
   tokens?: readonly PublicToken[];
   placement: LightingCanvasControls['placement'];
   onPlace: (placement: LightingCanvasControls['placement']) => void;
+  areaTools: ReturnType<typeof useVisionCanvasTools>;
 }) {
   const { t, i18n } = useTranslation();
   const tr = (en: string, ru: string) => i18n.language.startsWith('ru') ? ru : en;
@@ -20,7 +22,7 @@ export function SceneLightingEditor({ editor, width, height, tokens, placement, 
   if (!lighting) return null;
   const selected = lighting.lights.find(({ id }) => id === selectedLightId);
   const full = lighting.lights.length >= 16;
-  const locked = !lightEditable || placement !== null;
+  const locked = !lightEditable || placement !== null || areaTools.operation !== null;
   const update = (patch: Partial<SceneLight>) => { if (selected) editor.editLight(selected.id, patch); };
   function duplicate(light: SceneLight) {
     const id = crypto.randomUUID();
@@ -115,14 +117,15 @@ export function SceneLightingEditor({ editor, width, height, tokens, placement, 
           onChange={(event) => update({ position: { ...selected.position, y: event.target.valueAsNumber } })} /></label>
       </details>
     </>}
-    <SceneVisionFields vision={lighting.vision} tokens={tokens ?? []} obstacles={editor.canvas?.obstacles ?? []} width={width} height={height}
+    <SceneVisionCanvasFields tools={areaTools} lights={lighting.lights.length} locked={!lightEditable || placement !== null} tr={tr} />
+    <SceneVisionFields vision={lighting.vision} linkedSight={editor.linkedSight} tokens={tokens ?? []} obstacles={editor.canvas?.obstacles ?? []} width={width} height={height}
       locked={locked} tr={tr} change={(mutate) => editor.changeLighting(value => ({ ...value, vision: mutate(value.vision ?? { enabled: false }) }))}/>
     {editor.lightConflict && <small role="status">{t('lightingStatus_conflict')}</small>}
     {editor.lightingSaved && <small role="status">{t('lightingStatus_saved')}</small>}
     <div className="lighting-actions">
       <button type="submit" className="button secondary" disabled={locked || !editor.lightingChanged}>{t('lightingSave')}</button>
       {editor.lightingChanged && !editor.saving && !editor.retry && <button type="button" className="quiet-button"
-        onClick={() => { onPlace(null); editor.discardLighting(); }}>{t('lightingDiscard')}</button>}
+        onClick={() => { onPlace(null); areaTools.cancel(); editor.discardLighting(); }}>{t('lightingDiscard')}</button>}
     </div>
   </form>;
 }

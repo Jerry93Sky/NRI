@@ -3,8 +3,11 @@ import {
   characterAbilityRollTotals, characterDraftResponses, characterPersistenceResponses, readDndDraftCreation,
   type CharacterDraft, type CharacterDraftContent,
 } from '@nri/contracts/character-persistence';
-import { dndAbilities, dndAbilitySchema, dndSkills, dndStandardArray, type DndAbility } from '@nri/contracts/dnd';
-import { dndLevelOneOptions, dndLevelOneScores, resolveDndLevelOne, type DndLevelOneCreation } from '@nri/contracts/dnd-level-one';
+import { dndAbilities, dndAbilitySchema, dndExpandedLevelOneVersion, dndLevelOneVersion, dndSkills, dndStandardArray, type DndAbility } from '@nri/contracts/dnd';
+import {
+  dndLevelOneEquipmentOptions, dndLevelOneFeatureOptions, dndLevelOneLanguages, dndLevelOneMagic,
+  dndLevelOneOptions, dndLevelOneScores, resolveDndLevelOne, type DndLevelOneCreation,
+} from '@nri/contracts/dnd-level-one';
 import { api } from '../../services/api';
 import { CharacterImageEditor } from './CharacterImageEditor';
 import { characterMessage, english, russian } from './characterCopy';
@@ -13,12 +16,17 @@ export const characterDraftPath = '/api/character-creation-drafts';
 const abilityIds = dndAbilitySchema.options;
 const initialContent: CharacterDraftContent = {
   name: '', edition: null, step: 0,
+  packageVersion: dndExpandedLevelOneVersion,
   choices: { method: 'standard-array', ...Object.fromEntries(abilityIds.map((id, i) => [id, dndStandardArray[i]!])) },
   profile: { biography: '', portrait: null, tokenImage: null, columns: 1 },
 };
 const labels: Record<string, string> = {
   strength: 'Сила', dexterity: 'Ловкость', constitution: 'Телосложение', intelligence: 'Интеллект', wisdom: 'Мудрость', charisma: 'Харизма',
   fighter: 'Воин', rogue: 'Плут', wizard: 'Волшебник', paladin: 'Паладин', human: 'Человек', 'high-elf': 'Высший эльф',
+  barbarian: 'Варвар', bard: 'Бард', cleric: 'Жрец', druid: 'Друид', monk: 'Монах', ranger: 'Следопыт', sorcerer: 'Чародей', warlock: 'Колдун',
+  dwarf: 'Дварф', tiefling: 'Тифлинг', dragonborn: 'Драконорождённый · красный', sage: 'Мудрец',
+  protector: 'Защитник', thaumaturge: 'Чудотворец', warden: 'Страж', magician: 'Маг',
+  'armor-of-shadows': 'Доспех теней', 'eldritch-mind': 'Потусторонний разум',
   acolyte: 'Послушник', soldier: 'Солдат', criminal: 'Преступник', acrobatics: 'Акробатика', 'animal-handling': 'Уход за животными',
   arcana: 'Магия', athletics: 'Атлетика', deception: 'Обман', history: 'История', insight: 'Проницательность', intimidation: 'Запугивание',
   investigation: 'Анализ', medicine: 'Медицина', nature: 'Природа', perception: 'Внимательность', performance: 'Выступление',
@@ -31,6 +39,8 @@ const labels: Record<string, string> = {
   shield: 'Щит', sleep: 'Сон', thunderwave: 'Громовая волна', bless: 'Благословение', 'cure-wounds': 'Лечение ран',
   'divine-favor': 'Божественное благоволение', heroism: 'Героизм', 'shield-of-faith': 'Щит веры',
   'protection-from-evil-and-good': 'Защита от добра и зла',
+  ['hunters-mark']: 'Метка охотника', 'eldritch-blast': 'Мистический заряд', 'vicious-mockery': 'Злая насмешка',
+  'guiding-bolt': 'Направляющий снаряд', 'healing-word': 'Лечащее слово', 'sacred-flame': 'Священное пламя',
 };
 type Option = { id: string; label: string };
 type Choice = CharacterDraftContent['choices'][string];
@@ -63,7 +73,8 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
   const active = order[step]!;
   const valid = useMemo(() => readDndDraftCreation(content), [content]);
   const complete = useMemo(() => valid.success ? resolveDndLevelOne(valid.data).values : null, [valid]);
-  const catalog = dndLevelOneOptions(edition ?? '2024');
+  const packageVersion = content.packageVersion ?? dndLevelOneVersion;
+  const catalog = dndLevelOneOptions(edition ?? '2024', packageVersion);
   const configClass = catalog.classes.find(option => option.id === choices.classId);
   const origin = catalog.origins.find(option => option.id === choices.originId);
   const background = catalog.backgrounds.find(option => option.id === choices.backgroundId);
@@ -81,9 +92,6 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
   const skillChoices = configClass?.skillChoices.filter(id => id !== choices.speciesSkill && !fixedSkills.includes(id)) ?? [];
   const expertiseChoices = allSkills([...new Set([...fixedSkills, ...list('classSkills'), choices.speciesSkill]
     .filter((id): id is keyof typeof dndSkills => typeof id === 'string' && Object.hasOwn(dndSkills, id)))]);
-  const cantrips = catalog.wizardCantrips;
-  const isWizard = choices.classId === 'wizard';
-  const isPaladin = edition === '2024' && choices.classId === 'paladin';
   const rolledMethod = choices.method === 'rolled';
   const packet = stored?.abilityRoll;
   const totals = packet ? characterAbilityRollTotals(packet) : [];
@@ -94,15 +102,19 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
   const increases = Object.fromEntries(abilityIds.map(id => [id, edition === '2014' ? origin?.increases[id] ?? 0 : Number(choices['increase-' + id] ?? 0)]));
   let finalScores: Record<DndAbility, number> | null = null;
   if (origin && background && edition) {
-    try { finalScores = dndLevelOneScores({ edition, originId: origin.id, backgroundId: background.id,
+    try { finalScores = dndLevelOneScores({ edition, packageVersion, originId: origin.id, backgroundId: background.id,
       abilityAllocation: { method: choices.method as DndLevelOneCreation['abilityAllocation']['method'], scores: scoreParts },
       ...(edition === '2024' && { abilityIncreases: increases }),
     }); } catch { /* Wait for a complete legal allocation before previewing it. */ }
   }
-  const prepared = isWizard ? edition === '2024' ? 4 : finalScores ? Math.min(6, Math.max(1, Math.floor((finalScores.intelligence - 10) / 2) + 1)) : 1 : isPaladin ? 2 : 0;
+  const magic = configClass && edition ? dndLevelOneMagic(edition, configClass.id, packageVersion, finalScores ?? undefined,
+    typeof choices.classFeature === 'string' ? choices.classFeature : undefined) : undefined;
+  const features = configClass && edition ? dndLevelOneFeatureOptions(edition, configClass.id, packageVersion) : [];
+  const equipment = configClass && edition ? dndLevelOneEquipmentOptions(edition, configClass.id, packageVersion) : [];
+  const languages = dndLevelOneLanguages(edition ?? '2024', configClass?.id, origin?.id, packageVersion);
 
-  function simple(key: string, label: string, options: readonly Option[]) {
-    const selected = typeof choices[key] === 'string' ? choices[key] : '';
+  function simple(key: string, label: string, options: readonly Option[], fallback = '') {
+    const selected = typeof choices[key] === 'string' ? choices[key] : fallback;
     return <label>{label}<select value={selected} onChange={event => choose(key, event.currentTarget.value || undefined)}>
       <option value="">{t('Выберите', 'Choose')}</option>
       {selected && !options.some(o => o.id === selected) && <option value={selected}>{t('Прежний выбор недоступен', 'Previous choice unavailable')}</option>}
@@ -167,12 +179,12 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
   }
 
   const pointCost = abilityIds.reduce((sum, id) => sum + ([0, 1, 2, 3, 4, 5, 7, 9][scoreParts[id] - 8] ?? 0), 0);
-  const nowKnown = catalog.wizardSpells.filter(option => list('spellbook').includes(option.id));
-  const spellSection = (isWizard || isPaladin || Boolean(origin?.cantripChoices.length) || list('cantrips').length + list('spellbook').length + list('preparedSpells').length > 0);
+  const nowKnown = magic?.spells.filter(option => !magic.alwaysPrepared.includes(option.id) && (!magic.bookCount || list('spellbook').includes(option.id))) ?? [];
+  const spellSection = (Boolean(magic?.cantripCount || magic?.preparedCount || origin?.cantripChoices.length) || list('cantrips').length + list('spellbook').length + list('preparedSpells').length > 0);
   const reviewLabels: Record<string, Stage> = {
     classId: 'class', originId: 'origin', backgroundId: 'background', abilityAllocation: 'abilities', abilityIncreases: 'abilities',
     classSkills: 'skills', expertise: 'skills', speciesSkill: 'skills', cantrips: 'spells', spellbook: 'spells',
-    speciesCantrip: 'spells', preparedSpells: 'spells', languages: 'proficiency', edition: 'edition',
+    speciesCantrip: 'spells', preparedSpells: 'spells', languages: 'proficiency', edition: 'edition', classFeature: 'features', equipment: 'gear',
   };
   return <section className="character-builder" data-workspace-dirty={dirty} aria-label={t('Создание персонажа D&D', 'D&D character builder')}>
     <div className="character-builder-heading"><div><h2>{t('Создание персонажа D&D', 'Create a D&D character')}</h2><p>{t('Уровень 1', 'Level 1')}{edition ? ` · D&D ${edition}` : ''}</p></div>
@@ -185,8 +197,17 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
     </nav>
     <div className="character-builder-work">
       <fieldset disabled={locked} className="character-builder-step"><legend>{stepText(active)}</legend>
-      {active === 'edition' && <div className="character-builder-editions">{(['2014', '2024'] as const).map(value =>
-        <button type="button" key={value} aria-pressed={edition === value} onClick={() => setContent(current => ({ ...current, edition: value }))}>D&D {value}</button>)}</div>}
+      {active === 'edition' && <><div className="character-builder-editions">{(['2014', '2024'] as const).map(value =>
+        <button type="button" key={value} aria-pressed={edition === value} onClick={() => setContent(current => ({ ...current, edition: value }))}>D&D {value}</button>)}</div>
+        <label>{t('Версия пакета кампании', 'Campaign rules package')}<select value={packageVersion} disabled={Boolean(stored)}
+          onChange={event => {
+            const version = event.currentTarget.value === dndExpandedLevelOneVersion ? dndExpandedLevelOneVersion : dndLevelOneVersion;
+            setContent(current => ({ ...current, packageVersion: version }));
+          }}>
+          <option value={dndExpandedLevelOneVersion}>{t('Первый уровень · расширенный набор 0.3.0', 'Level one · expanded 0.3.0')}</option>
+          <option value={dndLevelOneVersion}>{t('Первый уровень · совместимость 0.2.0', 'Level one · legacy 0.2.0')}</option>
+        </select></label>
+      </>}
       {active === 'name' && <label>{t('Имя персонажа', 'Character name')}<input maxLength={80} value={content.name}
         onChange={event => { const name = event.currentTarget.value; setContent(current => ({ ...current, name })); }} /></label>}
       {active === 'portrait' && <CharacterImageEditor portrait={content.profile.portrait} tokenImage={content.profile.tokenImage} ru={ru} disabled={locked}
@@ -244,21 +265,26 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
         {configClass && <p>{configClass.proficiency}</p>}
         {background?.tools && <p>{background.tools}</p>}
         <p>{t('Языки можно выбрать. При пустом выборе применятся языки по умолчанию.', 'Choose additional languages or use the suggested defaults.')}</p>
-        {multiple('languages', t('Дополнительные языки', 'Additional languages'), catalog.languages.filter(item => item.id !== 'common' &&
-          (edition !== '2014' || choices.originId !== 'high-elf' || item.id !== 'elvish')), edition === '2014' || choices.classId === 'rogue' ? 3 : 2)}
+        {multiple('languages', t('Дополнительные языки', 'Additional languages'), languages.choices, languages.count)}
       </>}
-      {active === 'features' && <ul>{[...configClass?.features ?? [], ...origin?.traits ?? [], ...(background?.feat ? [background.feat] : [])].map(feature =>
-        <li key={feature}>{feature}</li>)}</ul>}
+      {active === 'features' && <>
+        {(features.length > 0 || choices.classFeature) && simple('classFeature', t('Особенность класса', 'Class feature'), features)}
+        <ul>{[...configClass?.features ?? [], ...origin?.traits ?? [], ...(background?.feat ? [background.feat] : [])].map(feature =>
+          <li key={feature}>{feature}</li>)}</ul>
+      </>}
       {active === 'spells' && <>
         {origin?.cantripChoices.length ? simple('speciesCantrip', t('Заговор происхождения', 'Origin cantrip'), origin.cantripChoices) : choices.speciesCantrip &&
           <button type="button" className="quiet-button" onClick={() => choose('speciesCantrip', undefined)}>{t('Снять прежний заговор происхождения', 'Clear previous origin cantrip')}</button>}
-        {(isWizard || list('cantrips').length > 0) && multiple('cantrips', t('Классовые заговоры', 'Class cantrips'), isWizard ? cantrips : [], isWizard ? 3 : 0)}
-        {(isWizard || list('spellbook').length > 0) && multiple('spellbook', t('Книга заклинаний', 'Spellbook'), isWizard ? catalog.wizardSpells : [], isWizard ? 6 : 0)}
-        {(isWizard || isPaladin || list('preparedSpells').length > 0) && multiple('preparedSpells', t('Подготовленные заклинания', 'Prepared spells'), isWizard ? nowKnown : isPaladin ? catalog.paladinSpells : [], prepared)}
+        {Boolean(magic?.cantripCount || list('cantrips').length) && multiple('cantrips', t('Классовые заговоры', 'Class cantrips'), magic?.cantrips ?? [], magic?.cantripCount ?? 0)}
+        {Boolean(magic?.bookCount || list('spellbook').length) && multiple('spellbook', t('Книга заклинаний', 'Spellbook'), magic?.bookCount ? magic.spells : [], magic?.bookCount ?? 0)}
+        {Boolean(magic?.preparedCount || list('preparedSpells').length) && multiple('preparedSpells', t('Подготовленные заклинания', 'Prepared spells'), nowKnown, magic?.preparedCount ?? 0)}
+        {!!magic?.alwaysPrepared.length && <p>{t('Всегда подготовлены', 'Always prepared')} · {magic.spells.filter(spell => magic.alwaysPrepared.includes(spell.id)).map(text).join(', ')}</p>}
         {!spellSection && <p>{t('Классовые заклинания на этом уровне отсутствуют.', 'This character has no class spells at level one.')}</p>}
       </>}
       {active === 'gear' && <>
-        {configClass && <p><strong>{t('Набор класса', 'Class kit')}</strong> · {configClass.kit}</p>}
+        {equipment.length > 1 ? simple('equipment', t('Набор класса', 'Class kit'), equipment, 'kit')
+          : configClass && <p><strong>{t('Набор класса', 'Class kit')}</strong> · {configClass.kit}</p>}
+        {complete && <p>{t('Золото при создании', 'Starting gold')} · {complete.gold} {t('зм', 'GP')}</p>}
         {background && <p><strong>{t('Набор предыстории', 'Background kit')}</strong> · {background.kit}</p>}
         <p>{t('Основное оружие, доспех и щит появляются в инвентаре, когда ведущий одобряет подходящую заявку. Остальной набор можно выдать через инвентарь кампании.',
           'The primary weapon, armour and shield appear in inventory when the GM approves an applicable character. The remaining kit can be issued through campaign inventory.')}</p>
@@ -275,7 +301,7 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
         </div>
         {finalScores && <ul className="character-builder-summary">{abilityIds.map(id => <li key={id}>{text({ id, label: dndAbilities[id] })} <strong>{finalScores![id]}</strong></li>)}</ul>}
         {complete && list('preparedSpells').length > 0 && <p>{t('Подготовленные заклинания', 'Prepared spells')} · {list('preparedSpells').map(id => {
-          const option = [...catalog.wizardSpells, ...catalog.paladinSpells].find(spell => spell.id === id);
+          const option = magic?.spells.find(spell => spell.id === id);
           return option ? text(option) : id;
         }).join(', ')}</p>}
         {!valid.success && <ul className="character-builder-errors">{valid.error.issues.map((issue, i) => {

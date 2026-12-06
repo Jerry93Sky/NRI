@@ -1,13 +1,14 @@
-import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { obstacleEndpoints, openingWallConnections, planWallGroupMove, reshapeConnectedOpening, sameScenePoint, sceneGeometryScale, segmentFitsScene, splitWallOpening,
   type cutWallOpeningSchema, type geometryHistorySchema, type moveWallGroupSchema, type ObstacleFields, type SceneObstacle } from '@nri/contracts/geometry';
 import type { z } from 'zod';
 import { db } from '../../db/index.js';
-import { auditEvents, sceneGeometry, sceneObstacles, type GeometryHistoryEntry } from '../../db/schema.js';
+import { auditEvents, sceneGeometry, sceneObstacles, tokens, type GeometryHistoryEntry } from '../../db/schema.js';
 import { lockCampaignSceneActor, type Transaction } from '../../security/commandAccess.js';
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { applyGeometryHistory, readGeometryHistory, recordGeometryHistory } from './history.js';
 import { readSceneLighting } from './lightingState.js';
+import { readLinkedCharacterSight } from '../visibility/characterSight.js';
 
 type Command =
   | { kind: 'create'; fields: ObstacleFields; expectedRevision?: number }
@@ -60,7 +61,15 @@ export async function readSceneGeometry(tokenHash: string, sceneId: string, incl
     const geometry = await readGeometrySettings(tx, sceneId);
     const obstacles = await tx.select().from(sceneObstacles).where(eq(sceneObstacles.sceneId, sceneId)).orderBy(asc(sceneObstacles.id));
     const history = includeHistory ? await readGeometryHistory(tx, { sceneId, campaignId, userId: actor.userId }, geometry.revision) : null;
-    return { campaignId, sceneId, ...geometry, ...(history && { history, lighting: await readSceneLighting(tx, sceneId) }),
+    const lighting = history ? await readSceneLighting(tx, sceneId) : undefined;
+    let linkedSight;
+    if (lighting?.vision?.enabled) {
+      const placements = await tx.select({ id: tokens.id, characterId: tokens.characterId, ownerUserId: tokens.ownerUserId,
+        hidden: tokens.hidden, visionRadius: tokens.visionRadius }).from(tokens)
+        .where(and(eq(tokens.sceneId, sceneId), eq(tokens.hidden, false), isNull(tokens.deletedAt))).orderBy(asc(tokens.id));
+      linkedSight = [...(await readLinkedCharacterSight(tx, sceneId, placements)).values()];
+    }
+    return { campaignId, sceneId, ...geometry, ...(history && { history, lighting, linkedSight }),
       obstacles: obstacles.map((row) => obstacleView(row, campaignId)) };
   });
 }

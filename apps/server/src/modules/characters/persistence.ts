@@ -1,6 +1,7 @@
 import { exactPin, officialVersions, publishedPin, publishedPackage, ruleForm, startingValues, validateRulesState, visibleForm, visibleValues } from '../rulesets/packages.js';
 import { defaultRuleValues } from '@nri/contracts/rules';
-import { dndLevelOneVersion, readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
+import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
+import { isDndLevelOnePackageVersion } from '@nri/contracts/dnd';
 import { and, asc, eq, gt, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { CharacterDiagnostic, CharacterField, CharacterForm, CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
 import type {
@@ -276,7 +277,7 @@ export async function insertTemplate(ctx: Context, input: { name: string; pin: C
 }
 
 export function createTemplate(ctx: Context, key: string, input: { name: string; pin: CharacterPackagePin } & CharacterState) {
-  if (['everdoor.dnd-2014', 'everdoor.dnd-2024'].includes(input.pin.packageId) && input.pin.version === dndLevelOneVersion) {
+  if (['everdoor.dnd-2014', 'everdoor.dnd-2024'].includes(input.pin.packageId) && isDndLevelOnePackageVersion(input.pin.version)) {
     fail(422, 'INVALID_CHARACTER_STATE');
   }
   return mutate(ctx, key, 'character.template.create', input, 201, async () => {

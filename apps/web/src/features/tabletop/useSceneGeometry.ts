@@ -21,6 +21,10 @@ export type GeometryCanvasControls = {
 };
 export type LightingCanvasControls = {
   lights: SceneLight[];
+  vision?: SceneLighting['vision'];
+  selectedAreaId?: string | undefined;
+  areaAnchor?: ScenePoint | undefined;
+  placeArea?: ((point: ScenePoint) => void) | undefined;
   revision: number | undefined;
   selectedId: string;
   editable: boolean;
@@ -231,7 +235,8 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     retrySnapshot: () => { setError({ scope, code: '' }); void reload(); },
     group, confirmGroup, cancelGroup: () => setPreview(null), canConfirmGroup: active && group?.revision === revision,
     applyHistory, canUndo: historyEditable && Boolean(history?.canUndo), canRedo: historyEditable && Boolean(history?.canRedo), historyStale: history?.stale,
-    lighting, ambient: storedLighting?.ambient, toggleAmbient, setAmbient, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),
+    lighting, linkedSight: snapshot?.scope === scope ? snapshot.value.linkedSight : undefined,
+    ambient: storedLighting?.ambient, toggleAmbient, setAmbient, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),
     lightingSaved: !draftLighting && savedLighting?.scope === scope && savedLighting.revision === revision,
     changeLighting, editLight, saveLighting,
     discardLighting: () => { setLightDraft(null); setError({ scope, code: '' }); }, selectedLightId, setSelectedLightId,

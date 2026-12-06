@@ -15,19 +15,23 @@ import {
 } from '@nri/contracts/rules';
 import type { RuleCommand, RuleRun } from '@nri/contracts/rule-http';
 import type { CharacterPackagePin } from '@nri/contracts/characters';
-import { dndEditionForPackage, dndLevelOneVersion, type DndD20Context } from '@nri/contracts/dnd';
+import { dndEditionForPackage, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
 import { characters, messages, ruleCharacterStates, rulePolicies, ruleRuns } from '../../db/schema.js';
 import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
 import { exactPin, publishedPackage, RulesFault, ruleForm } from './packages.js';
+import { resolveTypedDndDamage } from './dndDamage.js';
 import {
-  dndEquippedWeapon, dndLevelOneActionInput, isDndD20Action, isDndLevelOneWeaponAction, withDndD20, withDndWeapon,
+  dndActionCircumstances, dndEquippedWeapon, dndLevelOneActionInput, dndWeaponUsesAbility,
+  isDndD20Action, isDndLevelOneWeaponAction, withDndD20, withDndWeapon,
   type DndWeaponId,
 } from './dnd.js';
+import { boardAttackReach, resolveDndBoardTarget } from './dndBoardTarget.js';
 
 type Computed = Extract<ReturnType<typeof executeRuleAction>, { ok: true }>['value'];
 type Character = typeof characters.$inferSelect;
 type Run = typeof ruleRuns.$inferSelect;
 export type ActionRecord = {
+  damage?: ReturnType<typeof resolveTypedDndDamage>;
   pin: CharacterPackagePin;
   ownerAtExecution: string | null;
   audience: RuleAction['audience'];
@@ -139,7 +143,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
   const gear=await equippedEffects(ctx.tx,row);
   const values=applyModifiers(row.values,form,gear.modifiers);
   const states = [...new Set([...(await currentStates(ctx,id)),...gear.states])];
-  const levelOne = d.version === dndLevelOneVersion && Boolean(dndEditionForPackage(d));
+  const levelOne = isDndLevelOnePackageVersion(d.version) && Boolean(dndEditionForPackage(d));
   const weapon = levelOne ? dndEquippedWeapon(d, values, gear.mainHandTags) : null;
   const actions = row.archivedAt
     ? []
@@ -149,7 +153,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
           const presentation = dndLevelOneActionInput(d, action.id, values);
           if (presentation.spells?.length === 0 || (!ctx.manager && presentation.manualDifficulty === 'health')) return false;
           if (levelOne && isDndLevelOneWeaponAction(action.id) &&
-              (!weapon || (action.id.endsWith('-dexterity') && !weapon.finesse))) return false;
+              (!weapon || !dndWeaponUsesAbility(action.id, weapon))) return false;
           const difficulty =
             action.audience === 'manager' && policy.revision
               ? (policy.difficulty ?? action.difficulty)
@@ -275,9 +279,12 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
     async () => {
       if (row.revision !== input.expectedRevision) fail(409, 'REVISION_CONFLICT');
       const { policy } = await readPolicy(ctx);
-      const { manualDifficulty, spells } = dndLevelOneActionInput(def, action.id, row.values);
+      const { manualDifficulty, spells, typedDamage } = dndLevelOneActionInput(def, action.id, row.values);
       if (manualDifficulty === 'health' && !ctx.manager) fail(403, 'FORBIDDEN');
-      if (manualDifficulty) {
+      if (input.damageComponents && !typedDamage) throw new RulesFault(422, 'INVALID_ACTION_INPUT');
+      if (input.boardTarget && (manualDifficulty !== 'armour-class' || action.targetFieldId))
+        throw new RulesFault(422, 'INVALID_ACTION_INPUT');
+      if (manualDifficulty && !input.boardTarget && !input.damageComponents) {
         const n = input.difficulty;
         if (n === undefined || (manualDifficulty === 'armour-class' ? n < 0 || n > 50 : n === 0 || Math.abs(n) > 400))
           throw new RulesFault(422, 'INVALID_ACTION_INPUT');
@@ -290,24 +297,28 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       )
         throw new RulesFault(409, 'AUTOMATION_RESTRICTED');
       const target = await targetValue(ctx, def, action, row, input.targetCharacterId, input.expectedTargetRevision);
-      const difficulty =
-        input.difficulty ??
-        (action.audience === 'manager' && policy.revision
-          ? (policy.difficulty ?? action.difficulty)
-          : action.difficulty);
       const activeStates = await currentStates(ctx,id);
       const form=ruleForm(def,row.formId);
       const {modifiers,states:gearStates,mainHandTags}=await equippedEffects(ctx.tx,row);
       const states=[...new Set([...activeStates,...gearStates])];
       const values=applyModifiers(row.values,form,modifiers);
-      const weaponAction = def.version === dndLevelOneVersion && Boolean(dndEditionForPackage(def)) && isDndLevelOneWeaponAction(action.id);
+      const weaponAction = isDndLevelOnePackageVersion(def.version) && Boolean(dndEditionForPackage(def)) && isDndLevelOneWeaponAction(action.id);
       const weapon = weaponAction ? dndEquippedWeapon(def, values, mainHandTags) : null;
-      if (weaponAction && (!weapon || (action.id.endsWith('-dexterity') && !weapon.finesse)))
+      if (weaponAction && (!weapon || !dndWeaponUsesAbility(action.id, weapon)))
         throw new RulesFault(422, 'INVALID_ACTION_INPUT');
+      const edition = dndEditionForPackage(def);
+      const reach = input.boardTarget && edition ? boardAttackReach(edition, weapon, spell?.id) : null;
+      if (input.boardTarget && !reach) throw new RulesFault(422, 'INVALID_ACTION_INPUT');
+      const board = input.boardTarget && reach ? await resolveDndBoardTarget(ctx, row.id, input.boardTarget, reach) : null;
+      const damage = input.damageComponents ? resolveTypedDndDamage(input.damageComponents, values, states) : undefined;
+      const difficulty = damage ? (damage.total ? -damage.total : 0) : board?.armourClass ?? input.difficulty ??
+        (action.audience === 'manager' && policy.revision ? (policy.difficulty ?? action.difficulty) : action.difficulty);
+      const circumstances = board?.longRange ? { advantage: Boolean(input.d20?.advantage), disadvantage: true } : input.d20;
+      const d20 = dndActionCircumstances(def, action.id, values, states, circumstances);
       const result = runtimeValue(
         ctx,
         executeRuleAction(
-          withDndWeapon(withDndD20(def, action.id, input.d20), action.id, weapon?.id),
+          withDndWeapon(withDndD20(def, action.id, d20), action.id, weapon?.id),
           {
             formId: row.formId,
             actionId: action.id,
@@ -325,7 +336,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         .slice(0, 12)
         .map((r) => 'D' + r.sides + '=' + r.value)
         .join(', ');
-      const summary = [action.label, weapon?.label, spell?.label, manualDifficulty === 'armour-class' ? 'AC ' + difficulty : null,
+      const summary = [action.label, weapon?.label, spell?.label, manualDifficulty === 'armour-class' && !board ? 'AC ' + difficulty : null,
         dice, String(result.score), outcome.label, ...result.messages]
         .filter(Boolean)
         .join(' · ')
@@ -351,9 +362,10 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         difficulty,
         policyRevision: policy.revision,
         target: target ?? null,
-        ...(input.d20 && { d20: input.d20 }),
+        ...(d20 && { d20 }),
         ...(spell && { spellId: spell.id }),
         ...(weapon && { weaponId: weapon.id }),
+        ...(damage && { damage }),
         result,
       };
       const [run] = await ctx.tx
@@ -362,8 +374,8 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
           campaignId: ctx.campaignId,
           characterId: id,
           actorId: ctx.userId,
-          targetId: input.targetCharacterId ?? null,
-          targetRevision: input.expectedTargetRevision ?? null,
+          targetId: board?.characterId ?? input.targetCharacterId ?? null,
+          targetRevision: board?.characterRevision ?? input.expectedTargetRevision ?? null,
           expectedRevision: row.revision,
           actionId: action.id,
           status: input.mode === 'calculate' ? 'calculated' : 'pending',
@@ -420,7 +432,7 @@ export async function replay(ctx: CampaignContext, id: string, runId: string) {
   if (!ctx.manager) fail(403, 'FORBIDDEN');
   const character = await getCharacter(ctx, id);
   const run = await getRun(ctx, id, runId);
-  const { pin, formId, inputs, initialStates, difficulty, target, d20, weaponId, result } = run.record;
+  const { pin, formId, inputs, initialStates, difficulty, target, d20, weaponId, result, damage } = run.record;
   const definition = await publishedPackage(ctx.tx, pin);
   const input = {
     formId: formId ?? character.formId,
@@ -435,5 +447,10 @@ export async function replay(ctx: CampaignContext, id: string, runId: string) {
   if (!replayed.ok || canonicalRulesJson(replayed.value) !== canonicalRulesJson(result)) {
     throw new RulesFault(409, 'REPLAY_MISMATCH');
   }
-  return { run: view(run), verified: true as const, input, result: replayed.value };
+  if (damage) {
+    const restored = resolveTypedDndDamage(damage.breakdown.map(({ type, original }) => ({ type, amount: original })), inputs, initialStates);
+    if (canonicalRulesJson(restored) !== canonicalRulesJson(damage) || restored.total + difficulty !== 0)
+      throw new RulesFault(409, 'REPLAY_MISMATCH');
+  }
+  return { run: view(run), verified: true as const, input, result: replayed.value, ...(damage && { damage }) };
 }

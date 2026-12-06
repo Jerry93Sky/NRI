@@ -143,7 +143,7 @@ for (const edition of ['2014', '2024'] as const) test(`R4 creates a ${edition} c
     await expect(player).toHaveURL(/#characters\/[a-f0-9-]+$/);
     const personalId = new URL(player.url()).hash.split('/')[1]!;
     const template = characterPersistenceResponses.template.parse(await (await player.request.get(`${collection}/${personalId}`)).json()).template;
-    expect(template.pin).toMatchObject({ packageId: `everdoor.dnd-${edition}`, version: '0.2.0' });
+    expect(template.pin).toMatchObject({ packageId: `everdoor.dnd-${edition}`, version: '0.3.0' });
     expect(template.values['hit-points']).toBeGreaterThan(0);
     if (edition === '2014') expect(JSON.parse(String(template.values['creation-profile'])).abilityMethod).toBe('rolled');
     await write(player.request, collection, 'POST', 422, { name, pin: template.pin, values: template.values, formId: template.formId });
@@ -193,7 +193,19 @@ for (const edition of ['2014', '2024'] as const) test(`R4 creates a ${edition} c
       await expect(playSheet.getByRole('region', { name: 'Skills', exact: true })).toBeVisible();
       await expect(playSheet.getByRole('region', { name: 'Saving throws', exact: true })).toBeVisible();
       await expect(playSheet.getByRole('combobox', { name: 'Action', exact: true })).toBeVisible();
-      if (process.env.NRI_R4_EVIDENCE === '1') await table.screenshot({ path: info.outputPath(`${edition}-${layout[0]}.png`) });
+      if (mode === 'classic') {
+        await expect(playSheet).toHaveCSS('background-color', 'rgb(236, 229, 209)');
+        await expect(playSheet.locator('.dnd-play-attributes-column .dnd-play-saves')).toBeVisible();
+      } else {
+        const portrait = (await playSheet.locator('.sheet-identity-portrait').boundingBox())!;
+        const actions = (await playSheet.locator('.dnd-play-actions').boundingBox())!;
+        expect(portrait.x + portrait.width).toBeLessThan(actions.x);
+        if (mode === 'hybrid') {
+          const attributes = (await playSheet.locator('.dnd-play-attributes').boundingBox())!;
+          expect(attributes.y).toBeLessThan(portrait.y);
+          await expect(playSheet.locator('.dnd-play-resources .dnd-play-saves')).toBeVisible();
+        }
+      }
       await dialog.getByRole('button', { name: 'Edit sheet', exact: true }).click();
     }
     await dialog.getByRole('button', { name: 'Save sheet', exact: true }).click();
@@ -212,6 +224,23 @@ for (const edition of ['2014', '2024'] as const) test(`R4 creates a ${edition} c
     const { run } = ruleRunResponseSchema.parse(await response.json());
     expect(run.rolls).toHaveLength(2);
     await expect(actions.getByText(run.summary, { exact: true })).toBeVisible();
+    await expect(playSheet.getByText(/Spellcasting ability \(|Hit Point maximum adjustment|Unarmoured defense method/)).toHaveCount(0);
+    if (process.env.NRI_R4_EVIDENCE === '1') {
+      for (const layout of ['A · Classic', 'B · RPG panel', 'C · Hybrid']) {
+        await dialog.getByRole('button', { name: layout, exact: true }).click();
+        await dialog.evaluate(element => { element.scrollTop = 0; });
+        await table.screenshot({ path: info.outputPath(`${edition}-${layout[0]}.png`) });
+      }
+    }
+    if (edition === '2024') {
+      await dialog.getByRole('button', { name: 'Spells', exact: true }).click();
+      await expect(playSheet.locator('.dnd-play-skills')).toBeHidden();
+      await expect(actions.getByRole('combobox', { name: 'Spell', exact: true })).toBeVisible();
+      await expect(actions.getByRole('combobox', { name: 'Action', exact: true }).locator('option[value="arcana-check"]')).toHaveCount(0);
+      if (process.env.NRI_R4_EVIDENCE === '1') await table.screenshot({ path: info.outputPath('2024-SPELLS.png') });
+      await dialog.getByRole('button', { name: 'Sheet', exact: true }).click();
+      await expect(playSheet.locator('.dnd-play-skills')).toBeVisible();
+    }
     const personal = characterPersistenceResponses.template.parse(await (await player.request.get(`${collection}/${personalId}`)).json());
     expect(personal.template.name).toBe(name);
     if (edition === '2014') {

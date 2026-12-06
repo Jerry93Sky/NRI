@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
+import { dndDamageComponentsSchema, dndDamageTypeSchema, type DndDamageComponents } from '@nri/contracts/dnd';
 import { ruleActionsResponseSchema, rulePolicyResponseSchema, ruleReplayResponseSchema, ruleRunResponseSchema } from '@nri/contracts/rule-http';
 import { api } from '../../services/api';
 import './characterRuleActions.css';
@@ -8,6 +9,24 @@ import './characterRuleActions.css';
 type Actions = ReturnType<typeof ruleActionsResponseSchema.parse>;
 type Card = ReturnType<typeof characterPersistenceResponses.characters.parse>['items'][number];
 type Intent = { path: string; method: 'PUT' | 'POST'; data: Record<string, unknown> };
+type DamageType = DndDamageComponents[number]['type'];
+type DamageRow = { id: number; type: DamageType; amount: string };
+const emptyDamage = (id: number): DamageRow => ({ id, type: 'bludgeoning', amount: '' });
+const damageLabels: Record<DamageType, string> = {
+  acid: 'Кислотный', bludgeoning: 'Дробящий', cold: 'Холодом', fire: 'Огнём', force: 'Силовым полем', lightning: 'Электричеством',
+  necrotic: 'Некротический', piercing: 'Колющий', poison: 'Ядом', psychic: 'Психический', radiant: 'Излучением', slashing: 'Рубящий', thunder: 'Звуком',
+};
+export type BoardActionTargets = { sceneId: string; sourceTokenId: string; targets: { id: string; label: string }[];
+  pick?: ((select: (id: string) => void) => void) | undefined };
+const favoritesEvent = 'everdoor-rule-favorites';
+
+function readFavorites(key: string) {
+  if (!key) return [];
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === 'string').slice(0, 12) : [];
+  } catch { return []; }
+}
 
 const english = {
   title: 'Rule actions', action: 'Action', cost: 'Cost', target: 'Target character', choose: 'Choose a character',
@@ -23,7 +42,13 @@ const english = {
   circumstances: 'D20 circumstances', advantage: 'Advantage', disadvantage: 'Disadvantage',
   cancelD20: 'Both apply. Roll one D20.',
   armourClass: 'Target’s Armor Class', healthChange: 'Health adjustment · negative for damage',
-  spell: 'Spell', chooseSpell: 'Choose a spell',
+  typedDamage: 'Apply damage by type', damageType: 'Damage type', damageAmount: 'Damage before resistance',
+  addDamage: 'Add damage component', removeDamage: 'Remove damage component', damageReview: 'Review the amount after mitigation before confirming.',
+  spell: 'Spell', chooseSpell: 'Choose a spell', magicEmpty: 'This sheet has no available spell actions.',
+  ready: 'Ready actions', favorites: 'Favorite actions', favoriteAdd: 'Add action to favorites', favoriteRemove: 'Remove action from favorites',
+  boardTarget: 'Target on the map', manualTarget: 'Enter Armor Class manually', outOfRange: 'The target is out of range.',
+  pickTarget: 'Pick a target on the map',
+  targetUnavailable: 'The target is unavailable. Check visibility and its position on the map.',
 };
 const russian: typeof english = {
   title: 'Действия по правилам', action: 'Действие', cost: 'Стоимость', target: 'Персонаж-цель', choose: 'Выберите персонажа',
@@ -39,12 +64,21 @@ const russian: typeof english = {
   circumstances: 'Условия броска D20', advantage: 'Преимущество', disadvantage: 'Помеха',
   cancelD20: 'Оба условия действуют. Бросаем один D20.',
   armourClass: 'Класс брони цели', healthChange: 'Изменение здоровья · урон со знаком минус',
-  spell: 'Заклинание', chooseSpell: 'Выберите заклинание',
+  typedDamage: 'Урон с учётом типов', damageType: 'Тип урона', damageAmount: 'Урон до сопротивлений',
+  addDamage: 'Добавить компонент урона', removeDamage: 'Убрать компонент урона', damageReview: 'Перед подтверждением проверьте итоговый урон после защит.',
+  spell: 'Заклинание', chooseSpell: 'Выберите заклинание', magicEmpty: 'Для этого листа нет доступных действий с заклинаниями.',
+  ready: 'Готовые действия', favorites: 'Избранные действия', favoriteAdd: 'Добавить действие в избранное', favoriteRemove: 'Убрать действие из избранного',
+  boardTarget: 'Цель на карте', manualTarget: 'Указать класс брони вручную', outOfRange: 'Цель вне дальности.',
+  pickTarget: 'Выбрать цель на карте',
+  targetUnavailable: 'Цель недоступна. Проверьте её видимость и положение на карте.',
 };
 
-export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction }: {
+export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction, viewerId, magicOnly = false, board }: {
   path: string; revision: number; manager: boolean; disabled: boolean; refresh: number; onCommitted: () => void;
   requestedAction?: { id: string; sequence: number } | undefined;
+  viewerId?: string | undefined;
+  magicOnly?: boolean;
+  board?: BoardActionTargets | undefined;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
@@ -59,7 +93,11 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [advantage, setAdvantage] = useState(false);
   const [disadvantage, setDisadvantage] = useState(false);
   const [targetId, setTargetId] = useState('');
+  const [pickedToken, setPickedToken] = useState('');
   const [manualDifficulty, setManualDifficulty] = useState('');
+  const [typedHealth, setTypedHealth] = useState(false);
+  const [damageRows, setDamageRows] = useState(() => [emptyDamage(0)]);
+  const damageSequence = useRef(0);
   const [spellId, setSpellId] = useState('');
   const [cards, setCards] = useState<Card[]>([]);
   const [page, setPage] = useState('');
@@ -67,16 +105,28 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Intent | null>(null);
+  const favoritesKey = viewerId ? `everdoor.rule-favorites:${viewerId}:${path}` : '';
+  const [favorites, setFavorites] = useState(() => readFavorites(favoritesKey));
   const command = useRef<AbortController | null>(null);
   const actionPicker = useRef<HTMLSelectElement | null>(null);
   const appliedShortcut = useRef<number | null>(null);
-  const action = book?.actions.find((item) => item.id === actionId) ?? book?.actions[0];
+  const available = book?.actions.filter(item => !magicOnly || Boolean(item.spells)) ?? [];
+  const action = available.find(item => item.id === actionId) ?? available[0];
+  const favoriteActions = available.filter(item => favorites.includes(item.id));
+  const readyActions = available.filter(item => !favorites.includes(item.id) &&
+    (item.spells || /^(weapon-attack|second-wind|lay-on-hands|short-rest|long-rest)/.test(item.id))).slice(0, 6);
   const targetField = action?.targetFieldId;
   const target = cards.find((item) => item.id === targetId);
   const needsArmour = action?.manualDifficulty === 'armour-class';
   const needsHealth = action?.manualDifficulty === 'health';
+  const supportsTypedDamage = manager && needsHealth && action?.typedDamage;
+  const usingTypedDamage = Boolean(supportsTypedDamage && typedHealth);
+  const damageRequest = dndDamageComponentsSchema.safeParse(damageRows.map(row => ({ type: row.type, amount: Number(row.amount) })));
+  const boardTarget = needsArmour && board && pickedToken ? board.targets.find(token => token.id === pickedToken) : undefined;
+  const boardSelectionLost = Boolean(needsArmour && pickedToken && !boardTarget);
   const difficultyValue = Number(manualDifficulty);
-  const validDifficulty = !action?.manualDifficulty || Boolean(manualDifficulty.trim()) && Number.isInteger(difficultyValue) &&
+  const validDifficulty = usingTypedDamage ? damageRequest.success : Boolean(boardTarget) || !action?.manualDifficulty ||
+    Boolean(manualDifficulty.trim()) && Number.isInteger(difficultyValue) &&
     (needsArmour ? difficultyValue >= 0 && difficultyValue <= 50 : difficultyValue !== 0 && Math.abs(difficultyValue) <= 400);
   const validSpell = !action?.spells || action.spells.some(spell => spell.id === spellId);
   useEffect(() => {
@@ -105,19 +155,38 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     return () => controller.abort();
   }, [path, targetField, page, refresh, attempt]);
   useEffect(() => () => command.current?.abort(), []);
+  useEffect(() => {
+    const read = () => setFavorites(readFavorites(favoritesKey));
+    read();
+    if (!favoritesKey) return;
+    window.addEventListener(favoritesEvent, read);
+    window.addEventListener('storage', read);
+    return () => { window.removeEventListener(favoritesEvent, read); window.removeEventListener('storage', read); };
+  }, [favoritesKey]);
+
+  function toggleFavorite(id: string) {
+    const current = readFavorites(favoritesKey);
+    const next = current.includes(id) ? current.filter(entry => entry !== id) : [id, ...current].slice(0, 12);
+    try { localStorage.setItem(favoritesKey, JSON.stringify(next)); window.dispatchEvent(new Event(favoritesEvent)); }
+    catch { setFavorites(next); }
+  }
 
   function chooseAction(id: string) {
-    setActionId(id); setTargetId(''); setPage(''); setMode('');
+    setActionId(id); setTargetId(''); setPickedToken(''); setPage(''); setMode('');
     setAdvantage(false); setDisadvantage(false);
-    setManualDifficulty(''); setSpellId('');
+    setManualDifficulty(''); setSpellId(''); setTypedHealth(false); setDamageRows([emptyDamage(0)]);
+  }
+
+  function changeDamage(id: number, update: Partial<Pick<DamageRow, 'type' | 'amount'>>) {
+    setDamageRows(rows => rows.map(row => row.id === id ? { ...row, ...update } : row));
   }
   useEffect(() => {
     if (!requestedAction || appliedShortcut.current === requestedAction.sequence || busy || retry || disabled ||
-        !book?.actions.some(action => action.id === requestedAction.id)) return;
+        !book?.actions.some(action => action.id === requestedAction.id && (!magicOnly || action.spells))) return;
     appliedShortcut.current = requestedAction.sequence;
     chooseAction(requestedAction.id);
     actionPicker.current?.focus();
-  }, [requestedAction, book, busy, retry, disabled]);
+  }, [requestedAction, book, busy, retry, disabled, magicOnly]);
 
   async function verify(id: string) {
     if (command.current || !manager) return;
@@ -156,7 +225,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       const code = (cause as Error).message;
       setError(code);
       setRetry(code === 'OUTCOME_UNKNOWN' ? intent : null);
-      if (['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(code)) setBook(null);
+      if (['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(code) && !(code === 'NOT_FOUND' && intent.data.boardTarget)) setBook(null);
       if (code === 'REVISION_CONFLICT') onCommitted();
     } finally {
       if (command.current === controller) command.current = null;
@@ -164,12 +233,18 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     }
   }
 
-  const reason = error === 'OUTCOME_UNKNOWN' ? copy.unknown : error === 'REVISION_CONFLICT' ? copy.conflict
+  const reason = error === 'TARGET_OUT_OF_RANGE' ? copy.outOfRange : error === 'TARGET_ARMOUR_UNAVAILABLE' || error === 'NOT_FOUND' && needsArmour && pickedToken ? copy.targetUnavailable :
+    error === 'OUTCOME_UNKNOWN' ? copy.unknown : error === 'REVISION_CONFLICT' ? copy.conflict
     : ['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(error) ? copy.denied
     : error.includes('RESOURCE') ? copy.insufficient : copy.failed;
   const automatic = Boolean(book?.policy.automatic && action?.automation === 'auto');
   const defaultMode = automatic ? 'apply' : action?.automation === 'calculate' ? 'calculate' : 'confirm';
   const chosenMode = mode === 'apply' && !automatic ? defaultMode : mode || defaultMode;
+  const shortcuts = (label: string, entries: typeof available) => entries.length > 0 && <div role="group" aria-label={label} className="sheet-action-shortcuts">
+    <h4>{label}</h4>
+    <div>{entries.map(entry => <button key={entry.id} type="button" className="quiet-button"
+      aria-pressed={entry.id === action?.id} onClick={() => { chooseAction(entry.id); actionPicker.current?.focus(); }}>{entry.label}</button>)}</div>
+  </div>;
   return <section className="sheet-rule-actions" aria-label={copy.title}>
     <h3>{copy.title}</h3>
     {error && <p role="alert">{reason} <button type="button" className="quiet-button" onClick={() => {
@@ -179,19 +254,49 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     {!book && !error && <p role="status">{copy.loading}</p>}
     {book && <>
       {book.conditions.length > 0 && <p>{copy.conditions} · {book.conditions.join(', ')}</p>}
+      {magicOnly && !action && <p>{copy.magicEmpty}</p>}
       {action && <fieldset className="rules-command" disabled={disabled || busy || Boolean(retry)}>
+        {shortcuts(copy.favorites, favoriteActions)}
+        {shortcuts(copy.ready, readyActions)}
         <label className="rules-action-selector">{copy.action}<select ref={actionPicker} aria-label={copy.action} value={action.id}
           onChange={(e) => chooseAction(e.target.value)}>
-          {book.actions.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}
+          {available.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}
         </select></label>
-        {action.description && <p>{action.description}</p>}
+        {favoritesKey && <button type="button" className="quiet-button" aria-pressed={favorites.includes(action.id)}
+          onClick={() => toggleFavorite(action.id)}>{favorites.includes(action.id) ? copy.favoriteRemove : copy.favoriteAdd}</button>}
+        {action.description && !usingTypedDamage && <p>{action.description}</p>}
         {action.d20 && <div className="sheet-d20-circumstances" role="group" aria-label={copy.circumstances}>
           <label><input type="checkbox" checked={advantage} onChange={(event) => setAdvantage(event.target.checked)} />{copy.advantage}</label>
           <label><input type="checkbox" checked={disadvantage} onChange={(event) => setDisadvantage(event.target.checked)} />{copy.disadvantage}</label>
           {advantage && disadvantage && <p role="status">{copy.cancelD20}</p>}
         </div>}
         {action.costs.length > 0 && <p>{copy.cost} · {action.costs.map((c) => c.label + ' ' + c.amount).join(', ')}</p>}
-        {(needsArmour || needsHealth) && <label>{needsArmour ? copy.armourClass : copy.healthChange}
+        {needsArmour && board && <label>{copy.boardTarget}<select value={pickedToken} onChange={(event) => setPickedToken(event.currentTarget.value)}>
+          <option value="">{copy.manualTarget}</option>
+          {boardSelectionLost && <option value={pickedToken}>{copy.targetUnavailable}</option>}
+          {board.targets.map(token => <option key={token.id} value={token.id}>{token.label}</option>)}
+        </select></label>}
+        {needsArmour && board?.pick && board.targets.length > 0 && <button type="button" className="quiet-button"
+          onClick={() => board.pick?.(setPickedToken)}>{copy.pickTarget}</button>}
+        {supportsTypedDamage && <label className="rules-damage-toggle"><input type="checkbox" checked={typedHealth}
+          onChange={event => setTypedHealth(event.currentTarget.checked)} />{copy.typedDamage}</label>}
+        {usingTypedDamage && <div className="rules-damage-components">
+          {damageRows.map((row, index) => <div className="rules-damage-row" key={row.id}>
+            <label>{copy.damageType}<select aria-label={`${copy.damageType} ${index + 1}`} value={row.type}
+              onChange={event => changeDamage(row.id, { type: dndDamageTypeSchema.parse(event.currentTarget.value) })}>
+              {dndDamageTypeSchema.options.map(type => <option value={type} key={type}>{copy === russian ? damageLabels[type] : type}</option>)}
+            </select></label>
+            <label>{copy.damageAmount}<input type="number" step="1" min={1} max={400}
+              aria-label={`${copy.damageAmount} ${index + 1}`} value={row.amount}
+              onChange={event => changeDamage(row.id, { amount: event.currentTarget.value })} /></label>
+            {damageRows.length > 1 && <button type="button" className="quiet-button" aria-label={`${copy.removeDamage} ${index + 1}`}
+              onClick={() => setDamageRows(rows => rows.filter(item => item.id !== row.id))}>{copy.removeDamage}</button>}
+          </div>)}
+          <button type="button" className="quiet-button" disabled={damageRows.length >= 8}
+            onClick={() => setDamageRows(rows => [...rows, emptyDamage(++damageSequence.current)])}>{copy.addDamage}</button>
+          <p>{copy.damageReview}</p>
+        </div>}
+        {((needsArmour && !pickedToken) || (needsHealth && !usingTypedDamage)) && <label>{needsArmour ? copy.armourClass : copy.healthChange}
           <input type="number" step="1" min={needsArmour ? 0 : -400} max={needsArmour ? 50 : 400}
             aria-label={needsArmour ? copy.armourClass : copy.healthChange}
             value={manualDifficulty} onChange={(e) => setManualDifficulty(e.target.value)} />
@@ -205,15 +310,17 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         {targetField && <label>{copy.target}<select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
           <option value="">{copy.choose}</option>{cards.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>{next && <button type="button" onClick={() => setPage(next)}>{copy.more}</button>}</label>}
-        {!action.d20 && <label>{copy.mode}<select aria-label={copy.mode} value={chosenMode} onChange={(e) => setMode(e.target.value)}>
+        {!action.d20 && !usingTypedDamage && <label>{copy.mode}<select aria-label={copy.mode} value={chosenMode} onChange={(e) => setMode(e.target.value)}>
           <option value="calculate">{copy.calculate}</option>
           {action.automation !== 'calculate' && <option value="confirm">{copy.confirm}</option>}
           {automatic && <option value="apply">{copy.apply}</option>}
         </select></label>}
-        <button type="button" className="button primary" disabled={Boolean(targetField && !target) || !validDifficulty || !validSpell}
-          onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision, mode: chosenMode,
+        <button type="button" className="button primary" disabled={boardSelectionLost || Boolean(targetField && !target) || !validDifficulty || !validSpell}
+          onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision,
+            mode: usingTypedDamage ? 'confirm' : boardTarget ? 'calculate' : chosenMode,
             ...(action.d20 && { d20: { advantage, disadvantage } }),
-            ...(action.manualDifficulty && { difficulty: difficultyValue }),
+            ...(boardTarget && board ? { boardTarget: { sceneId: board.sceneId, sourceTokenId: board.sourceTokenId, targetTokenId: boardTarget.id } } :
+              usingTypedDamage && damageRequest.success ? { damageComponents: damageRequest.data } : action.manualDifficulty ? { difficulty: difficultyValue } : {}),
             ...(action.spells && { spellId }),
             ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>{copy.execute}</button>
       </fieldset>}
@@ -243,6 +350,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         {manager && replay?.run.id === run.id && <details open>
           <summary>{copy.verified}</summary>
           <p>{run.pin.packageId} · {run.pin.version} · {copy.score} {replay.result.score}</p>
+          {replay.damage && <ul aria-label={copy.typedDamage}>{replay.damage.breakdown.map(item =>
+            <li key={item.type}>{copy === russian ? damageLabels[item.type] : item.type} · {item.original} → {item.applied}</li>)}</ul>}
           <ol aria-label={copy.trace}>{replay.result.trace.map((item, index) =>
             <li key={index}>{item.op} {item.fieldId} → {String(item.value)}</li>)}</ol>
         </details>}

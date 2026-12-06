@@ -26,7 +26,7 @@ export type SceneObstacle = ObstacleFields & { id: string; campaignId: string; s
 export type GeometryHistoryState = { canUndo: boolean; canRedo: boolean; stale: boolean };
 export type SceneGeometry = { campaignId: string; sceneId: string; revision: number; obstacleMovementEnabled: boolean;
   tacticalVisibilityEnabled: boolean; backgroundMapPublic: boolean; obstacles: SceneObstacle[];
-  history?: GeometryHistoryState; lighting?: SceneLighting };
+  history?: GeometryHistoryState; lighting?: SceneLighting; linkedSight?: LinkedSceneSight[] };
 export type GeometryInvalidation = Pick<SceneGeometry, 'campaignId' | 'sceneId'>;
 
 const ticks = ({ x, y }: ScenePoint): ScenePoint => ({ x: Math.round(x * sceneGeometryScale), y: Math.round(y * sceneGeometryScale) });
@@ -103,7 +103,8 @@ const sceneVisionSchema = z.strictObject({
   enabled: z.boolean(),
   shareParty: z.boolean().optional(),
   feetPerCell: z.number().min(0.1).max(1000).optional(),
-  profiles: z.array(z.strictObject({ tokenId: z.uuid(), profile: dndVisionProfileSchema })).max(64)
+  profiles: z.array(z.strictObject({ tokenId: z.uuid(), profile: dndVisionProfileSchema,
+    normalRangeCells: z.number().min(0).max(64).optional() })).max(64)
     .refine((entries) => new Set(entries.map(({ tokenId }) => tokenId)).size === entries.length).optional(),
   zones: z.array(visionZone).max(16)
     .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length).optional(),
@@ -113,6 +114,13 @@ const sceneVisionSchema = z.strictObject({
     .refine((entries) => new Set(entries.map(({ obstacleId }) => obstacleId)).size === entries.length).optional(),
 });
 export type SceneVision = z.infer<typeof sceneVisionSchema>;
+export type LinkedSceneSight = {
+  tokenId: string;
+  profile: z.infer<typeof dndVisionProfileSchema>;
+  normalRangeCells: number;
+  speedFt: number;
+  size: 'tiny' | 'small' | 'medium' | null;
+};
 export const sceneLightingSchema = z.strictObject({
   ambient: sceneAmbientSchema,
   ambientLevel: z.number().min(0).max(1).optional(),
