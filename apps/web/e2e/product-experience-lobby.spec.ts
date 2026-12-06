@@ -38,7 +38,7 @@ test('Lobby readiness and material order survive refresh and session boundaries'
     await host.getByRole('button', { name: 'Swap materials' }).click();
     await expect(guest.locator('.briefing-item').first()).toHaveClass(/dossier-item/);
     await guest.reload();
-    await guest.getByRole('button', { name: title, exact: true }).click();
+    await expect(guest.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await expect(guest.getByRole('button', { name: 'Return to preparation' })).toBeVisible();
     await expect(guest.locator('.briefing-item').first()).toHaveClass(/dossier-item/);
     expect((await owner.request.patch(path, { data: { action: 'layout', expectedVersion: state.version, sceneFirst: true } })).status()).toBe(409);
