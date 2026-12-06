@@ -140,7 +140,9 @@
 .character-drafts h2 { font: 500 21px Georgia, serif; }
 .character-collection .character-studio-list { grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr)); }
 .character-collection img.studio-monogram { object-fit: cover; background: var(--panel2); }
-.character-studio-dialog:has(.shared-character-sheet):not(.tabletop-embedded-sheet) { width: min(880px, calc(100vw - 24px)); }
+.character-studio-dialog:has(.dnd-play-sheet):not(.tabletop-embedded-sheet):not([data-compact="true"]) { width: min(1280px, calc(100vw - 32px)); }
+.character-studio-dialog:has(.shared-character-sheet):not(:has(.dnd-play-sheet)):not(.tabletop-embedded-sheet),
+.character-studio-dialog[data-compact="true"]:not(.tabletop-embedded-sheet) { width: min(880px, calc(100vw - 24px)); }
 .shared-character-sheet { display: grid; min-width: 0; gap: 9px; }
 .shared-character-sheet > .character-studio-navigation { margin: 4px 0; }
 .shared-character-sheet > .pack-tabs { margin: 0; }
@@ -189,6 +191,68 @@
 .dnd-sheet-proficiencies ul { padding: 0; margin: 0; list-style: none; }
 .dnd-sheet-proficiencies li { display: flex; justify-content: space-between; gap: 6px; border-block-end: 1px solid var(--line); padding: 3px 0; font-size: 12px; }
 .dnd-sheet-proficiencies button { padding: 0; color: var(--cream); text-align: start; }
+.shared-character-sheet { container-type: inline-size; }
+.sheet-edit-toggle { margin-block: 4px 10px; }
+.sheet-health-meter { display: none; }
+.dnd-play-sheet {
+  display: grid; align-items: start; gap: 12px; min-width: 0;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-areas: "identity identity identity" "abilities skills actions" "saves skills actions";
+  grid-template-rows: auto auto 1fr;
+}
+.dnd-play-sheet[data-play-layout="portrait"] {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-areas: "identity abilities abilities" "identity actions saves" "identity actions skills";
+}
+.dnd-play-sheet[data-play-layout="hybrid"] {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-areas: "abilities abilities abilities" "identity actions saves" "identity actions skills";
+}
+.dnd-play-identity { grid-area: identity; min-width: 0; }
+.dnd-play-sheet .dnd-sheet-abilities { grid-area: abilities; min-width: 0; }
+.dnd-play-actions { grid-area: actions; min-width: 0; }
+.dnd-play-saves { grid-area: saves; }
+.dnd-play-skills { grid-area: skills; }
+.dnd-play-sheet > :is(.dnd-play-skills,.dnd-play-saves) {
+  padding: 10px; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 7px;
+}
+.dnd-play-sheet > section h4 { margin: 0 0 8px; font-size: 15px; }
+.dnd-play-sheet > section ul { list-style: none; padding: 0; margin: 0; }
+.dnd-play-sheet > section li {
+  display: flex; justify-content: space-between; gap: 8px; align-items: baseline;
+  padding-block: 3px; border-block-end: 1px solid var(--line); font-variant-numeric: tabular-nums;
+}
+.dnd-play-sheet > section li:last-child { border-bottom: 0; }
+.dnd-play-sheet > section button { padding-inline: 0; text-align: start; }
+.dnd-play-sheet[data-play-layout="classic"] .dnd-sheet-abilities {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-identity,
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity {
+  grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px;
+}
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait,
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-portrait { grid-row: auto; }
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait { aspect-ratio: 4 / 5; }
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-portrait { aspect-ratio: 5 / 4; }
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-health-meter,
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-health-meter { display: block; width: 100%; height: 14px; }
+.dnd-play-sheet .dnd-sheet-abilities button { min-height: 28px; }
+@container (max-width: 780px) {
+  .dnd-play-sheet[data-play-layout] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "identity identity" "abilities abilities" "actions actions" "skills saves";
+    grid-template-rows: auto;
+  }
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-identity,
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity { grid-template-columns: minmax(52px, 100px) minmax(0, 1fr); }
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait,
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-portrait { grid-row: span 3; }
+  .dnd-play-sheet .dnd-sheet-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 370px) {
+  .dnd-play-sheet[data-play-layout] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "abilities" "actions" "skills" "saves"; }
+}
 .token-character-armour { margin-inline: 5px; background: var(--panel2); border: 1px solid var(--line); padding: 2px 4px; }
 .character-image-editor, .character-image-picks, .character-builder-work, .character-builder-footer { display: grid; gap: 9px; min-width: 0; }
 .character-image-picks { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }

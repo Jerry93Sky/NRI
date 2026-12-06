@@ -1,5 +1,5 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { mapDocumentSchema, mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
 import type { SceneLighting, ScenePoint } from '@nri/contracts/geometry';
 import { waitForMovableToken } from './helpers/tabletop';
@@ -151,12 +151,40 @@ for (const projection of ['TOP_DOWN', 'DIMETRIC'] as const satisfies readonly Ma
       const from = screen({ x: 6.5 * 32, y: 5.5 * 32 });
       const to = screen({ x: 12 * 32, y: 5 * 32 });
       await waitForMovableToken(normal, from);
+      await normal.evaluate(() => {
+        const trace: { phase: string; timestamp: number }[] = [];
+        Object.assign(window, { __everdoorFogTrace: trace });
+        window.__everdoorFogTiming = (phase, timestamp) => {
+          if (phase === 'move-dispatch' || trace.length > 0) trace.push({ phase, timestamp });
+        };
+      });
       await normal.mouse.move(from.x, from.y);
       await normal.mouse.down();
       await normal.mouse.move(to.x, to.y, { steps: 8 });
       await normal.mouse.up();
       await expect.poll(async () => (await json<{ id: string; x: number; y: number }[]>(normal.request.get(endpoint + '/tokens'), 200))
         .find(({ id }) => id === warden.id)).toMatchObject({ x: 12, y: 5 });
+      type PhaseSample = { phase: string; timestamp: number };
+      const readTrace = () => normal.evaluate(() => (
+        window as Window & { __everdoorFogTrace: PhaseSample[] }
+      ).__everdoorFogTrace);
+      await expect.poll(async () => (await readTrace()).map(({ phase }) => phase)).toContain('next-frame');
+      const trace = await readTrace();
+      const orderedPhases = ['move-dispatch', 'invalidated', 'fetch-started', 'response-received', 'image-received',
+        'texture-ready', 'pixi-rendered', 'next-frame'];
+      let completed = -1;
+      const sequence = orderedPhases.map(phase => {
+        completed = trace.findIndex((sample, index) => index > completed && sample.phase === phase);
+        expect(completed, phase).toBeGreaterThanOrEqual(0);
+        return trace[completed]!;
+      });
+      expect(trace.some(({ phase }) => phase === 'move-acknowledged')).toBe(true);
+      const timingPath = info.outputPath('private-fog-pixi-movement.json');
+      await writeFile(timingPath, JSON.stringify({ projection, phases: sequence.map(({ phase, timestamp }) => ({
+          phase, elapsedMs: timestamp - sequence[0]!.timestamp,
+        })), ackMs: trace.find(({ phase }) => phase === 'move-acknowledged')!.timestamp - sequence[0]!.timestamp }, null, 2));
+      await info.attach('private-fog-pixi-movement.json', { path: timingPath, contentType: 'application/json' });
+      await normal.evaluate(() => { delete window.__everdoorFogTiming; });
       const lightSnapshot = await json<{ lighting: SceneLighting }>(gm.request.get(endpoint + '/lighting'), 200);
       expect(lightSnapshot.lighting.lights.find(({ tokenId }) => tokenId === warden.id)?.enabled).toBe(true);
       expect(await tokenIds(normal)).not.toContain(behindDoor.id);

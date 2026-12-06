@@ -24,6 +24,7 @@ import { useTabletopSync } from '../features/tabletop/useTabletopSync';
 import { useSceneGeometry, type LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
 import { normalizeScenePoint } from '@nri/contracts/geometry';
 import { useSceneFog } from '../features/tabletop/useSceneFog';
+import { reportFogPhase } from '../features/tabletop/fogTiming';
 import { SceneLightingEditor } from '../features/tabletop/SceneLightingEditor';
 import { PlayerDoorActions } from '../features/tabletop/PlayerDoorActions';
 import { PlayerActionDock, type RailTarget } from '../features/tabletop/PlayerActionDock';
@@ -1294,11 +1295,13 @@ export function App() {
   async function moveToken(token: PublicToken, x: number, y: number, waypoints?: {x:number;y:number}[]) {
     const move = (nextX: number, nextY: number, via?: {x:number;y:number}[]) => async (versions: Versions) => {
       if (!socket.connected) throw new Error(t('offline'));
+      reportFogPhase('move-dispatch');
       const result = await socket.timeout(5000).emitWithAck('token:move', { tokenId: token.id, x: nextX, y: nextY, waypoints: via, expectedVersion: versions[token.id] })
         .catch(() => { throw new Error('MOVEMENT_OUTCOME_UNKNOWN'); }) as { error?: string; token?: PublicToken };
       if (result.error === 'INTERNAL_ERROR') throw new Error('MOVEMENT_OUTCOME_UNKNOWN');
       if (result.token) applyTokenUpdates([result.token]);
       if (!result.token || result.error) throw new Error(result.error ?? 'MOVE_FAILED');
+      reportFogPhase('move-acknowledged');
       return versionsOf([result.token]);
     };
     try {
@@ -1698,7 +1701,7 @@ export function App() {
             <div className="r2-hero-sheet" hidden={layout !== 'expanded' || tab !== 'hero'}>
               <Suspense fallback={<p role="status">{t('loading')}</p>}>
                 <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected} socket={socket}
-                  members={members} compact={false} embedded initialCharacterId={null} initialSection="characters" portraitAssetId={null}
+                  members={members} compact embedded initialCharacterId={null} initialSection="characters" portraitAssetId={null}
                   viewerId={user.id} placementTokenId={compactHero?.id}
                   onOpenFull={characterId => openTokenSheet(characterId, compactHero?.id ?? '')}
                   onClose={() => focusWorkspaceTab('all')}/>
@@ -1721,7 +1724,7 @@ export function App() {
     </ExchangeDialog>}
     {campaign && characterStudioScope === currentCharacterStudioScope && <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected}
-        canManage={canManage} socket={socket} members={members} compact={atTable} initialSection={studioSection} initialTab={studioTab} initialCharacterId={characterStudioSheet} viewerId={user.id}
+        canManage={canManage} socket={socket} members={members} compact={false} initialSection={studioSection} initialTab={studioTab} initialCharacterId={characterStudioSheet} viewerId={user.id}
         placementTokenId={atTable && !canManage ? compactHero?.id : undefined}
         portraitAssetId={tokens.find((token) => token.id === portraitToken && (canManage || token.ownerUserId === user.id))?.imageAssetId ?? null} onClose={() => setCharacterStudioScope('')} />
     </Suspense>}

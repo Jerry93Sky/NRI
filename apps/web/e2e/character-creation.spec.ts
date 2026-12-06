@@ -178,19 +178,32 @@ for (const edition of ['2014', '2024'] as const) test(`R4 creates a ${edition} c
     const dialog = table.getByRole('dialog', { name: 'Character Studio' });
     await dialog.getByRole('button', { name: new RegExp(name) }).click();
     await expect(dialog.getByRole('heading', { name, exact: true })).toBeVisible();
+    const playSheet = dialog.locator('.dnd-play-sheet');
+    await expect(playSheet).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Character name', exact: true })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Edit sheet', exact: true }).click();
     const edit = dialog.getByRole('textbox', { name: 'Character name', exact: true });
     await edit.fill(name + ' updated');
-    for (const layout of ['A · Classic', 'B · RPG panel', 'C · Hybrid']) {
+    for (const [layout, mode] of [['A · Classic', 'classic'], ['B · RPG panel', 'portrait'], ['C · Hybrid', 'hybrid']] as const) {
       await dialog.getByRole('button', { name: layout, exact: true }).click();
       await expect(edit).toHaveValue(name + ' updated');
+      await dialog.getByRole('button', { name: 'Back to play sheet', exact: true }).click();
+      await expect(playSheet).toHaveAttribute('data-play-layout', mode);
       await expect(dialog.locator('.sheet-identity img')).toHaveAttribute('src', profile.portrait!);
+      await expect(playSheet.getByRole('region', { name: 'Skills', exact: true })).toBeVisible();
+      await expect(playSheet.getByRole('region', { name: 'Saving throws', exact: true })).toBeVisible();
+      await expect(playSheet.getByRole('combobox', { name: 'Action', exact: true })).toBeVisible();
       if (process.env.NRI_R4_EVIDENCE === '1') await table.screenshot({ path: info.outputPath(`${edition}-${layout[0]}.png`) });
+      await dialog.getByRole('button', { name: 'Edit sheet', exact: true }).click();
     }
     await dialog.getByRole('button', { name: 'Save sheet', exact: true }).click();
+    await expect(dialog.getByText('Character sheet saved.', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Back to play sheet', exact: true }).click();
     await expect(dialog.getByRole('heading', { name: name + ' updated', exact: true })).toBeVisible();
     const skill = edition === '2014' ? 'athletics' : 'arcana';
     const actions = dialog.getByRole('region', { name: 'Rule actions', exact: true });
-    await actions.getByRole('combobox', { name: 'Action', exact: true }).selectOption(skill + '-check');
+    await playSheet.getByRole('button', { name: edition === '2014' ? 'Athletics' : 'Arcana', exact: true }).click();
+    await expect(actions.getByRole('combobox', { name: 'Action', exact: true })).toHaveValue(skill + '-check');
     await actions.getByLabel('Advantage', { exact: true }).check();
     const rolled = table.waitForResponse(response => response.url().endsWith(`/characters/${approved.characterId}/rule-actions`) && response.request().method() === 'POST');
     await actions.getByRole('button', { name: 'Run action', exact: true }).first().click();

@@ -45,6 +45,7 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
   const editorMode = useSheetMode(viewerId);
   const [requestedAction, setRequestedAction] = useState<{ id: string; sequence: number }>();
   const [tab,setTab]=useState<SheetTab>(initialTab);
+  const [editing, setEditing] = useState(false);
   const [profile,setProfile]=useState<SheetProfile|null>(null);
   const [profileError,setProfileError]=useState('');
   useEffect(()=>{
@@ -150,6 +151,16 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
       ? 'Закрыть лист и потерять несохранённые изменения?' : 'Close the sheet and discard unsaved changes?');
   }
 
+  const dnd = sheet?.character.pin.packageId.startsWith('everdoor.dnd-') ?? false;
+  const identity = sheet && <SheetIdentity name={sheet.character.name}
+    caption={`${sheet.form.label} · ${copy[sheet.character.kind]}${sheet.character.archivedAt ? ' · ' + copy.archived : ''}`}
+    portrait={profile?.portrait ?? (portraitAssetId ? '/api/assets/' + portraitAssetId + '?variant=thumbnail' : null)}
+    packageId={sheet.character.pin.packageId} values={sheet.character.values} derived={sheet.character.derived} ru={ru} />;
+  const actions = sheet?.character.pin.formatVersion === 2 && !sheet.character.archivedAt &&
+    <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)} requestedAction={requestedAction}
+      disabled={changed || saving || loading || Boolean(pending)} refresh={externalRefresh}
+      onCommitted={() => setLoadAttempt((attempt) => attempt + 1)} />;
+
   return <div className="shared-character-sheet" data-sheet-mode={editorMode.mode} ref={sheetRoot}>
     <div className="character-studio-navigation">
       <button type="button" className="quiet-button" onClick={() => { if (leave()) onBack(); }} disabled={saving}>← {copy.back}</button>
@@ -161,9 +172,7 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
     {saved && <p className="character-studio-status" role="status">{copy.saved}</p>}
     {loading && !sheet && <p className="muted" role="status">{copy.loadingSheet}</p>}
     {sheet && <>
-      <SheetIdentity name={sheet.character.name} caption={`${sheet.form.label} · ${copy[sheet.character.kind]}${sheet.character.archivedAt ? ' · ' + copy.archived : ''}`}
-        portrait={profile?.portrait ?? (portraitAssetId ? '/api/assets/' + portraitAssetId + '?variant=thumbnail' : null)}
-        packageId={sheet.character.pin.packageId} values={sheet.character.values} derived={sheet.character.derived} ru={ru} />
+      {(!dnd || tab !== 'sheet') && identity}
       <SheetModePicker {...editorMode} ru={ru} />
     </>}
     {sheet&&<nav aria-label={ru?'Разделы листа':'Sheet sections'} className="pack-tabs">{([
@@ -174,10 +183,20 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
     {sheet && <div hidden={tab !== 'profile'}>{profile ? <SheetFolio key={sheet.character.id} path={path}
       profile={profile} ru={ru} saved={setProfile} archived={!!sheet.character.archivedAt} /> : <p role="status">{profileError || (ru ? 'Загрузка…' : 'Loading…')}</p>}</div>}
     <div hidden={tab!=='sheet'}>
-    {sheet && sheet.character.pin.packageId.startsWith('everdoor.dnd-') && <DndSheetReadout values={sheet.character.values}
-      derived={sheet.character.derived} ru={ru} mode={editorMode.mode}
-      onAction={changed || saving || loading || Boolean(pending) || sheet.character.archivedAt ? undefined
-        : id => setRequestedAction(current => ({ id, sequence: (current?.sequence ?? 0) + 1 }))} />}
+    {sheet && dnd && <>
+      <button type="button" className="quiet-button sheet-edit-toggle" aria-expanded={editing}
+        onClick={() => setEditing(value => !value)}>
+        {editing ? (ru ? 'К игровому листу' : 'Back to play sheet') : (ru ? 'Редактировать лист' : 'Edit sheet')}
+      </button>
+      <div hidden={editing}>
+        <DndSheetReadout values={sheet.character.values} derived={sheet.character.derived} ru={ru}
+          mode={editorMode.mode} identity={identity} actions={actions}
+          onAction={changed || saving || loading || Boolean(pending) || sheet.character.archivedAt ? undefined
+            : id => setRequestedAction(current => ({ id, sequence: (current?.sequence ?? 0) + 1 }))} />
+        {changed && <p role="status">{ru ? 'Сначала сохраните изменения на листе.' : 'Save your sheet changes first.'}</p>}
+      </div>
+    </>}
+    <div hidden={dnd && !editing}>
     {sheet && <form data-columns={profile?.columns??1} data-workspace-dirty={changed} key={sheet.character.revision} className="character-studio-sheet" onSubmit={submit}
       onChange={() => { dirty.current = true; setChanged(true); setSaved(false); }}>
       <fieldset disabled={loading || saving || Boolean(pending)}>
@@ -193,10 +212,7 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
         : (sheet.canEditName || sheet.form.fields.some(({ editable }) => editable)) &&
           <button type="submit" className="button primary" disabled={!changed || loading || saving}>{copy.save}</button>}
     </form>}
-    {sheet?.character.pin.formatVersion === 2 && !sheet.character.archivedAt &&
-      <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)} requestedAction={requestedAction}
-        disabled={changed || saving || loading || Boolean(pending)} refresh={externalRefresh}
-        onCommitted={() => setLoadAttempt((attempt) => attempt + 1)} />}
+    {!dnd && actions}
     {sheet && managerMembers && <div className="character-studio-navigation">
       {sheet.character.kind === 'PC' && <form key={sheet.character.revision} className="character-owner-controls" onSubmit={(event) => {
         event.preventDefault();
@@ -216,6 +232,7 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
         {sheet.character.archivedAt ? copy.restoreSheet : copy.archiveSheet}
       </button>
     </div>}
+    </div>
     </div>
   </div>;
 }

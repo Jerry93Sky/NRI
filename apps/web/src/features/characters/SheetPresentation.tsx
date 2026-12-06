@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { dndLevelOneOptions, readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import { dndAbilities, dndAbilitySchema, dndSkills } from '@nri/contracts/dnd';
 import type { CharacterState } from '@nri/contracts/characters';
@@ -53,22 +53,23 @@ const ruCharacteristics: Record<string, string> = {
   stealth: 'Скрытность', survival: 'Выживание',
 };
 
-export function DndSheetReadout({ values, derived, ru, mode, onAction }: {
+export function DndSheetReadout({ values, derived, ru, mode, onAction, identity, actions }: {
   values: CharacterState['values']; derived: Record<string, number>; ru: boolean; mode: SheetMode;
   onAction?: ((id: string) => void) | undefined;
+  identity?: ReactNode; actions?: ReactNode;
 }) {
   const proficiency = derived['proficiency-bonus'];
-  if (typeof proficiency !== 'number' || !dndAbilitySchema.options.every(ability => typeof values[ability] === 'number')) return null;
+  if (typeof proficiency !== 'number' || !dndAbilitySchema.options.every(ability => typeof values[ability] === 'number'))
+    return identity ? <>{identity}{actions}</> : null;
   const signed = (amount: number) => amount >= 0 ? `+${amount}` : String(amount);
   const text = (id: string, label: string) => ru ? ruCharacteristics[id] ?? label : label;
-  const list = (title: string, rows: { id: string; label: string; amount: number }[]) => <section aria-label={title}>
+  const list = (area: string, title: string, rows: { id: string; label: string; amount: number }[]) => <section className={'dnd-play-' + area} aria-label={title}>
     <h4>{title}</h4><ul>{rows.map(({ id, label, amount }) => <li key={id}>
       {onAction ? <button type="button" className="quiet-button" onClick={() => onAction(id)}>{label}</button> : <span>{label}</span>}
       <strong>{signed(amount)}</strong>
     </li>)}</ul>
   </section>;
-  return <div className="dnd-sheet-readout">
-    <div className="dnd-sheet-abilities" role="group" aria-label={ru ? 'Характеристики и проверки' : 'Ability scores and checks'}>
+  const abilities = <div className="dnd-sheet-abilities" role="group" aria-label={ru ? 'Характеристики и проверки' : 'Ability scores and checks'}>
       {dndAbilitySchema.options.map(ability => {
         const label = text(ability, dndAbilities[ability]);
         const modifier = derived[ability + '-modifier'] ?? 0;
@@ -77,16 +78,24 @@ export function DndSheetReadout({ values, derived, ru, mode, onAction }: {
           <strong>{String(values[ability])}</strong><small>{signed(modifier)}</small>
         </div>;
       })}
-    </div>
+    </div>;
+  const skills = list('skills', ru ? 'Навыки' : 'Skills', Object.entries(dndSkills).map(([skill, option]) => ({
+    id: skill + '-check', label: text(skill, option.label), amount: (derived[option.ability + '-modifier'] ?? 0) + Number(values[skill + '-rank'] ?? 0) * proficiency,
+  })));
+  const saves = list('saves', ru ? 'Спасброски' : 'Saving throws', dndAbilitySchema.options.map(ability => ({
+    id: ability + '-save', label: text(ability, dndAbilities[ability]), amount: (derived[ability + '-modifier'] ?? 0) + Number(values[ability + '-save-rank'] ?? 0) * proficiency,
+  })));
+  if (identity) return <div className="dnd-play-sheet" data-play-layout={mode}>
+    <div className="dnd-play-identity">{identity}</div>
+    {abilities}{skills}{saves}
+    <div className="dnd-play-actions">{actions}</div>
+  </div>;
+  return <div className="dnd-sheet-readout">
+    {abilities}
     <details open={mode === 'classic'}>
       <summary>{ru ? 'Навыки и спасброски' : 'Skills and saving throws'}</summary>
       <div className="dnd-sheet-proficiencies">
-        {list(ru ? 'Навыки' : 'Skills', Object.entries(dndSkills).map(([skill, option]) => ({
-          id: skill + '-check', label: text(skill, option.label), amount: (derived[option.ability + '-modifier'] ?? 0) + Number(values[skill + '-rank'] ?? 0) * proficiency,
-        })))}
-        {list(ru ? 'Спасброски' : 'Saving throws', dndAbilitySchema.options.map(ability => ({
-          id: ability + '-save', label: text(ability, dndAbilities[ability]), amount: (derived[ability + '-modifier'] ?? 0) + Number(values[ability + '-save-rank'] ?? 0) * proficiency,
-        })))}
+        {skills}{saves}
       </div>
     </details>
   </div>;
@@ -127,5 +136,8 @@ export function SheetIdentity({ name, caption, portrait, values, derived, packag
     {tracks.length > 0 && <dl className="sheet-identity-tracks">{tracks.map(([label, amount]) => <div key={label}>
       <dt>{label}</dt><dd>{amount}</dd>
     </div>)}</dl>}
+    {typeof health === 'number' && typeof maxHealth === 'number' && maxHealth > 0 &&
+      <meter className="sheet-health-meter" min={0} max={maxHealth} value={Math.min(maxHealth, Math.max(0, health))}
+        aria-label={ru ? 'Текущее здоровье' : 'Current health'} />}
   </div>;
 }

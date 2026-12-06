@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import { reportFogPhase } from './fogTiming';
 
 export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: string, connected: boolean) {
   const [image, setImage] = useState<{ scope: string; url: string } | null>(null);
@@ -25,6 +26,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
       pending = controller;
       if (clear) clearImage();
       try {
+        reportFogPhase('fetch-started');
         const response = await fetch(`/api/scenes/${sceneId}/fog`, { cache: 'no-store', signal: controller.signal });
         if (!active || request !== version) return;
         if ((response.status === 409 || response.status === 503) && retry) {
@@ -35,8 +37,10 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
           clearImage();
           return;
         }
+        reportFogPhase('response-received');
         const blob = await response.blob();
         if (!active || request !== version) return;
+        reportFogPhase('image-received');
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(blob);
         setImage({ scope, url });
@@ -46,6 +50,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
     }
     function invalidate(event: { sceneId: string; refreshSceneMetadata?: boolean; clearFog?: boolean }) {
       if (event.sceneId !== sceneId) return;
+      reportFogPhase('invalidated');
       ++version;
       pending?.abort();
       clearTimeout(timer);

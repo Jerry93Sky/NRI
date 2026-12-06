@@ -13,6 +13,7 @@ import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/co
 import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
 import type { GeometryCanvasControls, LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
+import { reportFogPhase } from '../features/tabletop/fogTiming';
 import { measureSceneDistance, zoomToPointer } from './canvasMath';
 import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
@@ -117,6 +118,7 @@ export function TableCanvas(props: Props) {
     const unloadingAssetUrls = new Map<string, Promise<void>>();
     let priorProps: Props | undefined;
     let backgroundRevision = 0;
+    let fogReadyForFrame: number | undefined;
     let objectTexturesChanged = false;
     let deferredObjectTexture = false;
     let tokenTexturesChanged = false;
@@ -137,6 +139,14 @@ export function TableCanvas(props: Props) {
           for (const { captions, captionSize } of tokenNodes.values()) sizeTokenCaption(captions, captionSize);
         }
         app.render();
+        if (fogReadyForFrame !== undefined && fogReadyForFrame === backgroundRevision) {
+          const renderedRevision = fogReadyForFrame;
+          fogReadyForFrame = undefined;
+          reportFogPhase('pixi-rendered');
+          requestAnimationFrame(() => {
+            if (!cancelled && renderedRevision === backgroundRevision) reportFogPhase('next-frame');
+          });
+        }
       });
     };
     type Gesture = { kind: 'object' | 'token' | 'drawing' | 'selection' | 'geometry' | 'light'; pointer: number; valid: () => boolean; cancel: () => void; capturedIds: ReadonlySet<string> | undefined };
@@ -512,6 +522,10 @@ export function TableCanvas(props: Props) {
         if (cancelled || revision !== backgroundRevision) { releaseUnusedAssetTextures(); return; }
         const image = new Sprite(texture); image.width = latest.current.sceneWidth; image.height = latest.current.sceneHeight;
         mapLayer.addChild(image);
+        if (sourceUrl.startsWith('blob:') && window.__everdoorFogTiming) {
+          fogReadyForFrame = revision;
+          reportFogPhase('texture-ready');
+        }
         requestFrame();
       } catch { /* A missing or revoked asset leaves the neutral canvas visible. */ releaseUnusedAssetTextures(); }
     };

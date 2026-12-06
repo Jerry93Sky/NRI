@@ -2,6 +2,8 @@
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)
 
+The D&D play sheet has three layouts and a separate editing mode. The Chromium dynamic-vision check records the stages from token movement through the PixiJS render. [R3 / R4 / R5.1 results and open criteria](docs/releases/REBUILD_R3_R4_R51_CLOSURE_REPORT.md)
+
 **EVERDOOR Rebuild · R2.** The live tabletop has three GM layouts and two player layouts. Workspace preferences follow the campaign and role, and the library and visibility controls are available on the table. Hearth offers two separate D&D foundations. The new Character Studio is available as an independent design prototype. [R2 tabletop](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 foundation](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 design](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
 
 **EVERDOOR Rebuild · R0–R1.** The owner rejected the overall experience of build `23d9132`. Isolated prototypes compare three GM tables, two player tables, and a D&D Character Studio example before the next implementation decision. [Audit](docs/audits/PRODUCT_RESET_AUDIT.md) · [Prototypes](prototypes/rebuild-r1/README.md) · [R0–R8 plan](docs/product/EVERDOOR_REBUILD_ROADMAP.md)

@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · R3 / R4 / R5.1 verification
+
+- Separated the D&D play sheet from its editor, arranged the three play layouts around the same saved sheet, and wired checks and saves to the existing rules actions.
+- Recorded browser timings for private fog from token movement through texture readiness, PixiJS rendering and the next animation frame. [Verification and open criteria](docs/releases/REBUILD_R3_R4_R51_CLOSURE_REPORT.md)
+
 ## EVERDOOR Rebuild · R2.1, R3, R4 and R5.1
 
 - Moved scene visibility controls into the tabletop header and put improvisation actions on the map. Added fill, token focus and camera restoration. The first map sets the aspect of an empty new scene.

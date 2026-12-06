@@ -1,0 +1,70 @@
+{
+  "requests": 55,
+  "stages": {
+    "authorizeFinal": {
+      "observations": 52,
+      "medianMs": 28.7,
+      "maxMs": 225.3
+    },
+    "authorizeInitial": {
+      "observations": 55,
+      "medianMs": 78.8,
+      "maxMs": 279.6
+    },
+    "cachedRaster": {
+      "observations": 8,
+      "medianMs": 0.0,
+      "maxMs": 0.0
+    },
+    "composePixels": {
+      "observations": 46,
+      "medianMs": 5.3,
+      "maxMs": 177.9
+    },
+    "decodeMap": {
+      "observations": 46,
+      "medianMs": 0.1,
+      "maxMs": 29.7
+    },
+    "encodeWebp": {
+      "observations": 46,
+      "medianMs": 130.1,
+      "maxMs": 391.1
+    },
+    "explorationLock": {
+      "observations": 51,
+      "medianMs": 4.1,
+      "maxMs": 21.5
+    },
+    "lockAndReadSight": {
+      "observations": 51,
+      "medianMs": 9.9,
+      "maxMs": 89.8
+    },
+    "queue": {
+      "observations": 55,
+      "medianMs": 0.0,
+      "maxMs": 79.2
+    },
+    "readScene": {
+      "observations": 55,
+      "medianMs": 62.7,
+      "maxMs": 146.9
+    },
+    "verifyExplorationAndCommit": {
+      "observations": 52,
+      "medianMs": 19.0,
+      "maxMs": 101.3
+    },
+    "verifyMask": {
+      "observations": 51,
+      "medianMs": 0.9,
+      "maxMs": 7.5
+    },
+    "visibilityMask": {
+      "observations": 54,
+      "medianMs": 0.9,
+      "maxMs": 8.8
+    }
+  }
+}

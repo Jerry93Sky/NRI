@@ -2,6 +2,8 @@
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** Ведущий управляет светом и обзором из заголовка стола, выбирает режим камеры и использует библиотеку внутри сцены. Текущий цикл также добавляет индивидуальное динамическое зрение, три рабочих представления листа и игровые маршруты первого уровня для D&D 2014 и 2024. [Решение владельца](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Сравнение игрового стола](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Статус и проверки](docs/development/CURRENT_EXECUTION_STATE.md)
 
+Игровой лист D&D открывается в одном из трёх представлений и имеет отдельный режим редактирования. В проверочном сценарии динамического обзора Chromium записывает этапы от перемещения токена до отрисовки PixiJS. [Результаты и открытые критерии R3 / R4 / R5.1](docs/releases/REBUILD_R3_R4_R51_CLOSURE_REPORT.md)
+
 **EVERDOOR Rebuild · R2.** Рабочий игровой стол поддерживает три компоновки ведущего и две игрока. Настройки сохраняются по кампании и роли, библиотека и видимость доступны со стола. В Hearth доступны два отдельных фундамента D&D. Новый Character Studio открыт отдельно как дизайн для оценки. [Стол R2](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [Правила D0](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [Дизайн C0](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
 
 **EVERDOOR Rebuild · R0–R1.** Владелец отклонил общий игровой опыт сборки `23d9132`. Отдельные прототипы показывают три стола ведущего, два стола игрока и Character Studio с примером D&D. Их можно открыть и сравнить до решения о рабочем интерфейсе. [Аудит](docs/audits/PRODUCT_RESET_AUDIT.md) · [Прототипы](prototypes/rebuild-r1/README.md) · [Этапы R0–R8](docs/product/EVERDOOR_REBUILD_ROADMAP.md)

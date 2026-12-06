@@ -1,0 +1,38 @@
+{
+  "projection": "DIMETRIC",
+  "phases": [
+    {
+      "phase": "move-dispatch",
+      "elapsedMs": 0
+    },
+    {
+      "phase": "invalidated",
+      "elapsedMs": 154.90000000596046
+    },
+    {
+      "phase": "fetch-started",
+      "elapsedMs": 207.90000000596046
+    },
+    {
+      "phase": "response-received",
+      "elapsedMs": 599.5999999940395
+    },
+    {
+      "phase": "image-received",
+      "elapsedMs": 599.9000000059605
+    },
+    {
+      "phase": "texture-ready",
+      "elapsedMs": 671.6999999880791
+    },
+    {
+      "phase": "pixi-rendered",
+      "elapsedMs": 687.1999999880791
+    },
+    {
+      "phase": "next-frame",
+      "elapsedMs": 744.3000000119209
+    }
+  ],
+  "ackMs": 80.59999999403954
+}
