@@ -78,7 +78,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await gmPage.getByRole('button', { name: /Add scene/ }).first().click();
     await gmPage.getByLabel('Scene name').fill(activeTitle);
     const activeResponsePromise = gmPage.waitForResponse((response) => response.url().endsWith('/api/scenes') && response.request().method() === 'POST');
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     const activeSceneResponse = await activeResponsePromise;
     const { scene: activeScene } = await activeSceneResponse.json() as { scene: { id: string; campaignId: string } };
     await expect(gmPage.getByRole('button', { name: 'Add token' })).toBeVisible();
@@ -637,7 +637,7 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await gmPage.getByRole('button', { name: /Add scene/ }).first().click();
     await gmPage.getByLabel('Scene name').fill(activeTitle);
     const sceneResponsePromise = gmPage.waitForResponse((response) => response.url().endsWith('/api/scenes') && response.request().method() === 'POST');
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     const { scene } = await (await sceneResponsePromise).json() as { scene: { id: string; campaignId: string } };
     const layers = (await requestJson(gmPage, `/api/scenes/${scene.id}/layers`)).body as Array<{ id: string; kind: string; version: number }>;
     const objectsLayer = layers.find((layer) => layer.kind === 'OBJECTS')!;
@@ -808,7 +808,7 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     const draftTitle = `History draft ${suffix}`;
     await gmPage.getByRole('button', { name: /Add scene/ }).first().click();
     await gmPage.getByLabel('Scene name').fill(draftTitle);
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await gmPage.locator('.scene-tab').filter({ hasText: draftTitle }).click();
     await expect(undo).toBeDisabled();
     await expect(redo).toBeDisabled();

@@ -35,7 +35,7 @@ test('scene changes release textures and the visible table survives WebGL contex
   await page.getByRole('button', { name: /Add scene/ }).first().click();
   await page.getByLabel('Scene name').fill(`Asset scene ${suffix}`);
   const firstSceneResponsePromise = page.waitForResponse((response) => response.url().endsWith('/api/scenes') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   const firstSceneResponse = await firstSceneResponsePromise;
   const { scene: firstScene } = await firstSceneResponse.json() as { scene: { id: string; campaignId: string; version: number } };
   await expect(page.locator('.table-canvas')).toBeVisible();
@@ -65,7 +65,7 @@ test('scene changes release textures and the visible table survives WebGL contex
   await page.getByRole('button', { name: /Add scene/ }).first().click();
   const draftTitle = `Texture draft ${suffix}`;
   await page.getByLabel('Scene name').fill(draftTitle);
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   const draftTab = page.locator('.scene-tab').filter({ hasText: draftTitle });
   await expect(draftTab).toBeVisible();
   await draftTab.click();

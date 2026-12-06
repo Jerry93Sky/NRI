@@ -1556,6 +1556,8 @@ export function App() {
           aria-label={language === 'ru' ? 'Быстрый бросок d20' : 'Quick d20 roll'}><InstrumentIcon name="dice" /> d20</button>
         {!geometry.mode && geometry.error && <small role="alert">{t(`geometryError_${geometry.error}`, { defaultValue: geometry.error })}</small>}
         {!geometry.mode && geometry.retry && <button type="button" className="quiet-button" onClick={geometry.retry}>{t('geometryRetry')}</button>}
+        {!geometry.mode && geometry.error && !geometry.retry && !geometry.editable && <button type="button" className="quiet-button"
+          onClick={geometry.retrySnapshot}>{t('geometryReload')}</button>}
       </div>}
       <div className="table-scene-bar">
       {canManage && <button className="quiet-button scene-bar-tool" onClick={openSceneCreator} title={t('addScene')}

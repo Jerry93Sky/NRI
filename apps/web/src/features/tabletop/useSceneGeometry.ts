@@ -224,6 +224,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     reportError: (code: string) => setError({ scope, code }),
   } : null;
   return { mode, setMode: updateMode, canvas, selected, editable, update, remove, setMovementPolicy, setVisibilityPolicy, resetFog,
+    retrySnapshot: () => { setError({ scope, code: '' }); void reload(); },
     group, confirmGroup, cancelGroup: () => setPreview(null), canConfirmGroup: active && group?.revision === revision,
     applyHistory, canUndo: historyEditable && Boolean(history?.canUndo), canRedo: historyEditable && Boolean(history?.canRedo), historyStale: history?.stale,
     lighting, ambient: storedLighting?.ambient, toggleAmbient, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),

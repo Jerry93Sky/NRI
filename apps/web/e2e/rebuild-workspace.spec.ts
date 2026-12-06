@@ -20,7 +20,8 @@ async function register(page: Page, name: string, url = '/') {
 }
 
 test('R2 layouts preserve the live workspace and keep GM visibility and initiative actions authorized', async ({ browser, baseURL }, info) => {
-  test.setTimeout(150_000);
+  const productionCadence = process.env.NRI_R2_PRODUCTION_CADENCE === '1';
+  test.setTimeout(productionCadence ? 300_000 : 150_000);
   const options = { baseURL: baseURL!, locale: 'en-US', viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' as const };
   const sessions = await Promise.all([0, 1, 2].map(() => browser.newContext(options)));
   const [gm, first, second] = await Promise.all(sessions.map(session => session.newPage())) as [Page, Page, Page];
@@ -116,6 +117,8 @@ test('R2 layouts preserve the live workspace and keep GM visibility and initiati
     await button(gm, 'Remove Dock signal').click();
     await expect(gm.locator('.initiative-list')).not.toContainText('Dock signal');
 
+    // Three isolated browser contexts share the loopback IP in the production rehearsal.
+    if (productionCadence) await new Promise(resolve => setTimeout(resolve, 61_000));
     await button(gm, 'Day').click();
     await expect(button(gm, 'Night')).toBeVisible();
     await button(gm, 'Fog of war').click();
@@ -161,6 +164,12 @@ test('R2 layouts preserve the live workspace and keep GM visibility and initiati
     await expect(layout(gm)).toHaveValue('context');
     await expect(gm.locator('[data-layout="context"]')).toHaveAttribute('data-panel-pinned', 'true');
     await expect(gm.locator('.scene-tab-wrap.selected')).toContainText('Customs courtyard');
+    await expect(button(gm, 'Night')).toBeVisible();
+    await gm.route('**/geometry?history=1', route => route.fulfill({
+      status: 429, json: { error: 'RATE_LIMITED' },
+    }), { times: 1 });
+    await gm.reload();
+    await button(gm, 'Refresh scene controls').click();
     await expect(button(gm, 'Night')).toBeVisible();
     if (process.env.NRI_REBUILD_R2_EVIDENCE === '1') {
       await writeFile(info.outputPath('private-review-session.json'), JSON.stringify({

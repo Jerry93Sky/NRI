@@ -62,10 +62,10 @@ test('REST create, copy and upload recover committed results after lost response
   const sceneAttempt = await loseFirstResponse(page, '/api/scenes');
   await page.getByRole('button', { name: '＋ Add scene', exact: true }).click();
   await page.getByLabel('Scene name').fill('Retry room');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByText(/response was lost|ответ не получен/i)).toBeVisible();
   const sceneReplay = page.waitForResponse((response) => response.url().endsWith('/api/scenes') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expectReplay(sceneAttempt, await sceneReplay, 'scene');
   await expect(page.locator('.scene-tab').filter({ hasText: 'Retry room' })).toBeVisible();
 
