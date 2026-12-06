@@ -15,6 +15,7 @@ import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetGroups } from './CharacterFields';
 import { characterMessage, english, russian, type CharacterCopy as Copy } from './characterCopy';
 import { InstrumentIcon } from '../experience/InstrumentIcon';
+import { DndSheetReadout, SheetIdentity, SheetModePicker, useSheetMode } from './SheetPresentation';
 import './characterStudio.css';
 
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
@@ -32,12 +33,17 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
 }
 
 type SheetTab = 'sheet' | 'inventory' | 'equipment' | 'profile';
-function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId, initialTab }: {
+function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId, initialTab, viewerId, embedded, onOpenFull }: {
   path: string; campaignId:string; compact: boolean; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
   portraitAssetId: string | null;
   initialTab: SheetTab;
+  viewerId?: string | undefined;
+  embedded: boolean;
+  onOpenFull?: ((characterId: string) => void) | undefined;
 }) {
   const ru=copy===russian;
+  const editorMode = useSheetMode(viewerId);
+  const [requestedAction, setRequestedAction] = useState<{ id: string; sequence: number }>();
   const [tab,setTab]=useState<SheetTab>(initialTab);
   const [profile,setProfile]=useState<SheetProfile|null>(null);
   const [profileError,setProfileError]=useState('');
@@ -57,6 +63,7 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
   const request = useRef<AbortController | null>(null);
   const lastLoadAttempt = useRef(-1);
   const dirty = useRef(false);
+  const sheetRoot = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -138,29 +145,41 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
     else { dirty.current = false; setChanged(false); }
   }
 
-  return <>
+  function leave() {
+    return !sheetRoot.current?.querySelector('[data-workspace-dirty="true"]') || window.confirm(ru
+      ? 'Закрыть лист и потерять несохранённые изменения?' : 'Close the sheet and discard unsaved changes?');
+  }
+
+  return <div className="shared-character-sheet" data-sheet-mode={editorMode.mode} ref={sheetRoot}>
     <div className="character-studio-navigation">
-      <button type="button" className="quiet-button" onClick={onBack} disabled={saving}>← {copy.back}</button>
+      <button type="button" className="quiet-button" onClick={() => { if (leave()) onBack(); }} disabled={saving}>← {copy.back}</button>
       {!pending && <button type="button" className="quiet-button" onClick={reload} disabled={loading || saving}>{copy.reload}</button>}
+      {embedded && sheet && onOpenFull && <button type="button" className="quiet-button" onClick={() => onOpenFull(sheet.character.id)}>
+        {ru ? 'Открыть полный лист' : 'Open full sheet'}</button>}
     </div>
     {error && <p className="form-error" role="alert">{characterMessage(error, copy)}</p>}
     {saved && <p className="character-studio-status" role="status">{copy.saved}</p>}
     {loading && !sheet && <p className="muted" role="status">{copy.loadingSheet}</p>}
+    {sheet && <>
+      <SheetIdentity name={sheet.character.name} caption={`${sheet.form.label} · ${copy[sheet.character.kind]}${sheet.character.archivedAt ? ' · ' + copy.archived : ''}`}
+        portrait={profile?.portrait ?? (portraitAssetId ? '/api/assets/' + portraitAssetId + '?variant=thumbnail' : null)}
+        packageId={sheet.character.pin.packageId} values={sheet.character.values} derived={sheet.character.derived} ru={ru} />
+      <SheetModePicker {...editorMode} ru={ru} />
+    </>}
     {sheet&&<nav aria-label={ru?'Разделы листа':'Sheet sections'} className="pack-tabs">{([
       ['sheet',ru?'Лист':'Sheet'],['inventory',ru?'Инвентарь':'Inventory'],['equipment',ru?'Экипировка':'Equipment'],['profile',ru?'Досье':'Profile']
     ] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={changed||saving||Boolean(pending)} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
     {sheet&&(tab==='inventory'||tab==='equipment')&&<InventoryPanel key={sheet.character.id} characterId={sheet.character.id} campaignId={campaignId}
       manager={!!managerMembers} equipment={tab==='equipment'} onChange={()=>setLoadAttempt(n=>n+1)}/>}
-    {sheet&&tab==='profile'&&(profile?<SheetFolio key={sheet.character.id} path={path} profile={profile} ru={ru} saved={setProfile} archived={!!sheet.character.archivedAt}/>:<p role="status">{profileError||(ru?'Загрузка…':'Loading…')}</p>)}
+    {sheet && <div hidden={tab !== 'profile'}>{profile ? <SheetFolio key={sheet.character.id} path={path}
+      profile={profile} ru={ru} saved={setProfile} archived={!!sheet.character.archivedAt} /> : <p role="status">{profileError || (ru ? 'Загрузка…' : 'Loading…')}</p>}</div>}
     <div hidden={tab!=='sheet'}>
-    {sheet && <form data-columns={profile?.columns??1} key={sheet.character.revision} className="character-studio-sheet" onSubmit={submit}
+    {sheet && sheet.character.pin.packageId.startsWith('everdoor.dnd-') && <DndSheetReadout values={sheet.character.values}
+      derived={sheet.character.derived} ru={ru} mode={editorMode.mode}
+      onAction={changed || saving || loading || Boolean(pending) || sheet.character.archivedAt ? undefined
+        : id => setRequestedAction(current => ({ id, sequence: (current?.sequence ?? 0) + 1 }))} />}
+    {sheet && <form data-columns={profile?.columns??1} data-workspace-dirty={changed} key={sheet.character.revision} className="character-studio-sheet" onSubmit={submit}
       onChange={() => { dirty.current = true; setChanged(true); setSaved(false); }}>
-      <div className="character-studio-caption" data-package={sheet.character.pin.packageId}>
-        {(profile?.portrait||portraitAssetId) && <img className="sheet-portrait" src={profile?.portrait||'/api/assets/' + portraitAssetId + '?variant=thumbnail'} alt="" />}
-        <div><h3>{sheet.character.name}</h3>
-          <span>{sheet.form.label} · {copy[sheet.character.kind]}{sheet.character.archivedAt ? ' · ' + copy.archived : ''}</span>
-        </div>
-      </div>
       <fieldset disabled={loading || saving || Boolean(pending)}>
         {sheet.canEditName
           ? <label className="character-studio-name">{copy.name}
@@ -175,7 +194,7 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
           <button type="submit" className="button primary" disabled={!changed || loading || saving}>{copy.save}</button>}
     </form>}
     {sheet?.character.pin.formatVersion === 2 && !sheet.character.archivedAt &&
-      <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)}
+      <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)} requestedAction={requestedAction}
         disabled={changed || saving || loading || Boolean(pending)} refresh={externalRefresh}
         onCommitted={() => setLoadAttempt((attempt) => attempt + 1)} />}
     {sheet && managerMembers && <div className="character-studio-navigation">
@@ -198,13 +217,16 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
       </button>
     </div>}
     </div>
-  </>;
+  </div>;
 }
 
-export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose, embedded = false, initialTab = 'sheet' }: {
+export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose, embedded = false, initialTab = 'sheet', viewerId, placementTokenId, onOpenFull }: {
   campaignId: string; connected: boolean; canManage?: boolean; socket?: Socket; initialCharacterId: string | null;
   members: Member[]; onClose: () => void;
   compact: boolean; initialSection: 'characters' | 'admissions'; portraitAssetId: string | null; embedded?: boolean; initialTab?: SheetTab;
+  viewerId?: string | undefined;
+  placementTokenId?: string | null | undefined;
+  onOpenFull?: ((characterId: string) => void) | undefined;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.resolvedLanguage?.startsWith('ru') ? russian : english;
@@ -219,6 +241,22 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const base = `/api/campaigns/${campaignId}/characters`;
+  const leaveDialog = () => !dialog.current?.querySelector('[data-workspace-dirty="true"]') || window.confirm(copy === russian
+    ? 'Закрыть лист и потерять несохранённые изменения?' : 'Close the sheet and discard unsaved changes?');
+  const closeStudio = () => { if (leaveDialog()) onClose(); };
+
+  useEffect(() => {
+    if (!placementTokenId || !connected || initialCharacterId || initialSection !== 'characters') return;
+    const request = new AbortController();
+    void api(`/api/campaigns/${campaignId}/tokens/${placementTokenId}/character`, { signal: request.signal }).then(value => {
+      if (request.signal.aborted) return;
+      const { sheet } = characterPersistenceResponses.tokenCharacter.parse(value);
+      if (sheet && !document.querySelector('.tabletop-embedded-sheet [data-workspace-dirty="true"]')) {
+        setSelected(current => embedded ? sheet.character.id : current ?? sheet.character.id);
+      }
+    }).catch(() => { /* Keep the authorized sheet list available if the linked placement goes away. */ });
+    return () => request.abort();
+  }, [campaignId, connected, embedded, initialCharacterId, initialSection, placementTokenId, refresh]);
 
   useEffect(() => {
     const panel = dialog.current;
@@ -267,24 +305,25 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
       <h2 id={titleId}><InstrumentIcon name="sheet" /> {copy.title}</h2>
       <button type="button" className="quiet-button studio-density" aria-pressed={compactMode}
         onClick={() => setCompactMode((value) => !value)}>{compactMode ? copy.expanded : copy.compact}</button>
-      <button type="button" className="quiet-button" aria-label={copy.close} onClick={onClose}>×</button>
+      {!embedded && <button type="button" className="quiet-button" aria-label={copy.close} onClick={closeStudio}>×</button>}
     </header>
-    {connected && <nav className="character-studio-navigation" aria-label={copy.title}>
+    {connected && !embedded && <nav className="character-studio-navigation" aria-label={copy.title}>
       <button type="button" className="quiet-button" aria-pressed={section === 'characters'}
-        onClick={() => { setSelected(null); setCursor(null); setSection('characters'); }}>{copy.back}</button>
-      <button type="button" className="quiet-button" aria-pressed={section === 'library'} onClick={() => setSection('library')}>{copy.library}</button>
-      <button type="button" className="quiet-button" aria-pressed={section === 'admissions'} onClick={() => setSection('admissions')}>{copy.admissions}</button>
+        onClick={() => { if (leaveDialog()) { setSelected(null); setCursor(null); setSection('characters'); } }}>{copy.back}</button>
+      <button type="button" className="quiet-button" aria-pressed={section === 'library'} onClick={() => { if (section !== 'library' && leaveDialog()) setSection('library'); }}>{copy.library}</button>
+      <button type="button" className="quiet-button" aria-pressed={section === 'admissions'} onClick={() => { if (section !== 'admissions' && leaveDialog()) setSection('admissions'); }}>{copy.admissions}</button>
     </nav>}
     {!connected
       ? <p className="muted" role="status">{copy.reconnect}</p>
       : section === 'library'
-        ? <PersonalTemplates campaignId={campaignId} canManage={canManage} copy={copy} />
+        ? <PersonalTemplates campaignId={campaignId} canManage={canManage} copy={copy} viewerId={viewerId} />
         : section === 'admissions'
           ? <CharacterAdmissions campaignId={campaignId} canManage={canManage} copy={copy}
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
         ? <CampaignSheet campaignId={campaignId} compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
-          portraitAssetId={selected === initialCharacterId ? portraitAssetId : null} initialTab={initialTab}
+          portraitAssetId={selected === initialCharacterId ? portraitAssetId : null} initialTab={initialTab} viewerId={viewerId}
+          embedded={embedded} onOpenFull={onOpenFull}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>
           {error && <div className="character-studio-navigation">
@@ -308,5 +347,5 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
   if (embedded) return <section className="character-studio-dialog tabletop-embedded-sheet"
     data-compact={compactMode} aria-labelledby={titleId}>{contents}</section>;
   return <dialog ref={dialog} className="character-studio-dialog" data-compact={compactMode} aria-labelledby={titleId}
-    onCancel={(event) => { event.preventDefault(); onClose(); }}>{contents}</dialog>;
+    onCancel={(event) => { event.preventDefault(); closeStudio(); }}>{contents}</dialog>;
 }

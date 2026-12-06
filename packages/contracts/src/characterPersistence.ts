@@ -2,6 +2,9 @@ import { z } from 'zod';
 import {
   characterDiagnosticSchema, characterFieldIdSchema, characterLimits, characterPackagePinSchema, characterSheetFormSchema, characterStateSchema,
 } from '@nri/contracts/characters';
+import { sheetImageSchema, sheetProfileContentSchema } from '@nri/contracts/sheet-profile';
+import { dndLevelOneCreationSchema } from '@nri/contracts/dnd-level-one';
+import { dndAbilitySchema } from '@nri/contracts/dnd';
 
 export const characterIdSchema = z.uuid().transform((value) => value.toLowerCase());
 // PostgreSQL text and jsonb reject NUL and unpaired UTF-16 surrogates.
@@ -40,8 +43,67 @@ export const adjustLinkedCharacterResourceSchema = z.strictObject({
   delta: z.union([z.literal(-1), z.literal(1)]),
 });
 
-export const characterTemplateCardSchema = z.strictObject({ id: characterIdSchema, name, pin: characterPackagePinSchema, ...stamps });
-export const characterTemplateViewSchema = characterTemplateCardSchema.extend(characterStateSchema.shape);
+export const characterTemplateCardSchema = z.strictObject({
+  id: characterIdSchema, name, pin: characterPackagePinSchema, ...stamps,
+  archivedAt: date.nullable().optional(),
+  portrait: sheetImageSchema.optional(),
+  classId: z.string().max(48).optional(),
+  level: z.number().int().min(1).max(20).optional(),
+});
+export const characterTemplateViewSchema = characterTemplateCardSchema.extend({
+  ...characterStateSchema.shape, derived: z.record(z.string(), z.number()).optional(),
+});
+export const characterTemplateCollectionQuerySchema = characterPageQuerySchema.extend({
+  archived: z.enum(['yes', 'no']).optional(),
+  search: z.string().trim().max(80).refine(databaseText).optional(),
+  edition: z.enum(['2014', '2024', 'other']).optional(),
+});
+export const setTemplateArchiveSchema = z.strictObject({ expectedRevision: revision, archived: z.boolean() });
+export const copyTemplateSchema = z.strictObject({ expectedRevision: revision });
+
+const draftChoice = z.union([z.string().max(500).refine(databaseText), z.int().min(-100).max(100),
+  z.array(z.string().max(80).refine(databaseText)).max(40)]);
+export const characterDraftContentSchema = z.strictObject({
+  name: z.string().max(80).refine(databaseText),
+  edition: z.enum(['2014', '2024']).nullable(),
+  step: z.int().min(0).max(13),
+  choices: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,40}$/), draftChoice)
+    .refine(fields => Object.keys(fields).length <= 48),
+  profile: sheetProfileContentSchema,
+});
+export const characterAbilityRollSchema = z.array(z.array(z.int().min(1).max(6)).length(4)).length(6);
+export type CharacterAbilityRoll = z.infer<typeof characterAbilityRollSchema>;
+export function characterAbilityRollTotals(packet: CharacterAbilityRoll) {
+  return packet.map(dice => dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice));
+}
+const characterDraftCardSchema = z.strictObject({ id: characterIdSchema, revision, updatedAt: date,
+  name: characterDraftContentSchema.shape.name, edition: characterDraftContentSchema.shape.edition });
+const characterDraftViewSchema = characterDraftCardSchema.extend({ content: characterDraftContentSchema,
+  abilityRoll: characterAbilityRollSchema.optional() });
+export const updateCharacterDraftSchema = z.strictObject({ expectedRevision: revision, content: characterDraftContentSchema });
+export const finishCharacterDraftSchema = z.strictObject({ expectedRevision: revision });
+export const characterDraftResponses = {
+  list: z.strictObject({ items: z.array(characterDraftCardSchema).max(50) }),
+  draft: characterDraftViewSchema,
+};
+export type CharacterDraft = z.infer<typeof characterDraftViewSchema>;
+export type CharacterDraftContent = z.infer<typeof characterDraftContentSchema>;
+
+export function readDndDraftCreation({ choices, edition }: CharacterDraftContent) {
+  const scoreChoice = (ability: string) => choices[choices.method === 'rolled' ? 'rolled-' + ability : ability];
+  return dndLevelOneCreationSchema.safeParse({
+    edition, classId: choices.classId, originId: choices.originId, backgroundId: choices.backgroundId,
+    abilityAllocation: {
+      method: choices.method,
+      scores: Object.fromEntries(dndAbilitySchema.options.map(ability => [ability, scoreChoice(ability)])),
+    },
+    ...(edition === '2024' && { abilityIncreases: Object.fromEntries(dndAbilitySchema.options.map(ability => [ability, choices['increase-' + ability] ?? 0])) }),
+    classSkills: choices.classSkills ?? [], expertise: choices.expertise,
+    speciesSkill: choices.speciesSkill, speciesCantrip: choices.speciesCantrip,
+    cantrips: choices.cantrips, spellbook: choices.spellbook, preparedSpells: choices.preparedSpells,
+    languages: choices.languages,
+  });
+}
 export const campaignRulesLockViewSchema = z.strictObject({
   campaignId: characterIdSchema, pin: characterPackagePinSchema, setByUserId: characterIdSchema, ...stamps,
 });

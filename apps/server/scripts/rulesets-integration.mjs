@@ -405,6 +405,127 @@ try {
     assert.equal(cancelled.run.rolls[0].value + 9, cancelled.run.score);
   }
   pass();
+
+  for (const edition of ['2014', '2024']) {
+    step = 'R5.1 ' + edition + ' creation, approval, combat, recovery and replay';
+    const revised = edition === '2024';
+    const packageEntry = builtins.find(item => item.pin.packageId === 'everdoor.dnd-' + edition && item.pin.version === '0.2.0');
+    assert.ok(packageEntry);
+    const name = revised ? '2024 Paladin' : '2014 Fighter';
+    const draftPath = '/character-creation-drafts';
+    const payload = {
+      name, edition, step: 13,
+      profile: { biography: 'A new traveller at the lighthouse.', portrait: null, columns: 1 },
+      choices: {
+        classId: revised ? 'paladin' : 'fighter', originId: 'human', backgroundId: revised ? 'soldier' : 'acolyte',
+        method: 'standard-array', strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10,
+        classSkills: revised ? ['medicine', 'persuasion'] : ['athletics', 'history'],
+        ...(revised && { speciesSkill: 'arcana', 'increase-strength': 2, 'increase-constitution': 1,
+          preparedSpells: ['bless', 'cure-wounds'] }),
+      },
+    };
+    const draft = await status(201, player, draftPath, 'POST', payload);
+    await status(404, stranger, draftPath + '/' + draft.id);
+    const finalization = draftPath + '/' + draft.id + '/finish';
+    const finishKey = randomUUID();
+    const finishInput = { expectedRevision: draft.revision };
+    const { template } = await status(201, player, finalization, 'POST', finishInput, finishKey);
+    assert.deepEqual((await status(200, player, finalization, 'POST', finishInput, finishKey)).template, template);
+    assert.deepEqual(template.pin, packageEntry.pin);
+
+    const { campaign } = await status(201, gm, '/campaigns', 'POST', { title: name, rulesPin: packageEntry.pin });
+    const campaignPath = '/campaigns/' + campaign.id;
+    const { invitation } = await status(201, gm, '/invitations', 'POST', { campaignId: campaign.id });
+    await status(200, player, '/invitations/' + invitation + '/accept', 'POST');
+    const { admission } = await status(201, player, campaignPath + '/character-admissions', 'POST', {
+      templateId: template.id, expectedTemplateRevision: template.revision,
+    });
+    const accepted = await status(200, gm, campaignPath + '/character-admissions/' + admission.id + '/decision', 'POST', {
+      expectedRevision: admission.revision, decision: 'APPROVE',
+    });
+    const sheet = campaignPath + '/characters/' + accepted.admission.characterId;
+    const actions = sheet + '/rule-actions';
+    const current = async () => (await status(200, player, sheet)).character;
+    let initial = await current();
+    assert.deepEqual(initial.pin, packageEntry.pin);
+    assert.equal(initial.values['hit-points'], revised ? 14 : 12);
+    assert.equal(initial.derived['armour-class'], revised ? 18 : 17);
+    const inventory = sheet + '/inventory';
+    const equipment = await status(200, player, inventory);
+    assert.equal(equipment.items.find(item => item.equippedSlot === 'main-hand').spec.title, revised ? 'Longsword' : 'Greatsword');
+    const armour = equipment.items.find(item => item.equippedSlot === 'armour');
+    assert.equal(armour.spec.title, 'Chain Mail');
+    if (revised) assert.equal(equipment.items.find(item => item.equippedSlot === 'off-hand').spec.title, 'Shield');
+    const removed = await status(200, player, inventory, 'POST', { kind: 'unequip', id: armour.id, expectedVersion: armour.version });
+    assert.equal(removed.effectiveValues['armour-class'], revised ? 13 : 12);
+    const updatedArmour = removed.items.find(item => item.id === armour.id);
+    const reequipped = await status(200, player, inventory, 'POST', {
+      kind: 'equip', id: updatedArmour.id, expectedVersion: updatedArmour.version, slot: 'armour',
+    });
+    assert.equal(reequipped.effectiveValues['armour-class'], revised ? 18 : 17);
+    const mainHand = reequipped.items.find(item => item.equippedSlot === 'main-hand');
+    const emptyHand = await status(200, player, inventory, 'POST', { kind: 'unequip', id: mainHand.id, expectedVersion: mainHand.version });
+    assert.equal((await status(200, player, actions)).actions.some(action => action.id === 'weapon-attack-strength'), false);
+    await status(200, player, inventory, 'POST', { kind: 'equip', id: mainHand.id,
+      expectedVersion: emptyHand.items.find(item => item.id === mainHand.id).version, slot: 'main-hand' });
+    initial = await current();
+    const exposed = (await status(200, player, actions)).actions;
+    assert.equal(exposed.some(action => action.id === 'adjust-health'), false);
+    assert.equal(exposed.some(action => action.id === 'cast-level-one-slot'), revised);
+    assert.equal(exposed.find(action => action.id === 'weapon-attack-strength').manualDifficulty, 'armour-class');
+
+    const attack = { actionId: 'weapon-attack-strength', expectedRevision: initial.revision, mode: 'calculate' };
+    await status(422, player, actions, 'POST', attack);
+    const { run: strike } = await status(201, player, actions, 'POST', { ...attack, difficulty: 0 });
+    assert.equal(strike.score, strike.rolls[0].value + 5);
+    assert.equal(strike.outcomeId, strike.rolls[0].value === 1 ? 'miss' : strike.rolls[0].value === 20 ? 'critical' : 'hit');
+    assert.equal((await status(200, gm, actions + '/' + strike.id + '/replay')).verified, true);
+    const { run: weaponDamage } = await status(201, player, actions, 'POST', {
+      expectedRevision: initial.revision, mode: 'calculate', actionId: 'weapon-damage-strength',
+    });
+    assert.deepEqual(weaponDamage.rolls.map(roll => roll.sides), revised ? [8] : [6, 6]);
+    assert.equal(weaponDamage.score, weaponDamage.rolls.reduce((sum, roll) => sum + roll.value, 3));
+    assert.equal((await status(200, gm, actions + '/' + weaponDamage.id + '/replay')).verified, true);
+
+    const damage = { actionId: 'adjust-health', expectedRevision: initial.revision, mode: 'confirm', difficulty: -3 };
+    await status(403, player, actions, 'POST', damage);
+    const { run: pending } = await status(201, gm, actions, 'POST', damage);
+    assert.equal(pending.status, 'pending');
+    assert.equal((await current()).values['hit-points'], initial.values['hit-points']);
+    const confirmation = actions + '/' + pending.id + '/confirm';
+    const confirmationInput = { expectedRevision: pending.expectedRevision };
+    const confirmationKey = randomUUID();
+    const applied = await status(200, gm, confirmation, 'POST', confirmationInput, confirmationKey);
+    assert.deepEqual(await status(200, gm, confirmation, 'POST', confirmationInput, confirmationKey), applied);
+    const hurt = await current();
+    assert.equal(hurt.values['hit-points'], initial.values['hit-points'] - 3);
+
+    if (revised) {
+      const cast = { actionId: 'cast-level-one-slot', expectedRevision: hurt.revision, mode: 'apply' };
+      await status(422, player, actions, 'POST', { ...cast, spellId: 'shield' });
+      const castKey = randomUUID();
+      const castInput = { ...cast, spellId: 'bless' };
+      const castResult = await status(201, player, actions, 'POST', castInput, castKey);
+      assert.equal(castResult.run.status, 'applied');
+      assert.match(castResult.run.summary, /Bless/);
+      assert.deepEqual(await status(200, player, actions, 'POST', castInput, castKey), castResult);
+      assert.equal((await current()).values['spell-slots'], 1);
+    } else {
+      const { run: wind } = await status(201, player, actions, 'POST', {
+        actionId: 'second-wind', expectedRevision: hurt.revision, mode: 'apply',
+      });
+      const fresh = await current();
+      assert.equal(fresh.values['second-wind'], 0);
+      assert.equal(fresh.values['hit-points'], Math.min(initial.values['hit-points'], hurt.values['hit-points'] + wind.rolls[0].value + 1));
+    }
+    const beforeRest = await current();
+    await status(201, player, actions, 'POST', { actionId: 'long-rest', expectedRevision: beforeRest.revision, mode: 'apply' });
+    const recovered = await current();
+    assert.equal(recovered.values['hit-points'], initial.values['hit-points']);
+    assert.equal(recovered.values[revised ? 'spell-slots' : 'second-wind'], revised ? 2 : 1);
+    await status(404, stranger, actions);
+    pass();
+  }
 } finally {
   for (const socket of sockets) socket.disconnect();
   await app.close();

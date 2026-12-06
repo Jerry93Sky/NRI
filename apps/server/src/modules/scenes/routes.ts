@@ -5,6 +5,7 @@ import { db } from '../../db/index.js';
 import { assets, auditEvents, sceneExploration, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
 import { canListScene } from '../../domain/sceneAccess.js';
+import { sceneMapSize } from '../../domain/sceneMapSize.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { digest, parseBody } from '../../security/access.js';
@@ -158,15 +159,18 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
         const [scene] = await tx.select().from(scenes).where(and(eq(scenes.id, receipt.resultIds[0]!), eq(scenes.campaignId, input.campaignId), isNull(scenes.archivedAt))).limit(1);
         return scene ? { scene, replayed: true } as const : { error: 'RESULT_UNAVAILABLE' } as const;
       }
+      let backgroundSize: Awaited<ReturnType<typeof sceneMapSize>>;
       if (input.backgroundAssetId) {
-        const [asset] = await tx.select({ id: assets.id }).from(assets)
+        const [asset] = await tx.select({ storageKey: assets.storageKey }).from(assets)
           .where(and(eq(assets.id, input.backgroundAssetId), eq(assets.campaignId, input.campaignId))).for('share').limit(1);
         if (!asset) return { error: 'INVALID_ASSET' } as const;
+        backgroundSize = await sceneMapSize(asset.storageKey);
       }
       const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes).where(eq(scenes.campaignId, input.campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
       const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
       const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize,
-        backgroundAssetId: input.backgroundAssetId ?? null, sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();
+        backgroundAssetId: input.backgroundAssetId ?? null, ...backgroundSize,
+        sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();
       if (created) await tx.insert(sceneLayers).values(defaultLayerRows.map((layer) => ({ ...layer, sceneId: created.id })));
       if (!created) throw new Error('Scene creation failed');
       await tx.insert(auditEvents).values({ campaignId: input.campaignId, actorId: actor.userId, action: 'scene.created', targetId: created.id });

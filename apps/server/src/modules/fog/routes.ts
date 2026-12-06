@@ -18,7 +18,7 @@ const resetFogSchema = updateMovementPolicySchema.pick({ expectedRevision: true 
 const statuses = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, FOG_CHANGED: 409, FOG_CANCELLED: 499 };
 
 export function registerFogRoutes(app: FastifyInstance, io: Server) {
-  const admission = createUploadAdmission(1, 4, 5000);
+  const admission = createUploadAdmission(2, 4, 5000);
   async function sendRaster(request: FastifyRequest, reply: FastifyReply, preview: boolean) {
     reply.header('Cache-Control', 'private, no-store');
     const cookie = request.cookies[cookieName];

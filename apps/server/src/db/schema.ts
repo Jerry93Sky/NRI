@@ -221,6 +221,7 @@ export const characterTemplates = pgTable('character_templates', {
   ...characterPinColumns(),
   ...characterSheetColumns(),
   ...characterRevisionColumns(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [
   index('character_templates_owner_idx').on(t.ownerUserId, t.id),
   check('character_templates_pin_check', sql`${t.formatVersion} > 0 AND ${t.semanticsVersion} > 0 AND ${t.digest} ~ '^[0-9a-f]{64}$'`),

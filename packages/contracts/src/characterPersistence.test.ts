@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  characterAdmissionViewSchema, characterPageQuerySchema, createCharacterTemplateSchema,
+  characterAbilityRollSchema, characterAbilityRollTotals, characterAdmissionViewSchema, characterDraftContentSchema,
+  characterPageQuerySchema, createCharacterTemplateSchema,
   createNpcSchema, setCharacterOwnerSchema, updateCharacterSheetSchema, updateCharacterTemplateSchema,
 } from '@nri/contracts/character-persistence';
 
@@ -12,6 +13,13 @@ const pin = {
 const state = { name: 'Warden', formId: 'guild-member', values: { resolve: 4 } };
 
 describe('character persistence HTTP contracts', () => {
+  it('keeps duplicate rolled totals and rejects a client-supplied dice packet', () => {
+    const packet = [[6, 6, 6, 6], [1, 1, 1, 1], [5, 4, 3, 2], [5, 4, 3, 1], [3, 3, 2, 2], [3, 3, 2, 1]];
+    expect(characterAbilityRollTotals(characterAbilityRollSchema.parse(packet))).toEqual([18, 3, 12, 12, 8, 8]);
+    expect(characterAbilityRollSchema.safeParse([...packet.slice(0, 5), [6, 6, 6, 0]]).success).toBe(false);
+    expect(characterDraftContentSchema.safeParse({ name: 'Rook', edition: '2014', step: 6, choices: {},
+      profile: { biography: '', portrait: null, columns: 1 }, abilityRoll: packet }).success).toBe(false);
+  });
   it('rejects server-owned fields and empty template patches', () => {
     expect(createCharacterTemplateSchema.safeParse({ ...state, pin }).success).toBe(true);
     expect(createCharacterTemplateSchema.safeParse({ ...state, pin, ownerUserId: id }).success).toBe(false);

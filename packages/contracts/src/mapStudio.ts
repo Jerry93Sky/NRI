@@ -1,7 +1,7 @@
 import { importedMapResourceSchema } from '#map-resources';
 export type { ImportedMapResource } from '#map-resources';
 import { z } from 'zod';
-import { createObstacleSchema, sceneLightSchema, sceneLightingSchema, segmentFitsScene } from '@nri/contracts/geometry';
+import { createObstacleSchema, staticSceneLightSchema, segmentFitsScene } from '@nri/contracts/geometry';
 
 export const projections = ['TOP_DOWN', 'DIMETRIC'] as const;
 export const mapProjectionSchema = z.enum(projections);
@@ -81,7 +81,7 @@ export const mapDocumentSchema = z.strictObject({
   seed: z.number().int().min(0).max(2147483647),
   layers: z.array(layer).length(layerKinds.length),
   elements: z.array(element).max(mapLimits.elements),
-  lighting: sceneLightingSchema.extend({lights:z.array(sceneLightSchema.extend({ enabled:z.boolean().optional() })).max(16)}),
+  lighting: z.strictObject({ ambient: z.enum(['DAY', 'NIGHT']), lights: z.array(staticSceneLightSchema).max(16) }),
   collision: z.boolean(),
   fog: z.boolean(),
 }).superRefine((doc, ctx) => {

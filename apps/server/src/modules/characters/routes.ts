@@ -3,20 +3,22 @@ import type { Server } from 'socket.io';
 import {
   adjustLinkedCharacterResourceSchema, bindTokenCharacterSchema, characterPageQuerySchema,
   characterPersistenceResponses as responses,
+  characterTemplateCollectionQuerySchema, copyTemplateSchema, setTemplateArchiveSchema,
   createCharacterAdmissionSchema, createCharacterTemplateSchema, createNpcSchema, decideCharacterAdmissionSchema,
   setCampaignRulesLockSchema, setCharacterArchiveSchema, setCharacterOwnerSchema, updateCharacterTemplateSchema,
   updateCharacterSheetSchema,
 } from '@nri/contracts/character-persistence';
 import { actor, command, param, parse } from './request.js';
 import { registerSheetProfile } from './profile.js';
+import { registerCharacterCreation } from './creation.js';
 import { registerRulesRoutes } from '../rulesets/routes.js';
 import { RulesFault } from '../rulesets/packages.js';
 import { publishTokenState } from '../../realtime/tokenEvents.js';
 import { publishCharacterChanged, publishPlacementChanged } from '../../realtime/characterEvents.js';
 import {
-  adjustPlacementResource, bindCharacterPlacement, campaignScope, CharacterRequestError, createAdmission, createNpc, createTemplate, decideAdmission,
+  adjustPlacementResource, bindCharacterPlacement, campaignScope, CharacterRequestError, copyTemplate, createAdmission, createNpc, createTemplate, decideAdmission,
   listAdmissions, listCharacters, listCharacterStarters, listTemplates, personalScope, readAdmission, readCharacter, readRules,
-  readCharacterPlacement, readCharacterSheet, readTemplate, setRules, updateCharacter, updateCharacterSheet, updateTemplate,
+  readCharacterPlacement, readCharacterSheet, readTemplate, setRules, setTemplateArchive, updateCharacter, updateCharacterSheet, updateTemplate,
 } from './persistence.js';
 
 const bodyLimit = 32 * 1024;
@@ -40,9 +42,10 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
   });
 
   registerSheetProfile(app);
+  registerCharacterCreation(app);
   registerRulesRoutes(app,io);
   app.get(personal, async (request) => responses.templates.parse(await personalScope(actor(request),
-    (ctx) => listTemplates(ctx, parse(characterPageQuerySchema, request.query)))));
+    (ctx) => listTemplates(ctx, parse(characterTemplateCollectionQuerySchema, request.query)))));
   app.get('/api/character-packages', async (request) =>
     responses.starters.parse(await personalScope(actor(request), listCharacterStarters)));
   app.get(personal + '/:id', async (request) => responses.template.parse(await personalScope(actor(request),
@@ -57,6 +60,16 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     const result = await personalScope(actor(request), (ctx) =>
       updateTemplate(ctx, command(request), param(request, 'id'), parse(updateCharacterTemplateSchema, request.body)));
     if (result.id) request.log.info({ action: 'character.template.update', actorId: result.actorId, templateId: result.id }, 'Character template changed');
+    return reply.code(result.status).send(responses.template.parse(result.data));
+  });
+  app.patch(personal + '/:id/archive', { bodyLimit }, async (request, reply) => {
+    const result = await personalScope(actor(request), ctx => setTemplateArchive(ctx, command(request),
+      param(request, 'id'), parse(setTemplateArchiveSchema, request.body)));
+    return reply.code(result.status).send(responses.template.parse(result.data));
+  });
+  app.post(personal + '/:id/copy', { bodyLimit }, async (request, reply) => {
+    const { expectedRevision } = parse(copyTemplateSchema, request.body);
+    const result = await personalScope(actor(request), ctx => copyTemplate(ctx, command(request), param(request, 'id'), expectedRevision));
     return reply.code(result.status).send(responses.template.parse(result.data));
   });
 

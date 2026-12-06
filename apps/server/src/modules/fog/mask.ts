@@ -1,4 +1,5 @@
-import type { ScenePoint } from '@nri/contracts/geometry';
+import type { ScenePoint, SceneVision } from '@nri/contracts/geometry';
+import { fogAreaContains, fogAreaIntersects } from '../visibility/illumination.js';
 
 const minimumCellSize = 32;
 const maximumCellsPerAxis = 64;
@@ -41,6 +42,23 @@ export function mergeFogMasks(a: Buffer, b: Buffer) {
   const merged = Buffer.allocUnsafe(a.length);
   for (let index = 0; index < a.length; index++) merged[index] = a[index]! | b[index]!;
   return merged;
+}
+
+export function applyFogAreas(layout: FogLayout, explored: Buffer, areas: NonNullable<SceneVision['fogAreas']>) {
+  if (!areas.length) return explored;
+  const mask = Buffer.from(explored);
+  for (let row = 0; row < layout.rows; row++) {
+    for (let column = 0; column < layout.columns; column++) {
+      const { x, y, right, bottom } = fogCellBounds(layout, column, row);
+      const corners = [{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }];
+      const index = row * layout.columns + column;
+      const byte = index >> 3;
+      const bit = 1 << (index & 7);
+      if (areas.some((area) => area.effect === 'HIDE' && fogAreaIntersects(area, corners))) mask[byte] = mask[byte]! & ~bit;
+      else if (areas.some((area) => area.effect === 'REVEAL_EXPLORED' && fogAreaContains(area, corners))) mask[byte] = mask[byte]! | bit;
+    }
+  }
+  return mask;
 }
 
 export function fogPathIsVisible(layout: FogLayout, visible: Buffer, start: ScenePoint, end: ScenePoint) {

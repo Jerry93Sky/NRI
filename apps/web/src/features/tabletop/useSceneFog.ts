@@ -44,12 +44,12 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
         if (active && request === version) clearImage();
       }
     }
-    function invalidate(event: { sceneId: string; refreshSceneMetadata?: boolean }) {
+    function invalidate(event: { sceneId: string; refreshSceneMetadata?: boolean; clearFog?: boolean }) {
       if (event.sceneId !== sceneId) return;
       ++version;
       pending?.abort();
       clearTimeout(timer);
-      if (event.refreshSceneMetadata) clearImage();
+      if (event.refreshSceneMetadata || event.clearFog) clearImage();
       if (invalidationTimer !== undefined) return;
       invalidationTimer = setTimeout(() => {
         invalidationTimer = undefined;

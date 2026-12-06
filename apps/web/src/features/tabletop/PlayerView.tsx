@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicSceneLayer, PublicSceneObject, PublicToken } from '@nri/contracts';
+import type { SceneVision } from '@nri/contracts/geometry';
 
 import type { Member, Scene } from './models';
 import './playerView.css';
@@ -11,33 +12,42 @@ type Snapshot = { scene: Scene; layers: PublicSceneLayer[]; objects: PublicScene
 const ignore = () => {};
 const deny = () => false;
 
-function ProjectedMap({ endpoint, ru, playerId }: { endpoint: string; ru: boolean; playerId: string }) {
+function ProjectedMap({ endpoint, ru, playerId, revision }: { endpoint: string; ru: boolean; playerId: string; revision: number }) {
   const [data, setData] = useState<{ snapshot: Snapshot; map?: string }>();
   const [failed, setFailed] = useState(false);
+  const blobUrl = useRef<string | undefined>(undefined);
+  useEffect(() => () => { if (blobUrl.current) URL.revokeObjectURL(blobUrl.current); }, []);
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: 'no-store' as const };
-    let blobUrl: string | undefined;
     async function read() {
       const result = await fetch(endpoint, options);
       if (!result.ok) throw new Error('View unavailable');
       const snapshot: Snapshot = await result.json();
       let map: string | undefined;
+      let nextBlob: string | undefined;
       if (snapshot.scene.fogEnabled) {
         const image = await fetch(endpoint + '/fog', options);
         if (!image.ok || !image.headers.get('content-type')?.startsWith('image/webp')) throw new Error('Fog unavailable');
         const blob = await image.blob();
         if (controller.signal.aborted) return;
-        blobUrl = URL.createObjectURL(blob);
-        map = blobUrl;
+        nextBlob = URL.createObjectURL(blob);
+        map = nextBlob;
       } else if (snapshot.scene.backgroundAssetId) {
         map = endpoint + '/assets/' + snapshot.scene.backgroundAssetId;
       }
-      if (!controller.signal.aborted) setData({ snapshot, ...(map ? { map } : {}) });
+      if (controller.signal.aborted) {
+        if (nextBlob) URL.revokeObjectURL(nextBlob);
+        return;
+      }
+      if (blobUrl.current) URL.revokeObjectURL(blobUrl.current);
+      blobUrl.current = nextBlob;
+      setFailed(false);
+      setData({ snapshot, ...(map ? { map } : {}) });
     }
     void read().catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => { controller.abort(); if (blobUrl) URL.revokeObjectURL(blobUrl); };
-  }, [endpoint]);
+    return () => controller.abort();
+  }, [endpoint, revision]);
   if (failed) return <p role="alert">{ru ? 'Не удалось получить обзор. Обновите снимок.' : 'View unavailable. Refresh the snapshot.'}</p>;
   if (!data) return <p role="status">{ru ? 'Загрузка обзора…' : 'Loading player view…'}</p>;
   const { scene, layers, tokens, objects } = data.snapshot;
@@ -54,8 +64,9 @@ function ProjectedMap({ endpoint, ru, playerId }: { endpoint: string; ru: boolea
     onCalibrationComplete={ignore} onRendererError={() => setFailed(true)} /></Suspense></div>;
 }
 
-export function PlayerView({ sceneId, members, tokens, fog }: {
+export function PlayerView({ sceneId, members, tokens, fog, vision, sceneRevision }: {
   sceneId: string; members: Member[]; tokens?: PublicToken[]; fog?: boolean;
+  vision?: SceneVision | undefined; sceneRevision?: number | undefined;
 }) {
   const { i18n } = useTranslation();
   const ru = i18n.resolvedLanguage?.startsWith('ru') ?? false;
@@ -65,23 +76,41 @@ export function PlayerView({ sceneId, members, tokens, fog }: {
   const players = members.filter(m => m.role === 'PLAYER');
   const player = players.find(m => m.userId === selection) ?? players[0];
   const dialog = useRef<HTMLDialogElement>(null);
+  const currentState = useRef({ tokens, sceneRevision });
   useEffect(() => {
     const el = dialog.current;
     if (open) el?.showModal();
     return () => el?.close();
   }, [open]);
+  useEffect(() => {
+    const changed = currentState.current.tokens !== tokens || currentState.current.sceneRevision !== sceneRevision;
+    currentState.current = { tokens, sceneRevision };
+    if (!open || !changed) return;
+    const timer = setTimeout(() => refresh((value) => value + 1), 80);
+    return () => clearTimeout(timer);
+  }, [open, tokens, sceneRevision]);
+  const party = vision?.enabled && vision.shareParty ? new Set(players.map(({ userId }) => userId)) : undefined;
+  const canSee = tokens?.some((token) => {
+    if (!token.ownerUserId || token.hidden || (token.ownerUserId !== player?.userId && !party?.has(token.ownerUserId))) return false;
+    const profile = vision?.enabled ? vision.profiles?.find(({ tokenId }) => tokenId === token.id)?.profile : undefined;
+    if (!profile) return (token.visionRadius ?? 0) > 0;
+    return profile.capabilities.some(({ sense }) => sense === 'blindsight' || (!profile.blinded &&
+      (sense === 'darkvision' || sense === 'truesight' || (sense === 'normal' && (token.visionRadius ?? 0) > 0))));
+  });
   const label = ru ? 'Глазами игрока' : 'Player view';
   return <><button type="button" className="quiet-button" onClick={() => setOpen(true)}>{label}</button>
     {open && <dialog ref={dialog} className="player-view-dialog" aria-label={label} onCancel={() => setOpen(false)}>
       <header><h2>{label}</h2><button type="button" aria-label={ru ? 'Закрыть' : 'Close'} onClick={() => setOpen(false)}>×</button></header>
       {player ? <><div className="preview-controls">
-        <label>{ru ? 'Участник' : 'Player'} <select value={player.userId} onChange={event => select(event.target.value)}>
+        <label>{ru ? 'Участник' : 'Player'} <select aria-label={ru ? 'Участник' : 'Player'} value={player.userId}
+          onChange={event => select(event.target.value)}>
           {players.map(m => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select></label>
         <button type="button" onClick={() => refresh(v => v + 1)}>{ru ? 'Обновить снимок' : 'Refresh snapshot'}</button>
       </div>
-      {fog && tokens && !tokens.some(token => token.ownerUserId === player.userId && !token.hidden && (token.visionRadius ?? 0) > 0) &&
+      {fog && tokens && !canSee &&
         <p className="preview-vision-warning">{ru ? 'У игрока нет видимого токена с настроенным зрением.' : 'This player has no visible token with vision configured.'}</p>}
-      <ProjectedMap key={[sceneId, player.userId, version].join('/')} endpoint={'/api/scenes/' + sceneId + '/player-view/' + player.userId} ru={ru} playerId={player.userId} /></>
+      <ProjectedMap key={[sceneId, player.userId].join('/')} endpoint={'/api/scenes/' + sceneId + '/player-view/' + player.userId}
+        ru={ru} playerId={player.userId} revision={version} /></>
       : <p>{ru ? 'Пригласите игрока в кампанию для просмотра его карты.' : 'Invite a player to see their map.'}</p>}
     </dialog>}</>;
 }

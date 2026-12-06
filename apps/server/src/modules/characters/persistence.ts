@@ -1,6 +1,7 @@
 import { exactPin, officialVersions, publishedPin, publishedPackage, ruleForm, startingValues, validateRulesState, visibleForm, visibleValues } from '../rulesets/packages.js';
 import { defaultRuleValues } from '@nri/contracts/rules';
-import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { dndLevelOneVersion, readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
+import { and, asc, eq, gt, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { CharacterDiagnostic, CharacterField, CharacterForm, CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
 import type {
   AdjustLinkedCharacterResource, BindTokenCharacter, CharacterPersistenceError, CharacterSheetView, CharacterStarter, UpdateCharacterSheet,
@@ -13,6 +14,7 @@ import {
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { characterStarters, loadBuiltInCharacterPackages,manualSheet } from './builtInPackages.js';
 import {effectiveRuleValues} from '../inventory/effective.js';
+import { issueDndLevelOneStartingEquipment } from '../rulesets/dndStarterEquipment.js';
 
 export class CharacterRequestError extends Error {
   constructor(readonly status: number, readonly response: CharacterPersistenceError) {
@@ -90,12 +92,17 @@ function stamp(row: { revision: number; createdAt: Date; updatedAt: Date }) {
 }
 
 function templateCard(row: Template) {
-  return { id: row.id, name: row.name, pin: (row.formatVersion===2 ? exactPin(row) : resolve(row, true).pin), ...stamp(row) };
+  const classId = readDndLevelOneProfile(row.values)?.classId;
+  const level = typeof row.values.level === 'number' && row.values.level >= 1 && row.values.level <= 20 ? row.values.level : undefined;
+  return { id: row.id, name: row.name, pin: (row.formatVersion===2 ? exactPin(row) : resolve(row, true).pin),
+    archivedAt: row.archivedAt?.toISOString() ?? null, ...(classId && { classId }), ...(level && { level }), ...stamp(row) };
 }
 
 async function templateView(ctx:Context,row: Template) {
-  await validate(ctx,row, row, true);
-  return { ...templateCard(row), formId: row.formId, values: await projectValues(ctx,row,row) };
+  const evaluated = await validate(ctx, row, row, true);
+  const derived = await projectValues(ctx, row, row, evaluated.derived);
+  return { ...templateCard(row), formId: row.formId, values: await projectValues(ctx, row, row),
+    derived: Object.fromEntries(Object.entries(derived).filter((entry): entry is [string, number] => typeof entry[1] === 'number')) };
 }
 
 function rulesView(row: RulesLock) {
@@ -231,10 +238,10 @@ function paginate<T extends { id: string }, U>(rows: T[], page: Page, project: (
   return { items: rows.slice(0, limit).map(project), nextCursor: rows.length > limit ? rows[limit - 1]!.id : null };
 }
 
-async function getTemplate(ctx: Context, id: string, lock = false) {
+export async function getTemplate(ctx: Context, id: string, lock: boolean | 'update' = false) {
   const query = ctx.tx.select().from(characterTemplates)
     .where(and(eq(characterTemplates.id, id), eq(characterTemplates.ownerUserId, ctx.userId)));
-  const [row] = await (lock ? query.for('share') : query);
+  const [row] = await (lock ? query.for(lock === 'update' ? 'update' : 'share') : query);
   if (!row) fail(404, 'NOT_FOUND');
   return row;
 }
@@ -243,21 +250,38 @@ export async function readTemplate(ctx: Context, id: string) {
   return { template: await templateView(ctx,await getTemplate(ctx, id)) };
 }
 
-export async function listTemplates(ctx: Context, page: Page) {
-  const rows = await ctx.tx.select().from(characterTemplates)
-    .where(and(eq(characterTemplates.ownerUserId, ctx.userId), page.cursor ? gt(characterTemplates.id, page.cursor) : undefined))
+export async function listTemplates(ctx: Context, page: Page & { archived?: 'yes' | 'no' | undefined; search?: string | undefined; edition?: '2014' | '2024' | 'other' | undefined }) {
+  const dndIds = ['everdoor.dnd-2014', 'everdoor.dnd-2024'];
+  const rows = await ctx.tx.select({ row: characterTemplates,
+    portrait: sql<string | null>`(select portrait from character_template_profiles where template_id=${characterTemplates.id})`,
+  }).from(characterTemplates)
+    .where(and(eq(characterTemplates.ownerUserId, ctx.userId), page.cursor ? gt(characterTemplates.id, page.cursor) : undefined,
+      page.archived === 'yes' ? isNotNull(characterTemplates.archivedAt) : isNull(characterTemplates.archivedAt),
+      page.search ? sql`position(lower(${page.search}) in lower(${characterTemplates.name})) > 0` : undefined,
+      page.edition === 'other' ? notInArray(characterTemplates.packageId, dndIds)
+        : page.edition ? eq(characterTemplates.packageId, 'everdoor.dnd-' + page.edition) : undefined))
     .orderBy(asc(characterTemplates.id)).limit((page.limit ?? 25) + 1);
-  return paginate(rows, page, templateCard);
+  return paginate(rows.map(item => ({ ...item, id: item.row.id })), page, ({ row, portrait }) => ({ ...templateCard(row), portrait }));
+}
+
+export async function insertTemplate(ctx: Context, input: { name: string; pin: CharacterPackagePin } & CharacterState, fromBuilder = false) {
+  await assertSelectablePin(ctx.tx, ctx.userId, input.pin, true);
+  const values = input.pin.formatVersion === 2 && !fromBuilder
+    ? startingValues(ruleForm(await publishedPackage(ctx.tx, input.pin), input.formId), input.values, false)
+    : input.values;
+  const validated = await validate(ctx, input.pin, { ...input, values }, false);
+  const [row] = await ctx.tx.insert(characterTemplates).values({ ...validated.pin, ...validated.state,
+    name: input.name, ownerUserId: ctx.userId }).returning();
+  return row!;
 }
 
 export function createTemplate(ctx: Context, key: string, input: { name: string; pin: CharacterPackagePin } & CharacterState) {
+  if (['everdoor.dnd-2014', 'everdoor.dnd-2024'].includes(input.pin.packageId) && input.pin.version === dndLevelOneVersion) {
+    fail(422, 'INVALID_CHARACTER_STATE');
+  }
   return mutate(ctx, key, 'character.template.create', input, 201, async () => {
-    await assertSelectablePin(ctx.tx,ctx.userId,input.pin,true);
-    const values=input.pin.formatVersion===2 ? startingValues(ruleForm(await publishedPackage(ctx.tx,input.pin),input.formId),input.values,false) : input.values;
-    const validated = await validate(ctx,input.pin, {...input,values}, false);
-    const [row] = await ctx.tx.insert(characterTemplates).values({ ...validated.pin, ...validated.state,
-      name: input.name, ownerUserId: ctx.userId }).returning();
-    return { id: row!.id, data: { template: await templateView(ctx,row!) } };
+    const row = await insertTemplate(ctx, input);
+    return { id: row.id, data: { template: await templateView(ctx, row) } };
   }, (id) => readTemplate(ctx, id));
 }
 
@@ -268,6 +292,7 @@ export async function updateTemplate(ctx: Context, key: string, id: string, inpu
   return mutate(ctx, key, 'character.template.update', { id, ...input }, 200, async () => {
     const current = await getTemplate(ctx, id);
     checkRevision(current.revision, input.expectedRevision);
+    if (current.archivedAt) fail(409, 'INVALID_TRANSITION');
     let values=input.values ?? current.values;
     if(input.values && current.formatVersion===2) {
       const form=ruleForm(await publishedPackage(ctx.tx,current),current.formId);
@@ -284,6 +309,30 @@ export async function updateTemplate(ctx: Context, key: string, id: string, inpu
     if (!updated) fail(409, 'REVISION_CONFLICT');
     return { id, data: { template: await templateView(ctx,updated) } };
   }, () => readTemplate(ctx, row.id));
+}
+
+export function setTemplateArchive(ctx: Context, key: string, id: string, input: { expectedRevision: number; archived: boolean }) {
+  return mutate(ctx, key, 'character.template.archive', { id, ...input }, 200, async () => {
+    const current = await getTemplate(ctx, id, 'update');
+    checkRevision(current.revision, input.expectedRevision);
+    if (Boolean(current.archivedAt) !== input.archived) {
+      await ctx.tx.update(characterTemplates).set({ ...byRevision(current.revision), archivedAt: input.archived ? new Date() : null })
+        .where(and(eq(characterTemplates.id, id), eq(characterTemplates.ownerUserId, ctx.userId)));
+    }
+    return { id, data: await readTemplate(ctx, id) };
+  }, (resultId) => readTemplate(ctx, resultId));
+}
+
+export function copyTemplate(ctx: Context, key: string, id: string, expectedRevision: number) {
+  return mutate(ctx, key, 'character.template.copy', { id, expectedRevision }, 201, async () => {
+    const source = await getTemplate(ctx, id, true);
+    checkRevision(source.revision, expectedRevision);
+    const [copy] = await ctx.tx.insert(characterTemplates).values({ ...pinOf(source), name: source.name,
+      formId: source.formId, values: source.values, ownerUserId: ctx.userId }).returning();
+    await ctx.tx.execute(sql`insert into character_template_profiles(template_id, revision, biography, portrait, token_image, columns)
+      select ${copy!.id}, 1, biography, portrait, token_image, columns from character_template_profiles where template_id=${id}`);
+    return { id: copy!.id, data: await readTemplate(ctx, copy!.id) };
+  }, (copyId) => readTemplate(ctx, copyId));
 }
 
 async function getRules(ctx: CampaignContext) {
@@ -369,6 +418,7 @@ export async function createAdmission(ctx: CampaignContext, key: string, input: 
     const rules = await requireRules(ctx);
     const template = await getTemplate(ctx, input.templateId, true);
     checkRevision(template.revision, input.expectedTemplateRevision);
+    if (template.archivedAt) fail(409, 'INVALID_TRANSITION');
     await validate(ctx,template,template,true);
     if (!samePin(template, rules)) fail(409, 'RULESET_MISMATCH');
     const [row] = await ctx.tx.insert(characterAdmissions).values({
@@ -377,6 +427,8 @@ export async function createAdmission(ctx: CampaignContext, key: string, input: 
       formId: template.formId, values: template.values,
     }).onConflictDoNothing().returning();
     if (!row) fail(409, 'PENDING_ADMISSION_EXISTS');
+    await ctx.tx.execute(sql`insert into character_admission_profiles(admission_id, biography, portrait, token_image, columns)
+      select ${row.id}, biography, portrait, token_image, columns from character_template_profiles where template_id=${template.id}`);
     return { id: row.id, data: await readAdmission(ctx, row.id) };
   }, (id) => readAdmission(ctx, id));
 }
@@ -409,7 +461,10 @@ export async function decideAdmission(ctx: CampaignContext, key: string, id: str
       const rules = await requireRules(ctx);
       await validate(ctx,row,row,true);
       if (!samePin(row, rules)) fail(409, 'RULESET_MISMATCH');
-      await insertCharacter(ctx, row, row);
+      const character = await insertCharacter(ctx, row, row);
+      await ctx.tx.execute(sql`insert into character_sheet_profiles(character_id, revision, biography, portrait, token_image, columns)
+        select ${character.id}, 1, biography, portrait, token_image, columns from character_admission_profiles where admission_id=${row.id}`);
+      await issueDndLevelOneStartingEquipment(ctx, character);
     }
     await ctx.tx.update(characterAdmissions).set({
       ...byRevision(row.revision), ...decisionFields(status, ctx.userId, status === 'CANCELLED' ? 'APPLICANT_CANCELLED' : status),

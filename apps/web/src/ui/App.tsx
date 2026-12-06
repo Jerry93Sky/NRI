@@ -1457,7 +1457,7 @@ export function App() {
       </div>
     </header>
     {!campaign && personalRoute ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
-      <PersonalSheets key={user.id+workspacePath} language={language} id={personalRoute[1]??null}/>
+      <PersonalSheets key={user.id+workspacePath} language={language} id={personalRoute[1]??null} viewerId={user.id}/>
     </Suspense> : !campaign && authoring ? <Suspense fallback={<p role="status">{t('loading')}</p>}>
       {authoring === 'item-studio' ? <ItemStudio language={language}/> : authoring === 'master-studio' ? <MasterStudio key={user.id} ownerId={user.id} language={language} onBack={() => navigateAuthoring(null)}
         onMaps={() => navigateStudio(true)} onRules={() => setLibraryOpen(true)} onCharacters={()=>{if(leaveWorkspace(language==='ru'))location.hash='characters';}}
@@ -1494,12 +1494,27 @@ export function App() {
       : <section className={`table-layout recovery-table ${layout !== 'classic' ? 'rebuild-workspace' : ''} ${canManage ? 'gm-workspace' : 'player-workspace'}`}
         data-layout={layout} data-panel-pinned={workspace.panelPinned} data-panel-tab={tab}>
       <header className="table-heading">
-        <div>
+        <div className="r21-table-identification">
           <button className="back-link" onClick={returnToLobby}>← {experience.lobby}</button>
           <span className="workspace-title">{canManage ? experience.gmScreen : experience.playerTable}</span>
           <h1>{campaign.campaign.title}</h1>
         </div>
         <div className="table-actions">
+          {layout !== 'classic' && canManage && scene && <div className="r21-visibility-tools" role="group" aria-label={language === 'ru' ? 'Освещение и обзор' : 'Lighting and visibility'}>
+            <div className="r21-ambient-controls" role="group" aria-label={language === 'ru' ? 'Время суток' : 'Time of day'}>
+              {(['DAY', 'TWILIGHT', 'NIGHT'] as const).map(mode => <button key={mode} type="button" className="quiet-button"
+                disabled={!connected || !geometry.editable || geometry.lightingChanged}
+                onClick={() => geometry.setAmbient(mode)} aria-pressed={geometry.ambient === mode}>
+                {mode === 'TWILIGHT' ? language === 'ru' ? 'Сумерки' : 'Twilight' : t(mode === 'DAY' ? 'lightingDay' : 'lightingNight')}
+              </button>)}
+            </div>
+            <button type="button" className="quiet-button" disabled={!geometry.editable || geometry.lightingChanged}
+              onClick={changeFog} aria-pressed={geometry.visibilityPolicy?.enabled ?? false}>
+              {language === 'ru' ? 'Туман войны' : 'Fog of war'}
+            </button>
+            {scene.isActive && connected && <PlayerView sceneId={scene.id} members={members} tokens={tokens} fog={geometry.visibilityPolicy?.enabled ?? false}
+              vision={geometry.lighting?.vision} sceneRevision={geometry.lightRevision} />}
+          </div>}
           <WorkspaceModes layout={layout} manage={canManage} ru={language === 'ru'} onLayout={next => {
             if (next === 'classic') setPrivateRoll(false);
             workspace.update(value => ({
@@ -1514,51 +1529,18 @@ export function App() {
             onClick={() => workspace.update(value => ({ liveLibraryOpen: !value.liveLibraryOpen }))}><InstrumentIcon name="folder" />{language === 'ru' ? 'Материалы' : 'Live Library'}</button>}
           {adventurePanel}
           <button className="quiet-button" onClick={()=>setExchange({scope:exchangeScope})}>{language==='ru'?'Добыча и обмен':'Loot and trade'}</button>
-          <button className="button secondary" title={t('characterStudio')} onClick={() => openCharacters()}><InstrumentIcon name="sheet" />{t('characterStudio')}</button>
-          <button className="button secondary" onClick={() => void toggleFullscreen()} title={t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}><InstrumentIcon name="expand" />{t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}</button>
-          <button type="button" className="quiet-button recovery-layout-reset" onClick={workspace.reset}>
-            {language==='ru'?'Сбросить панели':'Reset panels'}
+          <button className="button secondary r21-utility" title={t('characterStudio')} onClick={() => openCharacters()}><InstrumentIcon name="sheet" /><span>{t('characterStudio')}</span></button>
+          <button className="button secondary r21-utility" onClick={() => void toggleFullscreen()} title={t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}><InstrumentIcon name="expand" /><span>{t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}</span></button>
+          <button type="button" className="quiet-button recovery-layout-reset r21-utility" onClick={workspace.reset}
+            title={language==='ru'?'Сбросить панели':'Reset panels'}>
+            <InstrumentIcon name="layout" /><span>{language==='ru'?'Сбросить панели':'Reset panels'}</span>
           </button>
-          <button className="quiet-button" disabled={!(geometry.mode ? geometry.canUndo : commandHistory.canUndo)}
-            onClick={() => geometry.mode ? geometry.applyHistory('undo') : void commandHistory.apply('undo')} title={t(geometry.mode ? 'geometryUndo' : 'undoMove')}><InstrumentIcon name="undo" />{t('undoMove')}</button>
-          <button className="quiet-button" disabled={!(geometry.mode ? geometry.canRedo : commandHistory.canRedo)}
-            onClick={() => geometry.mode ? geometry.applyHistory('redo') : void commandHistory.apply('redo')} title={t(geometry.mode ? 'geometryRedo' : 'redoMove')}><InstrumentIcon name="redo" />{t('redoMove')}</button>
+          <button className="quiet-button r21-utility" disabled={!(geometry.mode ? geometry.canUndo : commandHistory.canUndo)}
+            onClick={() => geometry.mode ? geometry.applyHistory('undo') : void commandHistory.apply('undo')} title={t(geometry.mode ? 'geometryUndo' : 'undoMove')}><InstrumentIcon name="undo" /><span>{t('undoMove')}</span></button>
+          <button className="quiet-button r21-utility" disabled={!(geometry.mode ? geometry.canRedo : commandHistory.canRedo)}
+            onClick={() => geometry.mode ? geometry.applyHistory('redo') : void commandHistory.apply('redo')} title={t(geometry.mode ? 'geometryRedo' : 'redoMove')}><InstrumentIcon name="redo" /><span>{t('redoMove')}</span></button>
         </div>
       </header>
-      {layout !== 'classic' && canManage && scene && <div className="r2-quick-tools" aria-label={language === 'ru' ? 'Быстрые инструменты' : 'Quick tools'}>
-        <button type="button" className="quiet-button" disabled={!connected || !geometry.editable || geometry.lightingChanged}
-          onClick={geometry.toggleAmbient} title={language === 'ru' ? 'Переключить день и ночь' : 'Switch day and night'}
-          aria-pressed={geometry.ambient === 'NIGHT'}>
-          <InstrumentIcon name="lamp" /> {geometry.ambient === undefined ? '—' :
-            t(geometry.ambient === 'NIGHT' ? 'lightingNight' : 'lightingDay')}
-        </button>
-        <button type="button" className="quiet-button" disabled={!geometry.editable || geometry.lightingChanged}
-          onClick={changeFog} aria-pressed={geometry.visibilityPolicy?.enabled ?? false}>
-          {language === 'ru' ? 'Туман войны' : 'Fog of war'}
-        </button>
-        <span className="r2-vision-state">{geometry.visibilityPolicy?.enabled
-          ? language === 'ru' ? 'Обзор ограничен' : 'Line of sight on'
-          : geometry.visibilityPolicy ? (language === 'ru' ? 'Обзор открыт' : 'Line of sight off') : t('loading')}
-          {geometry.visibilityPolicy?.enabled && geometry.visibilityPolicy.backgroundMapPublic
-            ? language === 'ru' ? ' · фон доступен' : ' · background public' : ''}
-        </span>
-        {scene.isActive && connected && <PlayerView sceneId={scene.id} members={members} tokens={tokens} fog={geometry.visibilityPolicy?.enabled ?? false} />}
-        <button type="button" className="quiet-button" onClick={() => {setQuickNpc(true);void fetchLiveAssets();}}>
-          <InstrumentIcon name="token" /> {language === 'ru' ? 'Создать NPC' : 'Create NPC'}
-        </button>
-        <button type="button" className="quiet-button" onClick={() => {
-          if (geometry.mode !== 'LIGHT') { openGeometry(); setGeometryMode('LIGHT'); }
-          else setGeometryMode(null);
-        }} disabled={!connected} aria-pressed={geometry.mode === 'LIGHT'}>
-          {language === 'ru' ? 'Настроить свет' : 'Edit lighting'}
-        </button>
-        <button type="button" className="quiet-button" disabled={!connected || pendingRoll?.state === 'sending'} onClick={() => rollDice()}
-          aria-label={language === 'ru' ? 'Быстрый бросок d20' : 'Quick d20 roll'}><InstrumentIcon name="dice" /> d20</button>
-        {!geometry.mode && geometry.error && <small role="alert">{t(`geometryError_${geometry.error}`, { defaultValue: geometry.error })}</small>}
-        {!geometry.mode && geometry.retry && <button type="button" className="quiet-button" onClick={geometry.retry}>{t('geometryRetry')}</button>}
-        {!geometry.mode && geometry.error && !geometry.retry && !geometry.editable && <button type="button" className="quiet-button"
-          onClick={geometry.retrySnapshot}>{t('geometryReload')}</button>}
-      </div>}
       <div className="table-scene-bar">
       {canManage && <button className="quiet-button scene-bar-tool" onClick={openSceneCreator} title={t('addScene')}
         aria-label={'＋ ' + t('addScene')}><InstrumentIcon name="map" /></button>}
@@ -1571,7 +1553,8 @@ export function App() {
           <button className="button secondary" onClick={() => mapInput.current?.click()} disabled={!scene} title={t('uploadMap')}><InstrumentIcon name="upload" />{t('uploadMap')}</button>
           <input ref={mapInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={uploadBackground} />
           <button className="button secondary" disabled={!scene} onClick={()=>{setQuickNpc(true);void fetchLiveAssets();}}>{language==='ru'?'Быстрый NPC':'Quick NPC'}</button>
-          {layout === 'classic' && scene?.isActive && connected && <PlayerView sceneId={scene.id} members={members} />}
+          {layout === 'classic' && scene?.isActive && connected && <PlayerView sceneId={scene.id} members={members} tokens={tokens}
+            fog={geometry.visibilityPolicy?.enabled ?? false} vision={geometry.lighting?.vision} sceneRevision={geometry.lightRevision} />}
           <label className="quiet-button"><input type="checkbox" checked={Boolean(campaign.campaign.playersCanDraw)}
             onChange={(event) => void setPlayerDrawingPermission(event.target.checked)} />{t('playersCanDraw')}</label>
         </div>
@@ -1603,6 +1586,26 @@ export function App() {
             onPlaced={()=>{if(scene)void reloadSceneContent(scene.id,true);}}/>
         </aside>}
         <section className="table-main">
+          {layout !== 'classic' && canManage && scene && <div className="r21-field-tools" role="group" aria-label={language === 'ru' ? 'Действия на карте' : 'Map actions'}>
+            <button type="button" className="quiet-button" onClick={() => {setQuickNpc(true);void fetchLiveAssets();}}>
+              <InstrumentIcon name="token" /> {language === 'ru' ? 'Создать NPC' : 'Create NPC'}
+            </button>
+            <button type="button" className="quiet-button" onClick={() => {
+              if (geometry.mode !== 'LIGHT') { openGeometry(); setGeometryMode('LIGHT'); }
+              else setGeometryMode(null);
+            }} disabled={!connected} aria-pressed={geometry.mode === 'LIGHT'}>
+              <InstrumentIcon name="lamp" /> {language === 'ru' ? 'Настроить свет' : 'Edit lighting'}
+            </button>
+            <button type="button" className="quiet-button" disabled={!connected || pendingRoll?.state === 'sending'} onClick={() => rollDice()}
+              aria-label={language === 'ru' ? 'Быстрый бросок d20' : 'Quick d20 roll'}><InstrumentIcon name="dice" /> d20</button>
+            {!geometry.mode && geometry.error && <small role="alert">{t(`geometryError_${geometry.error}`, { defaultValue: geometry.error })}</small>}
+            {!geometry.mode && geometry.retry && <button type="button" className="quiet-button" onClick={geometry.retry}>{t('geometryRetry')}</button>}
+            {!geometry.mode && geometry.error && !geometry.retry && !geometry.editable && <button type="button" className="quiet-button"
+              onClick={geometry.retrySnapshot}>{t('geometryReload')}</button>}
+            {geometry.visibilityPolicy?.enabled && geometry.visibilityPolicy.backgroundMapPublic && <small>
+              {language === 'ru' ? 'Фон доступен игрокам' : 'Background visible to players'}
+            </small>}
+          </div>}
       {!canManage && scene && (canDraw || objects.some((object) => object.kind === 'FREEHAND' && object.ownedByMe)) && <details className="player-drawing-disclosure table-disclosure"><summary>{t('drawFreehand')}</summary><div className="player-drawing-tools">{canDraw && <><label>{t('drawingColor')} <input aria-label={t('drawingColor')} type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label><label>{t('drawingWidth')} <input aria-label={t('drawingWidth')} type="range" min="1" max="16" value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))} /></label><button className={drawMode ? 'button primary' : 'button secondary'} aria-pressed={drawMode} disabled={!drawingLayer || drawingLayer.kind !== 'OBJECTS' || drawingLayer.locked || !drawingLayer.visibleToPlayers} onClick={() => { setDrawMode((enabled) => !enabled); setRulerActive(false); setPointerActive(false); }}>{t(drawMode ? 'finishDrawing' : 'drawFreehand')}</button></>}{objects.filter((object) => object.kind === 'FREEHAND' && object.ownedByMe).map((object) => <button className="quiet-button" key={object.id} onClick={() => void deleteSceneObject(object)}>{t('deleteMyDrawing')}</button>)}<button className="quiet-button" disabled={!objects.some((object) => object.kind === 'FREEHAND' && object.ownedByMe)} onClick={() => void clearMyDrawings()}>{t('clearMyDrawings')}</button></div></details>}
            {canManage && scene && <GeometryEditor editor={geometry} sceneId={scene.id} onOpen={openGeometry} onEditMap={projectId => {
              if (!leaveWorkspace(language === 'ru')) return;
@@ -1613,13 +1616,15 @@ export function App() {
            }} onResetFog={() => {
             setConfirmText(t('fogResetConfirm'));
             setConfirmAction(() => () => { setConfirmAction(null); geometry.resetFog(); });
-          }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height}
+          }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height} tokens={tokens}
               placement={placement} onPlace={kind => setLightPlacement(kind ? { sceneId: scene.id, kind } : null)} />} />}
           {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
             sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-              <TableCanvas rememberView lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
+                <TableCanvas rememberView cameraTools={layout !== 'classic'} cameraTokenId={(canManage
+                  ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
+                  lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
                 onObjectCommand={commandForObject}
                 onDropLiveMaterial={(data,x,y)=>window.dispatchEvent(new CustomEvent('everdoor-live-library-drop',{detail:{campaignId:campaign.campaign.id,sceneId:scene.id,data,x,y}}))}
                  lighting={lightingCanvas} {...(npcPlacement?.sceneId===scene.id&&geometry.mode!=='LIGHT'&&{onPlaceAt:(point:{x:number;y:number})=>void placeQuickNpc(point)})} onObjectMenu={objectId=>setExchange({scope:exchangeScope,objectId})} {...(canManage&&{saveCamera:(x:number,y:number,zoom:number)=>void patchScene({cameraX:x,cameraY:y,cameraZoom:zoom}).catch(e=>setError(e.message)),saveCameraLabel:language==='ru'?'Сохранить вид сцены':'Save scene view'})} tokenControls={token=><>{canManage&&<>
@@ -1638,7 +1643,12 @@ export function App() {
             onToggle={() => workspace.update(value => ({ heroCollapsed: !value.heroCollapsed }))}
             onRoll={() => { if (rightRailCollapsed) focusWorkspaceTab('roll'); rollDice(); }}
             onSheet={() => openCharacters()} onInventory={() => openCharacters('characters', 'inventory')}/>}
-          <div className="canvas-toolbar"><span key={scene?.id}>{scene?.title ?? t('mapLabel')}</span><span className="zoom-hint">{calibrationActive ? t('calibrationPrompt') : t('canvasHelp')}</span>{calibrationActive && <button className="quiet-button calibration-cancel" onClick={() => setCalibrationActive(false)}>{t('cancel')}</button>}</div>
+          <div className="canvas-toolbar">
+            <span key={scene?.id}>{scene?.title ?? t('mapLabel')}</span>
+            {calibrationActive || layout === 'classic' ? <span className="zoom-hint">{t(calibrationActive ? 'calibrationPrompt' : 'canvasHelp')}</span>
+              : <details className="r21-board-help"><summary>{language === 'ru' ? 'Управление картой' : 'Map controls'}</summary><p>{t('canvasHelp')}</p></details>}
+            {calibrationActive && <button className="quiet-button calibration-cancel" onClick={() => setCalibrationActive(false)}>{t('cancel')}</button>}
+          </div>
         </section><aside ref={rightRail} className={`right-rail ${rightRailCollapsed ? 'collapsed' : ''}`}><div className="rail-header"><span className="online-dot" /><span className="rail-title">{canManage ? experience.gmScreen : experience.playerTable}</span>{!rightRailCollapsed && <span className="role-badge">{role}</span>}<button className="quiet-button rail-toggle" aria-label={t(rightRailCollapsed ? 'expandPanel' : 'collapsePanel')} title={t(rightRailCollapsed ? 'expandPanel' : 'collapsePanel')} onClick={() => workspace.update(value => ({ rightRailCollapsed: !value.rightRailCollapsed }))}>{rightRailCollapsed ? '‹' : '›'}</button>
           {layout !== 'classic' && !rightRailCollapsed && <button type="button" className="quiet-button r2-pin-panel"
             aria-label={language === 'ru' ? 'Закрепить панель' : 'Pin panel'} aria-pressed={workspace.panelPinned}
@@ -1680,6 +1690,8 @@ export function App() {
               <Suspense fallback={<p role="status">{t('loading')}</p>}>
                 <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected} socket={socket}
                   members={members} compact={false} embedded initialCharacterId={null} initialSection="characters" portraitAssetId={null}
+                  viewerId={user.id} placementTokenId={compactHero?.id}
+                  onOpenFull={characterId => openTokenSheet(characterId, compactHero?.id ?? '')}
                   onClose={() => focusWorkspaceTab('all')}/>
               </Suspense>
             </div>}
@@ -1688,7 +1700,7 @@ export function App() {
       {assetLibraryOpen && <div className="modal-backdrop" onClick={() => setAssetLibraryOpen(false)} onDragOver={(event) => { if (event.dataTransfer.types.includes('application/x-nri-token-asset')) event.preventDefault(); }} onDrop={dropAssets}><section className="dialog-card asset-library-dialog" onClick={(event) => event.stopPropagation()}><header><div><p className="eyebrow">{t('assetLibrary')}</p><h2>{campaign.campaign.title}</h2></div><button className="quiet-button" onClick={() => setAssetLibraryOpen(false)}>×</button></header><div className="asset-library-tools"><p className="asset-storage-summary">{t('assetStorage')}: {(assetStorageBytes / 1024 / 1024).toFixed(2)} MB · {assets.length}</p><input aria-label={t('assetSearch')} placeholder={t('assetSearch')} value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} /><select aria-label={t('assetCategory')} value={assetCategoryFilter} onChange={(event) => setAssetCategoryFilter(event.target.value)}><option value="ALL">{t('allCategories')}</option><option value="MAP">{t('assetMap')}</option><option value="TOKEN">{t('assetToken')}</option><option value="DECORATION">{t('assetDecoration')}</option><option value="PORTRAIT">{t('assetPortrait')}</option><option value="OTHER">{t('assetOther')}</option></select><select aria-label={t('assetSort')} value={assetSort} onChange={(event) => setAssetSort(event.target.value as 'NAME' | 'SIZE')}><option value="NAME">{t('sortByName')}</option><option value="SIZE">{t('sortBySize')}</option></select><select aria-label={t('uploadCategory')} value={assetUploadCategory} onChange={(event) => setAssetUploadCategory(event.target.value as CampaignAsset['category'])}><option value="MAP">{t('assetMap')}</option><option value="TOKEN">{t('assetToken')}</option><option value="DECORATION">{t('assetDecoration')}</option><option value="PORTRAIT">{t('assetPortrait')}</option><option value="OTHER">{t('assetOther')}</option></select><input ref={assetInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={uploadAssets} /><button className="button primary" onClick={() => assetInput.current?.click()}>{t('uploadAssets')}</button></div><div className="asset-folder-toolbar"><select aria-label={t('assetFolderFilter')} value={assetFolderFilter} onChange={(event) => setAssetFolderFilter(event.target.value)}><option value="ALL">{t('allFolders')}</option><option value="ROOT">{t('folderRoot')}</option>{assetFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select><input aria-label={t('newAssetFolder')} placeholder={t('newAssetFolder')} value={newAssetFolderName} maxLength={48} onChange={(event) => setNewAssetFolderName(event.target.value)} /><button type="button" className="button secondary" disabled={!newAssetFolderName.trim()} onClick={() => void createAssetFolder()}>{t('createAssetFolder')}</button>{assetFolders.find((folder) => folder.id === assetFolderFilter) && <><button type="button" className="quiet-button" onClick={() => void renameAssetFolder(assetFolders.find((folder) => folder.id === assetFolderFilter)!)}>{t('renameAssetFolder')}</button><button type="button" className="quiet-button" onClick={() => void deleteAssetFolder(assetFolders.find((folder) => folder.id === assetFolderFilter)!)}>{t('deleteAssetFolder')}</button></>}</div><div className={`asset-drop-zone${assetDropActive ? ' active' : ''}`} data-testid="asset-drop-zone" onDragOver={(event) => { event.preventDefault(); setAssetDropActive(true); }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setAssetDropActive(false); }} onDrop={dropAssets}><span>{t('uploadAssets')}</span></div><div className="asset-library-grid">{visibleAssets.map((asset) => <article className="asset-card" key={asset.id} draggable={canManage && asset.category === 'TOKEN'} onDragStart={(event) => { if (asset.category !== 'TOKEN') return; event.dataTransfer.setData('application/x-nri-token-asset', asset.id); event.dataTransfer.effectAllowed = 'copy'; }} title={asset.category === 'TOKEN' ? t('dragTokenToTable') : undefined}><a className="asset-preview-link" href={`/api/assets/${asset.id}`} target="_blank" rel="noreferrer"><img src={`/api/assets/${asset.id}?variant=thumbnail`} alt={asset.name} loading="lazy" /></a><label>{t('assetName')}<input defaultValue={asset.name} maxLength={120} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== asset.name) void updateAsset(asset, { name: event.target.value }); }} /></label><label>{t('assetCategory')}<select value={asset.category} onChange={(event) => void updateAsset(asset, { category: event.target.value as CampaignAsset['category'] })}><option value="MAP">{t('assetMap')}</option><option value="TOKEN">{t('assetToken')}</option><option value="DECORATION">{t('assetDecoration')}</option><option value="PORTRAIT">{t('assetPortrait')}</option><option value="OTHER">{t('assetOther')}</option></select></label><label>{t('assetFolder')}<select aria-label={`${t('assetFolder')}: ${asset.name}`} value={asset.folderId ?? ''} onChange={(event) => void updateAsset(asset, { folderId: event.target.value || null })}><option value="">{t('folderRoot')}</option>{assetFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label><small>{(asset.size / 1024 / 1024).toFixed(2)} MB · {t('assetUsage', { count: asset.usageCount })}</small>{canManage && <button className="quiet-button" disabled={!scene || !activeLayerId || layers.find((layer) => layer.id === activeLayerId)?.locked || layers.find((layer) => layer.id === activeLayerId)?.kind === 'BACKGROUND'} onClick={() => void addSceneObject('IMAGE', asset.id)}>{t('addToScene')}</button>}{asset.usageCount === 0 && <button className="quiet-button" onClick={() => void deleteAsset(asset)}>{t('deleteUnusedAsset')}</button>}</article>)}</div>{visibleAssets.length === 0 && <p className="empty-state">{t('noAssets')}</p>}</section></div>}
       {sceneDialog === 'create' && <div className="modal-backdrop"><form className="dialog-card" onSubmit={(event) => { event.preventDefault(); void addScene(); }}><p className="eyebrow">{t('newLocation')}</p><h2>{t('addScene')}</h2><label>{t('sceneName')}<input autoFocus value={sceneTitle} onChange={(event) => setSceneTitle(event.target.value)} maxLength={80} required /></label><div className="dialog-actions"><button type="button" className="button secondary" onClick={() => { setSceneTitle(''); setSceneDialog(null); }}>{t('cancel')}</button><button className="button primary">{t('create')}</button></div></form></div>}
       {sceneDialog === 'rename' && <div className="modal-backdrop"><form className="dialog-card" onSubmit={(event) => { event.preventDefault(); void renameScene(); }}><p className="eyebrow">SCENE</p><h2>{t('renameScene')} {t('scene').toLowerCase()}</h2><label>{t('sceneName')}<input autoFocus value={sceneTitle} onChange={(event) => setSceneTitle(event.target.value)} maxLength={80} required /></label><div className="dialog-actions"><button type="button" className="button secondary" onClick={() => setSceneDialog(null)}>{t('cancel')}</button><button className="button primary">{t('save')}</button></div></form></div>}
-      {sceneDialog === 'grid' && scene && <div className="modal-backdrop"><form className="dialog-card settings-dialog" onSubmit={(event) => void saveGridSettings(event)}><p className="eyebrow">{t('sceneSettings')}</p><h2>{t('gridSettings')}</h2><div className="settings-grid"><label>{t('cellSize')}<input name="gridSize" type="number" min="8" max="256" defaultValue={scene.gridSize} required /></label><label>{t('gridColor')}<input name="gridColor" type="color" defaultValue={scene.gridColor} /></label><label>{t('opacity')}<input name="gridOpacity" type="number" min="0" max="1" step="any" defaultValue={scene.gridOpacity} required /></label><label>{t('offsetX')}<input name="gridOffsetX" type="number" step="0.5" defaultValue={scene.gridOffsetX} required /></label><label>{t('offsetY')}<input name="gridOffsetY" type="number" step="0.5" defaultValue={scene.gridOffsetY} required /></label><label>{t('sceneWidth')}<input name="width" type="number" min="256" max="16384" step="128" defaultValue={scene.width} required /></label><label>{t('sceneHeight')}<input name="height" type="number" min="256" max="16384" step="128" defaultValue={scene.height} required /></label><label>{t('distancePerCell')}<input name="unitsPerCell" type="number" min="0.01" max="100000" step="any" defaultValue={scene.unitsPerCell} required /></label><label>{t('unitLabel')}<input name="unitLabel" maxLength={24} defaultValue={scene.unitLabel} required /></label><label>{t('cameraCenterX')}<input name="cameraX" type="number" min="-32768" max="32768" step="1" defaultValue={scene.cameraX} required /></label><label>{t('cameraCenterY')}<input name="cameraY" type="number" min="-32768" max="32768" step="1" defaultValue={scene.cameraY} required /></label><label>{t('cameraZoom')}<input name="cameraZoom" type="number" min="0.25" max="4" step="0.05" defaultValue={scene.cameraZoom} required /></label><label className="check-setting"><input name="gridEnabled" type="checkbox" defaultChecked={scene.gridEnabled} /> {t('showGrid')}</label><label className="check-setting"><input name="snapToGrid" type="checkbox" defaultChecked={scene.snapToGrid} /> {t('snapGrid')}</label></div><button type="button" className="button secondary calibration-start" disabled={!scene.backgroundAssetId} onClick={startGridCalibration}>{t('calibrateGrid')}</button><div className="dialog-actions"><button type="button" className="button secondary" onClick={() => setSceneDialog(null)}>{t('cancel')}</button><button className="button primary">{t('saveSettings')}</button></div></form></div>}
+      {sceneDialog === 'grid' && scene && <div className="modal-backdrop"><form className="dialog-card settings-dialog" onSubmit={(event) => void saveGridSettings(event)}><p className="eyebrow">{t('sceneSettings')}</p><h2>{t('gridSettings')}</h2><div className="settings-grid"><label>{t('cellSize')}<input name="gridSize" type="number" min="8" max="256" defaultValue={scene.gridSize} required /></label><label>{t('gridColor')}<input name="gridColor" type="color" defaultValue={scene.gridColor} /></label><label>{t('opacity')}<input name="gridOpacity" type="number" min="0" max="1" step="any" defaultValue={scene.gridOpacity} required /></label><label>{t('offsetX')}<input name="gridOffsetX" type="number" step="0.5" defaultValue={scene.gridOffsetX} required /></label><label>{t('offsetY')}<input name="gridOffsetY" type="number" step="0.5" defaultValue={scene.gridOffsetY} required /></label><label>{t('sceneWidth')}<input name="width" type="number" min="256" max="16384" step="1" defaultValue={scene.width} required /></label><label>{t('sceneHeight')}<input name="height" type="number" min="256" max="16384" step="1" defaultValue={scene.height} required /></label><label>{t('distancePerCell')}<input name="unitsPerCell" type="number" min="0.01" max="100000" step="any" defaultValue={scene.unitsPerCell} required /></label><label>{t('unitLabel')}<input name="unitLabel" maxLength={24} defaultValue={scene.unitLabel} required /></label><label>{t('cameraCenterX')}<input name="cameraX" type="number" min="-32768" max="32768" step="1" defaultValue={scene.cameraX} required /></label><label>{t('cameraCenterY')}<input name="cameraY" type="number" min="-32768" max="32768" step="1" defaultValue={scene.cameraY} required /></label><label>{t('cameraZoom')}<input name="cameraZoom" type="number" min="0.25" max="4" step="0.05" defaultValue={scene.cameraZoom} required /></label><label className="check-setting"><input name="gridEnabled" type="checkbox" defaultChecked={scene.gridEnabled} /> {t('showGrid')}</label><label className="check-setting"><input name="snapToGrid" type="checkbox" defaultChecked={scene.snapToGrid} /> {t('snapGrid')}</label></div><button type="button" className="button secondary calibration-start" disabled={!scene.backgroundAssetId} onClick={startGridCalibration}>{t('calibrateGrid')}</button><div className="dialog-actions"><button type="button" className="button secondary" onClick={() => setSceneDialog(null)}>{t('cancel')}</button><button className="button primary">{t('saveSettings')}</button></div></form></div>}
       {calibrationDialog && calibrationDistance !== null && <div className="modal-backdrop"><div className="dialog-card calibration-dialog"><p className="eyebrow">{t('sceneSettings')}</p><h2>{t('calibrateGrid')}</h2><p>{t('calibrationMeasure')}</p><label>{t('calibrationDistance')}<output>{Math.round(calibrationDistance)} px</output></label><label>{t('calibrationCells')}<input type="number" min="1" max="100" step="1" value={calibrationCellCount} onChange={(event) => setCalibrationCellCount(event.target.value)} /></label><p className="calibration-preview">{gridPreviewSize === null ? t('calibrationOutOfRange') : `${t('previewCellSize')}: ${gridPreviewSize}px`}</p><div className="settings-grid calibration-offsets"><label>{t('offsetX')}<input type="number" step="0.5" value={gridPreviewOffsetX ?? 0} onChange={(event) => setGridPreviewOffsetX(Number(event.target.value))} /></label><label>{t('offsetY')}<input type="number" step="0.5" value={gridPreviewOffsetY ?? 0} onChange={(event) => setGridPreviewOffsetY(Number(event.target.value))} /></label></div><div className="dialog-actions"><button className="button secondary" onClick={() => { setCalibrationDialog(false); setCalibrationDistance(null); setGridPreviewSize(null); setGridPreviewOffsetX(null); setGridPreviewOffsetY(null); }}>{t('cancel')}</button><button className="button primary" disabled={gridPreviewSize === null} onClick={() => void saveCalibratedGrid()}>{t('saveSettings')}</button></div></div></div>}
       {confirmAction && <div className="modal-backdrop"><div className="dialog-card"><p className="eyebrow">{t('confirmChange')}</p><h2>{confirmText}</h2><div className="dialog-actions"><button className="button secondary" onClick={() => setConfirmAction(null)}>{t('cancel')}</button><button className="button primary" onClick={() => confirmAction()}>{t('confirm')}</button></div></div></div>}
       {sceneMenu && <div className="scene-context-backdrop" onClick={() => setSceneMenu(null)} onContextMenu={(event) => { event.preventDefault(); setSceneMenu(null); }}><div className="scene-context-menu" style={{ left: Math.min(sceneMenu.x, window.innerWidth - 190), top: Math.min(sceneMenu.y, window.innerHeight - 250) }} onClick={(event) => event.stopPropagation()}><button onClick={() => { setSceneTitle(sceneMenu.scene.title); setSceneDialog('rename'); setSceneMenu(null); }}>{t('renameScene')}</button><button onClick={() => { void duplicateScene(sceneMenu.scene); setSceneMenu(null); }}>{t('duplicateAsDraft')}</button><button onClick={() => { const target = sceneMenu.scene; setSceneMenu(null); if (scene?.id === target.id) setSceneDialog('grid'); else void openScene(target).then(() => setSceneDialog('grid')); }}>{t('gridSettings')}</button><button disabled={sceneMenu.scene.isActive} onClick={() => { activateScene(sceneMenu.scene); setSceneMenu(null); }}>{t('makeActive')}</button><button onClick={() => { void archiveScene(sceneMenu.scene); setSceneMenu(null); }}>{t('archive')}</button></div></div>}
@@ -1700,7 +1712,8 @@ export function App() {
     </ExchangeDialog>}
     {campaign && characterStudioScope === currentCharacterStudioScope && <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected}
-        canManage={canManage} socket={socket} members={members} compact={atTable} initialSection={studioSection} initialTab={studioTab} initialCharacterId={characterStudioSheet}
+        canManage={canManage} socket={socket} members={members} compact={atTable} initialSection={studioSection} initialTab={studioTab} initialCharacterId={characterStudioSheet} viewerId={user.id}
+        placementTokenId={atTable && !canManage ? compactHero?.id : undefined}
         portraitAssetId={tokens.find((token) => token.id === portraitToken && (canManage || token.ownerUserId === user.id))?.imageAssetId ?? null} onClose={() => setCharacterStudioScope('')} />
     </Suspense>}
     {canManage && manualInvite && manualInvite.campaignId === campaign?.campaign.id && <div className="manual-invitation">

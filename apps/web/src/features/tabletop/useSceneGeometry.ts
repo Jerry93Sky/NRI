@@ -175,8 +175,12 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
       body: JSON.stringify({ lighting: draftLighting.value, expectedRevision: draftLighting.revision }) });
   }
   function toggleAmbient() {
+    setAmbient(storedLighting?.ambient === 'NIGHT' ? 'DAY' : 'NIGHT');
+  }
+  function setAmbient(ambient: SceneLighting['ambient']) {
     if (!editable || draftLighting || !storedLighting || revision === undefined) return;
-    const lighting = { ...storedLighting, ambient: storedLighting.ambient === 'NIGHT' ? 'DAY' : 'NIGHT' };
+    if (storedLighting.ambient === ambient && storedLighting.ambientLevel === undefined) return;
+    const lighting = { ...storedLighting, ambient, ambientLevel: undefined };
     void send({ path: `/api/scenes/${sceneId}/lighting`, method: 'PUT',
       body: JSON.stringify({ lighting, expectedRevision: revision }) });
   }
@@ -227,7 +231,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     retrySnapshot: () => { setError({ scope, code: '' }); void reload(); },
     group, confirmGroup, cancelGroup: () => setPreview(null), canConfirmGroup: active && group?.revision === revision,
     applyHistory, canUndo: historyEditable && Boolean(history?.canUndo), canRedo: historyEditable && Boolean(history?.canRedo), historyStale: history?.stale,
-    lighting, ambient: storedLighting?.ambient, toggleAmbient, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),
+    lighting, ambient: storedLighting?.ambient, toggleAmbient, setAmbient, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),
     lightingSaved: !draftLighting && savedLighting?.scope === scope && savedLighting.revision === revision,
     changeLighting, editLight, saveLighting,
     discardLighting: () => { setLightDraft(null); setError({ scope, code: '' }); }, selectedLightId, setSelectedLightId,

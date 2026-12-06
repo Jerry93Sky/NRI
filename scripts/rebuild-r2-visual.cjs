@@ -21,11 +21,38 @@ async function record(page, meta) {
   return { ...meta, ...metrics };
 }
 
+async function captureViewport(page, file, zoom) {
+  if (zoom === 1) {
+    await page.screenshot({ scale: 'device', path: file });
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { visualViewport } = await cdp.send('Page.getLayoutMetrics');
+    const { data } = await cdp.send('Page.captureScreenshot', {
+      format: 'png', fromSurface: true, captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width: visualViewport.clientWidth, height: visualViewport.clientHeight, scale: 1 },
+    });
+    await writeFile(file, Buffer.from(data, 'base64'));
+  } finally { await cdp.detach(); }
+}
+
 async function visit(context, session, role, size, zoom, records) {
   await context.addCookies(session[role].cookies);
   const page = await context.newPage();
   await page.goto(origin + '/' + session.path);
   await expect(page.locator('.live-status.online')).toBeVisible();
+  await expect(page.locator('.table-main canvas').first()).toBeVisible();
+  await page.evaluate(async () => {
+    const style = document.querySelector('.scene-tab-wrap.selected .scene-thumbnail')?.style.backgroundImage ?? '';
+    const url = /^url\(["']?([^"')]+)["']?\)$/.exec(style)?.[1];
+    if (url) {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+    }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
   const pick = page.locator('.r2-layout-picker select');
   for (const language of ['EN', 'RU']) {
     await page.getByRole('button', { name: language, exact: true }).click();
@@ -40,7 +67,7 @@ async function visit(context, session, role, size, zoom, records) {
       const meta = { role, layout, language, window: size, requestedZoom: zoom };
       records.push(await record(page, meta));
       if (size[0] === 1280 && language === 'RU') {
-        await page.screenshot({ scale: 'device', path: path.join(out, `${role}-${layout}-1280-${zoom}.png`) });
+        await captureViewport(page, path.join(out, `${role}-${layout}-1280-${zoom}.png`), zoom);
       }
     }
   }

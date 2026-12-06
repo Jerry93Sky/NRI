@@ -82,15 +82,26 @@ export function WorkspaceModes({ manage, ru, layout, onLayout }: {
   manage: boolean; ru: boolean; layout: TabletopLayout; onLayout: (layout: TabletopLayout) => void;
 }) {
   const options = manage ? [
-    ['immersion', 'A · Immersion'], ['console', 'B · GM Console'], ['context', 'C · Context Workspace'],
+    ['immersion', ru ? 'A · Погружение' : 'A · Immersion'],
+    ['console', ru ? 'B · Пульт ведущего' : 'B · GM Console'],
+    ['context', ru ? 'C · Контекстный стол' : 'C · Context Workspace'],
     ['classic', ru ? 'Прежняя компоновка' : 'Classic layout'],
   ] as const : [
-    ['compact', 'A · Compact Hero'], ['expanded', 'B · Expanded Hero'],
+    ['compact', ru ? 'A · Компактный герой' : 'A · Compact Hero'],
+    ['expanded', ru ? 'B · Расширенный лист' : 'B · Expanded Hero'],
     ['classic', ru ? 'Прежняя компоновка' : 'Classic layout'],
   ] as const;
+  const descriptions: Record<TabletopLayout, string> = {
+    immersion: ru ? 'Карта во всю ширину и всплывающие панели' : 'Full-width map with floating panels',
+    console: ru ? 'Инициатива и чат рядом с картой' : 'Initiative and chat beside the map',
+    context: ru ? 'Свойства выбранных объектов рядом с картой' : 'Selected object properties beside the map',
+    compact: ru ? 'Компактная карточка героя поверх карты' : 'Compact hero card on the map',
+    expanded: ru ? 'Лист героя рядом с картой' : 'Character sheet beside the map',
+    classic: ru ? 'Прежнее расположение инструментов' : 'Previous tabletop arrangement',
+  };
   return <label className="r2-layout-picker">
     <span>{ru ? 'Компоновка' : 'Layout'}</span>
-    <select value={layout} onChange={event => {
+    <select value={layout} title={descriptions[layout]} aria-description={descriptions[layout]} onChange={event => {
       const next = options.find(([id]) => id === event.target.value);
       if (next) onLayout(next[0]);
     }}>{options.map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select>

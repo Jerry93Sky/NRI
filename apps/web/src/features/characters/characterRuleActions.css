@@ -1,0 +1,35 @@
+.sheet-rule-actions .rules-command {
+  min-inline-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  align-items: start;
+}
+
+.sheet-rule-actions .rules-command > :is(.rules-action-selector, p) {
+  grid-column: 1 / -1;
+}
+
+.sheet-rule-actions label {
+  min-inline-size: 0;
+}
+
+.sheet-rule-actions :is(select, input:not([type="checkbox"])) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 34px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: var(--cream);
+  background: var(--panel2);
+}
+
+.sheet-rule-actions :is(select, input, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-shell[data-theme="dark"] .sheet-rule-actions { color-scheme: dark; }
+.app-shell[data-theme="light"] .sheet-rule-actions { color-scheme: light; }
+
+.sheet-rule-actions .rules-command > .button { align-self: end; justify-self: start; }

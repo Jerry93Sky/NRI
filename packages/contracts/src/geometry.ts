@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dndVisionProfileSchema } from '@nri/contracts/dnd';
 
 export const sceneGeometryScale = 1000;
 const maxCoordinate = 16384;
@@ -76,7 +77,7 @@ export const updateVisibilityPolicySchema = z.strictObject({
   expectedRevision: z.number().int().min(0).max(2147483647),
 });
 
-export const sceneLightSchema = z.strictObject({
+export const staticSceneLightSchema = z.strictObject({
   id: z.uuid(),
   position: pointSchema,
   radius: z.number().int().min(16).max(2048),
@@ -84,10 +85,39 @@ export const sceneLightSchema = z.strictObject({
   intensity: z.number().finite().min(0.1).max(1),
   enabled: z.boolean().optional(),
 });
+export const sceneLightSchema = staticSceneLightSchema.extend({
+  brightRadius: z.int().min(0).max(2048).optional(),
+  cone: z.strictObject({ heading: z.number().min(0).lt(360), spread: z.number().min(5).max(180) }).optional(),
+  tokenId: z.uuid().optional(),
+}).refine((light) => light.brightRadius === undefined || light.brightRadius <= light.radius,
+  { path: ['brightRadius'], message: 'Bright light cannot extend beyond the outer radius.' });
 export type SceneLight = z.infer<typeof sceneLightSchema>;
+export const sceneAmbientSchema = z.enum(['DAY', 'TWILIGHT', 'NIGHT']);
+const visionZone = z.strictObject({
+  id: z.uuid(), position: pointSchema, radius: z.int().min(16).max(2048),
+  effect: z.enum(['DARKNESS', 'MAGICAL_DARKNESS', 'LIGHT_OBSCUREMENT', 'HEAVY_OBSCUREMENT']),
+});
+const fogArea = z.strictObject({ id: z.uuid(), position: pointSchema, width: z.int().min(16).max(4096),
+  height: z.int().min(16).max(4096), effect: z.enum(['REVEAL_EXPLORED', 'HIDE']) });
+const sceneVisionSchema = z.strictObject({
+  enabled: z.boolean(),
+  shareParty: z.boolean().optional(),
+  feetPerCell: z.number().min(0.1).max(1000).optional(),
+  profiles: z.array(z.strictObject({ tokenId: z.uuid(), profile: dndVisionProfileSchema })).max(64)
+    .refine((entries) => new Set(entries.map(({ tokenId }) => tokenId)).size === entries.length).optional(),
+  zones: z.array(visionZone).max(16)
+    .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length).optional(),
+  fogAreas: z.array(fogArea).max(32)
+    .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length).optional(),
+  lightBlocking: z.array(z.strictObject({ obstacleId: z.uuid(), blocksLight: z.boolean() })).max(64)
+    .refine((entries) => new Set(entries.map(({ obstacleId }) => obstacleId)).size === entries.length).optional(),
+});
+export type SceneVision = z.infer<typeof sceneVisionSchema>;
 export const sceneLightingSchema = z.strictObject({
-  ambient: z.enum(['DAY', 'NIGHT']),
+  ambient: sceneAmbientSchema,
+  ambientLevel: z.number().min(0).max(1).optional(),
   lights: z.array(sceneLightSchema).max(16).refine((lights) => new Set(lights.map(({ id }) => id)).size === lights.length),
+  vision: sceneVisionSchema.optional(),
 });
 export const updateSceneLightingSchema = z.strictObject({
   lighting: sceneLightingSchema,

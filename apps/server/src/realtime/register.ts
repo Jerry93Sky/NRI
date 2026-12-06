@@ -72,7 +72,7 @@ export function registerRealtime(server: FastifyInstance['server'], logger: Fast
           if (input.x > audience.width || input.y > audience.height) return 'INVALID' as const;
           const playerIds = audience.recipients.filter((recipient) => recipient.role === 'PLAYER' && audience.canSend(recipient)).map(({ userId }) => userId);
           const playerVisibility = audience.tacticalVisibilityEnabled && audience.isActive && playerIds.length
-            ? await readSceneSightForPlayers(tx, { id: input.sceneId, ...audience }, playerIds) : null;
+            ? (await readSceneSightForPlayers(tx, { id: input.sceneId, ...audience }, playerIds)).byViewer : null;
           if (actor.role === 'PLAYER' && playerVisibility && !playerVisibility.get(actor.userId)?.canSeePoint(input)) return false;
           const payload = { sceneId: input.sceneId, pointerId: socket.id, userId: user.id, displayName: user.displayName, x: input.x, y: input.y };
           for (const recipient of audience.recipients) {

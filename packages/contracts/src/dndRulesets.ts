@@ -1,8 +1,8 @@
 import {
-  dndAbilities, dndAbilitySchema, dndD20Expression, dndFoundations, dndSkills, dndStandardArray,
+  dndAbilities, dndAbilitySchema, dndD20Expression, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
   type DndAbility, type DndEdition,
 } from '@nri/contracts/dnd';
-import type { RuleAction, RuleExpr, RuleField, RuleOp, RulesetDefinition } from '#rule-format';
+import type { RuleAction, RuleEffect, RuleExpr, RuleField, RuleOp, RulesetDefinition } from '#rule-format';
 
 const normalD20 = dndD20Expression({ advantage: false, disadvantage: false });
 const literal = (value: number): RuleExpr => ({ op: 'literal', value });
@@ -79,5 +79,207 @@ export function createDndFoundation(edition: DndEdition): RulesetDefinition {
     }],
     actions,
     states: [],
+  };
+}
+
+const score: RuleExpr = { op: 'score' };
+const difficulty: RuleExpr = { op: 'difficulty' };
+const tracked = (id: string, label: string, groupId: string, min: number, max: number, initial: number):
+  Extract<RuleField, { kind: 'attribute' | 'skill' | 'resource' }> => ({
+  ...visible, id, label, groupId, min, max, default: initial, kind: 'resource', edit: 'manager',
+});
+const set = (fieldId: string, value: RuleExpr): RuleEffect => ({ type: 'set', fieldId, value });
+const resetDeaths = [set('death-successes', literal(0)), set('death-failures', literal(0))];
+const hitPoints = field('hit-points');
+const maxHealth = field('hit-points-max');
+const temporaryHealth = field('temporary-hit-points');
+const secondWind = field('second-wind');
+const maxWind = field('second-wind-max');
+const enoughWind = op('gt', maxWind, literal(0));
+const die = (sides: number, count = 1): RuleExpr => ({ op: 'dice', sides, count });
+const plus = (a: RuleExpr, b: RuleExpr) => op('add', a, b);
+const isAlive = op('gt', hitPoints, literal(0));
+const spellModifier = op('if', op('eq', field('spell-ability'), literal(2)), field('charisma-modifier'), field('intelligence-modifier'));
+const readyToCast = op('gt', field('spell-ability'), literal(0));
+
+function ruleAction(id: string, label: string, description: string, check: RuleExpr, config?: Partial<RuleAction>): RuleAction {
+  return {
+    id, label, description, check, formId, audience: 'owner', automation: 'calculate', difficulty: 0,
+    costs: [], outcomes: [{ id: 'rolled', label: 'Result', effects: [] }], ...config,
+  };
+}
+function apply(id: string, label: string, description: string, check: RuleExpr, effects: RuleEffect[], config: Partial<RuleAction> = {}) {
+  return ruleAction(id, label, description, check, {
+    automation: 'auto', outcomes: [{ id: 'resolved', label, effects }], ...config,
+  });
+}
+function heals(value: RuleExpr) {
+  return set('hit-points', op('min', maxHealth, plus(hitPoints, value)));
+}
+
+function attack(id: string, label: string, modifier: RuleExpr, available = isAlive) {
+  const raw = op('sub', score, modifier);
+  return ruleAction(id, label, 'Enter the Armor Class given by the GM. Compare the total to it, then resolve damage separately.',
+    plus(die(20), modifier), { available, outcomes: [
+      { id: 'critical', label: 'Critical hit', when: op('eq', raw, literal(20)), effects: [] },
+      { id: 'miss', label: 'Miss', when: op('or', op('eq', raw, literal(1)), op('lt', score, difficulty)), effects: [] },
+      { id: 'hit', label: 'Hit', effects: [] },
+    ] });
+}
+
+function levelOneActions(edition: DndEdition): RuleAction[] {
+  const failures = field('death-failures');
+  const successes = field('death-successes');
+  const shortRestWind = edition === '2014' ? maxWind : op('min', maxWind, plus(secondWind, literal(1)));
+  const healFromDie = (sides: number) => apply(`spend-hit-die-d${sides}`, `Short Rest · D${sides}`,
+    'Spend the remaining Hit Die and add Constitution to determine healing. The GM adjudicates the rest.',
+    op('max', literal(0), plus(die(sides), field('constitution-modifier'))),
+    [heals(score), set('second-wind', shortRestWind)], {
+      costs: [{ fieldId: 'hit-dice', amount: 1 }],
+      available: op('and', isAlive, op('eq', field('hit-die'), literal(sides))),
+    });
+  const bloodied = op('lt', hitPoints, maxHealth);
+  const healAmount = op('min', maxHealth, plus(hitPoints, difficulty));
+  const damageAmount = op('max', literal(0), op('sub', op('abs', difficulty), temporaryHealth));
+  const damagedHealth = op('max', literal(0), op('sub', hitPoints, damageAmount));
+  const injuredAtZero = op('and', op('eq', hitPoints, literal(0)), op('gt', damageAmount, literal(0)));
+  const finishDeath = op('gte', damageAmount, plus(hitPoints, maxHealth));
+  const damage = apply('adjust-health', 'Adjudicate healing or damage',
+    'Enter healing as a positive value or adjudicated damage as a negative value. Apply resistance, immunity or vulnerability first. Confirm the result.',
+    difficulty, [], { automation: 'confirm', available: op('lt', failures, literal(3)), outcomes: [
+      { id: 'healing', label: 'Healing', when: op('gte', score, literal(0)), effects: [
+        set('hit-points', healAmount),
+        set('death-successes', op('if', op('gt', healAmount, literal(0)), literal(0), successes)),
+        set('death-failures', op('if', op('gt', healAmount, literal(0)), literal(0), failures)),
+      ] },
+      { id: 'damage', label: 'Damage after mitigation', effects: [
+        set('hit-points', damagedHealth), set('temporary-hit-points', op('max', literal(0), plus(temporaryHealth, difficulty))),
+        set('death-failures', op('if', finishDeath, literal(3),
+          op('if', injuredAtZero, op('min', literal(3), plus(failures, literal(1))), failures))),
+        set('death-successes', op('if', injuredAtZero, literal(0), successes)),
+      ] },
+    ] });
+  return [
+    apply('death-save', 'Death saving throw', 'Roll while at zero Hit Points. The run is stored before confirmation.',
+      plus(die(20), literal(0)), [], {
+        automation: 'confirm', available: op('and', op('eq', hitPoints, literal(0)), op('lt', failures, literal(3)), op('lt', successes, literal(3))),
+        outcomes: [
+          { id: 'revived', label: 'Natural 20 · regain 1 HP', when: op('eq', score, literal(20)),
+            effects: [set('hit-points', literal(1)), ...resetDeaths] },
+          { id: 'double-failure', label: 'Natural 1 · two failures', when: op('eq', score, literal(1)),
+            effects: [set('death-failures', op('min', literal(3), plus(failures, literal(2))))] },
+          { id: 'success', label: 'One success', when: op('gte', score, literal(10)),
+            effects: [set('death-successes', plus(successes, literal(1)))] },
+          { id: 'failure', label: 'One failure', effects: [set('death-failures', plus(failures, literal(1)))] },
+        ],
+      }),
+    apply('second-wind', 'Second Wind', 'Spend one use to heal 1d10 + Fighter level.',
+      plus(die(10), field('level')), [heals(score)], {
+        available: isAlive, costs: [{ fieldId: 'second-wind', amount: 1 }],
+      }),
+    apply('short-rest', 'Short Rest · no Hit Die', 'Recover a used Second Wind if applicable. Spend a Hit Die with its separate rest action.',
+      literal(0), [set('second-wind', shortRestWind)], {
+        available: op('and', isAlive, enoughWind, op('lt', secondWind, maxWind)),
+      }),
+    ...[6, 8, 10].map(healFromDie),
+    apply('long-rest', 'Long Rest', 'Recover level-one health, Hit Die, spell slots and supported class resources.',
+      literal(0), [
+        set('hit-points', maxHealth), set('temporary-hit-points', literal(0)), set('hit-dice', literal(1)),
+        set('second-wind', maxWind), set('spell-slots', field('spell-slots-max')),
+        set('lay-on-hands', field('lay-on-hands-max')), ...resetDeaths,
+      ], { available: isAlive }),
+    apply('lay-on-hands', 'Lay on Hands · heal self 1 HP',
+      'Spend one point from the healing pool. Healing targets other than the Paladin is adjudicated by the GM.',
+      literal(1), [heals(score)], {
+        costs: [{ fieldId: 'lay-on-hands', amount: 1 }], available: op('and', isAlive, bloodied),
+      }),
+    apply('cast-level-one-slot', 'Cast a prepared spell',
+      'Choose a prepared spell. This spends one first-level spell slot. The GM resolves the spell’s target and effect.',
+      literal(1), [], { available: op('and', isAlive, readyToCast), costs: [{ fieldId: 'spell-slots', amount: 1 }] }),
+    attack('spell-attack', 'Cantrip attack',
+      plus(spellModifier, field('proficiency-bonus')), op('and', isAlive, readyToCast)),
+    attack('weapon-attack-strength', 'Proficient weapon attack · Strength',
+      plus(field('strength-modifier'), field('proficiency-bonus'))),
+    attack('weapon-attack-dexterity', 'Proficient weapon attack · Dexterity',
+      plus(field('dexterity-modifier'), field('proficiency-bonus'))),
+    ruleAction('initiative-check', 'Initiative', 'Roll initiative with the character’s current bonuses.',
+      plus(die(20), field('initiative'))),
+    damage,
+    ruleAction('weapon-damage-dexterity', 'Damage · Dexterity', 'Use the equipped weapon’s damage dice. Apply damage after the GM confirms.',
+      op('max', literal(0), plus(die(6), field('dexterity-modifier')))),
+    ruleAction('weapon-critical-dexterity', 'Critical damage · Dexterity', 'Double the equipped weapon’s damage dice.',
+      op('max', literal(0), plus(die(6, 2), field('dexterity-modifier')))),
+    ruleAction('weapon-damage-strength', 'Damage · Strength', 'Use the equipped weapon’s damage dice. Apply damage after the GM confirms.',
+      op('max', literal(0), plus(die(6), field('strength-modifier')))),
+    ruleAction('weapon-critical-strength', 'Critical damage · Strength', 'Double the equipped weapon’s damage dice.',
+      op('max', literal(0), plus(die(6, 2), field('strength-modifier')))),
+  ];
+}
+
+export function createDndLevelOneRules(edition: DndEdition): RulesetDefinition {
+  const original = createDndFoundation(edition);
+  const form = original.forms[0]!;
+  const fields = form.fields.filter(f => f.kind !== 'derived' || !['saves', 'skills'].includes(f.groupId ?? ''));
+  const actions = original.actions.map(action => {
+    const skill = Object.entries(dndSkills).find(([id]) => action.id === id + '-check');
+    const save = dndAbilitySchema.options.find(ability => action.id === ability + '-save');
+    const bonus = skill ? testModifier(skill[1].ability, skill[0] + '-rank') : save ? testModifier(save, save + '-save-rank') : null;
+    return bonus ? { ...action, check: plus(die(20), bonus) } : action;
+  });
+  const passive = fields.find(f => f.id === 'passive-perception');
+  if (passive?.kind === 'derived') passive.formula = plus(literal(10), testModifier('wisdom', 'perception-rank'));
+  for (const existing of fields) if (existing.kind !== 'derived') {
+    existing.edit = 'manager';
+    const maximum = existing.id === 'level' ? 1 : dndAbilitySchema.safeParse(existing.id).success ? 20 : null;
+    if ('max' in existing && maximum !== null) existing.max = maximum;
+  }
+  const groups = [...form.groups, { id: 'combat', label: 'Combat' }, { id: 'recovery', label: 'Health and rest' },
+    { id: 'magic', label: 'Spellcasting' }, { id: 'identity', label: 'Character choices' }];
+  const profile: RuleField = {
+    ...visible, id: 'creation-profile', label: 'Creation choices', groupId: 'identity', kind: 'custom',
+    useInFormula: false, valueType: 'multiline', maxLength: 512, default: '', edit: 'manager',
+  };
+  fields.push(profile,
+    { ...profile, id: 'biography', label: 'Biography', edit: 'owner' },
+    tracked('hit-die', 'Hit Die', 'recovery', 6, 10, 8),
+    tracked('health-bonus', 'Hit Point maximum adjustment', 'recovery', 0, 100, 0),
+    tracked('hit-points', 'Hit Points', 'recovery', 0, 200, 8),
+    tracked('temporary-hit-points', 'Temporary Hit Points', 'recovery', 0, 200, 0),
+    tracked('hit-dice', 'Hit Dice remaining', 'recovery', 0, 1, 1),
+    tracked('death-successes', 'Death save successes', 'recovery', 0, 3, 0),
+    tracked('death-failures', 'Death save failures', 'recovery', 0, 3, 0),
+    derived('hit-points-max', 'Hit Point maximum', 'recovery', 1, 200,
+      op('max', literal(1), op('add', field('hit-die'), field('constitution-modifier'), field('health-bonus')))),
+    { ...tracked('armour-base', 'Base Armour Class', 'combat', 10, 30, 10), kind: 'attribute' },
+    { ...tracked('armour-bonus', 'Armour Class adjustment', 'combat', -10, 20, 0), kind: 'attribute' },
+    derived('armour-class', 'Armour Class', 'combat', 0, 50, op('max', literal(0),
+      op('add', field('armour-base'), field('armour-bonus'),
+        op('if', op('and', op('gt', field('armour-base'), literal(10)), enoughWind), literal(1), literal(0)),
+        op('if', op('lt', field('armour-base'), literal(13)), field('dexterity-modifier'), literal(0))))),
+    tracked('initiative-rank', 'Initiative proficiency', 'combat', 0, 1, 0),
+    derived('initiative', 'Initiative', 'combat', -5, 7, testModifier('dexterity', 'initiative-rank')),
+    tracked('speed', 'Walking speed (ft.)', 'combat', 0, 120, 30),
+    { ...tracked('gold', 'Gold pieces', 'identity', 0, 100000, 0), edit: 'owner' },
+    tracked('spell-slots', 'First-level slots remaining', 'magic', 0, 2, 0),
+    tracked('spell-slots-max', 'First-level slot maximum', 'magic', 0, 2, 0),
+    tracked('spell-ability', 'Spellcasting ability (1 INT · 2 CHA)', 'magic', 0, 2, 0),
+    derived('spell-dc', 'Spell save DC', 'magic', 5, 15, op('if', op('eq', field('spell-ability'), literal(0)),
+      literal(5), op('add', literal(8), field('proficiency-bonus'), spellModifier))),
+    tracked('second-wind', 'Second Wind uses', 'recovery', 0, 2, 0),
+    tracked('second-wind-max', 'Second Wind maximum', 'recovery', 0, 2, 0),
+    tracked('lay-on-hands', 'Lay on Hands pool', 'recovery', 0, 5, 0),
+    tracked('lay-on-hands-max', 'Lay on Hands maximum', 'recovery', 0, 5, 0),
+  );
+  return {
+    ...original, version: dndLevelOneVersion, name: `D&D ${edition} · Level one`,
+    description: 'First-level rules for Fighter, Rogue, Wizard and Paladin, with a bounded SRD origin and background selection.',
+    license: 'CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/ · Level-one rules adapted for EVERDOOR',
+    forms: [{ ...form, label: 'Level-one character', fields, groups }], actions: [...actions, ...levelOneActions(edition)],
+    itemPolicy: {
+      categories: [{ id: 'weapon', label: 'Weapon' }, { id: 'armour', label: 'Armour' },
+        { id: 'supply', label: 'Supply' }, { id: 'container', label: 'Container' }],
+      slots: [{ id: 'armour', label: 'Armour' }, { id: 'main-hand', label: 'Main hand' }, { id: 'off-hand', label: 'Off hand' }],
+      properties: [], currencies: ['gold'], allowWeight: true,
+    },
   };
 }

@@ -42,6 +42,8 @@ export const ruleActionsResponseSchema = z.strictObject({
       automation: z.enum(['auto', 'confirm', 'calculate']),
       difficulty: integer.nullable(),
       d20: z.literal(true).optional(),
+      manualDifficulty: z.enum(['armour-class', 'health']).optional(),
+      spells: z.array(z.strictObject({ id: ruleId, label: z.string() })).optional(),
       targetFieldId: ruleId.optional(),
       costs: z.array(z.strictObject({ fieldId: ruleId, label: z.string(), amount: integer })),
     }),
@@ -60,6 +62,7 @@ export const ruleCommandSchema = z
     targetCharacterId: z.uuid().optional(),
     expectedTargetRevision: revision.optional(),
     d20: dndD20ContextSchema.optional(),
+    spellId: ruleId.optional(),
   })
   .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision));
 export const rulePolicyCommandSchema = z.strictObject({

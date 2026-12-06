@@ -237,3 +237,105 @@ test('D0 foundation rolls on sheets pinned to either edition', async ({ browser,
     await playerContext.close();
   }
 });
+
+test('R5.1 plays an approved level-one character in each edition', async ({ browser, page }, testInfo) => {
+  const playerContext = await browser.newContext({ locale: 'en-US' });
+  try {
+    const player = await playerContext.newPage();
+    await register(page, 'Level one Guide');
+    await register(player, 'Level one Player');
+    const editions = rulesetBuiltinsSchema.parse(await (await page.request.get('/api/rulesets/builtins')).json()).items;
+    for (const edition of ['2014', '2024']) {
+      const { pin } = editions.find(item => item.pin.packageId === 'everdoor.dnd-' + edition && item.pin.version === '0.2.0')!;
+      const revised = edition === '2024';
+      const title = 'Level one ' + edition + ' ' + crypto.randomUUID().slice(0, 6);
+      const name = revised ? 'Seren the Oathbound' : 'Alder the Wayfarer';
+      const path = await createCampaign(page, player, title);
+      await write(page.request, path + '/rules-lock', 'PUT', 201, { pin, expectedRevision: null });
+      const drafts = '/api/character-creation-drafts';
+      const draft = await write<{ id: string; revision: number }>(player.request, drafts, 'POST', 201, {
+        name, edition, step: 13,
+        profile: { biography: 'A new traveller at the lighthouse.', portrait: null, columns: 1 },
+        choices: {
+          classId: revised ? 'paladin' : 'fighter', originId: 'human', backgroundId: revised ? 'soldier' : 'acolyte',
+          method: 'standard-array', strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10,
+          classSkills: revised ? ['medicine', 'persuasion'] : ['athletics', 'history'],
+          ...(revised && { speciesSkill: 'arcana', 'increase-strength': 2, 'increase-constitution': 1,
+            preparedSpells: ['bless', 'cure-wounds'] }),
+        },
+      });
+      const { template } = await write<{ template: { id: string; revision: number } }>(
+        player.request, drafts + '/' + draft.id + '/finish', 'POST', 201, { expectedRevision: draft.revision },
+      );
+      const { admission } = await write<{ admission: { id: string; revision: number } }>(
+        player.request, path + '/character-admissions', 'POST', 201, { templateId: template.id, expectedTemplateRevision: template.revision },
+      );
+      const approval = await write<{ admission: { characterId: string } }>(
+        page.request, path + '/character-admissions/' + admission.id + '/decision', 'POST', 200,
+        { expectedRevision: admission.revision, decision: 'APPROVE' },
+      );
+      const character = path + '/characters/' + approval.admission.characterId;
+      const snapshot = async () => (await (await player.request.get(character)).json() as { character: CharacterView }).character;
+      const initial = await snapshot();
+      expect(initial.values['hit-points']).toBe(revised ? 14 : 12);
+      expect(initial.derived['armour-class']).toBe(revised ? 18 : 17);
+      const [gmSheet, playerSheet] = await Promise.all([openSheet(page, title, name), openSheet(player, title, name)]);
+      const gmActions = gmSheet.getByRole('region', { name: 'Rule actions', exact: true });
+      const actions = playerSheet.getByRole('region', { name: 'Rule actions', exact: true });
+      const actionPath = character + '/rule-actions';
+      const select = (section: typeof actions, id: string) => section.getByRole('combobox', { name: 'Action', exact: true }).selectOption(id);
+      async function execute(actor: Page, section: typeof actions, code = 201, confirm = false) {
+        const request = actor.waitForResponse(response => response.url().includes(actionPath) && response.request().method() === 'POST');
+        await section.getByRole('button', { name: confirm ? 'Confirm effects' : 'Run action', exact: true }).first().click();
+        const response = await request;
+        expect(response.status()).toBe(code);
+        const run = ruleRunResponseSchema.parse(await response.json()).run;
+        await expect(section.getByText(run.summary, { exact: true })).toBeVisible();
+        return run;
+      }
+
+      await select(actions, 'weapon-attack-strength');
+      await actions.getByLabel('Target’s Armor Class', { exact: true }).fill('13');
+      await actions.getByLabel('Advantage', { exact: true }).check();
+      const attack = await execute(player, actions);
+      expect(attack.rolls).toHaveLength(2);
+      const attackDie = Math.max(...attack.rolls.map(roll => roll.value));
+      expect(attack.score).toBe(attackDie + 5);
+      expect(attack.outcomeId).toBe(attackDie === 20 ? 'critical' : attackDie === 1 || attack.score < 13 ? 'miss' : 'hit');
+      if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') {
+        await actions.getByText(attack.summary, { exact: true }).scrollIntoViewIfNeeded();
+        await player.screenshot({ path: testInfo.outputPath('dnd-level-one-' + edition + '-attack.png') });
+      }
+      await select(actions, 'weapon-damage-strength');
+      const weaponDamage = await execute(player, actions);
+      expect(weaponDamage.rolls.map(roll => roll.sides)).toEqual(revised ? [8] : [6, 6]);
+      expect(weaponDamage.score).toBe(weaponDamage.rolls.reduce((sum, roll) => sum + roll.value, 3));
+
+      await select(gmActions, 'adjust-health');
+      await gmActions.getByLabel('Health adjustment · negative for damage', { exact: true }).fill('-3');
+      const proposed = await execute(page, gmActions);
+      expect(proposed.status).toBe('pending');
+      expect((await snapshot()).values['hit-points']).toBe(initial.values['hit-points']);
+      expect((await execute(page, gmActions, 200, true)).status).toBe('applied');
+      expect((await snapshot()).values['hit-points']).toBe(Number(initial.values['hit-points']) - 3);
+
+      await select(actions, revised ? 'cast-level-one-slot' : 'second-wind');
+      if (revised) await actions.getByLabel('Spell', { exact: true }).selectOption('bless');
+      const spent = await execute(player, actions);
+      expect(spent.status).toBe('applied');
+      const resource = revised ? 'spell-slots' : 'second-wind';
+      expect((await snapshot()).values[resource]).toBe(Number(initial.values[resource]) - 1);
+      if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') {
+        await actions.getByText(spent.summary, { exact: true }).scrollIntoViewIfNeeded();
+        await player.screenshot({ path: testInfo.outputPath('dnd-level-one-' + edition + '-resource.png') });
+      }
+      await select(actions, 'long-rest');
+      expect((await execute(player, actions)).status).toBe('applied');
+      const restored = await snapshot();
+      expect(restored.values[resource]).toBe(initial.values[resource]);
+      expect(restored.values['hit-points']).toBe(initial.values['hit-points']);
+    }
+  } finally {
+    await playerContext.close();
+  }
+});

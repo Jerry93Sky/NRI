@@ -20,6 +20,7 @@ export const dndFoundations = {
     label: 'D&D 2024 · Foundation',
   },
 } as const;
+export const dndLevelOneVersion = '0.2.0';
 
 export const dndAbilitySchema = z.enum([
   'strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma',
@@ -137,7 +138,7 @@ export function dndD20Expression(circumstances: DndD20Context): RuleExpr {
 export function dndEditionForPackage({ packageId, version }: Pick<RulesetDefinition, 'packageId' | 'version'>) {
   return dndEditionSchema.options.find((edition) => {
     const foundation = dndFoundations[edition];
-    return foundation.packageId === packageId && foundation.version === version;
+    return foundation.packageId === packageId && (foundation.version === version || dndLevelOneVersion === version);
   });
 }
 

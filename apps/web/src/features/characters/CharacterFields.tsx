@@ -35,8 +35,12 @@ export function collectSheetValues({ fields }: CharacterSheetView['form'], submi
   return values;
 }
 
-function sheetFields(form: CharacterSheetView['form'], compact: boolean) {
-  return form.fields.filter((field) => field.display !== (compact ? 'expanded' : 'compact'));
+export function appliesToCharacter(field: CharacterSheetField, values: CharacterState['values']) {
+  if (field.id === 'creation-profile') return false;
+  if (typeof values['spell-ability'] !== 'number') return true;
+  return !(field.groupId === 'magic' && values['spell-ability'] === 0) &&
+    !(field.id.startsWith('second-wind') && values['second-wind-max'] === 0) &&
+    !(field.id.startsWith('lay-on-hands') && values['lay-on-hands-max'] === 0);
 }
 
 type SheetGroupsProps = {
@@ -49,7 +53,7 @@ type SheetGroupsProps = {
 };
 
 export function SheetGroups({ form, values, derived, compact, copy, preserveInputs = false }: SheetGroupsProps) {
-  const visible = new Set(sheetFields(form, compact));
+  const visible = new Set(form.fields.filter(field => appliesToCharacter(field, values) && field.display !== (compact ? 'expanded' : 'compact')));
   const fields = preserveInputs ? form.fields : [...visible];
   const declared = new Set(form.groups?.map((group) => group.id));
   const groups = (form.groups ?? []).map((group) => ({

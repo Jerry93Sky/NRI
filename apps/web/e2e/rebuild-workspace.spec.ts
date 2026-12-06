@@ -56,9 +56,12 @@ test('R2 layouts preserve the live workspace and keep GM visibility and initiati
     await canvas(gm).waitFor();
     await revealTableControls(gm, 'preparation-tools');
     const chooser = gm.waitForEvent('filechooser');
+    const framing = gm.waitForResponse(response => response.url().endsWith('/background') && response.ok());
     await button(gm, 'Upload map').click();
     await (await chooser).setFiles(image);
     await expect(gm.getByRole('status').filter({ hasText: 'Map uploaded' })).toBeVisible();
+    const { scene: framed } = await (await framing).json();
+    expect(framed.width / framed.height).toBeCloseTo(1536 / 1024, 3);
     await button(gm, 'Add token').click();
     const firstToken = gm.locator('.token-property-card').first();
     await firstToken.locator('summary').click();
@@ -92,6 +95,18 @@ test('R2 layouts preserve the live workspace and keep GM visibility and initiati
     expect(await gm.evaluate(node => node === document.querySelector('.table-main .table-canvas canvas'), original)).toBe(true);
     expect(liveSockets).toBe(socketsBefore);
     await button(gm, 'Live Library').click();
+    await button(gm, 'Fit scene').click();
+    const cameraSurface = gm.locator('.table-main .table-canvas').first();
+    await expect(cameraSurface).toHaveAttribute('data-camera-mode', 'fit');
+    const fittedMap = await canvas(gm).screenshot();
+    const cameraMenu = gm.locator('.r21-camera-menu > summary');
+    await cameraMenu.click();
+    await button(gm, 'Fill with map').click();
+    await expect(cameraSurface).toHaveAttribute('data-camera-mode', 'fill');
+    await expect.poll(async () => (await canvas(gm).screenshot()).equals(fittedMap)).toBe(false);
+    await cameraMenu.click();
+    await button(gm, 'Restore scene view').click();
+    await expect(cameraSurface).toHaveAttribute('data-camera-mode', 'fit');
     await capture(gm, 'gm-context');
     await button(gm, 'Live Library').click();
     const library = gm.getByRole('complementary', { name: 'Live session library' });
@@ -119,8 +134,11 @@ test('R2 layouts preserve the live workspace and keep GM visibility and initiati
 
     // Three isolated browser contexts share the loopback IP in the production rehearsal.
     if (productionCadence) await new Promise(resolve => setTimeout(resolve, 61_000));
-    await button(gm, 'Day').click();
-    await expect(button(gm, 'Night')).toBeVisible();
+    await expect(button(gm, 'Day')).toHaveAttribute('aria-pressed', 'true');
+    await button(gm, 'Twilight').click();
+    await expect(button(gm, 'Twilight')).toHaveAttribute('aria-pressed', 'true');
+    await button(gm, 'Night').click();
+    await expect(button(gm, 'Night')).toHaveAttribute('aria-pressed', 'true');
     await button(gm, 'Fog of war').click();
     await expect(button(gm, 'Fog of war')).toHaveAttribute('aria-pressed', 'true');
     await button(gm, 'Player view').click();
@@ -157,20 +175,19 @@ test('R2 layouts preserve the live workspace and keep GM visibility and initiati
     await capture(first, 'player-compact');
     await layout(first).selectOption('expanded');
     await first.getByRole('navigation', { name: 'Panel tabs' }).getByRole('button', { name: 'Hero', exact: true }).click();
-    await first.locator('.tabletop-embedded-sheet').getByRole('button', { name: /Token 1/ }).click();
     await expect(first.locator('.tabletop-embedded-sheet').getByRole('heading', { name: 'Token 1' })).toBeVisible();
     await capture(first, 'player-expanded');
     await gm.reload();
     await expect(layout(gm)).toHaveValue('context');
     await expect(gm.locator('[data-layout="context"]')).toHaveAttribute('data-panel-pinned', 'true');
     await expect(gm.locator('.scene-tab-wrap.selected')).toContainText('Customs courtyard');
-    await expect(button(gm, 'Night')).toBeVisible();
+    await expect(button(gm, 'Night')).toHaveAttribute('aria-pressed', 'true');
     await gm.route('**/geometry?history=1', route => route.fulfill({
       status: 429, json: { error: 'RATE_LIMITED' },
     }), { times: 1 });
     await gm.reload();
     await button(gm, 'Refresh scene controls').click();
-    await expect(button(gm, 'Night')).toBeVisible();
+    await expect(button(gm, 'Night')).toHaveAttribute('aria-pressed', 'true');
     if (process.env.NRI_REBUILD_R2_EVIDENCE === '1') {
       await writeFile(info.outputPath('private-review-session.json'), JSON.stringify({
         path: new URL(gm.url()).hash, gm: await gm.context().storageState(), player: await first.context().storageState(),

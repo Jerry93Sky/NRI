@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
 import { ruleActionsResponseSchema, rulePolicyResponseSchema, ruleReplayResponseSchema, ruleRunResponseSchema } from '@nri/contracts/rule-http';
 import { api } from '../../services/api';
+import './characterRuleActions.css';
 
 type Actions = ReturnType<typeof ruleActionsResponseSchema.parse>;
 type Card = ReturnType<typeof characterPersistenceResponses.characters.parse>['items'][number];
@@ -21,6 +22,8 @@ const english = {
   insufficient: 'The character has insufficient resources.', more: 'More characters', empty: 'No actions have been recorded.',
   circumstances: 'D20 circumstances', advantage: 'Advantage', disadvantage: 'Disadvantage',
   cancelD20: 'Both apply. Roll one D20.',
+  armourClass: 'Target’s Armor Class', healthChange: 'Health adjustment · negative for damage',
+  spell: 'Spell', chooseSpell: 'Choose a spell',
 };
 const russian: typeof english = {
   title: 'Действия по правилам', action: 'Действие', cost: 'Стоимость', target: 'Персонаж-цель', choose: 'Выберите персонажа',
@@ -35,10 +38,13 @@ const russian: typeof english = {
   insufficient: 'У персонажа недостаточно ресурса.', more: 'Ещё персонажи', empty: 'В журнале пока нет действий.',
   circumstances: 'Условия броска D20', advantage: 'Преимущество', disadvantage: 'Помеха',
   cancelD20: 'Оба условия действуют. Бросаем один D20.',
+  armourClass: 'Класс брони цели', healthChange: 'Изменение здоровья · урон со знаком минус',
+  spell: 'Заклинание', chooseSpell: 'Выберите заклинание',
 };
 
-export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted }: {
+export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction }: {
   path: string; revision: number; manager: boolean; disabled: boolean; refresh: number; onCommitted: () => void;
+  requestedAction?: { id: string; sequence: number } | undefined;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
@@ -53,6 +59,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [advantage, setAdvantage] = useState(false);
   const [disadvantage, setDisadvantage] = useState(false);
   const [targetId, setTargetId] = useState('');
+  const [manualDifficulty, setManualDifficulty] = useState('');
+  const [spellId, setSpellId] = useState('');
   const [cards, setCards] = useState<Card[]>([]);
   const [page, setPage] = useState('');
   const [next, setNext] = useState<string | null>(null);
@@ -60,9 +68,17 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Intent | null>(null);
   const command = useRef<AbortController | null>(null);
+  const actionPicker = useRef<HTMLSelectElement | null>(null);
+  const appliedShortcut = useRef<number | null>(null);
   const action = book?.actions.find((item) => item.id === actionId) ?? book?.actions[0];
   const targetField = action?.targetFieldId;
   const target = cards.find((item) => item.id === targetId);
+  const needsArmour = action?.manualDifficulty === 'armour-class';
+  const needsHealth = action?.manualDifficulty === 'health';
+  const difficultyValue = Number(manualDifficulty);
+  const validDifficulty = !action?.manualDifficulty || Boolean(manualDifficulty.trim()) && Number.isInteger(difficultyValue) &&
+    (needsArmour ? difficultyValue >= 0 && difficultyValue <= 50 : difficultyValue !== 0 && Math.abs(difficultyValue) <= 400);
+  const validSpell = !action?.spells || action.spells.some(spell => spell.id === spellId);
   useEffect(() => {
     const controller = new AbortController();
     void api(endpoint, { signal: controller.signal }).then((raw) => {
@@ -89,6 +105,19 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     return () => controller.abort();
   }, [path, targetField, page, refresh, attempt]);
   useEffect(() => () => command.current?.abort(), []);
+
+  function chooseAction(id: string) {
+    setActionId(id); setTargetId(''); setPage(''); setMode('');
+    setAdvantage(false); setDisadvantage(false);
+    setManualDifficulty(''); setSpellId('');
+  }
+  useEffect(() => {
+    if (!requestedAction || appliedShortcut.current === requestedAction.sequence || busy || retry || disabled ||
+        !book?.actions.some(action => action.id === requestedAction.id)) return;
+    appliedShortcut.current = requestedAction.sequence;
+    chooseAction(requestedAction.id);
+    actionPicker.current?.focus();
+  }, [requestedAction, book, busy, retry, disabled]);
 
   async function verify(id: string) {
     if (command.current || !manager) return;
@@ -150,11 +179,11 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     {!book && !error && <p role="status">{copy.loading}</p>}
     {book && <>
       {book.conditions.length > 0 && <p>{copy.conditions} · {book.conditions.join(', ')}</p>}
-      {action && <fieldset disabled={disabled || busy || Boolean(retry)}>
-        <label>{copy.action}<select aria-label={copy.action} value={action.id} onChange={(e) => {
-          setActionId(e.target.value); setTargetId(''); setPage(''); setMode('');
-          setAdvantage(false); setDisadvantage(false);
-        }}>{book.actions.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}</select></label>
+      {action && <fieldset className="rules-command" disabled={disabled || busy || Boolean(retry)}>
+        <label className="rules-action-selector">{copy.action}<select ref={actionPicker} aria-label={copy.action} value={action.id}
+          onChange={(e) => chooseAction(e.target.value)}>
+          {book.actions.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}
+        </select></label>
         {action.description && <p>{action.description}</p>}
         {action.d20 && <div className="sheet-d20-circumstances" role="group" aria-label={copy.circumstances}>
           <label><input type="checkbox" checked={advantage} onChange={(event) => setAdvantage(event.target.checked)} />{copy.advantage}</label>
@@ -162,6 +191,17 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
           {advantage && disadvantage && <p role="status">{copy.cancelD20}</p>}
         </div>}
         {action.costs.length > 0 && <p>{copy.cost} · {action.costs.map((c) => c.label + ' ' + c.amount).join(', ')}</p>}
+        {(needsArmour || needsHealth) && <label>{needsArmour ? copy.armourClass : copy.healthChange}
+          <input type="number" step="1" min={needsArmour ? 0 : -400} max={needsArmour ? 50 : 400}
+            aria-label={needsArmour ? copy.armourClass : copy.healthChange}
+            value={manualDifficulty} onChange={(e) => setManualDifficulty(e.target.value)} />
+        </label>}
+        {action.spells && <label>{copy.spell}
+          <select aria-label={copy.spell} value={validSpell ? spellId : ''} onChange={(e) => setSpellId(e.target.value)}>
+            <option value="">{copy.chooseSpell}</option>
+            {action.spells.map(spell => <option key={spell.id} value={spell.id}>{spell.label}</option>)}
+          </select>
+        </label>}
         {targetField && <label>{copy.target}<select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
           <option value="">{copy.choose}</option>{cards.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>{next && <button type="button" onClick={() => setPage(next)}>{copy.more}</button>}</label>}
@@ -170,9 +210,11 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
           {action.automation !== 'calculate' && <option value="confirm">{copy.confirm}</option>}
           {automatic && <option value="apply">{copy.apply}</option>}
         </select></label>}
-        <button type="button" className="button primary" disabled={Boolean(targetField && !target)}
+        <button type="button" className="button primary" disabled={Boolean(targetField && !target) || !validDifficulty || !validSpell}
           onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision, mode: chosenMode,
             ...(action.d20 && { d20: { advantage, disadvantage } }),
+            ...(action.manualDifficulty && { difficulty: difficultyValue }),
+            ...(action.spells && { spellId }),
             ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>{copy.execute}</button>
       </fieldset>}
       {manager && <details><summary>{copy.policy}</summary><form key={book.policy.revision} onSubmit={(event) => {

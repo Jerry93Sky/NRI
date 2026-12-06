@@ -29,11 +29,14 @@ export function applyModifiers(base:RuleValues,form:RuleForm,modifiers:Modifier[
 
 /** Query only mechanical fields for Rules Engine execution; the character sheet keeps its editable base. */
 export async function equippedEffects(tx:Transaction,row:{id:string;campaignId:string;digest:string}) {
-  const {rows}=await tx.execute<{mods:Modifier[];states:string[]|null}>(sql`SELECT r.document->'modifiers' AS mods,r.document->'equippedStates' AS states
+  const {rows}=await tx.execute<{mods:Modifier[];states:string[]|null;mainHandTags:string[]|null}>(sql`
+    SELECT r.document->'modifiers' AS mods,r.document->'equippedStates' AS states,
+      CASE WHEN i.equipped_slot='main-hand' AND r.document->>'category'='weapon' THEN r.document->'tags' END AS "mainHandTags"
       FROM item_instances i JOIN item_revisions r ON r.definition_id=i.definition_id AND r.revision=i.definition_revision
       WHERE i.campaign_id=${row.campaignId} AND i.holder_kind='CHARACTER' AND i.holder_id=${row.id}
         AND i.equipped_slot IS NOT NULL AND r.document->'rulesPin'->>'digest'=${row.digest}`);
-  return {modifiers:rows.flatMap(r=>r.mods),states:rows.flatMap(r=>r.states??[])};
+  return {modifiers:rows.flatMap(r=>r.mods),states:rows.flatMap(r=>r.states??[]),
+    mainHandTags:rows.flatMap(r=>r.mainHandTags??[])};
 }
 
 export async function effectiveRuleValues(tx:Transaction,row:{id:string;campaignId:string;digest:string;values:RuleValues},form:RuleForm) {

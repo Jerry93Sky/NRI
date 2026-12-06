@@ -9,6 +9,7 @@ import { assetCategorySchema, createAssetFolderSchema, idSchema, updateAssetFold
 import { db } from '../../db/index.js';
 import { assetFolders, assets, auditEvents, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { decodeImage, inspectImage } from '../../domain/imageMetadata.js';
+import { sceneMapSize } from '../../domain/sceneMapSize.js';
 import { assetThumbnailKey, makeAssetThumbnail } from '../../domain/assetThumbnail.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Server } from 'socket.io';
@@ -321,11 +322,20 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
       if ('error' in actor) return actor;
       if (!requireManager(actor.role)) return { error: 'FORBIDDEN' } as const;
       if (actor.scene.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
+      let backgroundSize: Awaited<ReturnType<typeof sceneMapSize>>;
       if (input.assetId) {
-        const [asset] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, input.assetId), eq(assets.campaignId, actor.scene.campaignId))).for('share').limit(1);
+        const [asset] = await tx.select({ storageKey: assets.storageKey }).from(assets).where(and(eq(assets.id, input.assetId), eq(assets.campaignId, actor.scene.campaignId))).for('share').limit(1);
         if (!asset) return { error: 'INVALID_ASSET' } as const;
+        if (actor.scene.version === 1 && !actor.scene.backgroundAssetId && actor.scene.projection === 'TOP_DOWN') {
+          const [contents] = await tx.select({
+            placed: sql<boolean>`exists (select 1 from ${tokens} where ${tokens.sceneId} = ${sceneId}) or
+              exists (select 1 from ${sceneObjects} where ${sceneObjects.sceneId} = ${sceneId}) or
+              exists (select 1 from ${sceneGeometry} where ${sceneGeometry.sceneId} = ${sceneId} and ${sceneGeometry.revision} > 0)`,
+          }).from(scenes).where(eq(scenes.id, sceneId));
+          if (!contents?.placed) backgroundSize = await sceneMapSize(asset.storageKey);
+        }
       }
-      const [updated] = await tx.update(scenes).set({ backgroundAssetId: input.assetId, version: input.expectedVersion + 1 })
+      const [updated] = await tx.update(scenes).set({ backgroundAssetId: input.assetId, ...backgroundSize, version: input.expectedVersion + 1 })
         .where(and(eq(scenes.id, sceneId), eq(scenes.version, input.expectedVersion), isNull(scenes.archivedAt))).returning();
       if (!updated) return { error: 'CONFLICT' } as const;
       let geometryChanged = false;

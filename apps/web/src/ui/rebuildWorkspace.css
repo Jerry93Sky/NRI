@@ -31,7 +31,7 @@
   background: var(--bg);
 }
 .app-shell:has(.rebuild-workspace) > .topbar,
-.app-shell .rebuild-workspace :is(.table-heading, .right-rail, .r2-quick-tools, .r2-hero-card) {
+.app-shell .rebuild-workspace :is(.table-heading, .right-rail, .r2-hero-card) {
   background: var(--panel);
   border-color: var(--line);
 }
@@ -45,10 +45,16 @@
 }
 .app-shell .rebuild-workspace .table-heading {
   min-height: 48px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
   border: 1px solid var(--line);
   padding: 4px 9px;
   border-radius: 7px;
 }
+.rebuild-workspace .r21-table-identification { flex: 1 1 135px; align-self: center; }
+.rebuild-workspace .r21-table-identification .workspace-title { display: none; }
 .rebuild-workspace .table-heading .back-link {
   margin-bottom: 0;
   margin-right: 7px;
@@ -59,12 +65,12 @@
   font-size: clamp(20px, 1.6vw, 28px);
 }
 .rebuild-workspace .table-heading .table-actions {
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
   overflow: visible;
   justify-content: flex-end;
 }
-.rebuild-workspace :is(.table-actions, .r2-quick-tools, .r2-inspector-tabs, .r2-hero-actions) button,
+.rebuild-workspace :is(.table-actions, .r21-field-tools, .r2-inspector-tabs, .r2-hero-actions) button,
 .r2-layout-picker select {
   min-height: 32px;
   border-radius: 5px;
@@ -85,28 +91,60 @@
   border: 1px solid var(--line);
   padding: 3px 6px;
 }
-.r2-quick-tools {
+.r21-visibility-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-end: 6px;
+  border-inline-end: 1px solid var(--line);
+}
+.r21-ambient-controls { display: flex; gap: 1px; border-radius: 6px; }
+.r21-ambient-controls > button { border-radius: 0; }
+.r21-ambient-controls > button:first-child { border-radius: 5px 0 0 5px; }
+.r21-ambient-controls > button:last-child { border-radius: 0 5px 5px 0; }
+.rebuild-workspace .r21-utility {
+  position: relative;
+  justify-content: center;
+  width: 32px;
+  padding: 3px;
+}
+.rebuild-workspace .r21-utility > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rebuild-workspace .r21-field-tools {
+  position: absolute;
+  z-index: 3;
+  inset: auto auto 40px 10px;
+  max-inline-size: min(390px, calc(100% - 20px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  padding: 4px;
   border: 1px solid var(--line);
   border-radius: 7px;
+  background: var(--panel);
 }
-.rebuild-workspace .r2-quick-tools button,
+.rebuild-workspace .r21-field-tools small { color: var(--muted); padding: 4px; }
+.rebuild-workspace :is(.r21-visibility-tools, .r21-field-tools) button,
 .rebuild-workspace .r2-inspector-tabs button {
   padding: 4px 8px;
   color: var(--cream);
   border: 1px solid var(--line);
   background: var(--panel2);
 }
-.rebuild-workspace :is(.r2-quick-tools, .r2-inspector-tabs) button[aria-pressed="true"] {
+.rebuild-workspace :is(.r21-visibility-tools, .r21-field-tools, .r2-inspector-tabs) button[aria-pressed="true"] {
   color: var(--cream);
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 17%, var(--panel2));
 }
-.r2-vision-state { font-size: 12px; color: var(--muted); margin-inline: 4px; }
+.rebuild-workspace .table-scene-bar { padding-block: 1px; border-block-width: 0 1px; border-radius: 0; }
+.rebuild-workspace .scene-workbench { min-height: 30px; }
+.rebuild-workspace .scene-tabs { scrollbar-width: thin; }
 .app-shell .rebuild-workspace .table-main { background: var(--bg); border-color: var(--line); }
 .app-shell[data-theme="dark"] .rebuild-workspace :is(.secondary, .roll-button, .token-property-card, .scene-tab-wrap, .layer-row) {
   background: var(--panel2);
@@ -220,12 +258,72 @@
   box-shadow: 0 8px 25px #0006;
 }
 .rebuild-workspace[data-layout="console"] .r2-inspector-tabs { border-bottom-color: var(--accent); }
+.rebuild-workspace[data-layout="console"][data-panel-tab="all"] .rail-header { order: -5; }
+.rebuild-workspace[data-layout="console"][data-panel-tab="all"] .r2-inspector-tabs { order: -4; }
+.rebuild-workspace[data-layout="console"][data-panel-tab="all"] .rail-width-control { order: -3; }
+.rebuild-workspace[data-layout="console"][data-panel-tab="all"] .initiative-section { order: -2; }
+.rebuild-workspace[data-layout="console"][data-panel-tab="all"] .chat-section { order: -1; min-height: 175px; }
+.r21-camera-menu { position: relative; }
+.r21-camera-menu summary {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  min-height: 33px;
+  color: #eadcc7;
+  cursor: pointer;
+  border-radius: 4px;
+  list-style: none;
+}
+.r21-camera-menu summary::-webkit-details-marker { display: none; }
+.r21-camera-menu[open] summary { background: #644c36; }
+.r21-camera-actions {
+  position: absolute;
+  inset: auto auto 0 calc(100% + 6px);
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: min(205px, 62vw);
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 7px;
+  box-shadow: 0 4px 16px #0006;
+}
+.rebuild-workspace .canvas-controls .r21-camera-actions button {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 30px;
+  padding: 5px 8px;
+  color: var(--cream);
+  text-align: start;
+  white-space: normal;
+}
+.rebuild-workspace .canvas-controls .r21-camera-actions button:disabled { opacity: .48; }
+.rebuild-workspace .canvas-toolbar .zoom-hint { max-width: min(46%, 580px); }
+.r21-board-help { position: relative; pointer-events: auto; }
+.r21-board-help summary { color: var(--cream); background: var(--panel); padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+.r21-board-help p {
+  position: absolute;
+  inset: auto 0 calc(100% + 5px) auto;
+  width: min(315px, 70vw);
+  padding: 8px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel);
+  font: 12px/1.45 system-ui, sans-serif;
+  color: var(--cream);
+}
 @media (max-width: 1160px) {
   .r2-layout-picker > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .rebuild-workspace .table-heading .table-actions { justify-content: flex-start; }
   .app-shell:has(.rebuild-workspace) .topbar-right { gap: 6px; }
 }
 @media (max-width: 870px) {
+  .rebuild-workspace .table-heading .table-actions { justify-content: flex-start; }
+  .r21-visibility-tools { flex-wrap: wrap; }
   .r2-main-contexts > a, .r2-main-contexts .workspace-menu summary { padding-inline: 4px; }
   .app-shell:has(.rebuild-workspace) .topbar .user-chip { display: none; }
   .rebuild-workspace[data-layout="expanded"] .table-content,
