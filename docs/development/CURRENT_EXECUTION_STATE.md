@@ -1,5 +1,7 @@
 # Current execution state
 
+**EVERDOOR Rebuild R0–R1 · MANUAL_ACCEPTANCE_PENDING.** The overall experience of `23d9132` was rejected by the owner on 2026-12-06. The branch `codex/everdoor-rebuild` carries supporting evidence, design alternatives and the D&D gap analysis. R2 requires the owner’s R1 decision. The historical entries below refer to their respective builds. [Owner decision](../releases/OWNER_REJECTION_2026-12-06.md) · [Audit](../audits/PRODUCT_RESET_AUDIT.md) · [Current plan](../product/EVERDOOR_REBUILD_ROADMAP.md)
+
 **Core Experience Recovery Final Stability · MANUAL_ACCEPTANCE_PENDING.** PR #9 continues the deployed P3 baseline `98e3c9f`. Filled chest recovery, direct light editing and the Copper Kettle playtest are the closing slice. Further feature work awaits playtest feedback. PR #6, #7 and #8 remain pending owner acceptance. [Final report](../releases/CORE_EXPERIENCE_RECOVERY_FINAL.md) · [Owner feedback](../audits/CORE_EXPERIENCE_RECOVERY.md)
 
 **Character & Item Studio Professional · MANUAL_ACCEPTANCE_PENDING.** Development continues on a separate branch based on `134ef49` (Tabletop Professional). It covers revisioned item authoring and the campaign lifecycle from loot through equipment, item use and exchange. Decisions on PR #6 and PR #7 remain with the owner. [Review build, measured workflows and limits](../releases/CHARACTER_ITEM_STUDIO_PROFESSIONAL_REPORT.md)

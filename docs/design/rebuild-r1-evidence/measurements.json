@@ -1,0 +1,206 @@
+[
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "route": "gm-a",
+    "map": [
+      1366,
+      583
+    ],
+    "elapsedMsWithScreenshots": 2155
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "route": "gm-b",
+    "map": [
+      931,
+      583
+    ],
+    "elapsedMsWithScreenshots": 793
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "route": "gm-c",
+    "map": [
+      1191,
+      583
+    ],
+    "elapsedMsWithScreenshots": 749
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "route": "player-a",
+    "map": [
+      1366,
+      583
+    ],
+    "elapsedMsWithScreenshots": 267
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "route": "player-b",
+    "map": [
+      970,
+      583
+    ],
+    "elapsedMsWithScreenshots": 262
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "route": "characters",
+    "elapsedMsWithScreenshots": 598
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "route": "gm-a",
+    "map": [
+      1920,
+      895
+    ],
+    "elapsedMsWithScreenshots": 1159
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "route": "gm-b",
+    "map": [
+      1390,
+      895
+    ],
+    "elapsedMsWithScreenshots": 935
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "route": "gm-c",
+    "map": [
+      1745,
+      895
+    ],
+    "elapsedMsWithScreenshots": 997
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "route": "player-a",
+    "map": [
+      1920,
+      895
+    ],
+    "elapsedMsWithScreenshots": 450
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "route": "player-b",
+    "map": [
+      1370,
+      895
+    ],
+    "elapsedMsWithScreenshots": 400
+  },
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "route": "characters",
+    "elapsedMsWithScreenshots": 642
+  },
+  {
+    "viewport": {
+      "width": 2560,
+      "height": 1440
+    },
+    "route": "gm-a",
+    "map": [
+      2560,
+      1255
+    ],
+    "elapsedMsWithScreenshots": 1745
+  },
+  {
+    "viewport": {
+      "width": 2560,
+      "height": 1440
+    },
+    "route": "gm-b",
+    "map": [
+      2030,
+      1255
+    ],
+    "elapsedMsWithScreenshots": 1314
+  },
+  {
+    "viewport": {
+      "width": 2560,
+      "height": 1440
+    },
+    "route": "gm-c",
+    "map": [
+      2385,
+      1255
+    ],
+    "elapsedMsWithScreenshots": 1364
+  },
+  {
+    "viewport": {
+      "width": 2560,
+      "height": 1440
+    },
+    "route": "player-a",
+    "map": [
+      2560,
+      1255
+    ],
+    "elapsedMsWithScreenshots": 677
+  },
+  {
+    "viewport": {
+      "width": 2560,
+      "height": 1440
+    },
+    "route": "player-b",
+    "map": [
+      2010,
+      1255
+    ],
+    "elapsedMsWithScreenshots": 601
+  },
+  {
+    "viewport": {
+      "width": 2560,
+      "height": 1440
+    },
+    "route": "characters",
+    "elapsedMsWithScreenshots": 731
+  }
+]

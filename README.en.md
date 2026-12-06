@@ -1,5 +1,7 @@
 # NRI Platform
 
+**EVERDOOR Rebuild · R0–R1.** The owner rejected the overall experience of build `23d9132`. Isolated prototypes compare three GM tables, two player tables, and a D&D Character Studio example before the next implementation decision. [Audit](docs/audits/PRODUCT_RESET_AUDIT.md) · [Prototypes](prototypes/rebuild-r1/README.md) · [R0–R8 plan](docs/product/EVERDOOR_REBUILD_ROADMAP.md)
+
 **Real playtest preparation.** Open Obstacles → Movement and vision → Lighting. Place, select, and drag lights on the map, then resize and save them. The tabletop history restores lights and obstacles. A short playtest, The Third Bell, starts at The Copper Kettle. [Release notes and session setup](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)
 
 **Tabletop P3.** Drag the middle of a selected wall to preview its new position together with its doors and windows. Confirm the move or press Esc to cancel. Undo and Redo for obstacles remain available after reload. Obstacle properties are in a collapsible side panel. [P3 walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_P3.md)

@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · R0–R1
+
+- Recorded the owner’s rejection of `23d9132` and reproduced first-use workflows in an isolated campaign with GM and Player roles.
+- Added review-only tabletop and Character Studio prototypes, the D&D edition conformance matrix, and implementation gates through R8. [Evidence and prototypes](prototypes/rebuild-r1/README.md) · [Rebuild roadmap](docs/product/EVERDOOR_REBUILD_ROADMAP.md)
+
 ## Core Experience Recovery · IN_PROGRESS
 
 - The stability pass adds direct light manipulation in both projections and persistent lighting history alongside obstacles. Filled chest recovery retains current loot and access. An open loot panel now reports removal instead of silently switching to another placement. The Third Bell playtest comes with a short player brief. [Stability report](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)

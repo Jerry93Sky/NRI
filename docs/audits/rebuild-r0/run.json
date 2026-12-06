@@ -1,0 +1,101 @@
+{
+  "01-player-lobby": {
+    "completed": true,
+    "managerInviteVisible": false
+  },
+  "02-new-table": {
+    "completed": true
+  },
+  "03-player-empty-character-studio": {
+    "completed": true
+  },
+  "04-rules-options": {
+    "completed": true,
+    "available": [
+      "Choose a rules package",
+      "Ember Guild · 1.0.0",
+      "Tide Survey · 1.0.0",
+      "Ember Guild · 2.0.0",
+      "Tide Survey · 2.0.0",
+      "Glass Chorus · 1.0.0",
+      "Beacon Wardens · 1.0.0",
+      "Channel Keepers · 1.0.0",
+      "Resonance Couriers · 1.0.0"
+    ]
+  },
+  "05-personal-template": {
+    "completed": true
+  },
+  "06-campaign-character": {
+    "completed": true
+  },
+  "07-character-edit": {
+    "completed": true
+  },
+  "08-portrait": {
+    "completed": true
+  },
+  "09-player-approved-sheet": {
+    "completed": true
+  },
+  "10-token-owner-vision": {
+    "completed": true,
+    "visionControls": 0,
+    "numericVisionEdited": true,
+    "status": 200,
+    "characterControlFound": false
+  },
+  "10b-character-on-table": {
+    "completed": true
+  },
+  "11-fog-toggle": {
+    "completed": true
+  },
+  "12-player-fog": {
+    "completed": true,
+    "gmToolsVisible": false,
+    "canvasBeforeReloadBytes": 25935
+  },
+  "13-night-and-source": {
+    "completed": true
+  },
+  "14-gm-player-view": {
+    "completed": true
+  },
+  "15-map-studio-entry": {
+    "completed": true,
+    "direct": false,
+    "surfacedControls": [
+      "Character Studio"
+    ]
+  },
+  "16-building-roof": {
+    "completed": true,
+    "kit": "Cottage",
+    "roofVisibilityControl": 1,
+    "floorControls": [
+      "History",
+      "Iron floor grate"
+    ]
+  },
+  "17-map-asset-and-delete": {
+    "completed": true,
+    "afterPlacement": "Unsaved changes · Revision 1 11 / 1024 · 5 ft Export project 50% 100% 200% Export GM PNG",
+    "afterDelete": "Unsaved changes · Revision 1 10 / 1024 · 5 ft Export project 50% 100% 200% Export GM PNG"
+  },
+  "18-map-2d-light": {
+    "completed": true,
+    "dimetric": false
+  },
+  "19-map-25d-light": {
+    "completed": true,
+    "dimetric": true
+  },
+  "19b-publish-25d-light": {
+    "completed": true
+  },
+  "20-return-to-table": {
+    "completed": true,
+    "openPublishedSceneControlVisibleInDraft": false
+  }
+}
