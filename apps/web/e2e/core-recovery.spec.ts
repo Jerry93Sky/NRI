@@ -115,9 +115,8 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
       return {x:b.x+b.width/2+(x-sceneState.width/2)*scale,y:b.y+b.height/2+(y-sceneState.height/2)*scale};
     }
     const tokenPoint=()=>point(token.x*50,token.y*50);
-    pt=await tokenPoint();
     await expect(gm.getByRole('status').filter({hasText:'NPC placed on the map'})).toBeVisible();
-    await waitForMovableToken(gm,pt);
+    pt=await waitForMovableToken(gm,tokenPoint);
     await gm.mouse.click(pt.x,pt.y,{button:'right'});
     const hud=gm.getByRole('region',{name:'Token actions'});
     const remove=hud.getByRole('button',{name:'Remove token from scene'});await expect(remove).toBeVisible();
@@ -129,7 +128,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     await capture(gm,info,'removed');
     const recovered=gm.waitForResponse(r=>r.url().endsWith('/token-lifecycle')&&r.ok());
     await gm.keyboard.press('Control+z');await recovered;
-    pt=await tokenPoint();await waitForMovableToken(gm,pt);await gm.mouse.click(pt.x,pt.y,{button:'right'});
+    pt=await waitForMovableToken(gm,tokenPoint);await gm.mouse.click(pt.x,pt.y,{button:'right'});
     await expect(hud.getByText('Stranded conductor',{exact:true})).toBeVisible();
     await gm.keyboard.press('Escape');
     const resolve=gm.locator('.owned-token-resources').filter({hasText:'Stranded conductor'})

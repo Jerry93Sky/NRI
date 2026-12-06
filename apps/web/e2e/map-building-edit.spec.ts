@@ -39,6 +39,7 @@ test('Map advanced personal prefabs preserve isolated identities and private lig
   await page.getByText('Personal prefabs', { exact: true }).click();
   await page.getByLabel('Saved prefab', { exact: true }).selectOption(sourceId);
   await action('Place prefab');
+  await expect(page.getByText('Click the map to place a copy.', { exact: true })).toBeVisible();
   await canvas.click({ position: { x: 310, y: 240 } });
   await expect(page.getByRole('alert')).toContainText('privacy and visibility');
   await page.getByLabel('Active layer').selectOption('LIGHTING');
