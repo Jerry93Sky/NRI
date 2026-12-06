@@ -245,10 +245,8 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
 
   const nextCampaign = await page.request.post('/api/campaigns', { data: { title: 'Other retry campaign', description: '' } });
   expect(nextCampaign.status()).toBe(201);
-  // Reload the campaign list before setting up the pending switch.
+  // Reload the original tabletop before setting up the pending switch.
   await page.reload();
-  await page.getByRole('button', { name: /Retry ACK campaign/ }).click();
-  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
   dropNext.add('chat:send');
   await input.fill('Leave this chat pending');

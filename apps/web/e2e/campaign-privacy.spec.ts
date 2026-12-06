@@ -109,7 +109,6 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     const initialPanelWidth = Number(await panelWidth.inputValue());
     await panelWidth.press('ArrowRight');
     await expect(panelWidth).toHaveValue(String(initialPanelWidth + 10));
-    await expect.poll(() => gmPage.evaluate(() => localStorage.getItem('nri:table-rail-width'))).toBe(String(initialPanelWidth + 10));
     await gmPage.getByRole('button', { name: 'Collapse panel' }).click();
     await expect(gmPage.getByRole('button', { name: 'Expand panel' })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Expand panel' }).click();
@@ -246,11 +245,9 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await observerPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(observerPage.locator('.live-status')).toHaveText('Live');
     await gmPage.reload();
-    await expect(gmPage.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
-    await gmPage.getByRole('button', { name: new RegExp(campaignTitle) }).click();
     await expect(gmPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
-    await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(gmPage.locator('.live-status')).toHaveText('Live');
+    await expect(panelWidth).toHaveValue(String(initialPanelWidth + 10));
 
     const playerTokenSnapshot = await requestJson(playerPage, `/api/scenes/${activeScene.id}/tokens`);
     const playerTokenIds = (playerTokenSnapshot.body as Array<{ id: string }>).map((item) => item.id);
@@ -332,12 +329,12 @@ test('separate GM and player contexts keep drafts and GM objects private', async
 
     const priorPlayerRollCount = await playerPage.locator('.roll-row').count();
     const priorObserverRollCount = await observerPage.locator('.roll-row').count();
-    await gmPage.getByRole('button', { name: /d20/ }).click();
+    await gmPage.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(playerPage.locator('.roll-row')).toHaveCount(priorPlayerRollCount + 1);
     await expect(observerPage.locator('.roll-row')).toHaveCount(priorObserverRollCount + 1);
     const priorGmRollCount = await gmPage.locator('.roll-row').count();
     await gmPage.getByLabel('Private roll · GMs only').check();
-    await gmPage.getByRole('button', { name: /d20/ }).click();
+    await gmPage.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(gmPage.locator('.roll-row')).toHaveCount(priorGmRollCount + 1);
     await expect(gmPage.locator('.roll-row').first()).toContainText('Private roll · GMs only');
     await expect(playerPage.locator('.chat-message').filter({ hasText: privateMessage })).toHaveCount(1);
@@ -378,7 +375,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await expect(observerPage.locator('.live-status')).toHaveText('Live');
     await expect(observerPage.locator('.initiative-row').filter({ hasText: hiddenInitiativeLabel })).toHaveCount(1);
     await gmPage.getByLabel('Private roll · GMs only').check();
-    await gmPage.getByRole('button', { name: /d20/ }).click();
+    await gmPage.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(observerPage.locator('.roll-row').filter({ hasText: 'Private roll · GMs only' })).toHaveCount(1);
     await gmPage.getByLabel('Private roll · GMs only').uncheck();
 
@@ -575,7 +572,7 @@ test('campaign switches discard stale chat and dice state', async ({ browser }) 
     await page.getByPlaceholder('Write a message…').fill(oldChatMessage);
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.locator('.chat-messages')).toContainText(oldChatMessage);
-    await page.getByRole('button', { name: /d20/ }).click();
+    await page.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(page.locator('.roll-row')).toHaveCount(1);
 
     await page.getByRole('button', { name: 'EVERDOOR' }).click();

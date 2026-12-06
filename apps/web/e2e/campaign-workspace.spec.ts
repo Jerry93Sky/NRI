@@ -186,7 +186,8 @@ test('A standalone campaign prepares a private table before installing an advent
   await button(page,'Import private copy').click();
   await expect(page.locator('.adv-board')).toContainText(materialTitle);
   await button(page,'Close adventure panel').click();
-  await page.reload();await button(page,title).click();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
   await page.locator('.adv-board').getByRole('button',{name:materialTitle,exact:true}).click();
   await expect(page.getByTestId('director-material')).toContainText('The ledger was signed at dawn.');
   await expect(page.getByLabel('Audience',{exact:true})).toHaveValue('GM');
