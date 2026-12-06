@@ -97,7 +97,7 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens }: {
   }
 
   if (!connected || (!doors.length && !notice)) return null;
-  return <div className="geometry-tools">
+  return <div className="geometry-tools player-door-tools">
     <button type="button" className="quiet-button" aria-expanded={expanded} aria-controls={panelId}
       onClick={() => setExpanded((open) => !open)}>{copy.label}</button>
     {expanded && <div id={panelId} className="geometry-editor" role="group" aria-label={copy.label}>

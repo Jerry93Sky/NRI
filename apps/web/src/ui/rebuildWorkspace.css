@@ -182,6 +182,15 @@
 .r2-hero-actions, .r2-hero-resources { display: flex; gap: 5px; flex-wrap: wrap; }
 .r2-hero-resources span { font-size: 12px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; }
 .r2-hero-actions button { padding: 3px 5px; color: var(--cream); }
+.rebuild-workspace[data-layout="compact"] .player-door-tools {
+  top: 48px;
+  inset-inline-start: 62px;
+  bottom: auto;
+  z-index: 4;
+  max-width: min(660px, calc(100% - 76px));
+  max-height: calc(100% - 96px);
+}
+.rebuild-workspace[data-layout="compact"] .player-door-tools > button { min-height: 32px; }
 .preview-vision-warning { color: var(--muted); margin: 6px 0; font-size: 13px; }
 .rebuild-workspace .table-content { position: relative; }
 .rebuild-workspace[data-layout="immersion"][data-panel-pinned="false"] .table-content,
