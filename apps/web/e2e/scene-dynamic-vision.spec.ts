@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse, type Page } from '@playwright/test';
+import { errors, expect, test, type APIResponse, type Page, type Response } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { mapDocumentSchema, mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
 import type { SceneLighting, ScenePoint } from '@nri/contracts/geometry';
@@ -7,6 +7,7 @@ import { waitForMovableToken } from './helpers/tabletop';
 test.use({ actionTimeout: 12_000 });
 
 const fogColor = [22, 24, 26];
+const profileMovements = process.env.NRI_FOG_MOVEMENTS === '100';
 const canvas = (page: Page) => page.locator('.table-canvas canvas').first();
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const normalName = 'Hearth Warden';
@@ -37,6 +38,7 @@ async function sample(page: Page, endpoint: string, point: ScenePoint) {
 
 for (const projection of ['TOP_DOWN', 'DIMETRIC'] as const satisfies readonly MapProjection[]) {
   test(`dynamic light and separate player vision in ${projection}`, async ({ browser, baseURL }, info) => {
+    if (profileMovements) test.setTimeout(420_000);
     const contexts = await Promise.all([0, 1, 2].map(() => browser.newContext({ baseURL: baseURL!, locale: 'en-US',
       viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })));
     const [gm, normal, scout] = await Promise.all(contexts.map((context) => context.newPage())) as [Page, Page, Page];
@@ -184,6 +186,55 @@ for (const projection of ['TOP_DOWN', 'DIMETRIC'] as const satisfies readonly Ma
           phase, elapsedMs: timestamp - sequence[0]!.timestamp,
         })), ackMs: trace.find(({ phase }) => phase === 'move-acknowledged')!.timestamp - sequence[0]!.timestamp }, null, 2));
       await info.attach('private-fog-pixi-movement.json', { path: timingPath, contentType: 'application/json' });
+      if (profileMovements) {
+        const samples: Array<{ ackMs: number; pixiMs: number | null; frameMs: number | null; fogStatuses: number[] }> = [];
+        const left = screen({ x: 11 * 32, y: 5 * 32 });
+        const started = performance.now();
+        let fogStatuses: number[] = [];
+        const recordFogStatus = (response: Response) => {
+          if (new URL(response.url()).pathname === fogPath) fogStatuses.push(response.status());
+        };
+        normal.on('response', recordFogStatus);
+        try {
+          for (let index = 0; index < 100; index++) {
+            const began = performance.now();
+            const [current, destination] = index % 2 === 0 ? [to, left] : [left, to];
+            await waitForMovableToken(normal, current);
+            await normal.evaluate(() => (window as Window & { __everdoorFogTrace: PhaseSample[] }).__everdoorFogTrace.length = 0);
+            fogStatuses = [];
+            await normal.mouse.move(current.x, current.y);
+            await normal.mouse.down();
+            await normal.mouse.move(destination.x, destination.y, { steps: 3 });
+            await normal.mouse.up();
+            try {
+              await normal.waitForFunction(() => (window as Window & { __everdoorFogTrace: PhaseSample[] })
+                .__everdoorFogTrace.some(({ phase }) => phase === 'next-frame'), undefined, { timeout: 8000 });
+            } catch (error) {
+              if (!(error instanceof errors.TimeoutError)) throw error;
+            }
+            const movement = await readTrace();
+            expect(movement.filter(({ phase }) => phase === 'move-dispatch')).toHaveLength(1);
+            const dispatched = movement.find(({ phase }) => phase === 'move-dispatch')!.timestamp;
+            const elapsed = (phase: string) => {
+              const event = movement.find(entry => entry.phase === phase);
+              return event ? event.timestamp - dispatched : null;
+            };
+            const ackMs = elapsed('move-acknowledged');
+            if (ackMs === null) throw new Error('Movement was not acknowledged');
+            const pixiMs = elapsed('pixi-rendered');
+            const frameMs = elapsed('next-frame');
+            if (pixiMs !== null && frameMs !== null) expect(pixiMs).toBeLessThanOrEqual(frameMs);
+            samples.push({ ackMs, pixiMs, frameMs, fogStatuses });
+            // Both player sessions share the isolated server's loopback request budget.
+            await new Promise(resolve => setTimeout(resolve, Math.max(0, 2400 - (performance.now() - began))));
+          }
+        } finally {
+          normal.off('response', recordFogStatus);
+          await writeFile(info.outputPath('serial-movement.json'), JSON.stringify({ projection, samples, wallMs: performance.now() - started }, null, 2));
+          await normal.evaluate(() => { delete window.__everdoorFogTiming; });
+        }
+        return;
+      }
       await normal.evaluate(() => { delete window.__everdoorFogTiming; });
       const lightSnapshot = await json<{ lighting: SceneLighting }>(gm.request.get(endpoint + '/lighting'), 200);
       expect(lightSnapshot.lighting.lights.find(({ tokenId }) => tokenId === warden.id)?.enabled).toBe(true);
