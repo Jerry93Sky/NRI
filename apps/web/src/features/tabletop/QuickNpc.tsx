@@ -29,7 +29,7 @@ export function QuickNpc({ru,assets,close,choose}:{ru:boolean;assets:CampaignAss
       <h2>{t('Быстрый NPC','Quick NPC')}</h2>
       <label>{t('Имя NPC','NPC name')}<input name="name" required maxLength={48} autoFocus/></label>
       <label>{t('Изображение токена','Token artwork')}<select name="art"><option value="">{t('Цветной жетон','Coloured token')}</option>
-        {assets.filter(a=>a.category==='TOKEN').map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        {assets.filter(a=>a.category==='TOKEN'||a.category==='PORTRAIT').map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
       <label>{t('Или загрузите изображение','Or upload an image')}<input type="file" name="upload" accept="image/png,image/jpeg,image/webp"/></label>
       <details onToggle={e=>setValues(e.currentTarget.open)}>
         <summary>{t('Ресурсы и заметка ведущего','Resources and GM note')}</summary>

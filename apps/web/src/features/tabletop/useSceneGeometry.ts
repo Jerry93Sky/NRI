@@ -52,10 +52,10 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
   const generation = useRef(0);
   const deniedAt = useRef(0);
   const sending = useRef<Intent | null>(null);
-  const current = useRef({ scope, connected, mode });
-  current.current = { scope, connected, mode };
+  const current = useRef({ scope, connected });
+  current.current = { scope, connected };
   const base = `/api/scenes/${sceneId}/geometry`;
-  const isCurrent = useCallback(() => current.current.scope === scope && Boolean(current.current.mode), [scope]);
+  const isCurrent = useCallback(() => Boolean(scope) && current.current.scope === scope, [scope]);
   const updateMode = useCallback((next: GeometryMode | null) => {
     setPreview(null); setError({ scope, code: '' });
     setSavedLighting(null);
@@ -94,14 +94,14 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
   }, [scope]);
   useEffect(() => {
     setSnapshot(null);
-    if (!open || !scope || !connected) return;
+    if (!scope || !connected) return;
     const onChange = (event: GeometryInvalidation) => {
       if (event.campaignId === campaignId && event.sceneId === sceneId) void reload();
     };
     socket.on('geometry:changed', onChange);
     void reload();
     return () => { generation.current++; socket.off('geometry:changed', onChange); };
-  }, [campaignId, connected, open, reload, sceneId, scope, socket]);
+  }, [campaignId, connected, reload, sceneId, scope, socket]);
 
   const waiting = pending?.scope === scope ? pending : null;
   const obstacles = connected && snapshot?.scope === scope && open ? snapshot.value.obstacles : emptyObstacles;
@@ -174,6 +174,12 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
     void send({ path: `/api/scenes/${sceneId}/lighting`, method: 'PUT',
       body: JSON.stringify({ lighting: draftLighting.value, expectedRevision: draftLighting.revision }) });
   }
+  function toggleAmbient() {
+    if (!editable || draftLighting || !storedLighting || revision === undefined) return;
+    const lighting = { ...storedLighting, ambient: storedLighting.ambient === 'NIGHT' ? 'DAY' : 'NIGHT' };
+    void send({ path: `/api/scenes/${sceneId}/lighting`, method: 'PUT',
+      body: JSON.stringify({ lighting, expectedRevision: revision }) });
+  }
   function confirmGroup() {
     if (!active || !group || group.revision !== revision) return;
     setPreview(null);
@@ -220,7 +226,7 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
   return { mode, setMode: updateMode, canvas, selected, editable, update, remove, setMovementPolicy, setVisibilityPolicy, resetFog,
     group, confirmGroup, cancelGroup: () => setPreview(null), canConfirmGroup: active && group?.revision === revision,
     applyHistory, canUndo: historyEditable && Boolean(history?.canUndo), canRedo: historyEditable && Boolean(history?.canRedo), historyStale: history?.stale,
-    lighting, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),
+    lighting, ambient: storedLighting?.ambient, toggleAmbient, lightRevision: revision, lightEditable, lightConflict, lightingChanged: Boolean(draftLighting),
     lightingSaved: !draftLighting && savedLighting?.scope === scope && savedLighting.revision === revision,
     changeLighting, editLight, saveLighting,
     discardLighting: () => { setLightDraft(null); setError({ scope, code: '' }); }, selectedLightId, setSelectedLightId,
@@ -230,6 +236,6 @@ export function useSceneGeometry(socket: Socket, scope: string, campaignId: stri
       enabled: snapshot.value.tacticalVisibilityEnabled, backgroundMapPublic: snapshot.value.backgroundMapPublic,
     } : undefined,
     error: error.scope === scope ? error.code : '', retry: waiting && !waiting.sending ? () => void send(waiting.intent) : null,
-    loading: open && connected && snapshot?.scope !== scope && !(error.scope === scope && error.code),
+    loading: Boolean(scope) && connected && snapshot?.scope !== scope && !(error.scope === scope && error.code),
   };
 }

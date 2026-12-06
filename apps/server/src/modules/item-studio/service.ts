@@ -15,6 +15,14 @@ export async function listDefinitions(tx:Transaction,owner:string) {
     WHERE d.owner_id=${owner} AND d.campaign_id IS NULL ORDER BY d.updated_at DESC,d.id`);
   return result.rows;
 }
+export async function listPlayableDefinitions(tx: Transaction, owner: string) {
+  const { rows } = await tx.execute<ItemRecord>(sql`SELECT d.id,p.revision,p.document,d.archived,d.favorite,ARRAY[p.revision] AS published
+    FROM item_definitions d JOIN LATERAL (
+      SELECT revision,document FROM item_revisions WHERE definition_id=d.id ORDER BY revision DESC LIMIT 1
+    ) p ON true
+    WHERE d.owner_id=${owner} AND d.campaign_id IS NULL AND NOT d.archived ORDER BY d.updated_at DESC,d.id`);
+  return rows;
+}
 export async function readDefinition(tx:Transaction,owner:string,id:string,lock=false) {
   const result=await tx.execute<ItemRecord>(sql`SELECT ${columns} FROM item_definitions d
     WHERE d.owner_id=${owner} AND d.id=${id} AND d.campaign_id IS NULL ${lock?sql`FOR UPDATE OF d`:sql``}`);

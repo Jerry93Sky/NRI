@@ -31,12 +31,14 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
   return patch.name !== undefined || patch.values ? patch : null;
 }
 
-function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId }: {
+type SheetTab = 'sheet' | 'inventory' | 'equipment' | 'profile';
+function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId, initialTab }: {
   path: string; campaignId:string; compact: boolean; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
   portraitAssetId: string | null;
+  initialTab: SheetTab;
 }) {
   const ru=copy===russian;
-  const [tab,setTab]=useState<'sheet'|'inventory'|'equipment'|'profile'>('sheet');
+  const [tab,setTab]=useState<SheetTab>(initialTab);
   const [profile,setProfile]=useState<SheetProfile|null>(null);
   const [profileError,setProfileError]=useState('');
   useEffect(()=>{
@@ -199,10 +201,10 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
   </>;
 }
 
-export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose }: {
+export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose, embedded = false, initialTab = 'sheet' }: {
   campaignId: string; connected: boolean; canManage?: boolean; socket?: Socket; initialCharacterId: string | null;
   members: Member[]; onClose: () => void;
-  compact: boolean; initialSection: 'characters' | 'admissions'; portraitAssetId: string | null;
+  compact: boolean; initialSection: 'characters' | 'admissions'; portraitAssetId: string | null; embedded?: boolean; initialTab?: SheetTab;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.resolvedLanguage?.startsWith('ru') ? russian : english;
@@ -260,8 +262,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
     setPage(null);
   }, [connected]);
 
-  return <dialog ref={dialog} className="character-studio-dialog" data-compact={compactMode} aria-labelledby={titleId}
-    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  const contents = <>
     <header>
       <h2 id={titleId}><InstrumentIcon name="sheet" /> {copy.title}</h2>
       <button type="button" className="quiet-button studio-density" aria-pressed={compactMode}
@@ -283,7 +284,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
         ? <CampaignSheet campaignId={campaignId} compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
-          portraitAssetId={selected === initialCharacterId ? portraitAssetId : null}
+          portraitAssetId={selected === initialCharacterId ? portraitAssetId : null} initialTab={initialTab}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>
           {error && <div className="character-studio-navigation">
@@ -303,5 +304,9 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
           {page?.nextCursor && <button type="button" className="button secondary" disabled={loading}
             onClick={() => setCursor(page.nextCursor)}>{copy.more}</button>}
         </>}
-  </dialog>;
+  </>;
+  if (embedded) return <section className="character-studio-dialog tabletop-embedded-sheet"
+    data-compact={compactMode} aria-labelledby={titleId}>{contents}</section>;
+  return <dialog ref={dialog} className="character-studio-dialog" data-compact={compactMode} aria-labelledby={titleId}
+    onCancel={(event) => { event.preventDefault(); onClose(); }}>{contents}</dialog>;
 }

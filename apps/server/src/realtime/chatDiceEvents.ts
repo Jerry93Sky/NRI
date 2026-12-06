@@ -31,7 +31,8 @@ export async function publishRoll(io: Server, roll: Roll, displayName: string, s
     const payload = { ...roll, displayName };
     let sent = false;
     for (const recipient of scope.recipients) {
-      if (!scope.canSend(recipient) || (roll.hidden && recipient.role === 'PLAYER')) continue;
+      if (!scope.canSend(recipient) || (roll.hidden && recipient.role === 'PLAYER')
+        || (roll.privateRoll && recipient.userId !== roll.userId)) continue;
       if (recipient.socket === sender && recipient.userId === roll.userId) {
         ack?.({ ok: true, roll: payload });
         sent = true;
@@ -39,6 +40,6 @@ export async function publishRoll(io: Server, roll: Roll, displayName: string, s
       if (!replayed) recipient.socket.emit('dice:result', payload);
     }
     return sent;
-  });
+  }, roll.privateRoll ? [roll.userId] : undefined);
   if (!acknowledged) ack?.({ error: 'FORBIDDEN' });
 }

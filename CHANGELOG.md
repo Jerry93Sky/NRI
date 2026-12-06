@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · R2, D0 and C0
+
+- The tabletop switches between three GM and two player layouts on the same connection. It exposes the existing lighting and fog controls directly and supports live editing of initiative, personal dice, and session materials.
+- Hearth offers separately pinned 2014 and 2024 D&D foundations with shared server-side checks. Three new Character Studio designs are available in the separate C0 prototype. [Tabletop report](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 report](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 options](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
+
 ## EVERDOOR Rebuild · R0–R1
 
 - Recorded the owner’s rejection of `23d9132` and reproduced first-use workflows in an isolated campaign with GM and Player roles.

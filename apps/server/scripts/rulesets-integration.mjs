@@ -341,6 +341,70 @@ try {
   assert.deepEqual((await status(200, gm, base + '/versions/' + pin.version + '/export')).pin, pin);
   assert.equal((await status(200, gm, '/campaigns/' + c2.id + '/rules-lock')).rulesLock.pin.digest, next.digest);
   pass();
+
+  step = 'D0 edition pins, admission isolation and persisted D20 replay';
+  const builtins = (await status(200, gm, '/rulesets/builtins')).items;
+  const dnd2014 = builtins.find((item) => item.pin.packageId === 'everdoor.dnd-2014');
+  const dnd2024 = builtins.find((item) => item.pin.packageId === 'everdoor.dnd-2024');
+  assert.ok(dnd2014 && dnd2024);
+  assert.notEqual(dnd2014.pin.digest, dnd2024.pin.digest);
+  await status(400, gm, '/campaigns', 'POST', {
+    title: 'Mixed edition digest', rulesPin: { ...dnd2014.pin, digest: dnd2024.pin.digest },
+  });
+  const templates = new Map();
+  for (const edition of [dnd2014, dnd2024]) {
+    const form = edition.definition.forms[0];
+    const payload = {
+      name: edition.definition.name,
+      pin: edition.pin,
+      formId: form.id,
+      values: { ...defaultRuleValues(form), level: 5, dexterity: 16, 'stealth-rank': 2 },
+    };
+    const { template } = await status(201, player, '/character-templates', 'POST', payload);
+    templates.set(edition, template);
+  }
+  for (const [edition, other] of [[dnd2014, dnd2024], [dnd2024, dnd2014]]) {
+    const { campaign } = await status(201, gm, '/campaigns', 'POST', { title: edition.definition.name, rulesPin: edition.pin });
+    const campaignPath = '/campaigns/' + campaign.id;
+    const { rulesLock } = await status(200, gm, campaignPath + '/rules-lock');
+    assert.deepEqual(rulesLock.pin, edition.pin);
+    const { invitation } = await status(201, gm, '/invitations', 'POST', { campaignId: campaign.id });
+    await status(200, player, '/invitations/' + invitation + '/accept', 'POST');
+    const enrol = (candidate, expected = 201) => status(expected, player, campaignPath + '/character-admissions', 'POST', {
+      templateId: candidate.id, expectedTemplateRevision: candidate.revision,
+    });
+    const denied = await enrol(templates.get(other), 409);
+    assert.equal(denied.error, 'RULESET_MISMATCH');
+    const { admission } = await enrol(templates.get(edition));
+    const accepted = await status(200, gm, campaignPath + '/character-admissions/' + admission.id + '/decision', 'POST', {
+      expectedRevision: admission.revision, decision: 'APPROVE',
+    });
+    const characterPath = campaignPath + '/characters/' + accepted.admission.characterId;
+    const { character } = await status(200, player, characterPath);
+    assert.deepEqual(character.pin, edition.pin);
+    assert.equal(character.derived['stealth-modifier'], 9);
+    const actionPath = characterPath + '/rule-actions';
+    const actions = (await status(200, player, actionPath)).actions;
+    assert.equal(actions.find((entry) => entry.id === 'stealth-check').d20, true);
+    const d20 = { advantage: true, disadvantage: false };
+    const input = { actionId: 'stealth-check', expectedRevision: character.revision, mode: 'calculate', d20 };
+    const key = randomUUID();
+    const { run } = await status(201, player, actionPath, 'POST', input, key);
+    assert.deepEqual(run.pin, edition.pin);
+    assert.deepEqual(run.d20, d20);
+    assert.equal(run.rolls.length, 2);
+    assert.equal(run.score, Math.max(...run.rolls.map(({ value }) => value)) + 9);
+    assert.deepEqual((await status(200, player, actionPath, 'POST', input, key)).run, run);
+    const replay = await status(200, gm, actionPath + '/' + run.id + '/replay');
+    assert.equal(replay.verified, true);
+    assert.deepEqual(replay.input.d20, d20);
+    await status(403, player, actionPath + '/' + run.id + '/replay');
+    await status(409, gm, campaignPath + '/rules-lock', 'PUT', { expectedRevision: rulesLock.revision, pin: other.pin });
+    const cancelled = await status(201, player, actionPath, 'POST', { ...input, d20: { ...d20, disadvantage: true } });
+    assert.equal(cancelled.run.rolls.length, 1);
+    assert.equal(cancelled.run.rolls[0].value + 9, cancelled.run.score);
+  }
+  pass();
 } finally {
   for (const socket of sockets) socket.disconnect();
   await app.close();

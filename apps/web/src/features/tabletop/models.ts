@@ -11,6 +11,6 @@ export type AssetFolder = { id: string; campaignId: string; name: string; create
 export type CampaignAsset = { id: string; name: string; category: 'MAP' | 'TOKEN' | 'DECORATION' | 'PORTRAIT' | 'OTHER'; folderId: string | null; mediaType: string; size: number; usageCount: number };
 export type DeletedToken = { id: string; sceneId: string; sceneTitle: string; name: string; version: number; deletedAt: string; sceneArchivedAt: string | null };
 export type ChatItem = { id: string; campaignId?: string; senderId: string; displayName: string; body: string; createdAt?: string; private?: boolean; recipientId?: string | null };
-export type RollItem = { id?: string; campaignId?: string; displayName: string; expression: string; rolls: number[]; modifier: number; result: number; hidden?: boolean };
+export type RollItem = { id?: string; campaignId?: string; displayName: string; expression: string; rolls: number[]; modifier: number; result: number; hidden?: boolean; privateRoll?: boolean };
 export type InitiativeView = { tracker: { id: string; active: boolean; round: number; version: number; activeIndex?: number; currentEntryId: string | null } | null; entries: Array<{ id: string; tokenId: string | null; label: string; score: number }> };
 export type SharedPointer = { pointerId: string; userId: string; sceneId: string; displayName: string; x: number; y: number };

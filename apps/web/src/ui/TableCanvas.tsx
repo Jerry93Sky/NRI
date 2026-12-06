@@ -1123,11 +1123,22 @@ export function TableCanvas(props: Props) {
         requestFrame();
       };
       update();
+      let viewportWidth = app.screen.width;
+      let viewportHeight = app.screen.height;
       viewportObserver = new ResizeObserver(() => {
         if (cancelled || !host.current?.clientWidth || !host.current.clientHeight) return;
         if (app.screen.width !== host.current.clientWidth || app.screen.height !== host.current.clientHeight) app.resize();
-        if (fittedToViewport) fit();
-        else requestFrame();
+        const { width, height } = app.screen;
+        if (fittedToViewport) {
+          fit();
+        } else {
+          camera.x += (width - viewportWidth) / 2;
+          camera.y += (height - viewportHeight) / 2;
+          rememberCamera();
+          requestFrame();
+        }
+        viewportWidth = width;
+        viewportHeight = height;
       });
       viewportObserver.observe(host.current);
       app.canvas.addEventListener('nri-refresh', update);

@@ -15,9 +15,11 @@ import {
 } from '@nri/contracts/rules';
 import type { RuleCommand, RuleRun } from '@nri/contracts/rule-http';
 import type { CharacterPackagePin } from '@nri/contracts/characters';
+import { dndEditionForPackage, type DndD20Context } from '@nri/contracts/dnd';
 import { characters, messages, ruleCharacterStates, rulePolicies, ruleRuns } from '../../db/schema.js';
 import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
 import { exactPin, publishedPackage, RulesFault, ruleForm } from './packages.js';
+import { withDndD20 } from './dnd.js';
 
 type Computed = Extract<ReturnType<typeof executeRuleAction>, { ok: true }>['value'];
 type Character = typeof characters.$inferSelect;
@@ -32,6 +34,7 @@ export type ActionRecord = {
   difficulty: number;
   policyRevision: number;
   target: number | null;
+  d20?: DndD20Context;
   inputs: RuleValues;
   baseResult?: RuleValues;
   initialStates: string[];
@@ -104,6 +107,7 @@ function view(run: Run): RuleRun {
     messages,
     rolls,
     effects,
+    ...(run.record.d20 && { d20: run.record.d20 }),
   };
 }
 function allowedRun(row: Run, ctx: CampaignContext) {
@@ -126,6 +130,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
   const { policy } = await readPolicy(ctx);
   if (row.formatVersion !== 2) return { actions: [], conditions: [], history: [], policy };
   const d = await publishedPackage(ctx.tx, row);
+  const d20 = Boolean(dndEditionForPackage(d));
   const form = ruleForm(d, row.formId);
   const gear=await equippedEffects(ctx.tx,row);
   const values=applyModifiers(row.values,form,gear.modifiers);
@@ -159,6 +164,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
               : a.difficulty
             : null,
           audience: a.audience,
+          ...(d20 && { d20: true as const }),
           ...(a.targetFieldId && { targetFieldId: a.targetFieldId }),
           costs: a.costs.map((c) => ({ ...c, label: form.fields.find((f) => f.id === c.fieldId)!.label })),
         }));
@@ -274,7 +280,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       const result = runtimeValue(
         ctx,
         executeRuleAction(
-          def,
+          withDndD20(def, action.id, input.d20),
           {
             formId: row.formId,
             actionId: action.id,
@@ -317,6 +323,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         difficulty,
         policyRevision: policy.revision,
         target: target ?? null,
+        ...(input.d20 && { d20: input.d20 }),
         result,
       };
       const [run] = await ctx.tx
@@ -382,7 +389,7 @@ export async function replay(ctx: CampaignContext, id: string, runId: string) {
   if (!ctx.manager) fail(403, 'FORBIDDEN');
   const character = await getCharacter(ctx, id);
   const run = await getRun(ctx, id, runId);
-  const { pin, formId, inputs, initialStates, difficulty, target, result } = run.record;
+  const { pin, formId, inputs, initialStates, difficulty, target, d20, result } = run.record;
   const definition = await publishedPackage(ctx.tx, pin);
   const input = {
     formId: formId ?? character.formId,
@@ -391,8 +398,9 @@ export async function replay(ctx: CampaignContext, id: string, runId: string) {
     states: initialStates,
     difficulty,
     ...(target !== null && { target }),
+    ...(d20 && { d20 }),
   };
-  const replayed = replayRuleAction(definition, input, result.rolls);
+  const replayed = replayRuleAction(withDndD20(definition, run.actionId, d20), input, result.rolls);
   if (!replayed.ok || canonicalRulesJson(replayed.value) !== canonicalRulesJson(result)) {
     throw new RulesFault(409, 'REPLAY_MISMATCH');
   }

@@ -54,7 +54,9 @@ function ProjectedMap({ endpoint, ru, playerId }: { endpoint: string; ru: boolea
     onCalibrationComplete={ignore} onRendererError={() => setFailed(true)} /></Suspense></div>;
 }
 
-export function PlayerView({ sceneId, members }: { sceneId: string; members: Member[] }) {
+export function PlayerView({ sceneId, members, tokens, fog }: {
+  sceneId: string; members: Member[]; tokens?: PublicToken[]; fog?: boolean;
+}) {
   const { i18n } = useTranslation();
   const ru = i18n.resolvedLanguage?.startsWith('ru') ?? false;
   const [open, setOpen] = useState(false);
@@ -76,7 +78,10 @@ export function PlayerView({ sceneId, members }: { sceneId: string; members: Mem
         <label>{ru ? 'Участник' : 'Player'} <select value={player.userId} onChange={event => select(event.target.value)}>
           {players.map(m => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select></label>
         <button type="button" onClick={() => refresh(v => v + 1)}>{ru ? 'Обновить снимок' : 'Refresh snapshot'}</button>
-      </div><ProjectedMap key={[sceneId, player.userId, version].join('/')} endpoint={'/api/scenes/' + sceneId + '/player-view/' + player.userId} ru={ru} playerId={player.userId} /></>
+      </div>
+      {fog && tokens && !tokens.some(token => token.ownerUserId === player.userId && !token.hidden && (token.visionRadius ?? 0) > 0) &&
+        <p className="preview-vision-warning">{ru ? 'У игрока нет видимого токена с настроенным зрением.' : 'This player has no visible token with vision configured.'}</p>}
+      <ProjectedMap key={[sceneId, player.userId, version].join('/')} endpoint={'/api/scenes/' + sceneId + '/player-view/' + player.userId} ru={ru} playerId={player.userId} /></>
       : <p>{ru ? 'Пригласите игрока в кампанию для просмотра его карты.' : 'Invite a player to see their map.'}</p>}
     </dialog>}</>;
 }

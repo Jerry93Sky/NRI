@@ -108,6 +108,9 @@
 .sheet-rule-actions :is(h3, h4) { margin: .25rem 0 .65rem; }
 .sheet-rule-actions fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); align-items: end; gap: .75rem; padding: .6rem 0; border: 0; }
 .sheet-rule-actions label { display: grid; gap: .25rem; }
+.sheet-d20-circumstances { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; grid-column: 1 / -1; }
+.sheet-rule-actions .sheet-d20-circumstances label { display: flex; align-items: center; gap: .35rem; }
+.sheet-d20-circumstances input { width: auto; margin: 0; }
 .sheet-rule-actions p { margin: .35rem 0; overflow-wrap: anywhere; }
 .sheet-rule-actions details, .sheet-rule-actions article { padding-block: .65rem; border-top: 1px solid var(--line); }
 .sheet-rule-actions summary { cursor: pointer; }

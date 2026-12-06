@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { characterPackagePinSchema } from '@nri/contracts/characters';
+import { dndD20ContextSchema } from '@nri/contracts/dnd';
 import { ruleId, ruleLimits, rulesetDefinitionSchema } from '#rule-format';
 
 const integer = z.number().int(),
@@ -28,6 +29,7 @@ export const ruleRunSchema = z.strictObject({
   messages: z.array(z.string()),
   rolls: z.array(roll),
   effects: z.array(effect),
+  d20: dndD20ContextSchema.optional(),
   pin: characterPackagePinSchema,
 });
 export const ruleActionsResponseSchema = z.strictObject({
@@ -39,6 +41,7 @@ export const ruleActionsResponseSchema = z.strictObject({
       audience: z.enum(['owner', 'public', 'manager']),
       automation: z.enum(['auto', 'confirm', 'calculate']),
       difficulty: integer.nullable(),
+      d20: z.literal(true).optional(),
       targetFieldId: ruleId.optional(),
       costs: z.array(z.strictObject({ fieldId: ruleId, label: z.string(), amount: integer })),
     }),
@@ -56,6 +59,7 @@ export const ruleCommandSchema = z
     difficulty: integer.min(-ruleLimits.numeric).max(ruleLimits.numeric).optional(),
     targetCharacterId: z.uuid().optional(),
     expectedTargetRevision: revision.optional(),
+    d20: dndD20ContextSchema.optional(),
   })
   .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision));
 export const rulePolicyCommandSchema = z.strictObject({
@@ -138,6 +142,7 @@ export const ruleReplayResponseSchema = z.strictObject({
     states: z.array(ruleId),
     difficulty: integer,
     target: z.number().optional(),
+    d20: dndD20ContextSchema.optional(),
   }),
   result: sandboxResult,
 });

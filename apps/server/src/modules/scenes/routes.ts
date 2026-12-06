@@ -2,7 +2,7 @@ import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
-import { auditEvents, sceneExploration, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assets, auditEvents, sceneExploration, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
 import { canListScene } from '../../domain/sceneAccess.js';
 import type { FastifyInstance } from 'fastify';
@@ -158,16 +158,22 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
         const [scene] = await tx.select().from(scenes).where(and(eq(scenes.id, receipt.resultIds[0]!), eq(scenes.campaignId, input.campaignId), isNull(scenes.archivedAt))).limit(1);
         return scene ? { scene, replayed: true } as const : { error: 'RESULT_UNAVAILABLE' } as const;
       }
+      if (input.backgroundAssetId) {
+        const [asset] = await tx.select({ id: assets.id }).from(assets)
+          .where(and(eq(assets.id, input.backgroundAssetId), eq(assets.campaignId, input.campaignId))).for('share').limit(1);
+        if (!asset) return { error: 'INVALID_ASSET' } as const;
+      }
       const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes).where(eq(scenes.campaignId, input.campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
       const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
-      const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize, sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();
+      const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize,
+        backgroundAssetId: input.backgroundAssetId ?? null, sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();
       if (created) await tx.insert(sceneLayers).values(defaultLayerRows.map((layer) => ({ ...layer, sceneId: created.id })));
       if (!created) throw new Error('Scene creation failed');
       await tx.insert(auditEvents).values({ campaignId: input.campaignId, actorId: actor.userId, action: 'scene.created', targetId: created.id });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [created.id]);
       return { scene: created, replayed: false } as const;
     });
-    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' || result.error === 'RESULT_UNAVAILABLE' ? 409 : 403).send({ error: result.error });
+    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'INVALID_ASSET' ? 400 : result.error === 'CONFLICT' || result.error === 'RESULT_UNAVAILABLE' ? 409 : 403).send({ error: result.error });
     const { scene } = result;
     if (!result.replayed && scene.isActive) void publishSceneActivation(io, input.campaignId).catch(() => request.log.error('Scene activation could not be published'));
     return reply.code(result.replayed ? 200 : 201).send({ scene });

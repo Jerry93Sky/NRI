@@ -1,5 +1,7 @@
 # NRI Platform
 
+**EVERDOOR Rebuild · R2.** Рабочий игровой стол поддерживает три компоновки ведущего и две игрока. Настройки сохраняются по кампании и роли, библиотека и видимость доступны со стола. В Hearth доступны два отдельных фундамента D&D. Новый Character Studio открыт отдельно как дизайн для оценки. [Стол R2](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [Правила D0](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [Дизайн C0](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
+
 **EVERDOOR Rebuild · R0–R1.** Владелец отклонил общий игровой опыт сборки `23d9132`. Отдельные прототипы показывают три стола ведущего, два стола игрока и Character Studio с примером D&D. Их можно открыть и сравнить до решения о рабочем интерфейсе. [Аудит](docs/audits/PRODUCT_RESET_AUDIT.md) · [Прототипы](prototypes/rebuild-r1/README.md) · [Этапы R0–R8](docs/product/EVERDOOR_REBUILD_ROADMAP.md)
 
 **Подготовка к живой игре.** В «Препятствиях» откройте «Движение и обзор» → «Освещение». Источник можно поставить, выбрать и перетащить на карте, изменить его радиус маркером и сохранить. Общие команды отмены восстанавливают свет и препятствия. Для короткой игры готов сценарий «Третий звонок». [Отчёт и запуск партии](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)

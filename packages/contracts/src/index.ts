@@ -12,7 +12,9 @@ export const createCampaignSchema = z.object({
   door: campaignDoorDraftSchema.refine(draft => draft.appearance.mode !== 'image' || draft.image !== undefined).optional(),
 });
 export const campaignDrawingPermissionSchema = z.object({ enabled: z.boolean() });
-export const createSceneSchema = z.object({ campaignId: idSchema, title: z.string().trim().min(1).max(80), gridSize: z.number().int().min(16).max(128).default(48) });
+export const createSceneSchema = z.object({ campaignId: idSchema, title: z.string().trim().min(1).max(80), gridSize: z.number().int().min(16).max(128).default(48),
+  backgroundAssetId: idSchema.optional(),
+});
 export const duplicateTokenSchema = z.object({ sceneId: idSchema, expectedVersion: z.number().int().positive(), x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000) });
 export const transferTokenSchema=z.strictObject({sourceSceneId:idSchema,destinationSceneId:idSchema,expectedVersion:z.number().int().positive(),
   x:z.number().finite().min(-10000).max(10000),y:z.number().finite().min(-10000).max(10000)}).refine(p=>p.sourceSceneId!==p.destinationSceneId);

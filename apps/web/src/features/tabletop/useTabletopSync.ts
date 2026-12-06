@@ -7,6 +7,7 @@ import type { Campaign, ChatItem, InitiativeView, Member, RollItem, Scene, Share
 type Options = {
   user: User | null;
   campaign: Campaign | null;
+  preferredSceneId?: string;
   socket: Socket;
   setCampaign: Dispatch<SetStateAction<Campaign | null>>;
   setCampaigns: Dispatch<SetStateAction<Campaign[]>>;
@@ -39,7 +40,7 @@ function latestInitiative(current: InitiativeView, next: InitiativeView) {
   return next;
 }
 
-export function useTabletopSync({ user, campaign, socket, setCampaign, setCampaigns, setError, setUser }: Options) {
+export function useTabletopSync({ user, campaign, preferredSceneId, socket, setCampaign, setCampaigns, setError, setUser }: Options) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [scene, updateScene] = useState<Scene | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -67,6 +68,8 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     if (isCurrentScope()) updateInitiative((current) => latestInitiative(current, view));
   }, [isCurrentScope]);
   const sceneIdRef = useRef<string | null>(null);
+  const preferredSceneIdRef = useRef(preferredSceneId);
+  preferredSceneIdRef.current = preferredSceneId;
   const sceneRequest = useRef(0);
   const contentRequest = useRef(0);
   const tokenSnapshot = useRef<TokenSnapshot | null>(null);
@@ -160,7 +163,7 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
       const list = await api<Scene[]>(`/api/campaigns/${campaignId}/scenes`);
       if (!current() || sceneRequest.current !== request) return;
       setScenes(list);
-      const next = (canManage ? list.find((item) => item.id === sceneIdRef.current) : undefined)
+      const next = (canManage ? list.find((item) => item.id === (sceneIdRef.current ?? preferredSceneIdRef.current)) : undefined)
         ?? list.find((item) => item.isActive) ?? list[0];
       if (next && sceneIdRef.current === next.id && !refreshContent) {
         updateScene((currentScene) => currentScene && currentScene.version > next.version ? currentScene : next);

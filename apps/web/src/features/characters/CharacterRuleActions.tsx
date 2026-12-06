@@ -19,6 +19,8 @@ const english = {
   conflict: 'The character or policy changed. Refresh and review the current values.',
   unknown: 'The response was interrupted. Retry to retrieve the same result.', failed: 'The action could not be completed.',
   insufficient: 'The character has insufficient resources.', more: 'More characters', empty: 'No actions have been recorded.',
+  circumstances: 'D20 circumstances', advantage: 'Advantage', disadvantage: 'Disadvantage',
+  cancelD20: 'Both apply. Roll one D20.',
 };
 const russian: typeof english = {
   title: 'Действия по правилам', action: 'Действие', cost: 'Стоимость', target: 'Персонаж-цель', choose: 'Выберите персонажа',
@@ -31,6 +33,8 @@ const russian: typeof english = {
   conflict: 'Персонаж или политика изменились. Обновите данные и проверьте значения.',
   unknown: 'Ответ прервался. Повторите команду, чтобы получить тот же результат.', failed: 'Не удалось выполнить действие.',
   insufficient: 'У персонажа недостаточно ресурса.', more: 'Ещё персонажи', empty: 'В журнале пока нет действий.',
+  circumstances: 'Условия броска D20', advantage: 'Преимущество', disadvantage: 'Помеха',
+  cancelD20: 'Оба условия действуют. Бросаем один D20.',
 };
 
 export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted }: {
@@ -46,6 +50,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [attempt, setAttempt] = useState(0);
   const [actionId, setActionId] = useState('');
   const [mode, setMode] = useState('');
+  const [advantage, setAdvantage] = useState(false);
+  const [disadvantage, setDisadvantage] = useState(false);
   const [targetId, setTargetId] = useState('');
   const [cards, setCards] = useState<Card[]>([]);
   const [page, setPage] = useState('');
@@ -147,19 +153,26 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       {action && <fieldset disabled={disabled || busy || Boolean(retry)}>
         <label>{copy.action}<select aria-label={copy.action} value={action.id} onChange={(e) => {
           setActionId(e.target.value); setTargetId(''); setPage(''); setMode('');
+          setAdvantage(false); setDisadvantage(false);
         }}>{book.actions.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}</select></label>
         {action.description && <p>{action.description}</p>}
+        {action.d20 && <div className="sheet-d20-circumstances" role="group" aria-label={copy.circumstances}>
+          <label><input type="checkbox" checked={advantage} onChange={(event) => setAdvantage(event.target.checked)} />{copy.advantage}</label>
+          <label><input type="checkbox" checked={disadvantage} onChange={(event) => setDisadvantage(event.target.checked)} />{copy.disadvantage}</label>
+          {advantage && disadvantage && <p role="status">{copy.cancelD20}</p>}
+        </div>}
         {action.costs.length > 0 && <p>{copy.cost} · {action.costs.map((c) => c.label + ' ' + c.amount).join(', ')}</p>}
         {targetField && <label>{copy.target}<select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
           <option value="">{copy.choose}</option>{cards.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>{next && <button type="button" onClick={() => setPage(next)}>{copy.more}</button>}</label>}
-        <label>{copy.mode}<select aria-label={copy.mode} value={chosenMode} onChange={(e) => setMode(e.target.value)}>
+        {!action.d20 && <label>{copy.mode}<select aria-label={copy.mode} value={chosenMode} onChange={(e) => setMode(e.target.value)}>
           <option value="calculate">{copy.calculate}</option>
           {action.automation !== 'calculate' && <option value="confirm">{copy.confirm}</option>}
           {automatic && <option value="apply">{copy.apply}</option>}
-        </select></label>
+        </select></label>}
         <button type="button" className="button primary" disabled={Boolean(targetField && !target)}
           onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision, mode: chosenMode,
+            ...(action.d20 && { d20: { advantage, disadvantage } }),
             ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>{copy.execute}</button>
       </fieldset>}
       {manager && <details><summary>{copy.policy}</summary><form key={book.policy.revision} onSubmit={(event) => {
@@ -176,6 +189,9 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       {!book.history.length && <p className="muted">{copy.empty}</p>}
       {book.history.map((run) => <article key={run.id}><strong>{run.label}</strong><p>{run.summary}</p>
         {run.rolls.length > 0 && <p>{copy.rolls} · {run.rolls.map((roll) => 'D' + roll.sides + ' → ' + roll.value).join(', ')}</p>}
+        {run.d20 && (run.d20.advantage || run.d20.disadvantage) && <p>
+          {run.d20.advantage && run.d20.disadvantage ? copy.cancelD20 : run.d20.advantage ? copy.advantage : copy.disadvantage}
+        </p>}
         {run.messages.map((message, index) => <p key={index}>{message}</p>)}
         {run.status === 'pending' && <button className="button secondary" disabled={disabled || busy || Boolean(retry)}
           onClick={() => void send({ path: endpoint + '/' + run.id + '/confirm', method: 'POST',

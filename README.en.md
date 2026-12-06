@@ -1,5 +1,7 @@
 # NRI Platform
 
+**EVERDOOR Rebuild · R2.** The live tabletop has three GM layouts and two player layouts. Workspace preferences follow the campaign and role, and the library and visibility controls are available on the table. Hearth offers two separate D&D foundations. The new Character Studio is available as an independent design prototype. [R2 tabletop](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 foundation](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 design](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
+
 **EVERDOOR Rebuild · R0–R1.** The owner rejected the overall experience of build `23d9132`. Isolated prototypes compare three GM tables, two player tables, and a D&D Character Studio example before the next implementation decision. [Audit](docs/audits/PRODUCT_RESET_AUDIT.md) · [Prototypes](prototypes/rebuild-r1/README.md) · [R0–R8 plan](docs/product/EVERDOOR_REBUILD_ROADMAP.md)
 
 **Real playtest preparation.** Open Obstacles → Movement and vision → Lighting. Place, select, and drag lights on the map, then resize and save them. The tabletop history restores lights and obstacles. A short playtest, The Third Bell, starts at The Copper Kettle. [Release notes and session setup](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)

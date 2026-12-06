@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
 import type { CharacterView } from '@nri/contracts/character-persistence';
+import { ruleRunResponseSchema, rulesetBuiltinsSchema } from '@nri/contracts/rule-http';
 
 const emberPin: CharacterPackagePin = {
   packageId: 'everdoor.ember-guild', version: '1.0.0', formatVersion: 1, semanticsVersion: 1,
@@ -181,6 +182,57 @@ test('Character Studio edits two pinned sheets using current server permissions'
     expect(removed.status()).toBe(204);
     await expect(latest).not.toBeVisible();
     expect((await player.request.get(tide + '/sheet')).status()).toBe(404);
+  } finally {
+    await playerContext.close();
+  }
+});
+
+test('D0 foundation rolls on sheets pinned to either edition', async ({ browser, page }, testInfo) => {
+  const playerContext = await browser.newContext({ locale: 'en-US' });
+  try {
+    const player = await playerContext.newPage();
+    await register(page, 'D0 Guide');
+    await register(player, 'D0 Player');
+    const library = await page.request.get('/api/rulesets/builtins');
+    expect(library.status()).toBe(200);
+    const editions = rulesetBuiltinsSchema.parse(await library.json()).items;
+    for (const edition of ['2014', '2024']) {
+      const { pin } = editions.find((item) => item.pin.packageId === 'everdoor.dnd-' + edition)!;
+      const title = 'D0 Table ' + edition + ' ' + crypto.randomUUID().slice(0, 6);
+      const path = await createCampaign(page, player, title);
+      const name = 'D0 Scout ' + edition;
+      const character = await createCharacter(page, player, path, pin, name, {
+        formId: 'foundation-character', values: { level: 5, dexterity: 16, 'stealth-rank': 2 },
+      });
+      const sheet = await openSheet(player, title, name);
+      const actions = sheet.getByRole('region', { name: 'Rule actions', exact: true });
+      await actions.getByRole('combobox', { name: 'Action', exact: true }).selectOption('stealth-check');
+      await actions.getByLabel('Advantage', { exact: true }).check();
+      const roll = player.waitForResponse((response) =>
+        response.url().endsWith(character + '/rule-actions') && response.request().method() === 'POST');
+      await actions.getByRole('button', { name: 'Run action' }).click();
+      const response = await roll;
+      expect(response.status()).toBe(201);
+      const { run } = ruleRunResponseSchema.parse(await response.json());
+      expect(run).toMatchObject({ pin, d20: { advantage: true, disadvantage: false } });
+      expect(run.rolls).toHaveLength(2);
+      expect(run.score).toBe(Math.max(...run.rolls.map(({ value }) => value)) + 9);
+      await expect(actions.getByText(run.summary, { exact: true })).toBeVisible();
+      await actions.getByLabel('Disadvantage', { exact: true }).check();
+      await expect(actions.getByRole('status').filter({ hasText: 'Both apply. Roll one D20.' })).toBeVisible();
+      const cancellation = player.waitForResponse((response) =>
+        response.url().endsWith(character + '/rule-actions') && response.request().method() === 'POST');
+      await actions.getByRole('button', { name: 'Run action' }).click();
+      const responseWithCancellation = await cancellation;
+      expect(responseWithCancellation.status()).toBe(201);
+      const cancelled = ruleRunResponseSchema.parse(await responseWithCancellation.json()).run;
+      expect(cancelled.rolls).toHaveLength(1);
+      expect(cancelled.score).toBe(cancelled.rolls[0]!.value + 9);
+      await expect(actions.getByText(cancelled.summary, { exact: true })).toBeVisible();
+      if (process.env.NRI_SAVE_CHARACTER_SCREENSHOTS === '1') {
+        await player.screenshot({ path: testInfo.outputPath('dnd-foundation-' + edition + '.png') });
+      }
+    }
   } finally {
     await playerContext.close();
   }

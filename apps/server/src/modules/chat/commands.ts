@@ -8,12 +8,20 @@ import { diceRolls, messages } from '../../db/schema.js';
 import { lockCampaignActor } from '../../security/commandAccess.js';
 
 const chatCommand = z.object({ campaignId: z.uuid(), clientMessageId: z.uuid(), body: z.string().trim().min(1).max(2000), recipientId: z.uuid().nullable().optional() });
-const diceCommand = z.object({ campaignId: z.uuid(), requestId: z.uuid(), ...diceSchema.shape });
+const diceCommand = z.object({ campaignId: z.uuid(), requestId: z.uuid(), ...diceSchema.shape,
+  privateRoll: z.boolean().optional(),
+}).refine(value => !(value.privateRoll && value.hidden));
 type JoinedCampaign = (id: string) => boolean;
 const requestDigest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 function injectRollback(raw: unknown) {
   return process.env.NODE_ENV === 'test' && process.env.NRI_ENABLE_TEST_FAULTS === 'true' && typeof raw === 'object' && raw !== null &&
     'testRollbackBeforeCommit' in raw && raw.testRollbackBeforeCommit === true;
+}
+function replayRoll(row: typeof diceRolls.$inferSelect) {
+  const { rolls, modifier, privateRoll } = JSON.parse(row.detail) as { rolls: number[]; modifier: number; privateRoll?: true };
+  return { roll: { id: row.id, campaignId: row.campaignId, userId: row.userId, expression: row.expression,
+    rolls, modifier, result: row.result, hidden: row.hidden && !privateRoll,
+    ...(privateRoll ? { privateRoll: true } as const : {}) }, replayed: true };
 }
 
 export async function sendChat(tokenHash: string, raw: unknown, joined: JoinedCampaign) {
@@ -49,8 +57,9 @@ export async function rollDice(tokenHash: string, raw: unknown, joined: JoinedCa
   if (!parsed.success) return { error: 'INVALID' } as const;
   const campaignId = parsed.data.campaignId.toLowerCase();
   const requestId = parsed.data.requestId.toLowerCase();
-  const { expression, hidden } = parsed.data;
-  const digest = requestDigest({ expression, hidden });
+  const { expression, hidden, privateRoll } = parsed.data;
+  const audience = privateRoll ? { privateRoll: true } as const : {};
+  const digest = requestDigest({ expression, hidden, ...audience });
   const dice = parseDiceExpression(expression);
   if (!dice) return { error: 'INVALID' } as const;
   if (!joined(campaignId)) return { error: 'FORBIDDEN' } as const;
@@ -63,25 +72,22 @@ export async function rollDice(tokenHash: string, raw: unknown, joined: JoinedCa
       eq(diceRolls.userId, actor.userId), eq(diceRolls.requestId, requestId))).limit(1);
     if (existing) {
       if (existing.requestDigest !== digest) return { error: 'CONFLICT' } as const;
-      const detail = JSON.parse(existing.detail) as { rolls: number[]; modifier: number };
-      return { roll: { id: existing.id, campaignId, userId: actor.userId, expression: existing.expression,
-        rolls: detail.rolls, modifier: detail.modifier, result: existing.result, hidden: existing.hidden }, replayed: true };
+      return replayRoll(existing);
     }
     const { count, sides, modifier } = dice;
     const rolls = Array.from({ length: count }, () => rollServerDie(sides));
     const result = rolls.reduce((sum, value) => sum + value, modifier);
     const [saved] = await tx.insert(diceRolls).values({ campaignId, userId: actor.userId, expression, result,
-      detail: JSON.stringify({ rolls, modifier }), hidden, requestId, requestDigest: digest }).onConflictDoNothing({
+      detail: JSON.stringify({ rolls, modifier, ...audience }), hidden: hidden || Boolean(privateRoll),
+      requestId, requestDigest: digest }).onConflictDoNothing({
         target: [diceRolls.campaignId, diceRolls.userId, diceRolls.requestId],
       }).returning({ id: diceRolls.id });
     if (saved && injectRollback(raw)) throw new Error('Test-only rollback before dice commit');
-    if (saved) return { roll: { id: saved.id, campaignId, userId: actor.userId, expression, rolls, modifier, result, hidden }, replayed: false };
+    if (saved) return { roll: { id: saved.id, campaignId, userId: actor.userId, expression, rolls, modifier, result, hidden, ...audience }, replayed: false };
     const [winner] = await tx.select().from(diceRolls).where(and(eq(diceRolls.campaignId, campaignId),
       eq(diceRolls.userId, actor.userId), eq(diceRolls.requestId, requestId))).limit(1);
     if (!winner) throw new Error('Roll creation failed');
     if (winner.requestDigest !== digest) return { error: 'CONFLICT' } as const;
-    const detail = JSON.parse(winner.detail) as { rolls: number[]; modifier: number };
-    return { roll: { id: winner.id, campaignId, userId: actor.userId, expression: winner.expression,
-      rolls: detail.rolls, modifier: detail.modifier, result: winner.result, hidden: winner.hidden }, replayed: true };
+    return replayRoll(winner);
   });
 }

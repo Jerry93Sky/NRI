@@ -1,6 +1,7 @@
 import type { CharacterSheetField } from '@nri/contracts/characters';
 import type { CharacterSheetView } from '@nri/contracts/character-persistence';
 import { audienceRank } from '#rule-compiler';
+import { createDndFoundation } from '#dnd-rulesets';
 import type { RuleAction, RuleAudience, RuleExpr, RuleField, RuleForm, RuleOp, RulesetDefinition } from '#rule-format';
 
 export function projectRuleForm(form: RuleForm, viewer: RuleAudience): CharacterSheetView['form'] {
@@ -290,5 +291,5 @@ export function builtInRulesets(): RulesetDefinition[] {
       slots:[{id:edition.slot,label:edition.slotLabel}],properties:[{id:'potency',label:'Potency',min:0,max:10}],
       currencies:[edition.currency],allowWeight:edition.weighted};
     return d;
-  })];
+  }), createDndFoundation('2014'), createDndFoundation('2024')];
 }
