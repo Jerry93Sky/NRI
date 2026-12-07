@@ -8,6 +8,7 @@ export function RulesMigrationPanel({ endpoint, ru, onApplied }: { endpoint: str
   const [confirmed, setConfirmed] = useState(false);
   const [message, setMessage] = useState('');
   const [uncertain, setUncertain] = useState(false);
+  const [applied, setApplied] = useState(false);
   const t = (en: string, ruText: string) => ru ? ruText : en;
   const changes = {
     CHAMPION: t('Champion at Fighter level 3', 'Подкласс «Чемпион» на 3-м уровне воина'),
@@ -46,6 +47,7 @@ export function RulesMigrationPanel({ endpoint, ru, onApplied }: { endpoint: str
       }));
       setUncertain(false);
       setMessage(t('Campaign rules updated.', 'Правила кампании обновлены.'));
+      setApplied(true);
       setPlan(null);
       onApplied();
     } catch (reason) {
@@ -60,14 +62,14 @@ export function RulesMigrationPanel({ endpoint, ru, onApplied }: { endpoint: str
     } finally { setBusy(false); }
   }
 
-  return <section className="character-studio-sheet" aria-label={t('Campaign rules update', 'Обновление правил кампании')}>
-    <header className="character-studio-caption">
+  return <section className="character-studio-sheet rules-migration-panel" aria-label={t('Campaign rules update', 'Обновление правил кампании')}>
+    <header>
       <h3>{t('Update campaign rules', 'Обновить правила кампании')}</h3>
       <span>{t('D&D · same edition', 'D&D · та же редакция')}</span>
     </header>
-    <button type="button" className="button secondary" onClick={() => void load()} disabled={busy || uncertain}>
+    {!applied && <button type="button" className="button secondary" onClick={() => void load()} disabled={busy || uncertain}>
       {plan ? t('Refresh preview', 'Обновить план') : t('Preview rules update', 'Посмотреть план обновления')}
-    </button>
+    </button>}
     {busy && <p role="status">{t('Checking the campaign…', 'Проверяем кампанию…')}</p>}
     {message && <p role="status">{message}</p>}
     {plan && <>
@@ -85,7 +87,7 @@ export function RulesMigrationPanel({ endpoint, ru, onApplied }: { endpoint: str
       {plan.blockers.length > 0
         ? <ul role="alert">{plan.blockers.map(({ code, count }) => <li key={code}>{blockers[code]} · {count}</li>)}</ul>
         : <>
-          <label><input type="checkbox" checked={confirmed} disabled={busy || uncertain}
+          <label className="character-studio-checkbox"><input type="checkbox" checked={confirmed} disabled={busy || uncertain}
             onChange={event => setConfirmed(event.currentTarget.checked)} />
             {' '}{t('Confirm the update for this campaign', 'Подтверждаю обновление для этой кампании')}
           </label>

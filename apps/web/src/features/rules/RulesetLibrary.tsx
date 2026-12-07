@@ -517,6 +517,7 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
           closeLabel={t('Close', 'Закрыть')}
           onClose={() => setInfo(null)}
         >
+          {infoEdition && <DndProgressionAtlas key={infoEdition} edition={infoEdition} ru={language === 'ru'} />}
           {'definition' in info ? (
             <>
               <p>{info.definition.description}</p>
@@ -541,7 +542,6 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
               {info.form.label} · {info.form.fields.map((f) => f.label).join(', ')}
             </p>
           )}
-          {infoEdition && <DndProgressionAtlas key={infoEdition} edition={infoEdition} ru={language === 'ru'} />}
           <p className="rules-id">
             v{info.pin.version} · {info.pin.digest.slice(0, 12)}
           </p>

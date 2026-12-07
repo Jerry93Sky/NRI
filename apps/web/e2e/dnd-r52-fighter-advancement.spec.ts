@@ -338,6 +338,7 @@ for (const edition of ['2014', '2024'] as const) {
       await expect(update.getByRole('button', { name: 'Apply rules update' })).toBeDisabled();
       await update.getByText('Affected characters', { exact: false }).click();
       await expect(update.getByText(name, { exact: false })).toBeVisible();
+      await expect(update.getByRole('checkbox')).toBeInViewport();
       if (process.env.NRI_CLOSURE_VISUAL === '1') await page.screenshot({ path: info.outputPath(`rules-migration-${edition}.png`) });
       await update.getByRole('checkbox').check();
       const committed = page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === 'POST');
@@ -377,3 +378,24 @@ for (const edition of ['2014', '2024'] as const) {
     } finally { await playerContext.close(); }
   });
 }
+
+test('Hearth exposes the edition-specific class reference ahead of package details', async ({ page }, info) => {
+  await register(page, 'Synthetic rules reader');
+  await page.goto('/#rulesets');
+  await page.getByRole('button', { name: 'D&D 2024 · Fighter subclasses', exact: true }).click();
+  const book = page.getByRole('dialog', { name: 'D&D 2024 · Fighter subclasses' });
+  await book.getByText('Class progression · levels 1–20', { exact: true }).click();
+  await book.getByRole('combobox', { name: 'Class', exact: true }).selectOption('warlock');
+  await book.getByRole('combobox', { name: 'Class level', exact: true }).selectOption('20');
+  await expect(book.getByText('4 × level 5', { exact: true })).toBeVisible();
+  await expect(book.getByText('Eldritch Master', { exact: true })).toBeVisible();
+  if (process.env.NRI_CLOSURE_VISUAL === '1') await book.screenshot({ path: info.outputPath('dnd-hearth-progression.png') });
+  await book.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'D&D 2014 · Fighter subclasses', exact: true }).click();
+  const classic = page.getByRole('dialog', { name: 'D&D 2014 · Fighter subclasses' });
+  await classic.getByText('Class progression · levels 1–20', { exact: true }).click();
+  await classic.getByRole('combobox', { name: 'Class', exact: true }).selectOption('paladin');
+  await expect(classic.getByText('Spell slots by level', { exact: true })).toHaveCount(0);
+  await classic.getByRole('combobox', { name: 'Class level', exact: true }).selectOption('2');
+  await expect(classic.getByText('1 → 2', { exact: true })).toBeVisible();
+});

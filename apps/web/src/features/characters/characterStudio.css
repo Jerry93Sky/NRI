@@ -72,6 +72,30 @@
 .character-studio-sheet .character-studio-checkbox { display: flex; align-items: center; min-height: 36px; }
 .character-studio-checkbox input { accent-color: var(--accent); }
 .character-studio-sheet > button { justify-self: start; }
+
+.rules-migration-panel {
+  margin-block: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+}
+
+.rules-migration-panel header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+}
+
+.rules-migration-panel header h3, .rules-migration-panel p, .rules-migration-panel ul {
+  margin-block: 0;
+}
+
+.rules-migration-panel header h3 { font-size: 1.2rem; }
+.rules-migration-panel header span { color: var(--muted); font-size: 0.85rem; }
+.rules-migration-panel summary { cursor: pointer; }
+.rules-migration-panel .character-studio-checkbox { gap: 0.5rem; }
 .character-studio-status { color: var(--sage); font-size: 13px; }
 .character-studio-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .character-studio-back { display: block; padding: 6px 0; margin-bottom: 8px; }

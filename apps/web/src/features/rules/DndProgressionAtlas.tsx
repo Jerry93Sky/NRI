@@ -40,15 +40,15 @@ export function DndProgressionAtlas({ edition, ru }: { edition: DndEdition; ru: 
         {Array.from({ length: 20 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}
       </select></label>
     </div>
-    <dl>
-      <dt>{t('Hit Die', 'Кость хитов')}</dt><dd>{ru ? 'к' : 'd'}{row.hitDie}</dd>
-      <dt>{t('Experience · single class', 'Опыт · один класс')}</dt><dd>{row.experience.toLocaleString(ru ? 'ru' : 'en')}</dd>
-      <dt>{t('Proficiency bonus · single class', 'Бонус мастерства · один класс')}</dt><dd>+{row.proficiency}</dd>
-      {row.decisions.subclass.length > 0 && <><dt>{t('SRD subclass option', 'Вариант подкласса из SRD')}</dt><dd>{row.decisions.subclass.join(', ')}</dd></>}
-      {spellSlots.length > 0 && <><dt>{t('Spell slots by level', 'Ячейки заклинаний по уровню')}</dt>
-        <dd>{spellSlots.map(slot => `${slot.level} → ${slot.value}`).join(' · ')}</dd></>}
-      {row.pact.count > 0 && <><dt>{t('Pact Magic', 'Магия договора')}</dt>
-        <dd>{row.pact.count} × {t('level', 'уровень')} {row.pact.level}</dd></>}
+    <dl className="rules-book-info">
+      <div><dt>{t('Hit Die', 'Кость хитов')}</dt><dd>{ru ? 'к' : 'd'}{row.hitDie}</dd></div>
+      <div><dt>{t('Experience · single class', 'Опыт · один класс')}</dt><dd>{row.experience.toLocaleString(ru ? 'ru' : 'en')}</dd></div>
+      <div><dt>{t('Proficiency bonus · single class', 'Бонус мастерства · один класс')}</dt><dd>+{row.proficiency}</dd></div>
+      {row.decisions.subclass.length > 0 && <div><dt>{t('SRD subclass option', 'Вариант подкласса из SRD')}</dt><dd>{row.decisions.subclass.join(', ')}</dd></div>}
+      {spellSlots.length > 0 && <div><dt>{t('Spell slots by level', 'Ячейки заклинаний по уровню')}</dt>
+        <dd>{spellSlots.map(slot => `${slot.level} → ${slot.value}`).join(' · ')}</dd></div>}
+      {row.pact.count > 0 && <div><dt>{t('Pact Magic', 'Магия договора')}</dt>
+        <dd>{row.pact.count} × {t('level', 'уровень')} {row.pact.level}</dd></div>}
       {Object.entries(row.counters).filter(([id, value]) => Object.hasOwn(labels, id) && value !== 0).map(([id, value]) =>
         <div key={id}><dt>{labels[id]}</dt><dd>{value ?? t('Unlimited', 'Без ограничения')}</dd></div>)}
     </dl>
