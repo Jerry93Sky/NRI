@@ -21,6 +21,7 @@ jobs:
           package-manager-cache: false
       - run: corepack enable && corepack prepare pnpm@12.23.0 --activate
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-tracked-secrets.mjs
       - run: pnpm --filter @nri/web exec playwright install --with-deps chromium
       - run: node --test prototypes/map-studio-rebuild/building.test.mjs
       - run: node prototypes/map-studio-rebuild/verify-art.mjs
