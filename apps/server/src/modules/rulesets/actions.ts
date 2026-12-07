@@ -16,7 +16,7 @@ import {
 } from '@nri/contracts/rules';
 import type { HitDamageDecision, PendingHitDamage, RuleCommand, RuleRun } from '@nri/contracts/rule-http';
 import type { CharacterPackagePin } from '@nri/contracts/characters';
-import { dndEditionForPackage, dndExpandedLevelOneVersion, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
+import { dndEditionForPackage, hasExpandedDndRules, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
 import { characters, messages, ruleCharacterStates, rulePolicies, ruleRuns } from '../../db/schema.js';
 import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
 import { exactPin, publishedPackage, RulesFault, ruleForm } from './packages.js';
@@ -73,7 +73,7 @@ function runtimeValue<T>(ctx: CampaignContext, result: RuleResult<T>, code: stri
 }
 const defaultPolicy = { automatic: true, difficulty: 0, revision: 0 };
 function automationFor(definition: RulesetDefinition, action: RuleAction) {
-  return definition.version === dndExpandedLevelOneVersion && dndEditionForPackage(definition) && action.id === 'cast-cantrip'
+  return hasExpandedDndRules(definition.version) && dndEditionForPackage(definition) && action.id === 'cast-cantrip'
     ? 'auto' : action.automation;
 }
 export async function readPolicy(ctx: CampaignContext) {
@@ -324,7 +324,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       } else if (input.difficulty !== undefined && (!ctx.manager || action.audience !== 'manager')) fail(403, 'FORBIDDEN');
       const spell = spells?.find(candidate => candidate.id === input.spellId);
       if ((spells && !spell) || (!spells && input.spellId)) throw new RulesFault(422, 'INVALID_ACTION_INPUT');
-      if (input.concentrationTarget && (row.version !== dndExpandedLevelOneVersion || !dndEditionForPackage(row)))
+      if (input.concentrationTarget && (!hasExpandedDndRules(row.version) || !dndEditionForPackage(row)))
         throw new RulesFault(422, 'INVALID_ACTION_INPUT');
       const automation = automationFor(def, action);
       if ((input.mode === 'apply' && (automation !== 'auto' || !policy.automatic)) ||
@@ -402,7 +402,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         ...(weapon && { weaponId: weapon.id, weaponLabel: weapon.label }),
         ...(damage && { damage }),
         ...(board && input.boardTarget && { boardTarget: input.boardTarget }),
-        ...(board && def.version === dndExpandedLevelOneVersion && board.targetPackageId === def.packageId &&
+        ...(board && hasExpandedDndRules(def.version) && board.targetPackageId === def.packageId &&
           board.targetPackageVersion === def.version && supportsHitDamage(action.id, weapon?.id, spell?.id) && { hitDamageEligible: true }),
         ...(input.spendInspiration && { inspiration: { edition: '2014' } }),
         ...(input.mode === 'calculate' && result.rolls.length > 0 && result.rolls.length <= 32 && action.audience === 'owner' &&
@@ -543,7 +543,7 @@ export async function decideHitDamage(ctx: CampaignContext, key: string, id: str
     const targetId = await recheckHitParticipants(ctx, run);
     const target = await getCharacter(ctx, targetId);
     if (target.archivedAt || target.revision !== decision.expectedRevision || target.packageId !== run.record.pin.packageId ||
-        target.version !== dndExpandedLevelOneVersion) fail(409, 'REVISION_CONFLICT');
+        target.version !== run.record.pin.version) fail(409, 'REVISION_CONFLICT');
     const { data: { run: pending } } = await execute(ctx, randomUUID(), targetId, {
       actionId: 'adjust-health', expectedRevision: target.revision, mode: 'confirm', damageComponents: decision.components,
     });

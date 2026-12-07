@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
-import { dndEditionForPackage, dndExpandedLevelOneVersion } from '@nri/contracts/dnd';
+import { dndEditionForPackage, hasExpandedDndRules } from '@nri/contracts/dnd';
 import { db } from '../../db/index.js';
 import { assets, auditEvents, campaignRulesLocks, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
@@ -171,7 +171,7 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
       const [rules] = await tx.select({ version: campaignRulesLocks.version, packageId: campaignRulesLocks.packageId })
         .from(campaignRulesLocks).where(eq(campaignRulesLocks.campaignId, input.campaignId)).limit(1);
-      const dynamicVision = rules?.version === dndExpandedLevelOneVersion && Boolean(dndEditionForPackage(rules));
+      const dynamicVision = Boolean(rules && hasExpandedDndRules(rules.version) && dndEditionForPackage(rules));
       const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize,
         backgroundAssetId: input.backgroundAssetId ?? null, ...backgroundSize,
         sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();

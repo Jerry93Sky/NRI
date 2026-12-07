@@ -2,7 +2,7 @@ import {sql} from 'drizzle-orm';
 import type {ItemDocument} from '@nri/contracts/item-studio';
 import type {RuleForm,RuleValues} from '@nri/contracts/rules';
 import type {Transaction} from '../../security/commandAccess.js';
-import { dndEditionForPackage, dndExpandedLevelOneVersion } from '@nri/contracts/dnd';
+import { dndEditionForPackage, hasExpandedDndRules } from '@nri/contracts/dnd';
 
 type Modifier=ItemDocument['modifiers'][number];
 
@@ -50,7 +50,7 @@ export async function equippedEffects(tx:Transaction,row:{id:string;campaignId:s
 type RuleCharacter = { id: string; campaignId: string; digest: string; packageId: string; version: string };
 
 export function activeRuleEffects(tx: Transaction, row: RuleCharacter) {
-  return equippedEffects(tx, row, row.version === dndExpandedLevelOneVersion && Boolean(dndEditionForPackage(row)));
+  return equippedEffects(tx, row, hasExpandedDndRules(row.version) && Boolean(dndEditionForPackage(row)));
 }
 
 export async function effectiveRuleValues(tx: Transaction, row: RuleCharacter & { values: RuleValues }, form: RuleForm) {

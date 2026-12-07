@@ -5,12 +5,15 @@ import {
   characterPersistenceResponses, type CharacterSheetView, type UpdateCharacterSheet,
 } from '@nri/contracts/character-persistence';
 import type { CharacterState } from '@nri/contracts/characters';
+import { dndFighterProgressionVersion } from '@nri/contracts/dnd';
+import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import { api } from '../../services/api';
 import type { Member } from '../tabletop/models';
 import {sheetProfileSchema,type SheetProfile} from '@nri/contracts/sheet-profile';
 import {InventoryPanel} from './InventoryPanel';
 import {SheetFolio} from './SheetFolio';
 import { CharacterRuleActions } from './CharacterRuleActions';
+import { DndAdvancementPanel } from './DndAdvancementPanel';
 import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetGroups } from './CharacterFields';
 import { characterMessage, english, russian, type CharacterCopy as Copy } from './characterCopy';
@@ -204,6 +207,11 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
     <div hidden={!playTab}>
     {sheet && dnd && <>
       <div hidden={editing}>
+        {tab === 'sheet' && (sheet.character.values.level === 1 || sheet.character.values.level === 2) && sheet.character.kind === 'PC' && !sheet.character.archivedAt &&
+          sheet.character.pin.version === dndFighterProgressionVersion && readDndLevelOneProfile(sheet.character.values)?.classId === 'fighter' &&
+          <DndAdvancementPanel key={sheet.character.id} path={path} revision={sheet.character.revision} refresh={externalRefresh}
+            level={sheet.character.values.level} manager={Boolean(managerMembers)} disabled={blocked} ru={ru} onChange={() => setLoadAttempt(value => value + 1)}
+            onSurge={() => setRequestedAction(current => ({ id: 'action-surge', sequence: (current?.sequence ?? 0) + 1 }))} />}
         <DndSheetReadout values={sheet.character.values} derived={sheet.character.derived} ru={ru}
           mode={editorMode.mode} identity={identity} actions={actions} magic={magic} magicOnly={tab === 'magic'}
           resources={<DndSheetResources values={sheet.character.values} ru={ru} />}

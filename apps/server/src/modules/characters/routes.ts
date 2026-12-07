@@ -8,7 +8,9 @@ import {
   setCampaignRulesLockSchema, setCharacterArchiveSchema, setCharacterOwnerSchema, updateCharacterTemplateSchema,
   updateCharacterSheetSchema,
 } from '@nri/contracts/character-persistence';
+import { dndAdvancementCommandSchema, dndAdvancementViewSchema } from '@nri/contracts/dnd-progression';
 import { actor, command, param, parse } from './request.js';
+import { changeAdvancement, readAdvancement } from './progression.js';
 import { registerSheetProfile } from './profile.js';
 import { registerCharacterCreation } from './creation.js';
 import { registerRulesRoutes } from '../rulesets/routes.js';
@@ -39,6 +41,21 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     if (status === 413) return reply.code(413).send({ error: 'PAYLOAD_TOO_LARGE' });
     if (status === 400) return reply.code(400).send({ error: 'INVALID_REQUEST' });
     throw error;
+  });
+
+  const advancement = path + '/characters/:id/advancement';
+  app.get(advancement, async request => dndAdvancementViewSchema.parse(
+    await campaignScope(actor(request), param(request, 'campaignId'), false,
+      ctx => readAdvancement(ctx, param(request, 'id'))),
+  ));
+  app.post(advancement, { bodyLimit }, async (request, reply) => {
+    const campaignId = param(request, 'campaignId');
+    const characterId = param(request, 'id');
+    const input = parse(dndAdvancementCommandSchema, request.body);
+    const result = await campaignScope(actor(request), campaignId, true,
+      ctx => changeAdvancement(ctx, command(request), characterId, input));
+    if (result.id) invalidateSheet(request, campaignId, characterId);
+    return reply.code(result.status).send(dndAdvancementViewSchema.parse(result.data));
   });
 
   registerSheetProfile(app);

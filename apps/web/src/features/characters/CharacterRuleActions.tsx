@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
-import { dndDamageComponentsSchema, dndDamageTypeSchema, type DndDamageComponents } from '@nri/contracts/dnd';
+import { dndDamageComponentsSchema, dndDamageTypeSchema, hasExpandedDndRules, type DndDamageComponents } from '@nri/contracts/dnd';
 import { dndInspirationGrantResponseSchema, pendingHitDamageSchema, ruleActionsResponseSchema, rulePolicyResponseSchema, ruleReplayResponseSchema, ruleRunResponseSchema,
   type HitDamageDecision, type PendingHitDamage } from '@nri/contracts/rule-http';
 import { api } from '../../services/api';
@@ -277,7 +277,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const automatic = Boolean(book?.policy.automatic && action?.automation === 'auto');
   const defaultMode = automatic ? 'apply' : action?.automation === 'calculate' ? 'calculate' : 'confirm';
   const chosenMode = mode === 'apply' && !automatic ? defaultMode : mode || defaultMode;
-  const canWardSelf = isOfficialDnd(packageId) && packageVersion === '0.3.0' && action?.id === 'cast-level-one-slot' &&
+  const canWardSelf = isOfficialDnd(packageId) && hasExpandedDndRules(packageVersion) && action?.id === 'cast-level-one-slot' &&
     spellId === 'shield-of-faith' && chosenMode !== 'calculate';
   const shortcuts = (label: string, entries: typeof available) => entries.length > 0 && <div role="group" aria-label={label} className="sheet-action-shortcuts">
     <h4>{label}</h4>
@@ -297,7 +297,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         {manager && !book.inspiration.available && <button type="button" className="quiet-button" disabled={disabled || busy || Boolean(retry)}
           onClick={() => void send({ path: `${path}/inspiration`, method: 'POST', data: {} })}>{copy.grantInspiration}</button>}
       </div>}
-      {isOfficialDnd(packageId) && packageVersion === '0.3.0' && <DndConcentrationPanel path={path} version={revision + refresh + attempt}
+      {isOfficialDnd(packageId) && hasExpandedDndRules(packageVersion) && <DndConcentrationPanel path={path} version={revision + refresh + attempt}
         ru={localizedDnd} manager={manager} disabled={disabled || busy} onCommitted={onCommitted} />}
       {manager && isOfficialDnd(packageId) && !magicOnly && <PendingDamagePanel campaign={campaign}
         version={refresh + attempt} copy={copy} disabled={disabled || busy} onCommitted={() => {

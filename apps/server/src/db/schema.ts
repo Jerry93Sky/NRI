@@ -1,6 +1,7 @@
 import { boolean, check, customType, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
+import type { DndAdvancementRecord } from '@nri/contracts/dnd-progression';
 import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
 import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
@@ -268,6 +269,7 @@ export const characterAdmissions = pgTable('character_admissions', {
        (${t.status} = 'CANCELLED' AND ${t.decisionReason} IN ('APPLICANT_CANCELLED', 'MEMBERSHIP_REVOKED'))))`),
 ]);
 
+
 export const characters = pgTable('characters', {
   id: uuid('id').defaultRandom().primaryKey(),
   campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
@@ -320,6 +322,13 @@ export const rulePolicies = pgTable('rule_policies', {
   difficulty: integer('difficulty').notNull(),
   revision: integer('revision').notNull(),
 });
+export const characterLevelHistory = pgTable('character_level_history', {
+  characterId: uuid('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  record: jsonb('record').$type<DndAdvancementRecord>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.characterId, t.revision] })]);
+
 export const ruleCharacterStates = pgTable('rule_character_states', {
   characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
   states: jsonb('states').$type<string[]>().notNull(),

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { dndEditionForPackage, dndExpandedLevelOneVersion } from '@nri/contracts/dnd';
+import { dndEditionForPackage, hasExpandedDndRules } from '@nri/contracts/dnd';
 import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import { characters, dndInspiration } from '../../db/schema.js';
 import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
@@ -8,7 +8,7 @@ import { RulesFault } from './packages.js';
 type Character = typeof characters.$inferSelect;
 
 export function inspirationEdition(character: Character) {
-  return character.kind === 'PC' && !character.archivedAt && character.version === dndExpandedLevelOneVersion
+  return character.kind === 'PC' && !character.archivedAt && hasExpandedDndRules(character.version)
     ? dndEditionForPackage(character) : null;
 }
 

@@ -26,7 +26,7 @@ const options: Readonly<Record<string, string>> = {
   'armor-of-agathys': 'Доспех Агатиса', 'arms-of-hadar': 'Руки Хадара', 'comprehend-languages': 'Понимание языков',
   'expeditious-retreat': 'Поспешное отступление', 'hellish-rebuke': 'Адское возмездие', hex: 'Сглаз', 'unseen-servant': 'Невидимый слуга',
   'misty-step': 'Туманный шаг', 'scorching-ray': 'Палящий луч',
-  'second-wind': 'Второе дыхание', 'lay-on-hands': 'Наложение рук', 'pact-slots': 'Ячейки магии договора', rage: 'Ярость',
+  'action-surge': 'Всплеск действий', 'second-wind': 'Второе дыхание', 'lay-on-hands': 'Наложение рук', 'pact-slots': 'Ячейки магии договора', rage: 'Ярость',
   'bardic-inspiration': 'Вдохновение барда', 'arcane-recovery': 'Магическое восстановление', 'innate-sorcery': 'Врождённая магия',
   'hit-dice': 'Кости хитов', 'hit-points': 'Хиты', 'temporary-hit-points': 'Временные хиты', 'spell-slots': 'Ячейки заклинаний',
   'armour-class': 'КД', 'armour-bonus': 'Бонус к КД', 'armour-base': 'Базовый КД', speed: 'Скорость', initiative: 'Инициатива',
@@ -53,7 +53,7 @@ export function dndPackageName(label: string, translated: boolean) {
 }
 
 const actions: Readonly<Record<string, string>> = {
-  'death-save': 'Спасбросок от смерти', 'second-wind': 'Второе дыхание', 'short-rest': 'Короткий отдых без кости хитов', 'long-rest': 'Длительный отдых',
+  'death-save': 'Спасбросок от смерти', 'action-surge': 'Всплеск действий', 'second-wind': 'Второе дыхание', 'short-rest': 'Короткий отдых без кости хитов', 'long-rest': 'Длительный отдых',
   'lay-on-hands': 'Наложение рук · восстановить себе 1 хит', 'cast-level-one-slot': 'Сотворить подготовленное заклинание',
   'spell-attack': 'Атака заговором', 'weapon-attack-strength': 'Атака оружием · Сила', 'weapon-attack-dexterity': 'Атака оружием · Ловкость',
   'initiative-check': 'Инициатива', 'adjust-health': 'Применить лечение или урон', 'weapon-damage-strength': 'Урон оружием · Сила',

@@ -1,3 +1,4 @@
+import { hasExpandedDndRules } from '@nri/contracts/dnd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Socket } from 'socket.io-client';
@@ -197,7 +198,7 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
       <strong>{sheet.character.name}</strong>
       {initialToken && typeof sheet.character.derived['armour-class'] === 'number' && <span className="token-character-armour">
         {i18n.language.startsWith('ru') ? 'КД' : 'AC'} {sheet.character.derived['armour-class']}</span>}
-      {initialToken && !actions && isOfficialDnd(sheet.character.pin.packageId) && sheet.character.pin.version === '0.3.0' &&
+      {initialToken && !actions && isOfficialDnd(sheet.character.pin.packageId) && hasExpandedDndRules(sheet.character.pin.version) &&
         <DndConcentrationBadge path={`${base}/characters/${sheet.character.id}`} version={sheet.character.revision + journalRevision}
           ru={i18n.language.startsWith('ru')} />}
       <button type="button" className="quiet-button" disabled={!connected}

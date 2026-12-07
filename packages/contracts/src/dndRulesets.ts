@@ -1,7 +1,8 @@
 import {
-  dndAbilities, dndAbilitySchema, dndD20Expression, dndExpandedLevelOneVersion, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
+  dndAbilities, dndAbilitySchema, dndD20Expression, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
   type DndAbility, type DndEdition,
 } from '@nri/contracts/dnd';
+import { dndFighterSecondLevel } from '@nri/contracts/dnd-progression';
 import type { RuleAction, RuleEffect, RuleExpr, RuleField, RuleOp, RulesetDefinition } from '#rule-format';
 
 const normalD20 = dndD20Expression({ advantage: false, disadvantage: false });
@@ -410,5 +411,54 @@ export function createDndExpandedLevelOneRules(edition: DndEdition): RulesetDefi
     description: 'First-level character creation for twelve SRD classes, with class-specific checks, resources, magic and a bounded equipment catalog.',
     actions: [...skills, ...levelOneActions(edition, true)],
     states: [{ id: 'rage-active', label: 'Raging', description: 'The current Rage is active.', icon: 'flame', read: 'owner' }],
+  };
+}
+
+export function createDndFighterProgressionRules(edition: DndEdition): RulesetDefinition {
+  const expanded = createDndExpandedLevelOneRules(edition);
+  const form = expanded.forms[0]!;
+  const levels = field('level');
+  const constitution = field('constitution-modifier');
+  const secondLevel = op('eq', levels, literal(2));
+  const hitPointsAdded = op('max', literal(1), plus(field('fighter-level-two-hit-die'), constitution));
+  const restoringSurge = set('action-surge', field('action-surge-max'));
+  const restoredDice = edition === '2014' ? op('min', levels, plus(field('hit-dice'), literal(1))) : levels;
+  const fields = form.fields.map((value): RuleField => {
+    if (value.id === 'level' && value.kind === 'attribute') return { ...value, edit: 'readonly', max: 2 };
+    if (value.id === 'proficiency-bonus' && value.kind === 'derived') return { ...value, formula: literal(2) };
+    if (value.id === 'creation-profile') return { ...value, edit: 'readonly' };
+    if (value.id === 'hit-dice' && value.kind === 'resource') return { ...value, max: 2 };
+    if (value.id === 'hit-points-max' && value.kind === 'derived') return {
+      ...value, formula: plus(value.formula, op('if', secondLevel, plus(hitPointsAdded, field('health-bonus-per-level')), literal(0))),
+    };
+    return value;
+  });
+  fields.push(
+    { ...tracked('fighter-level-two-hit-die', 'Level-up Hit Die result', 'recovery', 0, 10, 0), kind: 'attribute', edit: 'readonly' },
+    { ...tracked('health-bonus-per-level', 'Health bonus per added level', 'recovery', 0, 2, 0), kind: 'attribute', edit: 'readonly' },
+    { ...tracked('action-surge', 'Action Surge remaining', 'recovery', 0, 1, 0), edit: 'readonly' },
+    derived('action-surge-max', 'Action Surge maximum', 'recovery', 0, 1, op('if', secondLevel, literal(1), literal(0))),
+  );
+  const actions = expanded.actions.map(action => {
+    if (action.id !== 'short-rest' && action.id !== 'long-rest' && !action.id.startsWith('spend-hit-die-')) return action;
+    const long = action.id === 'long-rest';
+    return {
+      ...action, ...(long && { description: 'Recover Hit Points, Hit Dice and supported resources by the edition rules.' }),
+      outcomes: action.outcomes.map(outcome => ({
+        ...outcome, effects: [...outcome.effects.map(effect => long && 'fieldId' in effect && effect.fieldId === 'hit-dice'
+          ? set('hit-dice', restoredDice) : effect), restoringSurge],
+      })),
+    };
+  });
+  const surgeDescription = dndFighterSecondLevel[edition].additionalMagicAction
+    ? 'Spend one use to take one additional action on your turn.'
+    : 'Spend one use to take one additional non-Magic action on your turn.';
+  actions.push(apply('action-surge', 'Action Surge', surgeDescription, literal(0), [], {
+    available: op('and', isAlive, secondLevel), costs: [{ fieldId: 'action-surge', amount: 1 }],
+  }));
+  return {
+    ...expanded, version: dndFighterProgressionVersion, name: `D&D ${edition} · Fighter advancement`,
+    description: 'Expanded first-level rules and single-class Fighter advancement to second level.',
+    forms: [{ ...form, label: 'D&D character', fields }], actions,
   };
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import { dndEditionForPackage, dndExpandedLevelOneVersion, isDndLevelOnePackageVersion, type DndEdition } from '@nri/contracts/dnd';
+import { dndEditionForPackage, hasExpandedDndRules, isDndLevelOnePackageVersion, type DndEdition } from '@nri/contracts/dnd';
 import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import { blankItem, itemDocumentSchema, type ItemDocument } from '@nri/contracts/item-studio';
 import { characters } from '../../db/schema.js';
@@ -101,7 +101,7 @@ async function publishedStarter(ctx: CampaignContext, pin: ReturnType<typeof exa
     WHERE campaign_id=${ctx.campaignId} AND sample_key=${key}`);
   if (rows[0]) return rows[0].id;
   const id = randomUUID();
-  const expanded = pin.version === dndExpandedLevelOneVersion;
+  const expanded = hasExpandedDndRules(pin.version);
   const modifiers = [...item.modifiers ?? []];
   const armourGrade = grade[item.id as keyof typeof grade];
   if (expanded && armourGrade) modifiers.push({ fieldId: 'armour-grade', amount: armourGrade, stack: 'highest' });
@@ -125,7 +125,7 @@ export async function issueDndLevelOneStartingEquipment(ctx: CampaignContext, ro
   if (!edition || !isDndLevelOnePackageVersion(row.version) || row.kind !== 'PC') return;
   const profile = readDndLevelOneProfile(row.values);
   if (!profile) return;
-  const expanded = row.version === dndExpandedLevelOneVersion;
+  const expanded = hasExpandedDndRules(row.version);
   const items = expanded ? expandedKit(profile, edition) : kit[profile.classId]?.(edition);
   if (!items) return;
   // The personal preview includes the starting armour. The campaign sheet gets the same modifiers from real equipment.

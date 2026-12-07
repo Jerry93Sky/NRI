@@ -120,16 +120,18 @@ describe.each(['2014', '2024'] as const)('Expanded D&D %s', edition => {
 
   it('compiles the published packages and keeps all published digests', () => {
     const pins = officialVersions.filter(entry => entry.pin.packageId === 'everdoor.dnd-' + edition);
-    expect(pins.map(entry => entry.pin.version)).toEqual(['0.1.0', '0.2.0', '0.3.0']);
-    expect(pins.map(entry => compileRuleset(entry.definition).ok)).toEqual([true, true, true]);
+    expect(pins.map(entry => entry.pin.version)).toEqual(['0.1.0', '0.2.0', '0.3.0', '0.4.0']);
+    expect(pins.map(entry => compileRuleset(entry.definition).ok)).toEqual([true, true, true, true]);
     expect(pins.map(entry => entry.pin.digest)).toEqual(edition === '2014' ? [
       '3b6ac25e1ea7caaa39de05698bb039ff2a39f414c205050c5a364caeb92530a7',
       '560801ad540b3ea968dc5036af90fe209e7f712f3496a9be5b24adb6269cf596',
       '60e3aa0429f97f40d4bb15fca469248120526c684e4e4928c8612bb9fdff45ed',
+      'fc038d71dd3392f1b0ce8cb5b56bfd06e2c325c3e1c8e563df1a762a4ed6416d',
     ] : [
       'e9cee26e22829796cfcb878cba4c961d0d67e783980fcc5e85f0cad497b2ad8a',
       '4ce5b96e0b19394801bf9e3aa4de28969b791092c649e3b55adf6b26b7aa05ca',
       '027196afd2c7118a2206c46526e21ef8a1c4c3577c49b42b73a9077999511305',
+      'be10c80269acbfcf5f491e1e04840ed80cc17924167fbf3684cf3e43ae7d86fc',
     ]);
   });
 });

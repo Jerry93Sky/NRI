@@ -1,7 +1,7 @@
 import { exactPin, officialVersions, publishedPin, publishedPackage, ruleForm, startingValues, validateRulesState, visibleForm, visibleValues } from '../rulesets/packages.js';
 import { defaultRuleValues } from '@nri/contracts/rules';
 import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
-import { dndEditionForPackage, dndExpandedLevelOneVersion, isDndLevelOnePackageVersion } from '@nri/contracts/dnd';
+import { dndEditionForPackage, hasExpandedDndRules, isDndLevelOnePackageVersion } from '@nri/contracts/dnd';
 import { and, asc, eq, gt, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { CharacterDiagnostic, CharacterField, CharacterForm, CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
 import type {
@@ -502,7 +502,7 @@ async function writeCharacterSheet(ctx: CampaignContext, row: Character, name: s
     .where(and(eq(characters.id, row.id), eq(characters.campaignId, ctx.campaignId), eq(characters.revision, row.revision))).returning();
   if (!updated) fail(409, 'REVISION_CONFLICT');
   if (row.values['hit-points'] !== 0 && updated.values['hit-points'] === 0 &&
-      updated.version === dndExpandedLevelOneVersion && dndEditionForPackage(updated)) {
+      hasExpandedDndRules(updated.version) && dndEditionForPackage(updated)) {
     await endConcentration(ctx.tx, updated.id);
   }
   return updated;
@@ -626,7 +626,7 @@ export async function updateCharacter(ctx: CampaignContext, key: string, id: str
     const patch = ownerChange ? { ownerUserId: input.ownerUserId } : { archivedAt: input.archived ? new Date() : null };
     const [updated] = await ctx.tx.update(characters).set({ ...patch, ...byRevision(row.revision) })
       .where(eq(characters.id, id)).returning();
-    if (!ownerChange && input.archived && row.version === dndExpandedLevelOneVersion && dndEditionForPackage(row)) {
+    if (!ownerChange && input.archived && hasExpandedDndRules(row.version) && dndEditionForPackage(row)) {
       await endConcentration(ctx.tx, row.id);
     }
     return { id, data: { character: await characterView(ctx,updated!) } };

@@ -1,7 +1,7 @@
 import type { CharacterSheetField } from '@nri/contracts/characters';
 import type { CharacterSheetView } from '@nri/contracts/character-persistence';
 import { audienceRank } from '#rule-compiler';
-import { createDndExpandedLevelOneRules, createDndFoundation, createDndLevelOneRules } from '#dnd-rulesets';
+import { createDndExpandedLevelOneRules, createDndFighterProgressionRules, createDndFoundation, createDndLevelOneRules } from '#dnd-rulesets';
 import type { RuleAction, RuleAudience, RuleExpr, RuleField, RuleForm, RuleOp, RulesetDefinition } from '#rule-format';
 
 export function projectRuleForm(form: RuleForm, viewer: RuleAudience): CharacterSheetView['form'] {
@@ -292,5 +292,6 @@ export function builtInRulesets(): RulesetDefinition[] {
       currencies:[edition.currency],allowWeight:edition.weighted};
     return d;
   }), createDndFoundation('2014'), createDndFoundation('2024'), createDndLevelOneRules('2014'), createDndLevelOneRules('2024'),
-    createDndExpandedLevelOneRules('2014'), createDndExpandedLevelOneRules('2024')];
+    createDndExpandedLevelOneRules('2014'), createDndExpandedLevelOneRules('2024'),
+    createDndFighterProgressionRules('2014'), createDndFighterProgressionRules('2024')];
 }

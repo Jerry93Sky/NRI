@@ -2,6 +2,7 @@
 
 ## EVERDOOR Rebuild · R5.2 gameplay slice
 
+- Added separate D&D 2014 and 2024 `0.4.0` packages with Fighter advancement from level one to two, authoritative advancement history, GM correction, and Action Surge recovery. Historical package pins retain their digests. [Verification and limits](docs/releases/REBUILD_R52_FIGHTER_ADVANCEMENT.md)
 - Run basic ability checks, skills, and saving throws from the playable D&D sheet. A collapsible action journal shows saved results.
 - End Concentration and cancel unresolved saves when a sheet or linked token reaches zero hit points, or the sheet is archived. The supported self-cast Shield of Faith bonus ends with its source. Migration `0050` cleans up legacy records. [Gameplay checks](docs/releases/REBUILD_R52_CHARACTER_WORKFLOWS.md)
 - Rotated credentials for three auxiliary environments and verified backups, restores, preserved data and fresh application connections. [Redacted operations report](docs/releases/REBUILD_R52_SECURITY_REMEDIATION.md)

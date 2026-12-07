@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { dndEditionForPackage, dndExpandedLevelOneVersion, type DndEdition } from '@nri/contracts/dnd';
+import { dndEditionForPackage, hasExpandedDndRules, type DndEdition } from '@nri/contracts/dnd';
 import type { DndConcentrationCommand, DndConcentrationView } from '@nri/contracts/rule-http';
 import { executeRuleAction, type RuleValues } from '@nri/contracts/rules';
 import { characters, dndConcentration, dndConcentrationChecks, ruleRuns } from '../../db/schema.js';
@@ -32,7 +32,7 @@ async function activeFor(ctx: CampaignContext, characterId: string) {
 
 export async function syncConcentrationAfterRule(ctx: CampaignContext, character: Character, run: Run, values: RuleValues) {
   const edition = dndEditionForPackage(run.record.pin);
-  if (!edition || run.record.pin.version !== dndExpandedLevelOneVersion) return;
+  if (!edition || !hasExpandedDndRules(run.record.pin.version)) return;
   if (values['hit-points'] === 0 || run.record.result.states.some(state => incapacitated.has(state))) {
     await endConcentration(ctx.tx, character.id);
     return;
@@ -55,7 +55,7 @@ export async function syncConcentrationAfterRule(ctx: CampaignContext, character
 
 async function requestedCharacter(ctx: CampaignContext, characterId: string) {
   const row = await getCharacter(ctx, characterId);
-  if (row.archivedAt || row.version !== dndExpandedLevelOneVersion || !dndEditionForPackage(row)) fail(404, 'NOT_FOUND');
+  if (row.archivedAt || !hasExpandedDndRules(row.version) || !dndEditionForPackage(row)) fail(404, 'NOT_FOUND');
   return row;
 }
 

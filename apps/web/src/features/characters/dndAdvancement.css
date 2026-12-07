@@ -1,0 +1,55 @@
+.dnd-advancement {
+  margin-block: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border, #63746d);
+  border-radius: 0.55rem;
+}
+
+.dnd-advancement summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.dnd-advancement summary span {
+  margin-inline-start: 0.85rem;
+  font-weight: normal;
+}
+
+.dnd-advancement form,
+.dnd-advancement-feature,
+.dnd-advancement [role="alert"] {
+  margin-block: 0.55rem;
+}
+
+.dnd-advancement fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+  border: 0;
+  padding: 0;
+}
+
+.dnd-advancement fieldset label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.dnd-advancement h4,
+.dnd-advancement p {
+  margin-block: 0.4rem;
+}
+
+.dnd-advancement li + li {
+  margin-block-start: 0.4rem;
+}
+
+.dnd-advancement time {
+  display: inline-block;
+  margin-inline-start: 0.6rem;
+  font-size: 0.9em;
+}
+
+.dnd-advancement .button + .quiet-button {
+  margin-inline-start: 0.45rem;
+}

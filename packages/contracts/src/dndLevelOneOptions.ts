@@ -1,4 +1,4 @@
-import { dndAbilitySchema, dndExpandedLevelOneVersion, dndLevelOneVersion, dndSkillSchema, type DndAbility, type DndEdition } from '@nri/contracts/dnd';
+import { dndAbilitySchema, dndLevelOneVersion, dndSkillSchema, hasExpandedDndRules, type DndAbility, type DndEdition } from '@nri/contracts/dnd';
 
 type Skill = typeof dndSkillSchema.options[number];
 export const dndLevelOneClasses = ['fighter', 'rogue', 'wizard', 'paladin', 'barbarian', 'bard', 'cleric', 'druid', 'monk', 'ranger', 'sorcerer', 'warlock'] as const;
@@ -254,7 +254,7 @@ const magicCounts: Partial<Record<ClassId, readonly [number, number]>> = {
 };
 export function dndLevelOneMagic(edition: DndEdition, classId: ClassId, version: string,
   scores?: Partial<Record<DndAbility, number>>, feature?: string) {
-  const expanded = version === dndExpandedLevelOneVersion;
+  const expanded = hasExpandedDndRules(version);
   const wizard = classId === 'wizard';
   const paladin = classId === 'paladin' && edition === '2024';
   const selectedClass = dndLevelOneOptions(edition, version).classes.find(entry => entry.id === classId);
@@ -280,7 +280,7 @@ export function dndLevelOneMagic(edition: DndEdition, classId: ClassId, version:
 }
 
 export function dndLevelOneFeatureOptions(edition: DndEdition, classId: ClassId, version: string) {
-  if (edition !== '2024' || version !== dndExpandedLevelOneVersion) return [];
+  if (edition !== '2024' || !hasExpandedDndRules(version)) return [];
   if (classId === 'cleric') return named(['protector', 'thaumaturge']);
   if (classId === 'druid') return named(['warden', 'magician']);
   if (classId === 'warlock') return named(['eldritch-mind', 'armor-of-shadows']);
@@ -296,7 +296,7 @@ export function dndLevelOneEquipmentOptions(edition: DndEdition, classId: ClassI
   const main = dndLevelOneOptions(edition, version).classes.find(rule => rule.id === classId);
   if (!main) return [];
   const options = [{ id: 'kit', label: main.kit, gold: main.gold, armour: main.armour, shield: main.shield }];
-  if (version !== dndExpandedLevelOneVersion) return options;
+  if (!hasExpandedDndRules(version)) return options;
   if (edition === '2024') options.push({ id: 'wealth', label: `${revisedStartingGold[classId]} GP for starting equipment`,
     gold: revisedStartingGold[classId], armour: 10, shield: false });
   if (edition === '2014' && classId === 'fighter') options.push({ id: 'archer-kit', label: 'Leather armour, longbow, 20 arrows, explorer’s pack', gold: 0, armour: 11, shield: false });
@@ -305,7 +305,7 @@ export function dndLevelOneEquipmentOptions(edition: DndEdition, classId: ClassI
 }
 
 export function dndLevelOneOptions(edition: DndEdition, version: string = dndLevelOneVersion) {
-  const expanded = version === dndExpandedLevelOneVersion;
+  const expanded = hasExpandedDndRules(version);
   return { classes: expanded ? [...classes[edition], ...addedClasses.map(rule => edition === '2024' ? { ...rule, ...revisedClasses[rule.id] } : rule)] : classes[edition],
     origins: [...origins[edition], ...(expanded ? extraOrigins[edition] : [])].map(origin => ({ ...origin, size: origin.size ?? 'medium' })),
     backgrounds: [...backgrounds[edition], ...(expanded ? extraBackgrounds[edition] : [])],

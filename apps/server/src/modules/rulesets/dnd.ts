@@ -1,4 +1,4 @@
-import { dndD20Expression, dndEditionForPackage, dndExpandedLevelOneVersion, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
+import { dndD20Expression, dndEditionForPackage, hasExpandedDndRules, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
 import { dndCantripAttacks, dndLevelOneMagic, dndLevelOneOptions, readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import type { RuleAction, RuleExpr, RulesetDefinition, RuleValues } from '@nri/contracts/rules';
 import { RulesFault } from './packages.js';
@@ -44,7 +44,7 @@ export function dndEquippedWeapon(definition: RulesetDefinition, values: RuleVal
   const matches = (Object.keys(weaponProfiles) as DndWeaponId[]).filter(id => mainHandTags.includes('dnd-weapon-' + id));
   const id = matches.length === 1 ? matches[0] : undefined;
   if (!id) return null;
-  if (definition.version === dndExpandedLevelOneVersion) {
+  if (hasExpandedDndRules(definition.version)) {
     const simple = simpleWeapons.includes(id);
     const ranged = rangedWeapons.includes(id);
     const openClassWeapons = ['fighter', 'paladin', 'barbarian', 'ranger'].includes(profile.classId)
@@ -84,7 +84,7 @@ export function withDndWeapon(definition: RulesetDefinition, actionId: string, e
   if (!weapon) throw new RulesFault(409, 'REPLAY_MISMATCH');
   const count = weapon.count * (actionId.startsWith('weapon-critical-') ? 2 : 1);
   const modifier = actionId.endsWith('-dexterity') ? 'dexterity-modifier' : 'strength-modifier';
-  const rageBonus = definition.version === dndExpandedLevelOneVersion && modifier === 'strength-modifier' && !rangedWeapons.includes(equippedId);
+  const rageBonus = hasExpandedDndRules(definition.version) && modifier === 'strength-modifier' && !rangedWeapons.includes(equippedId);
   const extra: RuleExpr[] = rageBonus ? [{ op: 'if', args: [{ op: 'and', args: [{ op: 'state', stateId: 'rage-active' },
     { op: 'lt', args: [{ op: 'field', fieldId: 'armour-grade' }, { op: 'literal', value: 3 }] }] },
   { op: 'literal', value: 2 }, { op: 'literal', value: 0 }] }] : [];
@@ -98,7 +98,7 @@ export function withDndWeapon(definition: RulesetDefinition, actionId: string, e
 
 export function dndActionCircumstances(definition: RulesetDefinition, actionId: string, values: RuleValues,
   states: readonly string[], input?: DndD20Context) {
-  if (definition.version !== dndExpandedLevelOneVersion) return input;
+  if (!hasExpandedDndRules(definition.version)) return input;
   const raging = states.includes('rage-active') && Number(values['armour-grade']) < 3
     && ['strength-check', 'strength-save', 'athletics-check'].includes(actionId);
   const innate = values['innate-sorcery-active'] === 1 && ['spell-attack', 'guiding-bolt-attack'].includes(actionId);
@@ -131,9 +131,9 @@ export function dndLevelOneActionInput(definition: RulesetDefinition, actionId: 
   const edition = dndEditionForPackage(definition);
   if (!edition || !isDndLevelOnePackageVersion(definition.version)) return {};
   if (actionId === 'adjust-health') return { manualDifficulty: 'health' as const,
-    ...(definition.version === dndExpandedLevelOneVersion && { typedDamage: true as const }) };
+    ...(hasExpandedDndRules(definition.version) && { typedDamage: true as const }) };
   if (actionId.startsWith('weapon-attack-')) return { manualDifficulty: 'armour-class' as const };
-  if (definition.version === dndExpandedLevelOneVersion) {
+  if (hasExpandedDndRules(definition.version)) {
     const profile = readDndLevelOneProfile(values);
     const magic = profile && dndLevelOneMagic(edition, profile.classId, definition.version, undefined, profile.classFeature);
     const attacks = new Set<string>(dndCantripAttacks);

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  dndAbilitySchema, dndEditionSchema, dndExpandedLevelOneVersion, dndLevelOnePackageVersions, dndLevelOneVersion,
+  dndAbilitySchema, dndEditionSchema, dndFighterProgressionVersion, dndLevelOnePackageVersions, dndLevelOneVersion, hasExpandedDndRules,
   dndScoreAllocationSchema, dndSkillSchema, type DndAbility, type DndEdition,
 } from '@nri/contracts/dnd';
 import {
@@ -91,7 +91,7 @@ const originTongues: Partial<Record<typeof dndLevelOneOrigins[number], string>> 
 };
 export function dndLevelOneLanguages(edition: DndEdition, classId: typeof dndLevelOneClasses[number] | undefined,
   originId: typeof dndLevelOneOrigins[number] | undefined, packageVersion: string) {
-  const expanded = packageVersion === dndExpandedLevelOneVersion;
+  const expanded = hasExpandedDndRules(packageVersion);
   const native = edition === '2014' && originId ? originTongues[originId] : undefined;
   const permanent = ['common', ...(native ? [native] : []), ...(expanded && edition === '2014' && classId === 'sorcerer' && native !== 'draconic' ? ['draconic'] : [])];
   const count = edition === '2014' ? expanded && originId !== 'human' ? 2 : 3 : classId === 'rogue' ? 3 : 2;
@@ -103,7 +103,7 @@ export function dndLevelOneLanguages(edition: DndEdition, classId: typeof dndLev
 export function resolveDndLevelOne(raw: unknown) {
   const input = creationInputSchema.parse(raw);
   const { edition, packageVersion = dndLevelOneVersion, originId, backgroundId, classId, abilityAllocation, abilityIncreases } = input;
-  const expanded = packageVersion === dndExpandedLevelOneVersion;
+  const expanded = hasExpandedDndRules(packageVersion);
   const scores = dndLevelOneScores({ edition, packageVersion, originId, backgroundId, abilityAllocation, abilityIncreases });
   const catalog = dndLevelOneOptions(edition, packageVersion);
   const selectedClass = catalog.classes.find(option => option.id === classId);
@@ -191,6 +191,11 @@ export function resolveDndLevelOne(raw: unknown) {
       'damage-traits': JSON.stringify({ resistances: originId === 'dwarf' ? ['poison'] :
         originId === 'tiefling' || originId === 'dragonborn' ? ['fire'] : [], immunities: [], vulnerabilities: [] }),
     });
+  }
+  if (packageVersion === dndFighterProgressionVersion) {
+    values['fighter-level-two-hit-die'] = 0;
+    values['action-surge'] = 0;
+    values['health-bonus-per-level'] = originId === 'dwarf' ? 1 : edition === '2024' && originId === 'human' ? 2 : 0;
   }
   for (const ability of dndAbilitySchema.options) values[ability + '-save-rank'] = selectedClass.savingThrows.includes(ability) ? 1 : 0;
   for (const skill of dndSkillSchema.options) values[skill + '-rank'] = expertise.includes(skill) ? 2 : proficient.includes(skill) ? 1 : 0;

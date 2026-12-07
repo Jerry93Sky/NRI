@@ -3,7 +3,7 @@ import {
   characterAbilityRollTotals, characterDraftResponses, characterPersistenceResponses, readDndDraftCreation,
   type CharacterDraft, type CharacterDraftContent,
 } from '@nri/contracts/character-persistence';
-import { dndAbilities, dndAbilitySchema, dndExpandedLevelOneVersion, dndLevelOneVersion, dndSkills, dndStandardArray, type DndAbility } from '@nri/contracts/dnd';
+import { dndAbilities, dndAbilitySchema, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndLevelOneVersion, dndSkills, isDndLevelOnePackageVersion, dndStandardArray, type DndAbility } from '@nri/contracts/dnd';
 import {
   dndLevelOneEquipmentOptions, dndLevelOneFeatureOptions, dndLevelOneLanguages, dndLevelOneMagic,
   dndLevelOneOptions, dndLevelOneScores, resolveDndLevelOne, type DndLevelOneCreation,
@@ -180,9 +180,11 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
         <button type="button" key={value} aria-pressed={edition === value} onClick={() => setContent(current => ({ ...current, edition: value }))}>D&D {value}</button>)}</div>
         <label>{t('Версия пакета кампании', 'Campaign rules package')}<select value={packageVersion} disabled={Boolean(stored)}
           onChange={event => {
-            const version = event.currentTarget.value === dndExpandedLevelOneVersion ? dndExpandedLevelOneVersion : dndLevelOneVersion;
+            const version = event.currentTarget.value;
+            if (!isDndLevelOnePackageVersion(version)) return;
             setContent(current => ({ ...current, packageVersion: version }));
           }}>
+          <option value={dndFighterProgressionVersion}>{t('Развитие воина 1–2 · 0.4.0', 'Fighter advancement 1–2 · 0.4.0')}</option>
           <option value={dndExpandedLevelOneVersion}>{t('Первый уровень · расширенный набор 0.3.0', 'Level one · expanded 0.3.0')}</option>
           <option value={dndLevelOneVersion}>{t('Первый уровень · совместимость 0.2.0', 'Level one · legacy 0.2.0')}</option>
         </select></label>
