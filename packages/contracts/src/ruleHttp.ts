@@ -79,11 +79,13 @@ export const ruleCommandSchema = z
     d20: dndD20ContextSchema.optional(),
     spendInspiration: z.literal(true).optional(),
     spellId: ruleId.optional(),
+    concentrationTarget: z.literal('self').optional(),
     damageComponents: dndDamageComponentsSchema.optional(),
   })
   .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision) &&
     (!v.boardTarget || (!v.targetCharacterId && v.difficulty === undefined && v.mode === 'calculate')) &&
-    (!v.damageComponents || (v.actionId === 'adjust-health' && v.mode === 'confirm' && v.difficulty === undefined && !v.boardTarget && !v.targetCharacterId)));
+    (!v.damageComponents || (v.actionId === 'adjust-health' && v.mode === 'confirm' && v.difficulty === undefined && !v.boardTarget && !v.targetCharacterId)) &&
+    (!v.concentrationTarget || (v.actionId === 'cast-level-one-slot' && v.spellId === 'shield-of-faith' && v.mode !== 'calculate')));
 export const rulePolicyCommandSchema = z.strictObject({
   expectedRevision: integer.min(0),
   automatic: z.boolean(),
@@ -107,7 +109,7 @@ export type RuleActionsResponse = z.infer<typeof ruleActionsResponseSchema>;
 export type HitDamageDecision = z.infer<typeof decideHitDamageSchema>;
 export type PendingHitDamage = z.infer<typeof pendingHitDamageSchema>;
 export const dndConcentrationResponseSchema = z.strictObject({
-  active: z.strictObject({ spellId: ruleId, activationId: z.uuid() }).nullable(),
+  active: z.strictObject({ spellId: ruleId, activationId: z.uuid(), armourBonus: z.literal(2).optional() }).nullable(),
   checks: z.array(z.strictObject({
     damageRunId: z.uuid(), difficulty: integer.min(10), damage: integer.positive(),
     status: z.enum(['pending', 'passed', 'failed', 'cancelled']), roll: integer.min(1).max(20).nullable(), total: integer.nullable(),

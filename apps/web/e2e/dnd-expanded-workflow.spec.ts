@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
 import { dndConcentrationResponseSchema, ruleReplayResponseSchema, ruleRunResponseSchema } from '@nri/contracts/rule-http';
+import { waitForMovableToken } from './helpers/tabletop';
 
 const builder = (page: Page) => page.getByRole('region', { name: 'D&D character builder' });
 const stage = (page: Page, name: string) => builder(page).getByRole('navigation', { name: 'Character creation steps' })
@@ -69,7 +70,8 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     const { campaign } = await write<{ campaign: { id: string } }>(manager.request, '/api/campaigns', 'POST', 201,
       { title: `Juniper's watch ${crypto.randomUUID().slice(-5)}`, rulesPin: template.pin });
     const campaignPath = `/api/campaigns/${campaign.id}`;
-    await write(manager.request, '/api/scenes', 'POST', 201, { campaignId: campaign.id, title: 'Watch shelter' });
+    const { scene } = await write<{ scene: { id: string; width: number; height: number; gridSize: number } }>(manager.request,
+      '/api/scenes', 'POST', 201, { campaignId: campaign.id, title: 'Watch shelter' });
     const { invitation } = await write<{ invitation: string }>(manager.request, '/api/invitations', 'POST', 201, { campaignId: campaign.id });
     await write(page.request, `/api/invitations/${invitation}/accept`, 'POST', 200);
     const { admission } = await write<{ admission: { id: string; revision: number } }>(page.request, `${campaignPath}/character-admissions`, 'POST', 201,
@@ -122,9 +124,10 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     const playerActions = playerStudio.getByRole('region', { name: 'Rule actions', exact: true });
     const concentration = playerActions.getByRole('region', { name: 'Concentration', exact: true });
     const readConcentration = async () => dndConcentrationResponseSchema.parse(await (await page.request.get(sheet + '/concentration')).json());
-    const cast = async (id: string, label: string) => {
+    const cast = async (id: string, label: string, wardSelf = false) => {
       await playerActions.getByRole('combobox', { name: 'Action', exact: true }).selectOption('cast-level-one-slot');
       await playerActions.getByRole('combobox', { name: 'Spell', exact: true }).selectOption(id);
+      if (wardSelf) await playerActions.getByRole('checkbox', { name: 'Apply +2 AC to this character' }).check();
       await playerActions.getByRole('button', { name: 'Run action', exact: true }).click();
       await expect(concentration.getByText(label, { exact: true })).toBeVisible();
     };
@@ -141,14 +144,20 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     const two = await smallDamage();
     await expect(concentration.getByText('Damage source 2 · 1 · DC 10', { exact: true })).toBeVisible();
     expect((await readConcentration()).checks.filter(row => row.status === 'pending').map(row => row.damageRunId)).toEqual([one, two]);
-    await cast('shield-of-faith', 'Shield Of Faith');
+    await cast('shield-of-faith', 'Shield Of Faith', true);
     expect((await readConcentration()).active?.activationId).not.toBe(activation.activationId);
+    expect((await readConcentration()).active?.armourBonus).toBe(2);
+    await expect(concentration.getByText('AC +2', { exact: true })).toBeVisible();
+    const characterAfter = async () => characterPersistenceResponses.character.parse(await (await page.request.get(sheet)).json()).character;
+    expect((await characterAfter()).derived['armour-class']).toBe(14);
+    expect((await characterAfter()).values['armour-bonus']).toBe(initial.values['armour-bonus']);
     expect((await readConcentration()).checks.filter(row => row.status === 'cancelled')).toHaveLength(2);
     await smallDamage();
     await concentration.getByRole('button', { name: 'Roll Constitution save', exact: true }).click();
     await expect.poll(async () => (await readConcentration()).checks.some(row => row.roll !== null)).toBe(true);
     if ((await readConcentration()).active) await concentration.getByRole('button', { name: 'End concentration', exact: true }).click();
     await expect.poll(async () => (await readConcentration()).active).toBeNull();
+    expect((await characterAfter()).derived['armour-class']).toBe(12);
 
     await rules.getByRole('button', { name: 'Award inspiration', exact: true }).click();
     await playerActions.getByRole('combobox', { name: 'Action', exact: true }).selectOption('wisdom-save');
@@ -165,5 +174,85 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     await expect(playerActions.getByRole('group', { name: 'Heroic Inspiration', exact: true })).toContainText('Unavailable');
     const checkedReroll = ruleReplayResponseSchema.parse(await (await manager.request.get(`${sheet}/rule-actions/${result.id}/replay`)).json());
     expect(checkedReroll.verified).toBe(true);
+
+    async function setHealth(value: number) {
+      const edit = dialog.getByRole('button', { name: 'Edit sheet', exact: true });
+      if (await edit.isVisible()) await edit.click();
+      await dialog.locator('input[name="hit-points"]').fill(String(value));
+      const save = dialog.getByRole('button', { name: 'Save sheet', exact: true });
+      const response = manager.waitForResponse(item => item.url().endsWith(sheet) && item.request().method() === 'PATCH');
+      await save.click();
+      expect((await response).status()).toBe(200);
+      await expect(save).toBeDisabled();
+    }
+    async function restAndCast() {
+      await playerActions.getByRole('combobox', { name: 'Action', exact: true }).selectOption('long-rest');
+      const response = page.waitForResponse(item => item.url().endsWith(sheet + '/rule-actions') && item.request().method() === 'POST');
+      await playerActions.getByRole('button', { name: 'Run action', exact: true }).click();
+      expect((await response).status()).toBe(201);
+      await cast('bless', 'Bless');
+    }
+    await restAndCast();
+    const sheetCheck = await smallDamage();
+    await expect(concentration.getByRole('button', { name: 'Roll Constitution save', exact: true })).toBeVisible();
+    await setHealth(0);
+    await expect(concentration.getByText('No spell maintained', { exact: true })).toBeVisible();
+    expect((await readConcentration()).checks.find(check => check.damageRunId === sheetCheck)?.status).toBe('cancelled');
+    await setHealth(2);
+    await expect(concentration.getByText('No spell maintained', { exact: true })).toBeVisible();
+    await cast('bless', 'Bless');
+    const tokenCheck = await smallDamage();
+    const { token } = await write<{ token: { id: string; version: number } }>(manager.request, '/api/tokens', 'POST', 201,
+      { sceneId: scene.id, name: 'Juniper on the map', x: 21, y: 21 });
+    const tokenCharacter = `${campaignPath}/tokens/${token.id}/character`;
+    const binding = await manager.request.patch(tokenCharacter, { headers: { 'Idempotency-Key': crypto.randomUUID() },
+      data: { expectedTokenVersion: token.version, characterId: approved.characterId } });
+    expect(binding.status()).toBe(200);
+    await manager.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await manager.getByRole('button', { name: 'Fit scene', exact: true }).click();
+    const point = await waitForMovableToken(manager, async () => {
+      const { x, y, width, height } = (await manager.locator('.table-canvas canvas').first().boundingBox())!;
+      const scale = Math.min(width / scene.width, height / scene.height) * 0.9;
+      const position = 21 * scene.gridSize;
+      return { x: x + (width - scale * scene.width) / 2 + scale * position,
+        y: y + (height - scale * scene.height) / 2 + scale * position };
+    });
+    await manager.mouse.click(point.x, point.y, { button: 'right' });
+    const hud = manager.getByRole('region', { name: 'Token actions' });
+    const badge = hud.getByText('Concentration · Bless', { exact: true });
+    await expect(badge).toBeVisible();
+    if (process.env.NRI_CLOSURE_VISUAL === '1') {
+      await badge.scrollIntoViewIfNeeded();
+      await manager.screenshot({ path: info.outputPath('concentration-before-token-adjustment.png') });
+    }
+    const adjust = hud.getByRole('button', { name: 'Decrease Hit Points', exact: true });
+    const adjustment = manager.waitForResponse(item => item.url().endsWith(tokenCharacter + '/resources/adjust') && item.request().method() === 'POST');
+    await adjust.click();
+    const updated = characterPersistenceResponses.tokenCharacter.parse(await (await adjustment).json());
+    expect(updated.sheet?.character.values['hit-points']).toBe(0);
+    await expect(adjust).toBeDisabled();
+    await expect(badge).toBeHidden();
+    await expect(concentration.getByText('No spell maintained', { exact: true })).toBeVisible();
+    expect((await readConcentration()).checks.find(check => check.damageRunId === tokenCheck)?.status).toBe('cancelled');
+    if (process.env.NRI_CLOSURE_VISUAL === '1') await manager.screenshot({ path: info.outputPath('concentration-after-token-adjustment.png') });
+
+    await hud.getByRole('button', { name: 'Increase Hit Points', exact: true }).click();
+    await expect(adjust).toBeEnabled();
+    await expect(badge).toBeHidden();
+    await restAndCast();
+    const archiveCheck = await smallDamage();
+    const setArchived = async (archived: boolean) => {
+      const { character } = characterPersistenceResponses.character.parse(await (await manager.request.get(sheet)).json());
+      const response = await manager.request.patch(sheet + '/archive', { headers: { 'Idempotency-Key': crypto.randomUUID() },
+        data: { expectedRevision: character.revision, archived } });
+      expect(response.status()).toBe(200);
+    };
+    await setArchived(true);
+    expect((await manager.request.get(sheet + '/concentration')).status()).toBe(404);
+    await setArchived(false);
+    const reopened = dndConcentrationResponseSchema.parse(await (await manager.request.get(sheet + '/concentration')).json());
+    expect(reopened.active).toBeNull();
+    expect(reopened.checks.find(check => check.damageRunId === archiveCheck)?.status).toBe('cancelled');
   } finally { await managerContext.close(); }
 });

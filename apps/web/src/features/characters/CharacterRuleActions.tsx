@@ -58,6 +58,7 @@ const english = {
   inspiration: 'Inspiration', heroic: 'Heroic Inspiration', grantInspiration: 'Award inspiration',
   spendInspiration: 'Spend Inspiration for Advantage', rerollDie: 'Reroll die', inspirationHeld: 'Available', inspirationEmpty: 'Unavailable',
   inspirationSpent: 'Inspiration spent', inspirationUnavailable: 'Inspiration has already been spent or the roll is no longer eligible.',
+  wardSelf: 'Apply +2 AC to this character',
 };
 const russian: typeof english = {
   title: 'Действия по правилам', action: 'Действие', cost: 'Стоимость', target: 'Персонаж-цель', choose: 'Выберите персонажа',
@@ -86,6 +87,7 @@ const russian: typeof english = {
   inspiration: 'Вдохновение', heroic: 'Героическое вдохновение', grantInspiration: 'Выдать вдохновение',
   spendInspiration: 'Потратить вдохновение на преимущество', rerollDie: 'Перебросить кубик', inspirationHeld: 'Доступно', inspirationEmpty: 'Недоступно',
   inspirationSpent: 'Вдохновение потрачено', inspirationUnavailable: 'Вдохновение уже потрачено или бросок больше нельзя перебросить.',
+  wardSelf: 'Дать этому персонажу +2 к КД',
 };
 
 export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction, viewerId, magicOnly = false, board, packageId, packageVersion }: {
@@ -118,12 +120,14 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [damageRows, setDamageRows] = useState(() => [emptyDamage(0)]);
   const damageSequence = useRef(0);
   const [spellId, setSpellId] = useState('');
+  const [wardSelf, setWardSelf] = useState(false);
   const [cards, setCards] = useState<Card[]>([]);
   const [page, setPage] = useState('');
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Intent | null>(null);
+  const [journalOpen, setJournalOpen] = useState(true);
   const favoritesKey = viewerId ? `everdoor.rule-favorites:${viewerId}:${path}` : '';
   const [favorites, setFavorites] = useState(() => readFavorites(favoritesKey));
   const command = useRef<AbortController | null>(null);
@@ -196,6 +200,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     setActionId(id); setTargetId(''); setPickedToken(''); setPage(''); setMode('');
     setAdvantage(false); setDisadvantage(false);
     setSpendInspiration(false);
+    setWardSelf(false);
     setManualDifficulty(''); setSpellId(''); setTypedHealth(false); setDamageRows([emptyDamage(0)]);
   }
 
@@ -203,12 +208,18 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     setDamageRows(rows => rows.map(row => row.id === id ? { ...row, ...update } : row));
   }
   useEffect(() => {
-    if (!requestedAction || appliedShortcut.current === requestedAction.sequence || busy || retry || disabled ||
-        !book?.actions.some(action => action.id === requestedAction.id && (!magicOnly || action.spells))) return;
+    if (!requestedAction || appliedShortcut.current === requestedAction.sequence || !book) return;
     appliedShortcut.current = requestedAction.sequence;
-    chooseAction(requestedAction.id);
-    actionPicker.current?.focus();
-  }, [requestedAction, book, busy, retry, disabled, magicOnly]);
+    const shortcut = book.actions.find(item => item.id === requestedAction.id && (!magicOnly || item.spells));
+    if (!shortcut || command.current || busy || retry || disabled) return;
+    chooseAction(shortcut.id);
+    if (isOfficialDnd(packageId) && shortcut.d20 && shortcut.automation === 'calculate' && !shortcut.costs.length &&
+        !shortcut.targetFieldId && !shortcut.spells && !shortcut.manualDifficulty) {
+      void send({ path: endpoint, method: 'POST', data: {
+        actionId: shortcut.id, expectedRevision: revision, mode: 'calculate', d20: { advantage: false, disadvantage: false },
+      } });
+    } else actionPicker.current?.focus();
+  }, [requestedAction, book, busy, retry, disabled, magicOnly, packageId, endpoint, revision]);
 
   async function verify(id: string) {
     if (command.current || !manager) return;
@@ -241,6 +252,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       else if (intent.path.endsWith('/inspiration')) dndInspirationGrantResponseSchema.parse(raw);
       else ruleRunResponseSchema.parse(raw);
       setRetry(null);
+      if (intent.method === 'POST' && intent.path.startsWith(endpoint)) setJournalOpen(true);
       if (intent.data.spendInspiration) setSpendInspiration(false);
       setAttempt((value) => value + 1);
       onCommitted();
@@ -265,6 +277,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const automatic = Boolean(book?.policy.automatic && action?.automation === 'auto');
   const defaultMode = automatic ? 'apply' : action?.automation === 'calculate' ? 'calculate' : 'confirm';
   const chosenMode = mode === 'apply' && !automatic ? defaultMode : mode || defaultMode;
+  const canWardSelf = isOfficialDnd(packageId) && packageVersion === '0.3.0' && action?.id === 'cast-level-one-slot' &&
+    spellId === 'shield-of-faith' && chosenMode !== 'calculate';
   const shortcuts = (label: string, entries: typeof available) => entries.length > 0 && <div role="group" aria-label={label} className="sheet-action-shortcuts">
     <h4>{label}</h4>
     <div>{entries.map(entry => <button key={entry.id} type="button" className="quiet-button"
@@ -341,11 +355,12 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
             value={manualDifficulty} onChange={(e) => setManualDifficulty(e.target.value)} />
         </label>}
         {action.spells && <label>{copy.spell}
-          <select aria-label={copy.spell} value={validSpell ? spellId : ''} onChange={(e) => setSpellId(e.target.value)}>
+          <select aria-label={copy.spell} value={validSpell ? spellId : ''} onChange={(e) => { setSpellId(e.target.value); setWardSelf(false); }}>
             <option value="">{copy.chooseSpell}</option>
             {action.spells.map(spell => <option key={spell.id} value={spell.id}>{dndOptionName(spell.id, spell.label, localizedDnd)}</option>)}
           </select>
         </label>}
+        {canWardSelf && <label><input type="checkbox" checked={wardSelf} onChange={event => setWardSelf(event.target.checked)} />{copy.wardSelf}</label>}
         {targetField && <label>{copy.target}<select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
           <option value="">{copy.choose}</option>{cards.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>{next && <button type="button" onClick={() => setPage(next)}>{copy.more}</button>}</label>}
@@ -362,6 +377,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
             ...(boardTarget && board ? { boardTarget: { sceneId: board.sceneId, sourceTokenId: board.sourceTokenId, targetTokenId: boardTarget.id } } :
               usingTypedDamage && damageRequest.success ? { damageComponents: damageRequest.data } : action.manualDifficulty ? { difficulty: difficultyValue } : {}),
             ...(action.spells && { spellId }),
+            ...(canWardSelf && wardSelf && { concentrationTarget: 'self' }),
             ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>{copy.execute}</button>
         {action.description && !usingTypedDamage && !board && isOfficialDnd(packageId) &&
           <details className="dnd-action-help"><summary>{copy === russian ? 'Как работает действие' : 'How this action works'}</summary>
@@ -378,7 +394,15 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         <label>{copy.difficulty}<input type="number" step="1" name="difficulty" required defaultValue={book.policy.difficulty ?? 0} /></label>
         <button className="button secondary">{copy.save}</button>
       </fieldset></form></details>}
-      <h4>{copy.journal}</h4>
+      {isOfficialDnd(packageId) ? <details className="sheet-action-journal" open={journalOpen}
+        onToggle={event => setJournalOpen(event.currentTarget.open)}><summary>{copy.journal}</summary>{journal()}</details>
+        : <><h4>{copy.journal}</h4>{journal()}</>}
+    </>}
+  </section>;
+
+  function journal() {
+    if (!book) return null;
+    return <>
       {!book.history.length && <p className="muted">{copy.empty}</p>}
       {book.history.map((run) => <article key={run.id}><strong>{dndActionName(run.actionId, run.label, localizedDnd)}</strong><p>{dndRunSummary(run, copy === russian)}</p>
         {run.rolls.length > 0 && <p>{copy.rolls} · {run.rolls.map((roll) => 'D' + roll.sides + ' → ' + roll.value).join(', ')}</p>}
@@ -412,8 +436,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
             <li key={index}>{item.op} {item.fieldId} → {String(item.value)}</li>)}</ol>
         </details>}
       </article>)}
-    </>}
-  </section>;
+    </>;
+  }
 }
 
 function PendingDamagePanel({ campaign, version, copy, disabled, onCommitted }: {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { rollServerDie } from '../../domain/serverDice.js';
-import {applyModifiers,baseAfterAction,effectiveRuleValues,equippedEffects} from '../inventory/effective.js';
+import {activeRuleEffects,applyModifiers,baseAfterAction,effectiveRuleValues} from '../inventory/effective.js';
 import { lockCampaignRoles } from '../../security/commandAccess.js';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import {
@@ -56,6 +56,7 @@ export type ActionRecord = {
   target: number | null;
   d20?: DndD20Context;
   spellId?: string;
+  concentrationTarget?: 'self';
   weaponId?: DndWeaponId;
   inputs: RuleValues;
   baseResult?: RuleValues;
@@ -160,7 +161,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
   if (row.formatVersion !== 2) return { actions: [], conditions: [], history: [], policy };
   const d = await publishedPackage(ctx.tx, row);
   const form = ruleForm(d, row.formId);
-  const gear=await equippedEffects(ctx.tx,row);
+  const gear=await activeRuleEffects(ctx.tx,row);
   const values=applyModifiers(row.values,form,gear.modifiers);
   const states = [...new Set([...(await currentStates(ctx,id)),...gear.states])];
   const levelOne = isDndLevelOnePackageVersion(d.version) && Boolean(dndEditionForPackage(d));
@@ -323,6 +324,8 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       } else if (input.difficulty !== undefined && (!ctx.manager || action.audience !== 'manager')) fail(403, 'FORBIDDEN');
       const spell = spells?.find(candidate => candidate.id === input.spellId);
       if ((spells && !spell) || (!spells && input.spellId)) throw new RulesFault(422, 'INVALID_ACTION_INPUT');
+      if (input.concentrationTarget && (row.version !== dndExpandedLevelOneVersion || !dndEditionForPackage(row)))
+        throw new RulesFault(422, 'INVALID_ACTION_INPUT');
       const automation = automationFor(def, action);
       if ((input.mode === 'apply' && (automation !== 'auto' || !policy.automatic)) ||
           (input.mode === 'confirm' && automation === 'calculate'))
@@ -330,7 +333,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       const target = await targetValue(ctx, def, action, row, input.targetCharacterId, input.expectedTargetRevision);
       const activeStates = await currentStates(ctx,id);
       const form=ruleForm(def,row.formId);
-      const {modifiers,states:gearStates,mainHandTags}=await equippedEffects(ctx.tx,row);
+      const {modifiers,states:gearStates,mainHandTags}=await activeRuleEffects(ctx.tx,row);
       const states=[...new Set([...activeStates,...gearStates])];
       const values=applyModifiers(row.values,form,modifiers);
       const weaponAction = isDndLevelOnePackageVersion(def.version) && Boolean(dndEditionForPackage(def)) && isDndLevelOneWeaponAction(action.id);
@@ -395,6 +398,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         target: target ?? null,
         ...(d20 && { d20 }),
         ...(spell && { spellId: spell.id, spellLabel: spell.label }),
+        ...(input.concentrationTarget && { concentrationTarget: input.concentrationTarget }),
         ...(weapon && { weaponId: weapon.id, weaponLabel: weapon.label }),
         ...(damage && { damage }),
         ...(board && input.boardTarget && { boardTarget: input.boardTarget }),

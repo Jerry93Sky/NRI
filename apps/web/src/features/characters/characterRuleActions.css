@@ -39,6 +39,7 @@
 .app-shell[data-theme="light"] .sheet-rule-actions { color-scheme: light; }
 
 .sheet-rule-actions .rules-command > .button { align-self: end; justify-self: start; }
+.sheet-action-journal > summary { cursor: pointer; font-weight: 600; }
 .rules-damage-toggle { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; }
 .rules-damage-components { grid-column: 1 / -1; display: grid; gap: 7px; }
 .rules-damage-components > button { justify-self: start; }

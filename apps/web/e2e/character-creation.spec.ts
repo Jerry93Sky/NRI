@@ -214,16 +214,39 @@ for (const edition of ['2014', '2024'] as const) test(`R4 creates a ${edition} c
     await expect(dialog.getByRole('heading', { name: name + ' updated', exact: true })).toBeVisible();
     const skill = edition === '2014' ? 'athletics' : 'arcana';
     const actions = dialog.getByRole('region', { name: 'Rule actions', exact: true });
+    const quickRequest = () => table.waitForResponse(response => response.url().endsWith(`/characters/${approved.characterId}/rule-actions`) && response.request().method() === 'POST');
+    const quick = quickRequest();
     await playSheet.getByRole('button', { name: edition === '2014' ? 'Athletics' : 'Arcana', exact: true }).click();
+    const quickResponse = await quick;
+    expect(quickResponse.status()).toBe(201);
+    const { run: quickRun } = ruleRunResponseSchema.parse(await quickResponse.json());
+    expect(quickRun).toMatchObject({ actionId: skill + '-check', status: 'calculated' });
+    expect(quickRun.rolls).toHaveLength(1);
+    await expect(actions.getByText(quickRun.summary, { exact: true })).toBeVisible();
     await expect(actions.getByRole('combobox', { name: 'Action', exact: true })).toHaveValue(skill + '-check');
     await actions.getByLabel('Advantage', { exact: true }).check();
-    const rolled = table.waitForResponse(response => response.url().endsWith(`/characters/${approved.characterId}/rule-actions`) && response.request().method() === 'POST');
+    const rolled = quickRequest();
     await actions.getByRole('button', { name: 'Run action', exact: true }).first().click();
     const response = await rolled;
     expect(response.status()).toBe(201);
     const { run } = ruleRunResponseSchema.parse(await response.json());
     expect(run.rolls).toHaveLength(2);
     await expect(actions.getByText(run.summary, { exact: true })).toBeVisible();
+    const journal = actions.getByText('Action journal', { exact: true });
+    await journal.click();
+    await expect(actions.getByText(run.summary, { exact: true })).toBeHidden();
+    if (edition === '2014') {
+      for (const [region, group, attribute, id] of [
+        ['group', 'Ability scores and checks', 'Strength', 'strength-check'],
+        ['region', 'Saving throws', 'Wisdom', 'wisdom-save'],
+      ] as const) {
+        const request = quickRequest();
+        await playSheet.getByRole(region, { name: group, exact: true }).getByRole('button', { name: attribute, exact: true }).click();
+        const result = ruleRunResponseSchema.parse(await (await request).json()).run;
+        expect(result).toMatchObject({ actionId: id, status: 'calculated' });
+        await expect(actions.getByText(result.summary, { exact: true })).toBeVisible();
+      }
+    } else await journal.click();
     await expect(playSheet.getByText(/Spellcasting ability \(|Hit Point maximum adjustment|Unarmoured defense method/)).toHaveCount(0);
     if (process.env.NRI_R4_EVIDENCE === '1') {
       for (const layout of ['A · Classic', 'B · RPG panel', 'C · Hybrid']) {

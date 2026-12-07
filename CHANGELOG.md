@@ -1,5 +1,11 @@
 # Changelog
 
+## EVERDOOR Rebuild · R5.2 gameplay slice
+
+- Run basic ability checks, skills, and saving throws from the playable D&D sheet. A collapsible action journal shows saved results.
+- End Concentration and cancel unresolved saves when a sheet or linked token reaches zero hit points, or the sheet is archived. The supported self-cast Shield of Faith bonus ends with its source. Migration `0050` cleans up legacy records. [Gameplay checks](docs/releases/REBUILD_R52_CHARACTER_WORKFLOWS.md)
+- Rotated credentials for three auxiliary environments and verified backups, restores, preserved data and fresh application connections. [Redacted operations report](docs/releases/REBUILD_R52_SECURITY_REMEDIATION.md)
+
 ## EVERDOOR Rebuild · parallel delivery
 
 - Compressed the play-sheet header and localized edition-specific action, skill, spell, and equipment labels while preserving authored content.

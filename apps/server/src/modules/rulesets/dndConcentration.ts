@@ -7,6 +7,7 @@ import { rollServerDie } from '../../domain/serverDice.js';
 import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
 import { effectiveRuleValues } from '../inventory/effective.js';
 import { publishedPackage, ruleForm, RulesFault } from './packages.js';
+import { endConcentration } from './dndConcentrationState.js';
 
 const alwaysConcentrate = new Set(['bane', 'bless', 'dancing-lights', 'detect-magic', 'entangle', 'expeditious-retreat', 'faerie-fire',
   'fog-cloud', 'friends', 'guidance', 'heroism', 'hex', 'hunters-mark', 'protection-from-evil-and-good', 'resistance', 'shield-of-faith']);
@@ -29,29 +30,22 @@ async function activeFor(ctx: CampaignContext, characterId: string) {
   return active;
 }
 
-async function end(ctx: CampaignContext, characterId: string, activationId: string) {
-  await ctx.tx.delete(dndConcentration).where(and(eq(dndConcentration.characterId, characterId), eq(dndConcentration.activationId, activationId)));
-  await ctx.tx.update(dndConcentrationChecks).set({ status: 'cancelled' }).where(and(
-    eq(dndConcentrationChecks.characterId, characterId), eq(dndConcentrationChecks.activationId, activationId),
-    eq(dndConcentrationChecks.status, 'pending'),
-  ));
-}
-
 export async function syncConcentrationAfterRule(ctx: CampaignContext, character: Character, run: Run, values: RuleValues) {
   const edition = dndEditionForPackage(run.record.pin);
   if (!edition || run.record.pin.version !== dndExpandedLevelOneVersion) return;
-  const active = await activeFor(ctx, character.id);
   if (values['hit-points'] === 0 || run.record.result.states.some(state => incapacitated.has(state))) {
-    if (active) await end(ctx, character.id, active.activationId);
+    await endConcentration(ctx.tx, character.id);
     return;
   }
   const spellId = run.actionId === 'hunters-mark-free' ? 'hunters-mark' : run.record.spellId;
   if (spellId && castingActions.has(run.actionId) && spellRequiresConcentration(edition, spellId)) {
-    if (active) await end(ctx, character.id, active.activationId);
+    await endConcentration(ctx.tx, character.id);
     await ctx.tx.insert(dndConcentration).values({ characterId: character.id, activationId: run.id, spellId });
     return;
   }
-  if (!active || run.actionId !== 'adjust-health') return;
+  if (run.actionId !== 'adjust-health') return;
+  const active = await activeFor(ctx, character.id);
+  if (!active) return;
   const damage = run.record.damage?.total ?? Math.max(0, -run.record.difficulty);
   if (damage > 0) await ctx.tx.insert(dndConcentrationChecks).values({
     characterId: character.id, activationId: active.activationId, damageRunId: run.id, damage,
@@ -67,14 +61,17 @@ async function requestedCharacter(ctx: CampaignContext, characterId: string) {
 
 export async function readConcentration(ctx: CampaignContext, characterId: string): Promise<DndConcentrationView> {
   await requestedCharacter(ctx, characterId);
-  const active = await activeFor(ctx, characterId);
+  const [active] = await ctx.tx.select({ spellId: dndConcentration.spellId, activationId: dndConcentration.activationId,
+    target: sql<string | null>`${ruleRuns.record}->>'concentrationTarget'` }).from(dndConcentration)
+    .innerJoin(ruleRuns, eq(ruleRuns.id, dndConcentration.activationId)).where(eq(dndConcentration.characterId, characterId));
   const checks = await ctx.tx.select({ damageRunId: dndConcentrationChecks.damageRunId, difficulty: dndConcentrationChecks.difficulty,
     damage: dndConcentrationChecks.damage, status: dndConcentrationChecks.status, roll: dndConcentrationChecks.roll, total: dndConcentrationChecks.total })
     .from(dndConcentrationChecks).innerJoin(ruleRuns, eq(ruleRuns.id, dndConcentrationChecks.damageRunId))
     .where(eq(dndConcentrationChecks.characterId, characterId))
     .orderBy(sql`case when ${dndConcentrationChecks.status} = 'pending' then 0 else 1 end`, sql`
       case when ${dndConcentrationChecks.status} = 'pending' then ${ruleRuns.createdAt} end asc`, sql`${ruleRuns.createdAt} desc`, asc(ruleRuns.id)).limit(25);
-  return { active: active ? { spellId: active.spellId, activationId: active.activationId } : null, checks };
+  return { active: active ? { spellId: active.spellId, activationId: active.activationId,
+    ...(active.spellId === 'shield-of-faith' && active.target === 'self' && { armourBonus: 2 as const }) } : null, checks };
 }
 
 export async function changeConcentration(ctx: CampaignContext, key: string, characterId: string, command: DndConcentrationCommand) {
@@ -83,7 +80,7 @@ export async function changeConcentration(ctx: CampaignContext, key: string, cha
   return mutate(ctx, key, 'dnd.concentration', { characterId, ...command }, 200, async () => {
     const active = await activeFor(ctx, characterId);
     if (!active || active.activationId !== command.activationId) fail(409, 'REVISION_CONFLICT');
-    if (command.action === 'end') await end(ctx, characterId, active.activationId);
+    if (command.action === 'end') await endConcentration(ctx.tx, characterId, active.activationId);
     else {
       const [check] = await ctx.tx.select({ check: dndConcentrationChecks }).from(dndConcentrationChecks)
         .innerJoin(ruleRuns, eq(ruleRuns.id, dndConcentrationChecks.damageRunId)).where(and(
@@ -105,7 +102,7 @@ export async function changeConcentration(ctx: CampaignContext, key: string, cha
       const passed = command.action === 'adjudicate' ? command.maintain : total! >= check.check.difficulty;
       await ctx.tx.update(dndConcentrationChecks).set({ status: passed ? 'passed' : 'failed', roll, total })
         .where(eq(dndConcentrationChecks.damageRunId, command.damageRunId));
-      if (!passed) await end(ctx, characterId, active.activationId);
+      if (!passed) await endConcentration(ctx.tx, characterId, active.activationId);
     }
     return { id: characterId, data: await readConcentration(ctx, characterId) };
   }, () => readConcentration(ctx, characterId));

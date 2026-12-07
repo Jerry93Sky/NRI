@@ -7,7 +7,7 @@ import { fail, type CampaignContext } from '../characters/persistence.js';
 import { readSceneLighting } from '../geometry/lightingState.js';
 import { readPlayerSceneProjection, readVisionBlockers } from '../visibility/projection.js';
 import { createSceneSight } from '../visibility/sight.js';
-import { applyModifiers, equippedEffects } from '../inventory/effective.js';
+import { effectiveRuleValues } from '../inventory/effective.js';
 import { publishedPackage, ruleForm, RulesFault } from './packages.js';
 import type { DndWeapon } from './dnd.js';
 
@@ -60,8 +60,7 @@ export async function resolveDndBoardTarget(ctx: CampaignContext, actorCharacter
     eq(characters.campaignId, ctx.campaignId), isNull(characters.archivedAt))).for('share');
   if (!character || character.formatVersion !== 2) fail(404, 'NOT_FOUND');
   const definition = await publishedPackage(ctx.tx, character);
-  const { modifiers } = await equippedEffects(ctx.tx, character);
-  const values = applyModifiers(character.values, ruleForm(definition, character.formId), modifiers);
+  const values = await effectiveRuleValues(ctx.tx, character, ruleForm(definition, character.formId));
   const derived = evaluateRuleFields(definition, character.formId, values);
   const armourClass = derived.ok ? derived.value['armour-class'] : undefined;
   if (typeof armourClass !== 'number' || !Number.isInteger(armourClass) || armourClass < 0 || armourClass > 50)

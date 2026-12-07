@@ -7,11 +7,11 @@ const labels = {
   en: { title: 'Concentration', none: 'No spell maintained', end: 'End concentration', save: 'Roll Constitution save',
     damage: 'Damage source', dc: 'DC', maintain: 'GM keeps concentration', fail: 'GM ends concentration', refresh: 'Refresh concentration',
     stale: 'Concentration changed. Refresh and retry.', unknown: 'Response interrupted. Repeat the same decision to recover it.',
-    unavailable: 'Concentration is unavailable.', passed: 'Maintained', failed: 'Lost', cancelled: 'Cancelled' },
+    unavailable: 'Concentration is unavailable.', passed: 'Maintained', failed: 'Lost', cancelled: 'Cancelled', armour: 'AC' },
   ru: { title: 'Концентрация', none: 'Нет поддерживаемого заклинания', end: 'Прекратить концентрацию', save: 'Бросить спасбросок Телосложения',
     damage: 'Источник урона', dc: 'Сл', maintain: 'Ведущий сохраняет концентрацию', fail: 'Ведущий прекращает концентрацию', refresh: 'Обновить концентрацию',
     stale: 'Состояние изменилось. Обновите концентрацию и повторите.', unknown: 'Ответ прервался. Повторите то же решение, чтобы восстановить результат.',
-    unavailable: 'Концентрация недоступна.', passed: 'Сохранена', failed: 'Потеряна', cancelled: 'Отменён' },
+    unavailable: 'Концентрация недоступна.', passed: 'Сохранена', failed: 'Потеряна', cancelled: 'Отменён', armour: 'КД' },
 };
 const spellName = (id: string, ru: boolean) => dndOptionName(id, id === 'hunters-mark' ? 'Hunter’s Mark' :
   id.split('-').map(word => `${word.charAt(0).toUpperCase()}${word.slice(1)}`).join(' '), ru);
@@ -34,7 +34,8 @@ export function DndConcentrationBadge({ path, version, ru }: { path: string; ver
   const { view } = useConcentration(path, version);
   if (!view?.active) return null;
   const text = labels[ru ? 'ru' : 'en'];
-  return <small className="token-character-armour">{text.title} · {spellName(view.active.spellId, ru)}</small>;
+  return <small className="token-character-armour">{text.title} · {spellName(view.active.spellId, ru)}
+    {view.active.armourBonus && ` · ${text.armour} +${view.active.armourBonus}`}</small>;
 }
 
 export function DndConcentrationPanel({ path, version, ru, manager, disabled, onCommitted }: {
@@ -71,6 +72,7 @@ export function DndConcentrationPanel({ path, version, ru, manager, disabled, on
     {state.error && <p role="alert">{state.error === 'REVISION_CONFLICT' ? text.stale : state.error === 'OUTCOME_UNKNOWN' ? text.unknown : text.unavailable}
       <button className="quiet-button" type="button" onClick={state.refresh}>{text.refresh}</button></p>}
     {state.view && <p>{active ? spellName(active.spellId, ru) : text.none}</p>}
+    {active?.armourBonus && <p>{text.armour} +{active.armourBonus}</p>}
     {active && <fieldset disabled={disabled || busy}>
       {pending.map((item, index) => <div key={item.damageRunId}>
         <p>{text.damage} {index + 1} · {item.damage} · {text.dc} {item.difficulty}</p>
