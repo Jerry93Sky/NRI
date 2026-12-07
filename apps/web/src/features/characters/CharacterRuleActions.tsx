@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
 import { dndDamageComponentsSchema, dndDamageTypeSchema, type DndDamageComponents } from '@nri/contracts/dnd';
-import { ruleActionsResponseSchema, rulePolicyResponseSchema, ruleReplayResponseSchema, ruleRunResponseSchema } from '@nri/contracts/rule-http';
+import { dndInspirationGrantResponseSchema, pendingHitDamageSchema, ruleActionsResponseSchema, rulePolicyResponseSchema, ruleReplayResponseSchema, ruleRunResponseSchema,
+  type HitDamageDecision, type PendingHitDamage } from '@nri/contracts/rule-http';
 import { api } from '../../services/api';
+import { dndActionDescription, dndActionName, dndConditionName, dndOptionName, dndRunSummary, isOfficialDnd } from './dndPresentationCopy';
+import { DndConcentrationPanel } from './DndConcentration';
 import './characterRuleActions.css';
 
 type Actions = ReturnType<typeof ruleActionsResponseSchema.parse>;
@@ -49,6 +52,12 @@ const english = {
   boardTarget: 'Target on the map', manualTarget: 'Enter Armor Class manually', outOfRange: 'The target is out of range.',
   pickTarget: 'Pick a target on the map',
   targetUnavailable: 'The target is unavailable. Check visibility and its position on the map.',
+  hitDamage: 'Damage from hits', rollHitDamage: 'Roll and propose damage', approveHitDamage: 'Apply damage to target',
+  dismissHitDamage: 'Dismiss proposal', noHitDamage: 'No pending damage proposals.', hitDamageUnavailable: 'This hit no longer has an available damage proposal.',
+  hitDamageStatus: { ready: 'You hit. Roll damage when ready.', proposed: 'Waiting for the GM', applied: 'Damage applied', dismissed: 'Proposal dismissed' },
+  inspiration: 'Inspiration', heroic: 'Heroic Inspiration', grantInspiration: 'Award inspiration',
+  spendInspiration: 'Spend Inspiration for Advantage', rerollDie: 'Reroll die', inspirationHeld: 'Available', inspirationEmpty: 'Unavailable',
+  inspirationSpent: 'Inspiration spent', inspirationUnavailable: 'Inspiration has already been spent or the roll is no longer eligible.',
 };
 const russian: typeof english = {
   title: 'Действия по правилам', action: 'Действие', cost: 'Стоимость', target: 'Персонаж-цель', choose: 'Выберите персонажа',
@@ -71,17 +80,26 @@ const russian: typeof english = {
   boardTarget: 'Цель на карте', manualTarget: 'Указать класс брони вручную', outOfRange: 'Цель вне дальности.',
   pickTarget: 'Выбрать цель на карте',
   targetUnavailable: 'Цель недоступна. Проверьте её видимость и положение на карте.',
+  hitDamage: 'Урон от попаданий', rollHitDamage: 'Бросить и предложить урон', approveHitDamage: 'Применить урон к цели',
+  dismissHitDamage: 'Отклонить предложение', noHitDamage: 'Ожидающих предложений нет.', hitDamageUnavailable: 'Предложение урона для этого попадания недоступно.',
+  hitDamageStatus: { ready: 'Попадание. Можно бросить урон.', proposed: 'Ожидает ведущего', applied: 'Урон применён', dismissed: 'Предложение отклонено' },
+  inspiration: 'Вдохновение', heroic: 'Героическое вдохновение', grantInspiration: 'Выдать вдохновение',
+  spendInspiration: 'Потратить вдохновение на преимущество', rerollDie: 'Перебросить кубик', inspirationHeld: 'Доступно', inspirationEmpty: 'Недоступно',
+  inspirationSpent: 'Вдохновение потрачено', inspirationUnavailable: 'Вдохновение уже потрачено или бросок больше нельзя перебросить.',
 };
 
-export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction, viewerId, magicOnly = false, board }: {
+export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction, viewerId, magicOnly = false, board, packageId, packageVersion }: {
   path: string; revision: number; manager: boolean; disabled: boolean; refresh: number; onCommitted: () => void;
   requestedAction?: { id: string; sequence: number } | undefined;
   viewerId?: string | undefined;
   magicOnly?: boolean;
   board?: BoardActionTargets | undefined;
+  packageId?: string | undefined;
+  packageVersion?: string | undefined;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
+  const localizedDnd = copy === russian && isOfficialDnd(packageId);
   const endpoint = path + '/rule-actions';
   const characterList = path.slice(0, path.lastIndexOf('/'));
   const campaign = characterList.slice(0, characterList.lastIndexOf('/'));
@@ -92,6 +110,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [mode, setMode] = useState('');
   const [advantage, setAdvantage] = useState(false);
   const [disadvantage, setDisadvantage] = useState(false);
+  const [spendInspiration, setSpendInspiration] = useState(false);
   const [targetId, setTargetId] = useState('');
   const [pickedToken, setPickedToken] = useState('');
   const [manualDifficulty, setManualDifficulty] = useState('');
@@ -112,6 +131,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const appliedShortcut = useRef<number | null>(null);
   const available = book?.actions.filter(item => !magicOnly || Boolean(item.spells)) ?? [];
   const action = available.find(item => item.id === actionId) ?? available[0];
+  const useClassicInspiration = book?.inspiration?.edition === '2014' && book.inspiration.available && action?.d20 &&
+    /(?:-check|-save|-attack(?:-strength|-dexterity)?|^death-save)$/.test(action.id);
   const favoriteActions = available.filter(item => favorites.includes(item.id));
   const readyActions = available.filter(item => !favorites.includes(item.id) &&
     (item.spells || /^(weapon-attack|second-wind|lay-on-hands|short-rest|long-rest)/.test(item.id))).slice(0, 6);
@@ -174,6 +195,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   function chooseAction(id: string) {
     setActionId(id); setTargetId(''); setPickedToken(''); setPage(''); setMode('');
     setAdvantage(false); setDisadvantage(false);
+    setSpendInspiration(false);
     setManualDifficulty(''); setSpellId(''); setTypedHealth(false); setDamageRows([emptyDamage(0)]);
   }
 
@@ -216,8 +238,10 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         recoverable: true, signal: controller.signal });
       if (controller.signal.aborted) return;
       if (intent.method === 'PUT') rulePolicyResponseSchema.parse(raw);
+      else if (intent.path.endsWith('/inspiration')) dndInspirationGrantResponseSchema.parse(raw);
       else ruleRunResponseSchema.parse(raw);
       setRetry(null);
+      if (intent.data.spendInspiration) setSpendInspiration(false);
       setAttempt((value) => value + 1);
       onCommitted();
     } catch (cause) {
@@ -233,7 +257,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     }
   }
 
-  const reason = error === 'TARGET_OUT_OF_RANGE' ? copy.outOfRange : error === 'TARGET_ARMOUR_UNAVAILABLE' || error === 'NOT_FOUND' && needsArmour && pickedToken ? copy.targetUnavailable :
+  const reason = error === 'INSPIRATION_UNAVAILABLE' || error === 'INSPIRATION_ALREADY_HELD' ? copy.inspirationUnavailable :
+    error === 'HIT_DAMAGE_UNAVAILABLE' ? copy.hitDamageUnavailable : error === 'TARGET_OUT_OF_RANGE' ? copy.outOfRange : error === 'TARGET_ARMOUR_UNAVAILABLE' || error === 'NOT_FOUND' && needsArmour && pickedToken ? copy.targetUnavailable :
     error === 'OUTCOME_UNKNOWN' ? copy.unknown : error === 'REVISION_CONFLICT' ? copy.conflict
     : ['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(error) ? copy.denied
     : error.includes('RESOURCE') ? copy.insufficient : copy.failed;
@@ -243,7 +268,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const shortcuts = (label: string, entries: typeof available) => entries.length > 0 && <div role="group" aria-label={label} className="sheet-action-shortcuts">
     <h4>{label}</h4>
     <div>{entries.map(entry => <button key={entry.id} type="button" className="quiet-button"
-      aria-pressed={entry.id === action?.id} onClick={() => { chooseAction(entry.id); actionPicker.current?.focus(); }}>{entry.label}</button>)}</div>
+      aria-pressed={entry.id === action?.id} onClick={() => { chooseAction(entry.id); actionPicker.current?.focus(); }}>{dndActionName(entry.id, entry.label, localizedDnd)}</button>)}</div>
   </div>;
   return <section className="sheet-rule-actions" aria-label={copy.title}>
     <h3>{copy.title}</h3>
@@ -253,24 +278,38 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     {retry && <button className="button primary" disabled={busy} onClick={() => void send(retry)}>{copy.retry}</button>}
     {!book && !error && <p role="status">{copy.loading}</p>}
     {book && <>
-      {book.conditions.length > 0 && <p>{copy.conditions} · {book.conditions.join(', ')}</p>}
+      {book.inspiration && <div role="group" aria-label={book.inspiration.edition === '2014' ? copy.inspiration : copy.heroic}>
+        <p>{book.inspiration.edition === '2014' ? copy.inspiration : copy.heroic} · {book.inspiration.available ? copy.inspirationHeld : copy.inspirationEmpty}</p>
+        {manager && !book.inspiration.available && <button type="button" className="quiet-button" disabled={disabled || busy || Boolean(retry)}
+          onClick={() => void send({ path: `${path}/inspiration`, method: 'POST', data: {} })}>{copy.grantInspiration}</button>}
+      </div>}
+      {isOfficialDnd(packageId) && packageVersion === '0.3.0' && <DndConcentrationPanel path={path} version={revision + refresh + attempt}
+        ru={localizedDnd} manager={manager} disabled={disabled || busy} onCommitted={onCommitted} />}
+      {manager && isOfficialDnd(packageId) && !magicOnly && <PendingDamagePanel campaign={campaign}
+        version={refresh + attempt} copy={copy} disabled={disabled || busy} onCommitted={() => {
+          setAttempt(value => value + 1); onCommitted();
+        }} />}
+      {book.conditions.length > 0 && <p>{copy.conditions} · {book.conditions.map(condition => dndConditionName(condition, localizedDnd)).join(', ')}</p>}
       {magicOnly && !action && <p>{copy.magicEmpty}</p>}
       {action && <fieldset className="rules-command" disabled={disabled || busy || Boolean(retry)}>
         {shortcuts(copy.favorites, favoriteActions)}
         {shortcuts(copy.ready, readyActions)}
         <label className="rules-action-selector">{copy.action}<select ref={actionPicker} aria-label={copy.action} value={action.id}
           onChange={(e) => chooseAction(e.target.value)}>
-          {available.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}
+          {available.map((entry) => <option value={entry.id} key={entry.id}>{dndActionName(entry.id, entry.label, localizedDnd)}</option>)}
         </select></label>
         {favoritesKey && <button type="button" className="quiet-button" aria-pressed={favorites.includes(action.id)}
           onClick={() => toggleFavorite(action.id)}>{favorites.includes(action.id) ? copy.favoriteRemove : copy.favoriteAdd}</button>}
-        {action.description && !usingTypedDamage && <p>{action.description}</p>}
+        {action.description && !usingTypedDamage && (board || !isOfficialDnd(packageId)) &&
+          <p>{dndActionDescription(action.description, localizedDnd)}</p>}
         {action.d20 && <div className="sheet-d20-circumstances" role="group" aria-label={copy.circumstances}>
           <label><input type="checkbox" checked={advantage} onChange={(event) => setAdvantage(event.target.checked)} />{copy.advantage}</label>
           <label><input type="checkbox" checked={disadvantage} onChange={(event) => setDisadvantage(event.target.checked)} />{copy.disadvantage}</label>
           {advantage && disadvantage && <p role="status">{copy.cancelD20}</p>}
         </div>}
-        {action.costs.length > 0 && <p>{copy.cost} · {action.costs.map((c) => c.label + ' ' + c.amount).join(', ')}</p>}
+        {useClassicInspiration && <label><input type="checkbox" checked={spendInspiration}
+          onChange={event => setSpendInspiration(event.target.checked)} />{copy.spendInspiration}</label>}
+        {action.costs.length > 0 && <p>{copy.cost} · {action.costs.map((c) => dndOptionName(c.fieldId, c.label, localizedDnd) + ' ' + c.amount).join(', ')}</p>}
         {needsArmour && board && <label>{copy.boardTarget}<select value={pickedToken} onChange={(event) => setPickedToken(event.currentTarget.value)}>
           <option value="">{copy.manualTarget}</option>
           {boardSelectionLost && <option value={pickedToken}>{copy.targetUnavailable}</option>}
@@ -304,7 +343,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         {action.spells && <label>{copy.spell}
           <select aria-label={copy.spell} value={validSpell ? spellId : ''} onChange={(e) => setSpellId(e.target.value)}>
             <option value="">{copy.chooseSpell}</option>
-            {action.spells.map(spell => <option key={spell.id} value={spell.id}>{spell.label}</option>)}
+            {action.spells.map(spell => <option key={spell.id} value={spell.id}>{dndOptionName(spell.id, spell.label, localizedDnd)}</option>)}
           </select>
         </label>}
         {targetField && <label>{copy.target}<select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
@@ -319,10 +358,15 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
           onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision,
             mode: usingTypedDamage ? 'confirm' : boardTarget ? 'calculate' : chosenMode,
             ...(action.d20 && { d20: { advantage, disadvantage } }),
+            ...(useClassicInspiration && spendInspiration && { spendInspiration: true }),
             ...(boardTarget && board ? { boardTarget: { sceneId: board.sceneId, sourceTokenId: board.sourceTokenId, targetTokenId: boardTarget.id } } :
               usingTypedDamage && damageRequest.success ? { damageComponents: damageRequest.data } : action.manualDifficulty ? { difficulty: difficultyValue } : {}),
             ...(action.spells && { spellId }),
             ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>{copy.execute}</button>
+        {action.description && !usingTypedDamage && !board && isOfficialDnd(packageId) &&
+          <details className="dnd-action-help"><summary>{copy === russian ? 'Как работает действие' : 'How this action works'}</summary>
+            <p>{dndActionDescription(action.description, localizedDnd)}</p>
+          </details>}
       </fieldset>}
       {manager && <details><summary>{copy.policy}</summary><form key={book.policy.revision} onSubmit={(event) => {
         event.preventDefault();
@@ -336,12 +380,24 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       </fieldset></form></details>}
       <h4>{copy.journal}</h4>
       {!book.history.length && <p className="muted">{copy.empty}</p>}
-      {book.history.map((run) => <article key={run.id}><strong>{run.label}</strong><p>{run.summary}</p>
+      {book.history.map((run) => <article key={run.id}><strong>{dndActionName(run.actionId, run.label, localizedDnd)}</strong><p>{dndRunSummary(run, copy === russian)}</p>
         {run.rolls.length > 0 && <p>{copy.rolls} · {run.rolls.map((roll) => 'D' + roll.sides + ' → ' + roll.value).join(', ')}</p>}
+        {run.inspiration && <p>{copy.inspirationSpent}{run.inspiration.edition === '2024' &&
+          ` · ${run.inspiration.original.value} → ${run.rolls[run.inspiration.dieIndex]?.value}`}</p>}
+        {book.inspiration?.edition === '2024' && book.inspiration.available && run.heroicReroll && run.id === book.history[0]?.id &&
+          run.expectedRevision === revision && (!run.hitDamage || run.hitDamage.status === 'ready') && run.rolls.map((die, index) =>
+            <button type="button" className="quiet-button" key={index} disabled={disabled || busy || Boolean(retry)}
+              onClick={() => void send({ path: `${endpoint}/${run.id}/heroic-reroll`, method: 'POST', data: { dieIndex: index, expectedRevision: revision } })}>
+              {copy.rerollDie} {index + 1} · {copy === russian ? 'к' : 'D'}{die.sides} ({die.value})</button>)}
         {run.d20 && (run.d20.advantage || run.d20.disadvantage) && <p>
           {run.d20.advantage && run.d20.disadvantage ? copy.cancelD20 : run.d20.advantage ? copy.advantage : copy.disadvantage}
         </p>}
         {run.messages.map((message, index) => <p key={index}>{message}</p>)}
+        {run.hitDamage && <p>{copy.hitDamageStatus[run.hitDamage.status]}
+          {run.hitDamage.rolls.length > 0 && ` · ${run.hitDamage.rolls.map(({ sides, value }) => `D${sides} → ${value}`).join(', ')}`}
+        </p>}
+        {run.hitDamage?.status === 'ready' && <button className="button secondary" type="button" disabled={disabled || busy || Boolean(retry)}
+          onClick={() => void send({ path: `${endpoint}/${run.id}/hit-damage`, method: 'POST', data: {} })}>{copy.rollHitDamage}</button>}
         {run.status === 'pending' && <button className="button secondary" disabled={disabled || busy || Boolean(retry)}
           onClick={() => void send({ path: endpoint + '/' + run.id + '/confirm', method: 'POST',
             data: { expectedRevision: run.expectedRevision } })}>{copy.accept}</button>}
@@ -358,4 +414,87 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       </article>)}
     </>}
   </section>;
+}
+
+function PendingDamagePanel({ campaign, version, copy, disabled, onCommitted }: {
+  campaign: string; version: number; copy: typeof english; disabled: boolean; onCommitted: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<PendingHitDamage['items'] | null>(null);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    void api(campaign + '/hit-damage', { signal: controller.signal }).then(value => {
+      if (!controller.signal.aborted) setItems(pendingHitDamageSchema.parse(value).items);
+    }).catch((reason: Error) => { if (!controller.signal.aborted) { setItems(null); setError(reason.message); } });
+    return () => controller.abort();
+  }, [campaign, open, version, reload]);
+
+  async function decide(item: PendingHitDamage['items'][number], decision: HitDamageDecision) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      ruleRunResponseSchema.parse(await api(`${campaign}/characters/${item.sourceId}/rule-actions/${item.runId}/hit-damage/decision`, {
+        method: 'POST', body: JSON.stringify(decision), recoverable: true,
+      }));
+      setItems(current => current?.filter(row => row.runId !== item.runId) ?? null);
+      onCommitted();
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{copy.hitDamage}</summary>
+    {open && <div role="group" aria-label={copy.hitDamage}>
+      <button className="quiet-button" type="button" onClick={() => { setError(''); setReload(value => value + 1); }}>{copy.refresh}</button>
+      {error && <p role="alert">{error === 'REVISION_CONFLICT' ? copy.conflict : error === 'OUTCOME_UNKNOWN' ? copy.unknown :
+        error === 'HIT_DAMAGE_UNAVAILABLE' ? copy.hitDamageUnavailable : copy.failed}</p>}
+      {items?.length === 0 && <p>{copy.noHitDamage}</p>}
+      {items?.map(item => <PendingDamageForm key={`${item.runId}:${item.expectedRevision}`} item={item} copy={copy}
+        disabled={disabled || busy} onDecision={decision => void decide(item, decision)} />)}
+    </div>}
+  </details>;
+}
+
+function PendingDamageForm({ item, copy, disabled, onDecision }: {
+  item: PendingHitDamage['items'][number]; copy: typeof english; disabled: boolean; onDecision: (decision: HitDamageDecision) => void;
+}) {
+  const [rows, setRows] = useState<DamageRow[]>(() => item.damage.components.length
+    ? item.damage.components.map(({ type, amount }, id) => ({ id, type, amount: String(amount) })) : [emptyDamage(0)]);
+  const sequence = useRef(rows.length);
+  const parsed = dndDamageComponentsSchema.safeParse(rows.map(({ type, amount }) => ({ type, amount: Number(amount) })));
+  function update(id: number, patch: Partial<DamageRow>) {
+    setRows(current => current.map(row => row.id === id ? { ...row, ...patch } : row));
+  }
+  return <form onSubmit={event => {
+    event.preventDefault();
+    if (parsed.success) onDecision({ decision: 'apply', expectedRevision: item.expectedRevision, components: parsed.data });
+  }}>
+    <fieldset disabled={disabled}>
+      <legend>{item.source} → {item.target}</legend>
+      <p>{item.action} · {item.damage.rolls.map(({ sides, value }) => `D${sides} → ${value}`).join(', ')}</p>
+      {rows.map(({ id, type, amount }, index) => <div className="rules-damage-row" key={id}>
+        <label>{copy.damageType}<select aria-label={`${copy.damageType} ${index + 1}`} value={type}
+          onChange={event => update(id, { type: dndDamageTypeSchema.parse(event.target.value) })}>
+          {dndDamageTypeSchema.options.map(value => <option key={value} value={value}>{copy === russian ? damageLabels[value] : value}</option>)}
+        </select></label>
+        <label>{copy.damageAmount}<input aria-label={`${copy.damageAmount} ${index + 1}`} type="number" min={1} max={400}
+          value={amount} onChange={event => update(id, { amount: event.target.value })} /></label>
+        {rows.length > 1 && <button type="button" className="quiet-button" onClick={() => setRows(current => current.filter(row => row.id !== id))}>{copy.removeDamage}</button>}
+      </div>)}
+      <button type="button" className="quiet-button" disabled={rows.length >= 8} onClick={() => setRows(current => [...current, emptyDamage(sequence.current++)])}>{copy.addDamage}</button>
+      <button type="submit" className="button secondary" disabled={!parsed.success}>{copy.approveHitDamage}</button>
+      <button type="button" className="quiet-button" onClick={() => onDecision({ decision: 'dismiss' })}>{copy.dismissHitDamage}</button>
+    </fieldset>
+  </form>;
 }

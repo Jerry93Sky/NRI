@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { dndLevelOneOptions, readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
+import { dndLevelOneMagic, dndLevelOneOptions, readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import { dndAbilities, dndAbilitySchema, dndSkills } from '@nri/contracts/dnd';
 import type { CharacterState } from '@nri/contracts/characters';
 import { InstrumentIcon } from '../experience/InstrumentIcon';
+import { dndOptionName } from './dndPresentationCopy';
 
 const modes = ['classic', 'portrait', 'hybrid'] as const;
 export type SheetMode = typeof modes[number];
@@ -40,19 +41,6 @@ export function SheetModePicker({ mode, select, ru }: { mode: SheetMode; select:
   </div>;
 }
 
-const dossiers: Record<string, string> = {
-  fighter: 'Воин', rogue: 'Плут', wizard: 'Волшебник', paladin: 'Паладин', human: 'Человек', 'high-elf': 'Высший эльф',
-  acolyte: 'Послушник', soldier: 'Солдат', criminal: 'Преступник',
-};
-
-const ruCharacteristics: Record<string, string> = {
-  strength: 'Сила', dexterity: 'Ловкость', constitution: 'Телосложение', intelligence: 'Интеллект', wisdom: 'Мудрость', charisma: 'Харизма',
-  acrobatics: 'Акробатика', 'animal-handling': 'Уход за животными', arcana: 'Магия', athletics: 'Атлетика', deception: 'Обман', history: 'История',
-  insight: 'Проницательность', intimidation: 'Запугивание', investigation: 'Анализ', medicine: 'Медицина', nature: 'Природа',
-  perception: 'Внимательность', performance: 'Выступление', persuasion: 'Убеждение', religion: 'Религия', 'sleight-of-hand': 'Ловкость рук',
-  stealth: 'Скрытность', survival: 'Выживание',
-};
-
 const classPools = [
   ['second-wind', 'Second Wind', 'Второе дыхание'], ['lay-on-hands', 'Lay on Hands', 'Наложение рук'],
   ['pact-slots', 'Pact Magic', 'Магия договора'], ['rage', 'Rage', 'Ярость'],
@@ -67,8 +55,9 @@ export function DndSheetResources({ values, ru }: { values: CharacterState['valu
       [{ id, label: ru ? label : en, value: `${current} / ${maximum}` }] : [];
   });
   const dice = values['hit-dice'], die = values['hit-die'];
+  const maximumDice = values.level;
   if (typeof dice === 'number' && typeof die === 'number') rows.unshift({ id: 'hit-dice', label: ru ? 'Кости хитов' : 'Hit Dice',
-    value: `${dice} / 1${ru ? 'к' : 'd'}${die}` });
+    value: `${dice} / ${typeof maximumDice === 'number' && maximumDice > 0 ? maximumDice : 1}${ru ? 'к' : 'd'}${die}` });
   const temporary = values['temporary-hit-points'];
   if (typeof temporary === 'number' && temporary > 0) rows.unshift({ id: 'temporary-hit-points', label: ru ? 'Временные хиты' : 'Temporary HP', value: String(temporary) });
   if (rows.length === 0) return null;
@@ -77,19 +66,52 @@ export function DndSheetResources({ values, ru }: { values: CharacterState['valu
   </section>;
 }
 
-export function DndSheetReadout({ values, derived, ru, mode, onAction, identity, actions, resources, magicOnly = false }: {
+export function DndSheetMagic({ values, packageId, packageVersion, ru, summary, onOpen }: {
+  values: CharacterState['values']; packageId: string; packageVersion: string; ru: boolean; summary?: boolean;
+  onOpen?: (() => void) | undefined;
+}) {
+  const edition = packageId === 'everdoor.dnd-2014' ? '2014' : '2024';
+  const profile = readDndLevelOneProfile(values);
+  if (!profile) return null;
+  const known = [...new Set([...profile.cantrips, ...(profile.racialCantrip ? [profile.racialCantrip] : []),
+    ...profile.preparedSpells, ...profile.spellbook])];
+  if (!known.length) return null;
+
+  const catalog = dndLevelOneMagic(edition, profile.classId, packageVersion);
+  const names = new Map([...catalog.cantrips, ...catalog.spells].map(spell => [spell.id, spell.label]));
+  const name = (id: string) => dndOptionName(id, names.get(id) ?? id.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' '), ru);
+  const slots = values['spell-slots'];
+  const maximum = values['spell-slots-max'];
+  const pact = values['pact-slots'];
+  const pactMaximum = values['pact-slots-max'];
+  const cantrips = new Set([...profile.cantrips, ...(profile.racialCantrip ? [profile.racialCantrip] : [])]);
+  const prepared = new Set(profile.preparedSpells);
+  const slot = (label: string, value: CharacterState['values'][string] | undefined, max: CharacterState['values'][string] | undefined) =>
+    typeof value === 'number' && typeof max === 'number' && max > 0 ? <div><dt>{label}</dt><dd>{value} / {max}</dd></div> : null;
+  return <section className="dnd-sheet-magic" aria-label={ru ? 'Книга заклинаний' : 'Spellbook'}>
+    <h4>{ru ? 'Заклинания' : 'Magic'}</h4>
+    <dl>{slot(ru ? 'Ячейки I уровня' : 'Level 1 slots', slots, maximum)}
+      {slot(ru ? 'Магия договора' : 'Pact Magic', pact, pactMaximum)}</dl>
+    {summary ? <button type="button" className="quiet-button" onClick={onOpen}>{ru ? 'Открыть книгу' : 'Open spellbook'}</button>
+      : <ul>{known.map(id => <li key={id}><strong>{name(id)}</strong><small>{cantrips.has(id)
+        ? (ru ? 'Заговор' : 'Cantrip') : prepared.has(id) ? (ru ? 'Подготовлено' : 'Prepared') : (ru ? 'В книге' : 'In spellbook')}</small></li>)}</ul>}
+  </section>;
+}
+
+export function DndSheetReadout({ values, derived, ru, mode, onAction, identity, actions, resources, magic, magicOnly = false }: {
   values: CharacterState['values']; derived: Record<string, number>; ru: boolean; mode: SheetMode;
   onAction?: ((id: string) => void) | undefined;
-  identity?: ReactNode; actions?: ReactNode; resources?: ReactNode;
+  identity?: ReactNode; actions?: ReactNode; resources?: ReactNode; magic?: ReactNode;
   magicOnly?: boolean;
 }) {
   const proficiency = derived['proficiency-bonus'];
   if (typeof proficiency !== 'number' || !dndAbilitySchema.options.every(ability => typeof values[ability] === 'number'))
     return identity ? <>{identity}{actions}</> : null;
   const signed = (amount: number) => amount >= 0 ? `+${amount}` : String(amount);
-  const text = (id: string, label: string) => ru ? ruCharacteristics[id] ?? label : label;
-  const list = (area: string, title: string, rows: { id: string; label: string; amount: number }[]) => <section className={'dnd-play-' + area} aria-label={title}>
-    <h4>{title}</h4><ul>{rows.map(({ id, label, amount }) => <li key={id}>
+  const text = (id: string, label: string) => dndOptionName(id, label, ru);
+  const list = (area: string, title: string, rows: { id: string; label: string; amount: number; rank: number }[]) => <section className={'dnd-play-' + area} aria-label={title}>
+    <h4>{title}</h4><ul>{rows.map(({ id, label, amount, rank }) => <li key={id}>
+      <i className="dnd-training-mark" data-rank={rank} aria-hidden="true" title={rank === 2 ? (ru ? 'Компетентность' : 'Expertise') : rank === 1 ? (ru ? 'Владение' : 'Proficiency') : undefined} />
       {onAction ? <button type="button" className="quiet-button" onClick={() => onAction(id)}>{label}</button> : <span>{label}</span>}
       <strong>{signed(amount)}</strong>
     </li>)}</ul>
@@ -105,10 +127,12 @@ export function DndSheetReadout({ values, derived, ru, mode, onAction, identity,
       })}
     </div>;
   const skills = list('skills', ru ? 'Навыки' : 'Skills', Object.entries(dndSkills).map(([skill, option]) => ({
-    id: skill + '-check', label: text(skill, option.label), amount: (derived[option.ability + '-modifier'] ?? 0) + Number(values[skill + '-rank'] ?? 0) * proficiency,
+    id: skill + '-check', label: text(skill, option.label), rank: Number(values[skill + '-rank'] ?? 0),
+    amount: derived[skill + '-modifier'] ?? ((derived[option.ability + '-modifier'] ?? 0) + Number(values[skill + '-rank'] ?? 0) * proficiency),
   })));
   const saves = list('saves', ru ? 'Спасброски' : 'Saving throws', dndAbilitySchema.options.map(ability => ({
-    id: ability + '-save', label: text(ability, dndAbilities[ability]), amount: (derived[ability + '-modifier'] ?? 0) + Number(values[ability + '-save-rank'] ?? 0) * proficiency,
+    id: ability + '-save', label: text(ability, dndAbilities[ability]), rank: Number(values[ability + '-save-rank'] ?? 0),
+    amount: derived[ability + '-save'] ?? ((derived[ability + '-modifier'] ?? 0) + Number(values[ability + '-save-rank'] ?? 0) * proficiency),
   })));
   if (identity) {
     const abilityPanel = <section className="dnd-play-attributes">
@@ -122,11 +146,13 @@ export function DndSheetReadout({ values, derived, ru, mode, onAction, identity,
         {mode === 'classic' && <div className="dnd-play-attributes-column">{abilityPanel}{saves}</div>}
         {mode === 'classic' && <div className="dnd-play-skills-column">{skills}</div>}
         <div className="dnd-play-actions">
+          {magicOnly && magic}
           {actions}
           {mode === 'classic' && resources}
           {mode !== 'classic' && skills}
+          {!magicOnly && mode === 'classic' && magic}
         </div>
-        {mode !== 'classic' && <div className="dnd-play-resources">{resources}{saves}</div>}
+        {mode !== 'classic' && <div className="dnd-play-resources">{resources}{saves}{!magicOnly && magic}</div>}
       </div>
     </div>;
   }
@@ -141,15 +167,16 @@ export function DndSheetReadout({ values, derived, ru, mode, onAction, identity,
   </div>;
 }
 
-export function SheetIdentity({ name, caption, portrait, values, derived, packageId, packageVersion, ru, workspaceId }: {
+export function SheetIdentity({ name, caption, portrait, values, derived, packageId, packageVersion, ru, workspaceId, showSpellSlots = true }: {
   name: string; caption: string; portrait: string | null | undefined; values: CharacterState['values'];
   derived?: Record<string, number> | undefined; packageId: string; ru: boolean; workspaceId?: string;
   packageVersion?: string | undefined;
+  showSpellSlots?: boolean;
 }) {
   const edition = packageId === 'everdoor.dnd-2014' ? '2014' : packageId === 'everdoor.dnd-2024' ? '2024' : null;
   const profile = edition && readDndLevelOneProfile(values);
   const options = edition && dndLevelOneOptions(edition, packageVersion);
-  const label = (id: string, fallback: string | undefined) => ru ? dossiers[id] ?? fallback ?? id : fallback ?? id;
+  const label = (id: string, fallback: string | undefined) => dndOptionName(id, fallback ?? id, ru);
   const milestones = profile && options ? [
     label(profile.classId, options.classes.find(item => item.id === profile.classId)?.label),
     label(profile.originId, options.origins.find(item => item.id === profile.originId)?.label),
@@ -165,8 +192,8 @@ export function SheetIdentity({ name, caption, portrait, values, derived, packag
     typeof health === 'number' && [ru ? 'Здоровье' : 'Health', typeof maxHealth === 'number' ? `${health} / ${maxHealth}` : health],
     typeof armour === 'number' && [ru ? 'КД' : 'AC', armour],
     typeof speed === 'number' && speed > 0 && [ru ? 'Скорость' : 'Speed', `${speed} ${ru ? 'фт.' : 'ft'}`],
-    typeof slots === 'number' && typeof maxSlots === 'number' && maxSlots > 0 && [ru ? 'Ячейки' : 'Spell slots', `${slots} / ${maxSlots}`],
-    typeof derived?.['dexterity-modifier'] === 'number' && [ru ? 'Инициатива' : 'Initiative', signedTrack(derived['dexterity-modifier'])],
+    showSpellSlots && typeof slots === 'number' && typeof maxSlots === 'number' && maxSlots > 0 && [ru ? 'Ячейки' : 'Spell slots', `${slots} / ${maxSlots}`],
+    typeof derived?.initiative === 'number' && [ru ? 'Инициатива' : 'Initiative', signedTrack(derived.initiative)],
     typeof derived?.['proficiency-bonus'] === 'number' && [ru ? 'Владение' : 'Proficiency', signedTrack(derived['proficiency-bonus'])],
     typeof derived?.['passive-perception'] === 'number' && [ru ? 'Пассивная внимательность' : 'Passive Perception', derived['passive-perception']],
   ].filter((entry): entry is [string, string | number] => Array.isArray(entry));
@@ -174,7 +201,9 @@ export function SheetIdentity({ name, caption, portrait, values, derived, packag
     <div className="sheet-identity-portrait">{portrait ? <img src={portrait} alt="" /> : <InstrumentIcon name="token" />}</div>
     <div className="sheet-identity-text">
       <h3 data-workspace-id={workspaceId} data-workspace-title={workspaceId ? true : undefined}>{name}</h3>
-      <span>{edition && !caption.includes(edition) ? `D&D ${edition} · ${caption}` : caption}</span>
+      <span>{edition && !caption.includes(`D&D ${edition}`)
+        ? [`D&D ${edition}`, typeof values.level === 'number' && (ru ? `Уровень ${values.level}` : `Level ${values.level}`), caption].filter(Boolean).join(' · ')
+        : caption}</span>
       {milestones.length > 0 && <p>{milestones.join(' · ')}</p>}
     </div>
     {tracks.length > 0 && <dl className="sheet-identity-tracks">{tracks.map(([label, amount]) => <div key={label}>

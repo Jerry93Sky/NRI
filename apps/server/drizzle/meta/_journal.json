@@ -337,6 +337,20 @@
       "when": 1796478000047,
       "tag": "0047_character_studio_profiles_and_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796564400048,
+      "tag": "0048_dnd_concentration",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796564400049,
+      "tag": "0049_dnd_inspiration",
+      "breakpoints": true
     }
   ]
 }

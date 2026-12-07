@@ -15,6 +15,11 @@ const effect = z.strictObject({
 });
 const policy = z.strictObject({ automatic: z.boolean(), difficulty: integer.nullable(), revision: integer.min(0) });
 const mode = z.enum(['calculate', 'confirm', 'apply']);
+const hitDamage = z.strictObject({
+  status: z.enum(['ready', 'proposed', 'applied', 'dismissed']),
+  rolls: z.array(roll).max(8),
+  components: z.union([dndDamageComponentsSchema, z.tuple([])]),
+});
 export const rulePolicyResponseSchema = z.strictObject({ policy });
 export const ruleRunSchema = z.strictObject({
   id: z.uuid(),
@@ -30,6 +35,12 @@ export const ruleRunSchema = z.strictObject({
   rolls: z.array(roll),
   effects: z.array(effect),
   d20: dndD20ContextSchema.optional(),
+  hitDamage: hitDamage.optional(),
+  inspiration: z.discriminatedUnion('edition', [
+    z.strictObject({ edition: z.literal('2014') }),
+    z.strictObject({ edition: z.literal('2024'), dieIndex: integer.min(0).max(31), original: roll }),
+  ]).optional(),
+  heroicReroll: z.literal(true).optional(),
   pin: characterPackagePinSchema,
 });
 export const ruleActionsResponseSchema = z.strictObject({
@@ -52,8 +63,10 @@ export const ruleActionsResponseSchema = z.strictObject({
   conditions: z.array(z.string()),
   history: z.array(ruleRunSchema),
   policy,
+  inspiration: z.strictObject({ edition: z.enum(['2014', '2024']), available: z.boolean() }).optional(),
 });
 export const ruleRunResponseSchema = z.strictObject({ run: ruleRunSchema });
+export const ruleBoardTargetSchema = z.strictObject({ sceneId: z.uuid(), sourceTokenId: z.uuid(), targetTokenId: z.uuid() });
 export const ruleCommandSchema = z
   .strictObject({
     actionId: ruleId,
@@ -62,8 +75,9 @@ export const ruleCommandSchema = z
     difficulty: integer.min(-ruleLimits.numeric).max(ruleLimits.numeric).optional(),
     targetCharacterId: z.uuid().optional(),
     expectedTargetRevision: revision.optional(),
-    boardTarget: z.strictObject({ sceneId: z.uuid(), sourceTokenId: z.uuid(), targetTokenId: z.uuid() }).optional(),
+    boardTarget: ruleBoardTargetSchema.optional(),
     d20: dndD20ContextSchema.optional(),
+    spendInspiration: z.literal(true).optional(),
     spellId: ruleId.optional(),
     damageComponents: dndDamageComponentsSchema.optional(),
   })
@@ -76,9 +90,36 @@ export const rulePolicyCommandSchema = z.strictObject({
   difficulty: integer.min(-ruleLimits.numeric).max(ruleLimits.numeric),
 });
 export const confirmRuleSchema = z.strictObject({ expectedRevision: revision });
+export const heroicRerollSchema = z.strictObject({ dieIndex: integer.min(0).max(31), expectedRevision: revision });
+export const dndInspirationGrantResponseSchema = z.strictObject({ available: z.boolean() });
+export const decideHitDamageSchema = z.discriminatedUnion('decision', [
+  z.strictObject({ decision: z.literal('apply'), expectedRevision: revision, components: dndDamageComponentsSchema }),
+  z.strictObject({ decision: z.literal('dismiss') }),
+]);
+export const pendingHitDamageSchema = z.strictObject({ items: z.array(z.strictObject({
+  runId: z.uuid(), sourceId: z.uuid(), source: z.string(), target: z.string(), action: z.string(),
+  spellId: ruleId.optional(), weaponId: ruleId.optional(),
+  expectedRevision: revision, damage: hitDamage,
+})).max(25) });
 export type RuleRun = z.infer<typeof ruleRunSchema>;
 export type RuleCommand = z.infer<typeof ruleCommandSchema>;
 export type RuleActionsResponse = z.infer<typeof ruleActionsResponseSchema>;
+export type HitDamageDecision = z.infer<typeof decideHitDamageSchema>;
+export type PendingHitDamage = z.infer<typeof pendingHitDamageSchema>;
+export const dndConcentrationResponseSchema = z.strictObject({
+  active: z.strictObject({ spellId: ruleId, activationId: z.uuid() }).nullable(),
+  checks: z.array(z.strictObject({
+    damageRunId: z.uuid(), difficulty: integer.min(10), damage: integer.positive(),
+    status: z.enum(['pending', 'passed', 'failed', 'cancelled']), roll: integer.min(1).max(20).nullable(), total: integer.nullable(),
+  })).max(25),
+});
+export const dndConcentrationCommandSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('end'), activationId: z.uuid() }),
+  z.strictObject({ action: z.literal('save'), activationId: z.uuid(), damageRunId: z.uuid() }),
+  z.strictObject({ action: z.literal('adjudicate'), activationId: z.uuid(), damageRunId: z.uuid(), maintain: z.boolean() }),
+]);
+export type DndConcentrationCommand = z.infer<typeof dndConcentrationCommandSchema>;
+export type DndConcentrationView = z.infer<typeof dndConcentrationResponseSchema>;
 
 const rulesetVersion = z.strictObject({ pin: characterPackagePinSchema, publishedAt: z.iso.datetime() });
 const projectCard = z.strictObject({

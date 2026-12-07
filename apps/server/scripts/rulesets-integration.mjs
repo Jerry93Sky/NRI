@@ -596,6 +596,39 @@ try {
     await status(403, player, actions + '/' + pending.id + '/replay');
     await status(404, stranger, actions);
     pass();
+
+    step = 'R5.1 expanded ' + edition + ' wizard spellbook follows the approved equipment choice';
+    const spellbook = ['burning-hands', 'charm-person', 'detect-magic', 'feather-fall', 'mage-armor', 'magic-missile'];
+    for (const choice of revised ? ['kit', 'wealth'] : ['kit']) {
+      const wizard = await status(201, player, '/character-creation-drafts', 'POST', {
+        ...payload, name: 'Scribe ' + choice, choices: {
+          classId: 'wizard', originId: 'human', backgroundId: revised ? 'soldier' : 'acolyte',
+          method: 'standard-array', strength: 15, dexterity: 14, constitution: 13, intelligence: 12, wisdom: 10, charisma: 8,
+          classSkills: ['arcana', 'history'], equipment: choice,
+          cantrips: ['fire-bolt', 'mage-hand', 'light'], spellbook,
+          preparedSpells: spellbook.slice(0, revised ? 4 : 2),
+          ...(revised && { speciesSkill: 'sleight-of-hand', 'increase-strength': 2, 'increase-constitution': 1 }),
+        },
+      });
+      const { template: wizardTemplate } = await status(201, player, '/character-creation-drafts/' + wizard.id + '/finish', 'POST',
+        { expectedRevision: wizard.revision });
+      const { admission: candidate } = await status(201, player, camp + '/character-admissions', 'POST',
+        { templateId: wizardTemplate.id, expectedTemplateRevision: wizardTemplate.revision });
+      const { admission: wizardApproved } = await status(200, gm, camp + '/character-admissions/' + candidate.id + '/decision', 'POST',
+        { expectedRevision: candidate.revision, decision: 'APPROVE' });
+      const wizardInventory = camp + '/characters/' + wizardApproved.characterId + '/inventory';
+      const { items } = await status(200, player, wizardInventory);
+      const books = items.filter(item => item.spec.title === 'Spellbook');
+      assert.equal(books.length, choice === 'kit' ? 1 : 0);
+      if (choice === 'kit') {
+        assert.deepEqual({ quantity: books[0].quantity, slot: books[0].equippedSlot, category: books[0].spec.category,
+          weight: books[0].spec.weight }, { quantity: 1, slot: null, category: 'supply', weight: 3 });
+        assert.deepEqual(books[0].spec.rulesPin, packageEntry.pin);
+        const { items: reopened } = await status(200, gm, wizardInventory);
+        assert.equal(reopened.find(item => item.spec.title === 'Spellbook').id, books[0].id);
+      }
+    }
+    pass();
   }
 } finally {
   for (const socket of sockets) socket.disconnect();

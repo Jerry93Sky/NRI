@@ -6,6 +6,8 @@ import { characterPersistenceResponses, type AdjustLinkedCharacterResource, type
 import { sheetProfileSchema, type SheetProfile } from '@nri/contracts/sheet-profile';
 import {InventoryPanel} from './InventoryPanel';
 import {CharacterRuleActions} from './CharacterRuleActions';
+import { DndConcentrationBadge } from './DndConcentration';
+import { isOfficialDnd } from './dndPresentationCopy';
 import { appliesToCharacter } from './CharacterFields';
 import { api } from '../../services/api';
 import { characterMessage, english, russian } from './characterCopy';
@@ -33,6 +35,7 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
   const [intent, setIntent] = useState<Intent | null>(null);
   const [busy, setBusy] = useState(false);
   const [actions,setActions]=useState(false);
+  const [journalRevision, setJournalRevision] = useState(0);
   const [images, setImages] = useState<{ characterId: string; profile: SheetProfile } | null>(null);
   const [artStatus, setArtStatus] = useState('');
   const artUpload = useRef<{ image: string; characterId: string; assetId: string } | null>(null);
@@ -80,7 +83,10 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
       return;
     }
     const invalidate = ({ campaignId: affected }: { campaignId: string }) => {
-      if (affected === campaignId) void load();
+      if (affected === campaignId) {
+        setJournalRevision(value => value + 1);
+        void load();
+      }
     };
     void load();
     socket.on('character:changed', invalidate);
@@ -191,6 +197,9 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
       <strong>{sheet.character.name}</strong>
       {initialToken && typeof sheet.character.derived['armour-class'] === 'number' && <span className="token-character-armour">
         {i18n.language.startsWith('ru') ? 'КД' : 'AC'} {sheet.character.derived['armour-class']}</span>}
+      {initialToken && !actions && isOfficialDnd(sheet.character.pin.packageId) && sheet.character.pin.version === '0.3.0' &&
+        <DndConcentrationBadge path={`${base}/characters/${sheet.character.id}`} version={sheet.character.revision + journalRevision}
+          ru={i18n.language.startsWith('ru')} />}
       <button type="button" className="quiet-button" disabled={!connected}
         onClick={() => onOpenSheet(sheet.character.id, tokenId)}>{t('tokenCharacterOpenSheet')}</button>
       {initialToken && canManage && artwork?.tokenImage && <button type="button" className="quiet-button" disabled={disabled}
@@ -214,7 +223,8 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
     </div>}
     {initialToken&&sheet?.character.pin.formatVersion===2&&!sheet.character.archivedAt&&<><button aria-expanded={actions} onClick={()=>setActions(!actions)}>{i18n.language.startsWith('ru')?'Игровые действия':'Game actions'}</button>
       {actions&&<CharacterRuleActions key={sheet.character.id} path={base+'/characters/'+sheet.character.id} revision={sheet.character.revision}
-        manager={canManage} disabled={disabled} refresh={link!.tokenVersion} onCommitted={()=>void load()} viewerId={viewerId} board={board}/>}</>}
+        manager={canManage} disabled={disabled} refresh={link!.tokenVersion + journalRevision} onCommitted={()=>void load()} viewerId={viewerId} board={board}
+        packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}/>}</>}
     {selected && link && !link.linked && !canManage && <small>{t('tokenCharacterUnbound')}</small>}
     {status && <small role="status">{characterMessage(status, copy)}</small>}
     {intent && <button className="quiet-button" type="button" disabled={busy || !connected}

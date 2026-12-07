@@ -15,7 +15,7 @@ type Equipment = {
   id: string;
   title: string;
   description: string;
-  slot: Slot;
+  slot?: Slot;
   modifiers?: ItemDocument['modifiers'];
   weight?: number;
 };
@@ -37,6 +37,10 @@ const shortsword = weapon('shortsword', 'Shortsword', 'Martial melee. 1d6 pierci
 const rapier = weapon('rapier', 'Rapier', 'Martial melee. 1d8 piercing. Finesse.');
 const quarterstaff = weapon('quarterstaff', 'Quarterstaff', 'Simple melee. 1d6 bludgeoning, or 1d8 when wielded in two hands.');
 const longsword = weapon('longsword', 'Longsword', 'Martial melee. 1d8 slashing, or 1d10 when wielded in two hands.');
+const spellbook: Equipment = {
+  id: 'spellbook', title: 'Spellbook', weight: 3,
+  description: 'The wizard’s starting spellbook. Its spells are recorded on the character sheet.',
+};
 const kit: Partial<Record<NonNullable<ReturnType<typeof readDndLevelOneProfile>>['classId'], (edition: DndEdition) => Equipment[]>> = {
   fighter: () => [greatsword, chainMail],
   rogue: (edition: DndEdition) => [edition === '2014' ? rapier : shortsword, leather],
@@ -69,7 +73,7 @@ const weights: Record<string, number> = { 'chain-mail': 55, 'leather-armour': 10
 const expandedKits: Record<NonNullable<ReturnType<typeof readDndLevelOneProfile>>['classId'], (edition: DndEdition) => Equipment[]> = {
   fighter: (edition) => [greatsword, chainMail, flail, ...Array.from({ length: edition === '2024' ? 8 : 2 }, () => edition === '2024' ? javelin : handaxe)],
   rogue: (edition) => [edition === '2014' ? rapier : shortsword, leather, shortbow, dagger, dagger],
-  wizard: (edition) => edition === '2024' ? [dagger, dagger, quarterstaff] : [quarterstaff],
+  wizard: (edition) => edition === '2024' ? [dagger, dagger, quarterstaff, spellbook] : [quarterstaff, spellbook],
   paladin: (edition) => [longsword, chainMail, shield, ...Array.from({ length: edition === '2024' ? 6 : 5 }, () => javelin)],
   barbarian: (edition) => [greataxe, ...Array.from({ length: edition === '2024' ? 4 : 2 }, () => handaxe),
     ...(edition === '2014' ? Array.from({ length: 4 }, () => javelin) : [])],
@@ -103,8 +107,8 @@ async function publishedStarter(ctx: CampaignContext, pin: ReturnType<typeof exa
   if (expanded && armourGrade) modifiers.push({ fieldId: 'armour-grade', amount: armourGrade, stack: 'highest' });
   if (expanded && item.id === 'shield') modifiers.push({ fieldId: 'shield-equipped', amount: 1, stack: 'highest' });
   const document = itemDocumentSchema.parse({
-    ...blankItem(item.title), category: item.slot === 'main-hand' ? 'weapon' : 'armour', rulesPin: pin,
-    description: item.description, slots: [item.slot], modifiers,
+    ...blankItem(item.title), category: item.slot === 'main-hand' ? 'weapon' : item.slot ? 'armour' : 'supply', rulesPin: pin,
+    description: item.description, slots: item.slot ? [item.slot] : [], modifiers,
     ...(expanded && { weight: item.weight ?? weights[item.id] ?? null }),
     tags: item.slot === 'main-hand' ? ['dnd-weapon-' + item.id] : [],
   });
@@ -134,7 +138,7 @@ export async function issueDndLevelOneStartingEquipment(ctx: CampaignContext, ro
   for (const item of items) {
     const definitionId = await publishedStarter(ctx, pin, item);
     const id = await grantHeld(ctx, holder, definitionId, 1, 1);
-    if (!occupied.has(item.slot)) {
+    if (item.slot && !occupied.has(item.slot)) {
       await inventoryCommand(ctx, row.id, randomUUID(), { kind: 'equip', id, slot: item.slot, expectedVersion: 1 });
       occupied.add(item.slot);
     }

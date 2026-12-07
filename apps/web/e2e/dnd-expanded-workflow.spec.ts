@@ -1,10 +1,11 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
-import { ruleReplayResponseSchema, ruleRunResponseSchema } from '@nri/contracts/rule-http';
+import { dndConcentrationResponseSchema, ruleReplayResponseSchema, ruleRunResponseSchema } from '@nri/contracts/rule-http';
 
 const builder = (page: Page) => page.getByRole('region', { name: 'D&D character builder' });
 const stage = (page: Page, name: string) => builder(page).getByRole('navigation', { name: 'Character creation steps' })
   .getByRole('button', { name, exact: true }).click();
+test.use({ actionTimeout: 12_000 });
 
 async function write<T>(request: APIRequestContext, url: string, method: 'POST' | 'PUT', status: number, data?: unknown) {
   const response = await request.fetch(url, { method, headers: { 'Idempotency-Key': crypto.randomUUID() }, data });
@@ -52,7 +53,7 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     await builder(page).getByRole('combobox', { name: 'Class feature', exact: true }).selectOption('thaumaturge');
     await stage(page, 'Spells');
     for (const name of ['Guidance', 'Light', 'Sacred Flame', 'Thaumaturgy']) await builder(page).getByRole('checkbox', { name, exact: true }).check();
-    for (const name of ['Bless', 'Cure Wounds', 'Guiding Bolt', 'Sanctuary']) await builder(page).getByRole('checkbox', { name, exact: true }).check();
+    for (const name of ['Bless', 'Cure Wounds', 'Guiding Bolt', 'Shield Of Faith']) await builder(page).getByRole('checkbox', { name, exact: true }).check();
     await stage(page, 'Equipment');
     await builder(page).getByRole('combobox', { name: 'Class kit', exact: true }).selectOption('wealth');
     await stage(page, 'Review');
@@ -105,5 +106,64 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     }).toBe(6);
     const replay = ruleReplayResponseSchema.parse(await (await manager.request.get(`${sheet}/rule-actions/${run.id}/replay`)).json());
     expect(replay.damage).toEqual({ total: 5, breakdown: [{ type: 'poison', original: 7, applied: 3 }, { type: 'fire', original: 2, applied: 2 }] });
+
+    await page.goto('about:blank');
+    await page.goto(`/#campaigns/${campaign.id}/table`);
+    await expect(page.locator('.live-status')).toHaveText('Live');
+    await page.getByRole('button', { name: 'Character Studio', exact: true }).click();
+    const playerStudio = page.getByRole('dialog', { name: 'Character Studio', exact: true });
+    const hero = playerStudio.getByRole('heading', { name: 'Juniper Stonehand', exact: true });
+    const entry = playerStudio.getByRole('button', { name: /Juniper Stonehand/ });
+    await expect.poll(async () => {
+      if (await hero.isVisible()) return true;
+      if (await entry.isVisible()) await entry.click({ timeout: 500 }).catch(() => undefined);
+      return hero.isVisible();
+    }).toBe(true);
+    const playerActions = playerStudio.getByRole('region', { name: 'Rule actions', exact: true });
+    const concentration = playerActions.getByRole('region', { name: 'Concentration', exact: true });
+    const readConcentration = async () => dndConcentrationResponseSchema.parse(await (await page.request.get(sheet + '/concentration')).json());
+    const cast = async (id: string, label: string) => {
+      await playerActions.getByRole('combobox', { name: 'Action', exact: true }).selectOption('cast-level-one-slot');
+      await playerActions.getByRole('combobox', { name: 'Spell', exact: true }).selectOption(id);
+      await playerActions.getByRole('button', { name: 'Run action', exact: true }).click();
+      await expect(concentration.getByText(label, { exact: true })).toBeVisible();
+    };
+    await cast('bless', 'Bless');
+    const activation = (await readConcentration()).active!;
+    const smallDamage = async () => {
+      const { character } = characterPersistenceResponses.character.parse(await (await manager.request.get(sheet)).json());
+      const { run } = ruleRunResponseSchema.parse(await write(manager.request, `${sheet}/rule-actions`, 'POST', 201,
+        { actionId: 'adjust-health', expectedRevision: character.revision, mode: 'confirm', damageComponents: [{ type: 'fire', amount: 1 }] }));
+      await write(manager.request, `${sheet}/rule-actions/${run.id}/confirm`, 'POST', 200, { expectedRevision: character.revision });
+      return run.id;
+    };
+    const one = await smallDamage();
+    const two = await smallDamage();
+    await expect(concentration.getByText('Damage source 2 · 1 · DC 10', { exact: true })).toBeVisible();
+    expect((await readConcentration()).checks.filter(row => row.status === 'pending').map(row => row.damageRunId)).toEqual([one, two]);
+    await cast('shield-of-faith', 'Shield Of Faith');
+    expect((await readConcentration()).active?.activationId).not.toBe(activation.activationId);
+    expect((await readConcentration()).checks.filter(row => row.status === 'cancelled')).toHaveLength(2);
+    await smallDamage();
+    await concentration.getByRole('button', { name: 'Roll Constitution save', exact: true }).click();
+    await expect.poll(async () => (await readConcentration()).checks.some(row => row.roll !== null)).toBe(true);
+    if ((await readConcentration()).active) await concentration.getByRole('button', { name: 'End concentration', exact: true }).click();
+    await expect.poll(async () => (await readConcentration()).active).toBeNull();
+
+    await rules.getByRole('button', { name: 'Award inspiration', exact: true }).click();
+    await playerActions.getByRole('combobox', { name: 'Action', exact: true }).selectOption('wisdom-save');
+    await playerActions.getByRole('checkbox', { name: 'Advantage', exact: true }).check();
+    const rollReply = page.waitForResponse(item => item.url().endsWith(sheet + '/rule-actions') && item.request().method() === 'POST');
+    await playerActions.getByRole('button', { name: 'Run action', exact: true }).click();
+    const result = ruleRunResponseSchema.parse(await (await rollReply).json()).run;
+    const rerollReply = page.waitForResponse(item => item.url().endsWith('/heroic-reroll') && item.request().method() === 'POST');
+    await playerActions.getByRole('button', { name: /Reroll die 1/ }).click();
+    const rerolled = ruleRunResponseSchema.parse(await (await rerollReply).json()).run;
+    expect(rerolled.id).toBe(result.id);
+    expect(rerolled.rolls[1]).toEqual(result.rolls[1]);
+    expect(rerolled.inspiration).toEqual({ edition: '2024', dieIndex: 0, original: result.rolls[0] });
+    await expect(playerActions.getByRole('group', { name: 'Heroic Inspiration', exact: true })).toContainText('Unavailable');
+    const checkedReroll = ruleReplayResponseSchema.parse(await (await manager.request.get(`${sheet}/rule-actions/${result.id}/replay`)).json());
+    expect(checkedReroll.verified).toBe(true);
   } finally { await managerContext.close(); }
 });

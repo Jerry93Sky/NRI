@@ -11,6 +11,7 @@ import {
 import { api } from '../../services/api';
 import { CharacterImageEditor } from './CharacterImageEditor';
 import { characterMessage, english, russian } from './characterCopy';
+import { dndCatalogueText, dndOptionName } from './dndPresentationCopy';
 
 export const characterDraftPath = '/api/character-creation-drafts';
 const abilityIds = dndAbilitySchema.options;
@@ -19,28 +20,6 @@ const initialContent: CharacterDraftContent = {
   packageVersion: dndExpandedLevelOneVersion,
   choices: { method: 'standard-array', ...Object.fromEntries(abilityIds.map((id, i) => [id, dndStandardArray[i]!])) },
   profile: { biography: '', portrait: null, tokenImage: null, columns: 1 },
-};
-const labels: Record<string, string> = {
-  strength: 'Сила', dexterity: 'Ловкость', constitution: 'Телосложение', intelligence: 'Интеллект', wisdom: 'Мудрость', charisma: 'Харизма',
-  fighter: 'Воин', rogue: 'Плут', wizard: 'Волшебник', paladin: 'Паладин', human: 'Человек', 'high-elf': 'Высший эльф',
-  barbarian: 'Варвар', bard: 'Бард', cleric: 'Жрец', druid: 'Друид', monk: 'Монах', ranger: 'Следопыт', sorcerer: 'Чародей', warlock: 'Колдун',
-  dwarf: 'Дварф', tiefling: 'Тифлинг', dragonborn: 'Драконорождённый · красный', sage: 'Мудрец',
-  protector: 'Защитник', thaumaturge: 'Чудотворец', warden: 'Страж', magician: 'Маг',
-  'armor-of-shadows': 'Доспех теней', 'eldritch-mind': 'Потусторонний разум',
-  acolyte: 'Послушник', soldier: 'Солдат', criminal: 'Преступник', acrobatics: 'Акробатика', 'animal-handling': 'Уход за животными',
-  arcana: 'Магия', athletics: 'Атлетика', deception: 'Обман', history: 'История', insight: 'Проницательность', intimidation: 'Запугивание',
-  investigation: 'Анализ', medicine: 'Медицина', nature: 'Природа', perception: 'Внимательность', performance: 'Выступление',
-  persuasion: 'Убеждение', religion: 'Религия', 'sleight-of-hand': 'Ловкость рук', stealth: 'Скрытность', survival: 'Выживание',
-  common: 'Общий', dwarvish: 'Дварфский', elvish: 'Эльфийский', giant: 'Великаний', gnomish: 'Гномий', goblin: 'Гоблинский',
-  halfling: 'Язык полуросликов', orc: 'Орочий', draconic: 'Драконий', 'fire-bolt': 'Огненный снаряд', 'mage-hand': 'Волшебная рука',
-  light: 'Свет', prestidigitation: 'Фокусы', 'ray-of-frost': 'Луч холода', 'minor-illusion': 'Малая иллюзия', 'shocking-grasp': 'Электрошок',
-  'burning-hands': 'Огненные ладони', 'charm-person': 'Очарование личности', 'detect-magic': 'Обнаружение магии',
-  'feather-fall': 'Падение пёрышком', 'find-familiar': 'Поиск фамильяра', 'mage-armor': 'Доспехи мага', 'magic-missile': 'Волшебная стрела',
-  shield: 'Щит', sleep: 'Сон', thunderwave: 'Громовая волна', bless: 'Благословение', 'cure-wounds': 'Лечение ран',
-  'divine-favor': 'Божественное благоволение', heroism: 'Героизм', 'shield-of-faith': 'Щит веры',
-  'protection-from-evil-and-good': 'Защита от добра и зла',
-  ['hunters-mark']: 'Метка охотника', 'eldritch-blast': 'Мистический заряд', 'vicious-mockery': 'Злая насмешка',
-  'guiding-bolt': 'Направляющий снаряд', 'healing-word': 'Лечащее слово', 'sacred-flame': 'Священное пламя',
 };
 type Option = { id: string; label: string };
 type Choice = CharacterDraftContent['choices'][string];
@@ -65,7 +44,7 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
   const [pending, setPending] = useState<Intent | null>(null);
   const writing = useRef(false);
   const t = (r: string, e: string) => ru ? r : e;
-  const text = (option: Option) => ru ? labels[option.id] ?? option.label : option.label;
+  const text = (option: Option) => dndOptionName(option.id, dndCatalogueText(option.label, ru), ru);
   const stepText = (step: Stage) => stages[step][ru ? 0 : 1];
   const { step, choices, edition } = content;
   const order: Stage[] = ['edition', 'name', 'portrait', ...(edition === '2014' ? ['origin', 'class'] as const : ['class', 'origin'] as const),
@@ -126,7 +105,7 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
     const selected = list(key);
     const unavailable = selected.filter(id => !options.some(option => option.id === id));
     return <fieldset className="character-builder-choices"><legend>{label} · {selected.length}/{count}</legend>
-      {unavailable.length > 0 && <p role="status">{t('Выборы, требующие пересмотра', 'Selections to revisit')} · {unavailable.map(id => labels[id] ?? id).join(', ')}</p>}
+      {unavailable.length > 0 && <p role="status">{t('Выборы, требующие пересмотра', 'Selections to revisit')} · {unavailable.length}</p>}
       {options.map(option => <label key={option.id}><input type="checkbox" checked={selected.includes(option.id)}
         onChange={event => choose(key, event.currentTarget.checked ? [...selected, option.id] : selected.filter(id => id !== option.id))} />{text(option)}</label>)}
       {unavailable.length > 0 && <button type="button" className="quiet-button"
@@ -262,15 +241,15 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
         {(choices.classId === 'rogue' || list('expertise').length > 0) && multiple('expertise', t('Компетентность', 'Expertise'), choices.classId === 'rogue' ? expertiseChoices : [], choices.classId === 'rogue' ? 2 : 0)}
       </>}
       {active === 'proficiency' && <>
-        {configClass && <p>{configClass.proficiency}</p>}
-        {background?.tools && <p>{background.tools}</p>}
+        {configClass && <p>{dndCatalogueText(configClass.proficiency, ru)}</p>}
+        {background?.tools && <p>{dndCatalogueText(background.tools, ru)}</p>}
         <p>{t('Языки можно выбрать. При пустом выборе применятся языки по умолчанию.', 'Choose additional languages or use the suggested defaults.')}</p>
         {multiple('languages', t('Дополнительные языки', 'Additional languages'), languages.choices, languages.count)}
       </>}
       {active === 'features' && <>
         {(features.length > 0 || choices.classFeature) && simple('classFeature', t('Особенность класса', 'Class feature'), features)}
         <ul>{[...configClass?.features ?? [], ...origin?.traits ?? [], ...(background?.feat ? [background.feat] : [])].map(feature =>
-          <li key={feature}>{feature}</li>)}</ul>
+          <li key={feature}>{dndCatalogueText(feature, ru)}</li>)}</ul>
       </>}
       {active === 'spells' && <>
         {origin?.cantripChoices.length ? simple('speciesCantrip', t('Заговор происхождения', 'Origin cantrip'), origin.cantripChoices) : choices.speciesCantrip &&
@@ -283,9 +262,9 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
       </>}
       {active === 'gear' && <>
         {equipment.length > 1 ? simple('equipment', t('Набор класса', 'Class kit'), equipment, 'kit')
-          : configClass && <p><strong>{t('Набор класса', 'Class kit')}</strong> · {configClass.kit}</p>}
+          : configClass && <p><strong>{t('Набор класса', 'Class kit')}</strong> · {dndCatalogueText(configClass.kit, ru)}</p>}
         {complete && <p>{t('Золото при создании', 'Starting gold')} · {complete.gold} {t('зм', 'GP')}</p>}
-        {background && <p><strong>{t('Набор предыстории', 'Background kit')}</strong> · {background.kit}</p>}
+        {background && <p><strong>{t('Набор предыстории', 'Background kit')}</strong> · {dndCatalogueText(background.kit, ru)}</p>}
         <p>{t('Основное оружие, доспех и щит появляются в инвентаре, когда ведущий одобряет подходящую заявку. Остальной набор можно выдать через инвентарь кампании.',
           'The primary weapon, armour and shield appear in inventory when the GM approves an applicable character. The remaining kit can be issued through campaign inventory.')}</p>
       </>}
@@ -302,7 +281,7 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
         {finalScores && <ul className="character-builder-summary">{abilityIds.map(id => <li key={id}>{text({ id, label: dndAbilities[id] })} <strong>{finalScores![id]}</strong></li>)}</ul>}
         {complete && list('preparedSpells').length > 0 && <p>{t('Подготовленные заклинания', 'Prepared spells')} · {list('preparedSpells').map(id => {
           const option = magic?.spells.find(spell => spell.id === id);
-          return option ? text(option) : id;
+          return option ? text(option) : dndOptionName(id, t('Прежний выбор недоступен', 'Previous choice unavailable'), ru);
         }).join(', ')}</p>}
         {!valid.success && <ul className="character-builder-errors">{valid.error.issues.map((issue, i) => {
           const step = reviewLabels[String(issue.path[0])] ?? 'review';

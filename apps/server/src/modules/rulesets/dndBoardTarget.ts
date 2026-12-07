@@ -29,7 +29,7 @@ export function boardAttackReach(edition: DndEdition, weapon: DndWeapon | null, 
   return weapon.ranged ? rangedWeaponReach[weapon.id] ?? null : [5, 5];
 }
 
-export async function resolveDndBoardTarget(ctx: CampaignContext, actorCharacterId: string, input: Target, [normal, maximum]: Reach) {
+export async function resolveBoardParticipants(ctx: CampaignContext, actorCharacterId: string, input: Target) {
   const [scene] = await ctx.tx.select().from(scenes).where(and(eq(scenes.id, input.sceneId),
     eq(scenes.campaignId, ctx.campaignId), isNull(scenes.archivedAt))).for('share');
   if (!scene || (!ctx.manager && !scene.isActive)) fail(404, 'NOT_FOUND');
@@ -43,6 +43,11 @@ export async function resolveDndBoardTarget(ctx: CampaignContext, actorCharacter
     const current = await readPlayerSceneProjection(ctx.tx, scene, ctx.userId);
     if (current && !current.tokenIds.has(target.id)) fail(404, 'NOT_FOUND');
   }
+  return { scene, source, target };
+}
+
+export async function resolveDndBoardTarget(ctx: CampaignContext, actorCharacterId: string, input: Target, [normal, maximum]: Reach) {
+  const { scene, source, target } = await resolveBoardParticipants(ctx, actorCharacterId, input);
   const [lighting, blockers] = await Promise.all([readSceneLighting(ctx.tx, scene.id), readVisionBlockers(ctx.tx, scene.id)]);
   const toWorld = (token: typeof source) => ({ x: token.x * scene.gridSize, y: token.y * scene.gridSize });
   const ray = createSceneSight(scene, [{ origin: toWorld(source), radius: Math.hypot(scene.width, scene.height) }], blockers);
@@ -51,7 +56,7 @@ export async function resolveDndBoardTarget(ctx: CampaignContext, actorCharacter
   const squareFeet = lighting.vision?.feetPerCell ?? (scene.unitLabel.toLowerCase() === 'ft' ? scene.unitsPerCell : 5);
   const distance = cells * squareFeet;
   if (distance > maximum + 1e-6) throw new RulesFault(422, 'TARGET_OUT_OF_RANGE');
-  const [character] = await ctx.tx.select().from(characters).where(and(eq(characters.id, target.characterId),
+  const [character] = await ctx.tx.select().from(characters).where(and(eq(characters.id, target.characterId!),
     eq(characters.campaignId, ctx.campaignId), isNull(characters.archivedAt))).for('share');
   if (!character || character.formatVersion !== 2) fail(404, 'NOT_FOUND');
   const definition = await publishedPackage(ctx.tx, character);
@@ -61,5 +66,6 @@ export async function resolveDndBoardTarget(ctx: CampaignContext, actorCharacter
   const armourClass = derived.ok ? derived.value['armour-class'] : undefined;
   if (typeof armourClass !== 'number' || !Number.isInteger(armourClass) || armourClass < 0 || armourClass > 50)
     throw new RulesFault(422, 'TARGET_ARMOUR_UNAVAILABLE');
-  return { armourClass, longRange: distance > normal + 1e-6, characterId: character.id, characterRevision: character.revision };
+  return { armourClass, longRange: distance > normal + 1e-6, characterId: character.id, characterRevision: character.revision,
+    targetPackageId: character.packageId, targetPackageVersion: character.version };
 }

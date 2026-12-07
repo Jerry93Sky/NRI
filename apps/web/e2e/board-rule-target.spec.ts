@@ -5,7 +5,7 @@ import { waitForMovableToken } from './helpers/tabletop';
 
 test.use({ actionTimeout: 10_000 });
 
-test('a linked player attacks a visible board target without receiving private Armor Class', async ({ browser, page, baseURL }, info) => {
+for (const packageVersion of ['0.2.0', '0.3.0'] as const) test(`a linked player attacks a visible board target without receiving private Armor Class (${packageVersion})`, async ({ browser, page, baseURL }, info) => {
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1366, height: 768 } });
   const player = await context.newPage();
   async function write(request: APIRequestContext, method: 'PUT' | 'POST' | 'PATCH', path: string, data: unknown, status: number, key = crypto.randomUUID()) {
@@ -22,16 +22,16 @@ test('a linked player attacks a visible board target without receiving private A
     const { campaign } = await write(page.request, 'POST', '/api/campaigns', { title: 'Board attack practice' }, 201);
     const path = `/api/campaigns/${campaign.id}`;
     const catalog = rulesetBuiltinsSchema.parse(await (await page.request.get('/api/rulesets/builtins')).json());
-    const pin = catalog.items.find(item => item.pin.packageId === 'everdoor.dnd-2014' && item.pin.version === '0.2.0')!.pin;
+    const pin = catalog.items.find(item => item.pin.packageId === 'everdoor.dnd-2014' && item.pin.version === packageVersion)!.pin;
     await write(page.request, 'PUT', path + '/rules-lock', { expectedRevision: null, pin }, 201);
     const { scene } = await write(page.request, 'POST', '/api/scenes', { title: 'Training hall', campaignId: campaign.id }, 201);
     const { invitation } = await write(page.request, 'POST', '/api/invitations', { campaignId: campaign.id }, 201);
     expect((await player.request.post(`/api/invitations/${invitation}/accept`)).status()).toBe(200);
     const drafts = '/api/character-creation-drafts';
-    const draft = await write(player.request, 'POST', drafts, { name: 'Sparring Hero', edition: '2014', packageVersion: '0.2.0', step: 13,
+    const draft = await write(player.request, 'POST', drafts, { name: 'Sparring Hero', edition: '2014', packageVersion, step: 13,
       profile: { biography: '', portrait: null, columns: 1 }, choices: { classId: 'fighter', originId: 'human', backgroundId: 'acolyte',
         method: 'standard-array', strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10,
-        classSkills: ['athletics', 'history'] },
+        classSkills: ['athletics', 'history'], ...(packageVersion === '0.3.0' && { equipment: 'kit' }) },
     }, 201);
     const { template } = await write(player.request, 'POST', `${drafts}/${draft.id}/finish`, { expectedRevision: draft.revision }, 201);
     const { admission } = await write(player.request, 'POST', path + '/character-admissions', { templateId: template.id, expectedTemplateRevision: template.revision }, 201);
@@ -52,7 +52,8 @@ test('a linked player attacks a visible board target without receiving private A
       return token.id as string;
     }
     const source = await place('Sparring Hero', 21, actor.id, user.id);
-    const visible = await place('Training Guard', 22, await npc('Training Guard'));
+    const visibleCharacter = await npc('Training Guard');
+    const visible = await place('Training Guard', 22, visibleCharacter);
     const distant = await place('Far Guard', 26, await npc('Far Guard'));
     const hidden = await place('Hidden Guard', 21, await npc('Hidden Guard'), undefined, true);
     await player.goto(`/#campaigns/${campaign.id}/table`);
@@ -103,6 +104,66 @@ test('a linked player attacks a visible board target without receiving private A
     expect(ruleRunResponseSchema.parse(await repeated.json()).run.id).toBe(run.id);
     expect(await write(player.request, 'POST', endpoint, { ...original, boardTarget: { sceneId: scene.id, sourceTokenId: source, targetTokenId: hidden } }, 404)).toMatchObject({ error: 'NOT_FOUND' });
     expect(await write(player.request, 'POST', endpoint, { ...original, boardTarget: { sceneId: scene.id, sourceTokenId: source, targetTokenId: distant } }, 422)).toMatchObject({ error: 'TARGET_OUT_OF_RANGE' });
+    if (packageVersion === '0.3.0') {
+      let hit = run;
+      for (let attempt = 0; !hit.hitDamage && attempt < 12; attempt++) {
+        const reply = player.waitForResponse(item => item.url().endsWith(endpoint) && item.request().method() === 'POST');
+        await actions.getByRole('button', { name: 'Run action', exact: true }).click();
+        hit = ruleRunResponseSchema.parse(await (await reply).json()).run;
+      }
+      expect(hit.hitDamage?.status).toBe('ready');
+      const proposal = `${endpoint}/${hit.id}/hit-damage`;
+      const proposed = player.waitForResponse(item => item.url().endsWith(proposal) && item.request().method() === 'POST');
+      await actions.locator('article').filter({ hasText: hit.summary }).first()
+        .getByRole('button', { name: 'Roll and propose damage', exact: true }).click();
+      const proposedResponse = await proposed;
+      const planned = ruleRunResponseSchema.parse(await proposedResponse.json()).run;
+      expect(planned.hitDamage?.status).toBe('proposed');
+      expect(planned.hitDamage?.rolls).toHaveLength(hit.outcomeId === 'critical' ? 4 : 2);
+      const proposalKey = (await proposedResponse.request().headerValue('Idempotency-Key'))!;
+      const replay = await write(player.request, 'POST', proposal, {}, 200, proposalKey);
+      expect(replay.run.hitDamage).toEqual(planned.hitDamage);
+      expect((await player.request.get(path + '/hit-damage')).status()).toBe(403);
+      expect(await write(player.request, 'POST', `${proposal}/decision`, { decision: 'dismiss' }, 403)).toMatchObject({ error: 'FORBIDDEN' });
+
+      const targetPath = `${path}/characters/${visibleCharacter}`;
+      const currentTarget = async () => characterPersistenceResponses.character.parse(await (await page.request.get(targetPath)).json()).character;
+      const before = await currentTarget();
+      await page.goto(`/#campaigns/${campaign.id}/table`);
+      await expect(page.locator('.live-status')).toHaveText('Live');
+      await page.getByRole('button', { name: 'Character Studio', exact: true }).click();
+      const managerStudio = page.getByRole('dialog', { name: 'Character Studio' });
+      await managerStudio.getByRole('button', { name: /Training Guard/ }).click();
+      await managerStudio.getByText('Damage from hits', { exact: true }).click();
+      const queue = managerStudio.getByRole('group', { name: 'Damage from hits', exact: true });
+      await expect(queue.getByText('Sparring Hero → Training Guard', { exact: true })).toBeVisible();
+      await queue.getByRole('spinbutton', { name: 'Damage before resistance 1', exact: true }).fill('2');
+      const decision = page.waitForResponse(item => item.url().endsWith(`${proposal}/decision`) && item.request().method() === 'POST');
+      await queue.getByRole('button', { name: 'Apply damage to target', exact: true }).click();
+      const decided = await decision;
+      expect(decided.status()).toBe(200);
+      const body = decided.request().postDataJSON();
+      const decisionKey = (await decided.request().headerValue('Idempotency-Key'))!;
+      expect((await currentTarget()).values['hit-points']).toBe(Number(before.values['hit-points']) - 2);
+      expect((await write(page.request, 'POST', `${proposal}/decision`, body, 200, decisionKey)).run.hitDamage.status).toBe('applied');
+      expect(await write(page.request, 'POST', `${proposal}/decision`, body, 409)).toMatchObject({ error: 'HIT_DAMAGE_UNAVAILABLE' });
+      expect((await currentTarget()).revision).toBe(before.revision + 1);
+      await expect(queue.getByText('No pending damage proposals.', { exact: true })).toBeVisible();
+      await expect(actions.getByText('Damage applied', { exact: false })).toBeVisible();
+      await managerStudio.getByRole('button', { name: /Back to campaign characters|Campaign characters/ }).last().click();
+      await managerStudio.getByRole('button', { name: /Sparring Hero/ }).click();
+      await managerStudio.getByRole('button', { name: 'Award inspiration', exact: true }).click();
+      await actions.getByRole('combobox', { name: 'Action', exact: true }).selectOption('athletics-check');
+      await actions.getByRole('checkbox', { name: 'Spend Inspiration for Advantage', exact: true }).check();
+      const inspiredCheck = player.waitForResponse(item => item.url().endsWith(endpoint) && item.request().method() === 'POST');
+      await actions.getByRole('button', { name: 'Run action', exact: true }).click();
+      const inspired = ruleRunResponseSchema.parse(await (await inspiredCheck).json()).run;
+      expect(inspired.inspiration).toEqual({ edition: '2014' });
+      expect(inspired.rolls).toHaveLength(2);
+      await expect(actions.getByRole('group', { name: 'Inspiration', exact: true })).toContainText('Unavailable');
+    } else {
+      expect(run.hitDamage).toBeUndefined();
+    }
     if (process.env.NRI_CLOSURE_VISUAL === '1') await player.screenshot({ path: info.outputPath('board-attack.png'), animations: 'disabled' });
   } finally { await context.close(); }
 });

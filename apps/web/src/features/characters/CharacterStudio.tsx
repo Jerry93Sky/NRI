@@ -15,7 +15,8 @@ import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetGroups } from './CharacterFields';
 import { characterMessage, english, russian, type CharacterCopy as Copy } from './characterCopy';
 import { InstrumentIcon } from '../experience/InstrumentIcon';
-import { DndSheetReadout, DndSheetResources, SheetIdentity, SheetModePicker, useSheetMode } from './SheetPresentation';
+import { DndSheetMagic, DndSheetReadout, DndSheetResources, SheetIdentity, SheetModePicker, useSheetMode } from './SheetPresentation';
+import { isOfficialDnd } from './dndPresentationCopy';
 import './characterStudio.css';
 
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
@@ -151,53 +152,62 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
       ? 'Закрыть лист и потерять несохранённые изменения?' : 'Close the sheet and discard unsaved changes?');
   }
 
-  const dnd = sheet?.character.pin.packageId.startsWith('everdoor.dnd-') ?? false;
+  const dnd = isOfficialDnd(sheet?.character.pin.packageId);
+  const blocked = changed || saving || loading || Boolean(pending);
+  const playTab = tab === 'sheet' || tab === 'magic';
   const identity = sheet && <SheetIdentity name={sheet.character.name}
-    caption={`${sheet.form.label} · ${copy[sheet.character.kind]}${sheet.character.archivedAt ? ' · ' + copy.archived : ''}`}
+    caption={`${dnd ? '' : sheet.form.label + ' · '}${copy[sheet.character.kind]}${sheet.character.archivedAt ? ' · ' + copy.archived : ''}`}
     portrait={profile?.portrait ?? (portraitAssetId ? '/api/assets/' + portraitAssetId + '?variant=thumbnail' : null)}
     packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}
-    values={sheet.character.values} derived={sheet.character.derived} ru={ru} />;
+    values={sheet.character.values} derived={sheet.character.derived} ru={ru} showSpellSlots={!dnd || !playTab || editing || blocked} />;
   const actions = sheet?.character.pin.formatVersion === 2 && !sheet.character.archivedAt &&
     <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)} requestedAction={requestedAction}
-      disabled={changed || saving || loading || Boolean(pending)} refresh={externalRefresh} viewerId={viewerId} magicOnly={tab === 'magic'}
+      packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}
+      disabled={blocked} refresh={externalRefresh} viewerId={viewerId} magicOnly={tab === 'magic'}
       onCommitted={() => setLoadAttempt((attempt) => attempt + 1)} />;
-  const playTab = tab === 'sheet' || tab === 'magic';
+  const magic = sheet && dnd && !blocked && <DndSheetMagic values={sheet.character.values}
+    packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version} ru={ru}
+    summary={tab !== 'magic'} onOpen={() => { setEditing(false); setTab('magic'); }} />;
+  const tabs: readonly (readonly [SheetTab, string])[] = [
+    ['sheet', ru ? 'Лист' : 'Sheet'], ['inventory', ru ? 'Инвентарь' : 'Inventory'], ['equipment', ru ? 'Экипировка' : 'Equipment'],
+    ['magic', ru ? 'Заклинания' : 'Spells'], ['profile', ru ? 'Биография' : 'Profile'],
+  ];
 
-  return <div className="shared-character-sheet" data-sheet-mode={editorMode.mode} ref={sheetRoot}>
-    <div className="character-studio-navigation">
-      <button type="button" className="quiet-button" onClick={() => { if (leave()) onBack(); }} disabled={saving}>← {copy.back}</button>
-      {!pending && <button type="button" className="quiet-button" onClick={reload} disabled={loading || saving}>{copy.reload}</button>}
-      {embedded && sheet && onOpenFull && <button type="button" className="quiet-button" onClick={() => onOpenFull(sheet.character.id)}>
-        {ru ? 'Открыть полный лист' : 'Open full sheet'}</button>}
-    </div>
+  return <div className="shared-character-sheet" data-sheet-mode={editorMode.mode} data-dnd-sheet={dnd} ref={sheetRoot}>
     {error && <p className="form-error" role="alert">{characterMessage(error, copy)}</p>}
+    {error && !sheet && !loading && <button type="button" className="quiet-button" onClick={reload}>{copy.reload}</button>}
     {saved && <p className="character-studio-status" role="status">{copy.saved}</p>}
     {loading && !sheet && <p className="muted" role="status">{copy.loadingSheet}</p>}
     {sheet && <>
+      <div className="sheet-toolbar">
+        {embedded && <button type="button" className="quiet-button" onClick={() => { if (leave()) onBack(); }} disabled={saving}>← {copy.back}</button>}
+        <SheetModePicker {...editorMode} ru={ru} />
+        <nav aria-label={ru ? 'Разделы листа' : 'Sheet sections'} className="pack-tabs">
+          {tabs.filter(([id]) => id !== 'magic' || dnd && sheet.character.pin.formatVersion === 2)
+            .map(([id, label]) => <button type="button" key={id} aria-pressed={tab === id} disabled={changed || saving || Boolean(pending)}
+              onClick={() => { if (id === 'magic') setEditing(false); setTab(id); }}>{label}</button>)}
+        </nav>
+        <div className="sheet-toolbar-actions">
+          {dnd && tab === 'sheet' && <button type="button" className="quiet-button sheet-edit-toggle" aria-expanded={editing}
+            onClick={() => setEditing(value => !value)}>{editing ? (ru ? 'К игровому листу' : 'Back to play sheet') : (ru ? 'Редактировать лист' : 'Edit sheet')}</button>}
+          {!pending && <button type="button" className="quiet-button" onClick={reload} disabled={loading || saving}>{copy.reload}</button>}
+          {embedded && onOpenFull && <button type="button" className="quiet-button" onClick={() => onOpenFull(sheet.character.id)}>
+            {ru ? 'Открыть полный лист' : 'Open full sheet'}</button>}
+        </div>
+      </div>
       {(!dnd || !playTab || editing) && identity}
-      <SheetModePicker {...editorMode} ru={ru} />
     </>}
-    {sheet&&<nav aria-label={ru?'Разделы листа':'Sheet sections'} className="pack-tabs">{([
-      ['sheet',ru?'Лист':'Sheet'],['inventory',ru?'Инвентарь':'Inventory'],['equipment',ru?'Экипировка':'Equipment'],
-      ['magic',ru?'Заклинания':'Spells'],['profile',ru?'Биография':'Profile']
-    ] as const).filter(([id]) => id !== 'magic' || dnd && sheet.character.pin.formatVersion === 2)
-      .map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={changed||saving||Boolean(pending)}
-        onClick={() => { if (id === 'magic') setEditing(false); setTab(id); }}>{label}</button>)}</nav>}
     {sheet&&(tab==='inventory'||tab==='equipment')&&<InventoryPanel key={sheet.character.id} characterId={sheet.character.id} campaignId={campaignId}
-      manager={!!managerMembers} equipment={tab==='equipment'} onChange={()=>setLoadAttempt(n=>n+1)}/>}
+      manager={!!managerMembers} packageId={sheet.character.pin.packageId} equipment={tab==='equipment'} onChange={()=>setLoadAttempt(n=>n+1)}/>}
     {sheet && <div hidden={tab !== 'profile'}>{profile ? <SheetFolio key={sheet.character.id} path={path}
       profile={profile} ru={ru} saved={setProfile} archived={!!sheet.character.archivedAt} /> : <p role="status">{profileError || (ru ? 'Загрузка…' : 'Loading…')}</p>}</div>}
     <div hidden={!playTab}>
     {sheet && dnd && <>
-      {tab !== 'magic' && <button type="button" className="quiet-button sheet-edit-toggle" aria-expanded={editing}
-        onClick={() => setEditing(value => !value)}>
-        {editing ? (ru ? 'К игровому листу' : 'Back to play sheet') : (ru ? 'Редактировать лист' : 'Edit sheet')}
-      </button>}
       <div hidden={editing}>
         <DndSheetReadout values={sheet.character.values} derived={sheet.character.derived} ru={ru}
-          mode={editorMode.mode} identity={identity} actions={actions} magicOnly={tab === 'magic'}
+          mode={editorMode.mode} identity={identity} actions={actions} magic={magic} magicOnly={tab === 'magic'}
           resources={<DndSheetResources values={sheet.character.values} ru={ru} />}
-          onAction={changed || saving || loading || Boolean(pending) || sheet.character.archivedAt ? undefined
+          onAction={blocked || sheet.character.archivedAt ? undefined
             : id => setRequestedAction(current => ({ id, sequence: (current?.sequence ?? 0) + 1 }))} />
         {changed && <p role="status">{ru ? 'Сначала сохраните изменения на листе.' : 'Save your sheet changes first.'}</p>}
       </div>
@@ -323,19 +333,22 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
     setPage(null);
   }, [connected]);
 
+  const navigation = connected && !embedded && <nav className="character-studio-navigation" aria-label={copy.title}>
+    <button type="button" className="quiet-button" aria-pressed={section === 'characters'}
+      onClick={() => { if (leaveDialog()) { setSelected(null); setCursor(null); setSection('characters'); } }}>{copy.back}</button>
+    <button type="button" className="quiet-button" aria-pressed={section === 'library'} onClick={() => { if (section !== 'library' && leaveDialog()) setSection('library'); }}>{copy.library}</button>
+    <button type="button" className="quiet-button" aria-pressed={section === 'admissions'} onClick={() => { if (section !== 'admissions' && leaveDialog()) setSection('admissions'); }}>{copy.admissions}</button>
+  </nav>;
+  const sheetSelected = section === 'characters' && Boolean(selected);
   const contents = <>
     <header>
       <h2 id={titleId}><InstrumentIcon name="sheet" /> {copy.title}</h2>
+      {sheetSelected && navigation}
       <button type="button" className="quiet-button studio-density" aria-pressed={compactMode}
         onClick={() => setCompactMode((value) => !value)}>{compactMode ? copy.expanded : copy.compact}</button>
       {!embedded && <button type="button" className="quiet-button" aria-label={copy.close} onClick={closeStudio}>×</button>}
     </header>
-    {connected && !embedded && <nav className="character-studio-navigation" aria-label={copy.title}>
-      <button type="button" className="quiet-button" aria-pressed={section === 'characters'}
-        onClick={() => { if (leaveDialog()) { setSelected(null); setCursor(null); setSection('characters'); } }}>{copy.back}</button>
-      <button type="button" className="quiet-button" aria-pressed={section === 'library'} onClick={() => { if (section !== 'library' && leaveDialog()) setSection('library'); }}>{copy.library}</button>
-      <button type="button" className="quiet-button" aria-pressed={section === 'admissions'} onClick={() => { if (section !== 'admissions' && leaveDialog()) setSection('admissions'); }}>{copy.admissions}</button>
-    </nav>}
+    {!sheetSelected && navigation}
     {!connected
       ? <p className="muted" role="status">{copy.reconnect}</p>
       : section === 'library'

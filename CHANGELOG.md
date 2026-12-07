@@ -1,5 +1,12 @@
 # Changelog
 
+## EVERDOOR Rebuild · parallel delivery
+
+- Compressed the play-sheet header and localized edition-specific action, skill, spell, and equipment labels while preserving authored content.
+- Linked supported damage rolls to a stored board hit. GMs can edit, apply, or dismiss the proposal. Repeat requests cannot reapply the same damage.
+- Added persistent Concentration, separate Inspiration behavior for each edition, and a starting Spellbook for new Wizard kit approvals in both `0.3.0` packages. [Gameplay scope and checks](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md)
+- Published the protected fog experiment and the standalone 2D and 2.5D Map Studio prototype on independent branches. [Publication manifest](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)
+
 ## EVERDOOR Rebuild · R3 / R4 / R5.1 verification
 
 - Added automatic token vision from pinned characters, explicit GM overrides, drawable light and fog areas, and replayable editing history. Profiled the approved map output through PixiJS.

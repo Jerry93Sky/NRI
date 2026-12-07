@@ -337,3 +337,21 @@ export const ruleRuns = pgTable('rule_runs', {
   record: jsonb('record').$type<import('../modules/rulesets/actions.js').ActionRecord>().notNull(),
   createdAt: timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
 }, t => [index('rule_runs_history_idx').on(t.campaignId,t.characterId,t.createdAt)]);
+export const dndConcentration = pgTable('dnd_concentration', {
+  characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+  activationId: uuid('activation_id').notNull().references(() => ruleRuns.id, { onDelete: 'cascade' }),
+  spellId: varchar('spell_id', { length: 48 }).notNull(),
+});
+export const dndConcentrationChecks = pgTable('dnd_concentration_checks', {
+  damageRunId: uuid('damage_run_id').primaryKey().references(() => ruleRuns.id, { onDelete: 'cascade' }),
+  characterId: uuid('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  activationId: uuid('activation_id').notNull().references(() => ruleRuns.id, { onDelete: 'cascade' }),
+  difficulty: integer('difficulty').notNull(),
+  damage: integer('damage').notNull(),
+  status: varchar('status', { length: 12 }).$type<'pending' | 'passed' | 'failed' | 'cancelled'>().notNull(),
+  roll: integer('roll'),
+  total: integer('total'),
+}, t => [index('dnd_concentration_checks_character_idx').on(t.characterId, t.activationId, t.status)]);
+export const dndInspiration = pgTable('dnd_inspiration', {
+  characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+});

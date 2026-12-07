@@ -82,14 +82,20 @@ function fixture(edition: DndEdition, classId: string, extra?: Record<string, un
   return { definition, formId, values };
 }
 
-function action(example: ReturnType<typeof fixture>, actionId: string, values: RuleValues, draws: number[] = [], states: string[] = []) {
-  const input = { actionId, formId: example.formId, values, states };
+function action(example: ReturnType<typeof fixture>, actionId: string, values: RuleValues, draws: number[] = [], states: string[] = [], difficulty?: number) {
+  const input = { actionId, formId: example.formId, values, states, difficulty };
   const available = [...draws];
   const result = executeRuleAction(example.definition, input, () => available.shift()!);
   if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
   expect(available).toHaveLength(0);
   expect(replayRuleAction(example.definition, input, result.value.rolls)).toEqual(result);
   return result.value;
+}
+
+function expectUnavailable(example: ReturnType<typeof fixture>, actionId: string, values: RuleValues, states: string[] = []) {
+  const result = executeRuleAction(example.definition, { actionId, formId: example.formId, values, states },
+    () => { throw Error('Unavailable action must not roll'); });
+  expect(result.ok).toBe(false);
 }
 
 describe.each(['2014', '2024'] as const)('Expanded D&D %s', edition => {
@@ -112,17 +118,198 @@ describe.each(['2014', '2024'] as const)('Expanded D&D %s', edition => {
       'hit-dice': 1, 'spell-slots': guide.slots ?? 0, ...(guide.resource && { [guide.resource[0]]: guide.resource[1] }) });
   });
 
-  it('compiles the published package and keeps both historical digests', () => {
+  it('compiles the published packages and keeps all published digests', () => {
     const pins = officialVersions.filter(entry => entry.pin.packageId === 'everdoor.dnd-' + edition);
     expect(pins.map(entry => entry.pin.version)).toEqual(['0.1.0', '0.2.0', '0.3.0']);
     expect(pins.map(entry => compileRuleset(entry.definition).ok)).toEqual([true, true, true]);
-    expect(pins.slice(0, 2).map(entry => entry.pin.digest)).toEqual(edition === '2014' ? [
+    expect(pins.map(entry => entry.pin.digest)).toEqual(edition === '2014' ? [
       '3b6ac25e1ea7caaa39de05698bb039ff2a39f414c205050c5a364caeb92530a7',
       '560801ad540b3ea968dc5036af90fe209e7f712f3496a9be5b24adb6269cf596',
+      '60e3aa0429f97f40d4bb15fca469248120526c684e4e4928c8612bb9fdff45ed',
     ] : [
       'e9cee26e22829796cfcb878cba4c961d0d67e783980fcc5e85f0cad497b2ad8a',
       '4ce5b96e0b19394801bf9e3aa4de28969b791092c649e3b55adf6b26b7aa05ca',
+      '027196afd2c7118a2206c46526e21ef8a1c4c3577c49b42b73a9077999511305',
     ]);
+  });
+});
+
+describe.each(['2014', '2024'] as const)('D&D %s class play scenarios', edition => {
+  it('Barbarian enters Rage, survives a typed hit, then ends Rage and rests', () => {
+    const example = fixture(edition, 'barbarian');
+    const raging = action(example, 'start-rage', example.values);
+    expect(raging.values.rage).toBe(1);
+    expect(raging.states).toContain('rage-active');
+    expectUnavailable(example, 'start-rage', raging.values, raging.states);
+    const damage = [{ type: 'slashing', amount: 7 }] as const;
+    expect(resolveTypedDndDamage([...damage], raging.values, raging.states).total).toBe(3);
+    const injured = action(example, 'adjust-health', raging.values, [], raging.states, -3);
+    expect(injured.values['hit-points']).toBe(edition === '2014' ? 11 : 13);
+    const ended = action(example, 'end-rage', injured.values, [], injured.states);
+    expect(ended.states).not.toContain('rage-active');
+    expect(resolveTypedDndDamage([...damage], ended.values, ended.states).total).toBe(7);
+    const rested = action(example, 'short-rest', ended.values, [], ended.states);
+    expect(rested.values.rage).toBe(edition === '2014' ? 1 : 2);
+    expect(action(example, 'long-rest', rested.values, [], rested.states).values.rage).toBe(2);
+  });
+
+  it('Bard grants an inspiration die, runs out, and recovers after a long rest', () => {
+    const example = fixture(edition, 'bard');
+    const grant = action(example, 'grant-bardic-inspiration', example.values);
+    expect(grant).toMatchObject({ score: 6, rolls: [], values: { 'bardic-inspiration': 0 } });
+    expectUnavailable(example, 'grant-bardic-inspiration', grant.values);
+    const rested = action(example, 'short-rest', grant.values);
+    expect(rested.values['bardic-inspiration']).toBe(0);
+    expect(action(example, 'long-rest', rested.values).values['bardic-inspiration']).toBe(1);
+  });
+
+  it('Cleric spends a prepared Guiding Bolt slot on a hit and another on a miss', () => {
+    const example = fixture(edition, 'cleric');
+    expect(dndLevelOneActionInput(example.definition, 'guiding-bolt-attack', example.values))
+      .toMatchObject({ spells: [{ id: 'guiding-bolt' }] });
+    const hit = action(example, 'guiding-bolt-attack', example.values, [11], [], 13);
+    expect(hit).toMatchObject({ score: 13, outcomeId: 'hit', values: { 'spell-slots': 1 } });
+    const miss = action(example, 'guiding-bolt-attack', hit.values, [1], [], 13);
+    expect(miss).toMatchObject({ score: 3, outcomeId: 'miss', values: { 'spell-slots': 0 } });
+    expectUnavailable(example, 'guiding-bolt-attack', miss.values);
+    expect(action(example, 'long-rest', miss.values).values['spell-slots']).toBe(2);
+  });
+
+  it('Druid spends an Entangle slot and attacks with a cantrip without spending another', () => {
+    const example = fixture(edition, 'druid');
+    expect(dndLevelOneActionInput(example.definition, 'cast-level-one-slot', example.values).spells?.map(spell => spell.id))
+      .toContain('entangle');
+    const cast = action(example, 'cast-level-one-slot', example.values);
+    expect(cast.values['spell-slots']).toBe(1);
+    expect(dndLevelOneActionInput(example.definition, 'spell-attack', cast.values).spells?.map(spell => spell.id))
+      .toContain('thorn-whip');
+    const cantrip = action(example, 'spell-attack', cast.values, [11], [], 13);
+    expect(cantrip).toMatchObject({ score: 13, outcomeId: 'hit', values: { 'spell-slots': 1 } });
+    expect(action(example, 'long-rest', cantrip.values).values['spell-slots']).toBe(2);
+  });
+
+  it('Fighter uses Second Wind and recovers one charge after a short rest', () => {
+    const example = fixture(edition, 'fighter');
+    const healed = action(example, 'second-wind', { ...example.values, 'hit-points': 4 }, [5]);
+    expect(healed).toMatchObject({ score: 6, values: { 'hit-points': 10, 'second-wind': edition === '2014' ? 0 : 1 } });
+    const spent = edition === '2014' ? healed : action(example, 'second-wind', healed.values, [5]);
+    if (edition === '2024') expect(spent.values['hit-points']).toBe(14);
+    expectUnavailable(example, 'second-wind', spent.values);
+    const short = action(example, 'short-rest', spent.values);
+    expect(short.values['second-wind']).toBe(1);
+    expect(action(example, 'long-rest', short.values).values['second-wind']).toBe(edition === '2014' ? 1 : 2);
+  });
+
+  it('Monk hits with Martial Arts, rolls the edition die, and is restricted by a shield', () => {
+    const example = fixture(edition, 'monk');
+    const highest = edition === '2014' ? 4 : 6;
+    expect(action(example, 'martial-arts-attack', example.values, [11], [], 15)).toMatchObject({ score: 15, outcomeId: 'hit' });
+    expect(action(example, 'martial-arts-damage', example.values, [highest]).score).toBe(highest + 2);
+    const shielded = { ...example.values, 'shield-equipped': 1 };
+    expectUnavailable(example, 'martial-arts-attack', shielded);
+    expectUnavailable(example, 'martial-arts-damage', shielded);
+  });
+
+  it('Paladin heals with Lay on Hands and follows the edition spell slot rules', () => {
+    const example = fixture(edition, 'paladin');
+    expectUnavailable(example, 'lay-on-hands', example.values);
+    const treated = action(example, 'lay-on-hands', { ...example.values, 'hit-points': 4 });
+    expect(treated.values).toMatchObject({ 'hit-points': 5, 'lay-on-hands': 4 });
+    let values = treated.values;
+    if (edition === '2024') {
+      expect(dndLevelOneActionInput(example.definition, 'cast-level-one-slot', values).spells?.map(spell => spell.id))
+        .toContain('bless');
+      values = action(example, 'cast-level-one-slot', values).values;
+      expect(values['spell-slots']).toBe(1);
+    } else {
+      expectUnavailable(example, 'cast-level-one-slot', values);
+    }
+    expect(action(example, 'long-rest', values).values)
+      .toMatchObject({ 'lay-on-hands': 5, 'spell-slots': edition === '2014' ? 0 : 2 });
+  });
+
+  it('Ranger uses a longbow and resolves the edition-specific Favored Enemy resource', () => {
+    const example = fixture(edition, 'ranger');
+    const bow = dndEquippedWeapon(example.definition, example.values, ['dnd-weapon-longbow']);
+    expect(bow?.id).toBe('longbow');
+    expect(dndWeaponUsesAbility('weapon-attack-dexterity', bow!)).toBe(true);
+    expect(dndWeaponUsesAbility('weapon-attack-strength', bow!)).toBe(false);
+    expect(action(example, 'weapon-attack-dexterity', example.values, [11], [], 15)).toMatchObject({ score: 15, outcomeId: 'hit' });
+    const damage = { ...example, definition: withDndWeapon(example.definition, 'weapon-damage-dexterity', bow!.id) };
+    expect(action(damage, 'weapon-damage-dexterity', example.values, [6]).score).toBe(8);
+    if (edition === '2014') {
+      expectUnavailable(example, 'cast-level-one-slot', example.values);
+      return;
+    }
+    const first = action(example, 'hunters-mark-free', example.values);
+    expect(first.values).toMatchObject({ 'hunters-mark': 1, 'spell-slots': 2 });
+    const second = action(example, 'hunters-mark-free', first.values);
+    expect(second.values).toMatchObject({ 'hunters-mark': 0, 'spell-slots': 2 });
+    expectUnavailable(example, 'hunters-mark-free', second.values);
+    expect(action(example, 'short-rest', second.values).values['hunters-mark']).toBe(0);
+    expect(action(example, 'long-rest', second.values).values['hunters-mark']).toBe(2);
+  });
+
+  it('Rogue applies Stealth Expertise and doubles only the rapier dice on a critical hit', () => {
+    const example = fixture(edition, 'rogue');
+    expect(action(example, 'stealth-check', example.values, [11]).score).toBe(17);
+    const rapier = dndEquippedWeapon(example.definition, example.values, ['dnd-weapon-rapier']);
+    expect(rapier?.id).toBe('rapier');
+    expect(action(example, 'weapon-attack-dexterity', example.values, [20], [], 30)).toMatchObject({ score: 24, outcomeId: 'critical' });
+    const damage = { ...example, definition: withDndWeapon(example.definition, 'weapon-critical-dexterity', rapier!.id) };
+    expect(action(damage, 'weapon-critical-dexterity', example.values, [3, 7]).score).toBe(12);
+  });
+
+  it('Sorcerer uses the edition-specific Draconic Resilience or Innate Sorcery', () => {
+    const example = fixture(edition, 'sorcerer');
+    if (edition === '2014') {
+      expect(evaluateRuleFields(example.definition, example.formId, example.values))
+        .toMatchObject({ ok: true, value: { 'armour-class': 15, 'hit-points-max': 9 } });
+      expect(dndLevelOneActionInput(example.definition, 'cast-level-one-slot', example.values).spells?.map(spell => spell.id))
+        .toContain('magic-missile');
+      const cast = action(example, 'cast-level-one-slot', example.values);
+      expect(cast.values['spell-slots']).toBe(1);
+      expect(action(example, 'long-rest', cast.values).values['spell-slots']).toBe(2);
+      return;
+    }
+    const innate = action(example, 'start-innate-sorcery', example.values);
+    expect(innate.values).toMatchObject({ 'innate-sorcery': 1, 'innate-sorcery-active': 1 });
+    expectUnavailable(example, 'start-innate-sorcery', innate.values);
+    const circumstances = dndActionCircumstances(example.definition, 'spell-attack', innate.values, innate.states);
+    const advantaged = { ...example, definition: withDndD20(example.definition, 'spell-attack', circumstances) };
+    expect(action(advantaged, 'spell-attack', innate.values, [4, 13], innate.states, 14))
+      .toMatchObject({ score: 14, outcomeId: 'hit' });
+    expect(evaluateRuleFields(example.definition, example.formId, innate.values)).toMatchObject({ ok: true, value: { 'spell-dc': 10 } });
+    const ended = action(example, 'end-innate-sorcery', innate.values);
+    expect(evaluateRuleFields(example.definition, example.formId, ended.values)).toMatchObject({ ok: true, value: { 'spell-dc': 9 } });
+    expect(action(example, 'long-rest', ended.values).values['innate-sorcery']).toBe(2);
+  });
+
+  it('Warlock spends a Pact Magic slot and recovers it without gaining an ordinary slot', () => {
+    const example = fixture(edition, 'warlock');
+    expect(dndLevelOneActionInput(example.definition, 'cast-pact-spell', example.values).spells?.map(spell => spell.id))
+      .toContain('armor-of-agathys');
+    const cast = action(example, 'cast-pact-spell', example.values);
+    expect(cast.values).toMatchObject({ 'pact-slots': 0, 'spell-slots': 0 });
+    expectUnavailable(example, 'cast-pact-spell', cast.values);
+    const rested = action(example, 'short-rest', cast.values);
+    expect(rested.values).toMatchObject({ 'pact-slots': 1, 'spell-slots': 0 });
+    expect(action(example, 'cast-pact-spell', rested.values).values['pact-slots']).toBe(0);
+  });
+
+  it('Wizard uses two prepared spell slots and can restore one with Arcane Recovery', () => {
+    const example = fixture(edition, 'wizard');
+    expect(dndLevelOneActionInput(example.definition, 'cast-level-one-slot', example.values).spells?.map(spell => spell.id))
+      .toContain('burning-hands');
+    const first = action(example, 'cast-level-one-slot', example.values);
+    const second = action(example, 'cast-level-one-slot', first.values);
+    expectUnavailable(example, 'cast-level-one-slot', second.values);
+    const rested = action(example, 'short-rest', second.values);
+    expect(rested.values['spell-slots']).toBe(0);
+    const recovered = action(example, 'arcane-recovery', rested.values);
+    expect(recovered.values).toMatchObject({ 'spell-slots': 1, 'arcane-recovery': 0 });
+    expectUnavailable(example, 'arcane-recovery', recovered.values);
+    expect(action(example, 'long-rest', recovered.values).values).toMatchObject({ 'spell-slots': 2, 'arcane-recovery': 1 });
   });
 });
 

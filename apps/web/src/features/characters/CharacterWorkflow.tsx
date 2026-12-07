@@ -7,6 +7,7 @@ import { appliesToCharacter, collectSheetValues, SheetField } from './CharacterF
 import { characterMessage, russian, type CharacterCopy as Copy } from './characterCopy';
 import { CharacterBuilder, characterDraftPath } from './CharacterBuilder';
 import { DndSheetReadout, SheetIdentity, SheetModePicker, useSheetMode } from './SheetPresentation';
+import { dndFormName, dndPackageName, isOfficialDnd } from './dndPresentationCopy';
 import { SheetFolio } from './SheetFolio';
 
 type Template = ReturnType<typeof responses.template.parse>['template'];
@@ -154,8 +155,9 @@ function PersonalTemplateEditor({ template, starters, rules, canManage, copy, ca
     <Feedback error={action.error} status={status} copy={copy} />
     {!starter && template && <p className="muted">{copy.unavailable}</p>}
     {template && <>
-      <SheetIdentity name={template.name} caption={`${starter?.label ?? template.pin.packageId} · ${template.pin.version}`}
-        portrait={profile?.portrait} values={template.values} derived={template.derived} packageId={template.pin.packageId} ru={ru} workspaceId={template.id} />
+      <SheetIdentity name={template.name} caption={`${dndPackageName(starter?.label ?? template.pin.packageId, ru && isOfficialDnd(template.pin.packageId))} · ${template.pin.version}`}
+        portrait={profile?.portrait} values={template.values} derived={template.derived}
+        packageId={template.pin.packageId} packageVersion={template.pin.version} ru={ru} workspaceId={template.id} />
       <SheetModePicker {...layout} ru={ru} />
       <nav className="pack-tabs" aria-label={ru ? 'Разделы листа' : 'Sheet sections'}>
         <button type="button" aria-pressed={tab === 'sheet'} onClick={() => setTab('sheet')}>{ru ? 'Лист' : 'Sheet'}</button>
@@ -169,7 +171,8 @@ function PersonalTemplateEditor({ template, starters, rules, canManage, copy, ca
       derived={template.derived} mode={layout.mode} ru={ru} />}
     {starter && <form className="character-studio-sheet" data-workspace-dirty={dirty} onSubmit={save} key={template?.revision ?? starter.pin.digest + ':' + starter.form.id}
       onChange={() => { setDirty(true); setStatus(''); }}>
-      {!template && <div className="character-studio-caption"><h3>{copy.newTemplate}</h3><span>{starter.label} · {starter.form.label}</span></div>}
+      {!template && <div className="character-studio-caption"><h3>{copy.newTemplate}</h3>
+        <span>{dndPackageName(starter.label, ru && isOfficialDnd(starter.pin.packageId))} · {dndFormName(starter.form.label, ru && isOfficialDnd(starter.pin.packageId))}</span></div>}
       <fieldset disabled={locked}>
         <label className="character-studio-name">{copy.name}
           <input name="_characterName" defaultValue={template?.name ?? ''} required maxLength={80} />

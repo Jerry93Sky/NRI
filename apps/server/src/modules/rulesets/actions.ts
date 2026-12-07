@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { rollServerDie } from '../../domain/serverDice.js';
 import {applyModifiers,baseAfterAction,effectiveRuleValues,equippedEffects} from '../inventory/effective.js';
 import { lockCampaignRoles } from '../../security/commandAccess.js';
@@ -13,9 +14,9 @@ import {
   type RulesetDefinition,
   type RuleValues,
 } from '@nri/contracts/rules';
-import type { RuleCommand, RuleRun } from '@nri/contracts/rule-http';
+import type { HitDamageDecision, PendingHitDamage, RuleCommand, RuleRun } from '@nri/contracts/rule-http';
 import type { CharacterPackagePin } from '@nri/contracts/characters';
-import { dndEditionForPackage, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
+import { dndEditionForPackage, dndExpandedLevelOneVersion, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
 import { characters, messages, ruleCharacterStates, rulePolicies, ruleRuns } from '../../db/schema.js';
 import { fail, getCharacter, mutate, type CampaignContext } from '../characters/persistence.js';
 import { exactPin, publishedPackage, RulesFault, ruleForm } from './packages.js';
@@ -25,13 +26,25 @@ import {
   isDndD20Action, isDndLevelOneWeaponAction, withDndD20, withDndWeapon,
   type DndWeaponId,
 } from './dnd.js';
-import { boardAttackReach, resolveDndBoardTarget } from './dndBoardTarget.js';
+import { boardAttackReach, resolveBoardParticipants, resolveDndBoardTarget } from './dndBoardTarget.js';
+import { rollHitDamage, supportsHitDamage } from './dndHitDamage.js';
+import { syncConcentrationAfterRule } from './dndConcentration.js';
+import { awardHumanRestInspiration, inspirationEdition, inspired, spendInspiration } from './dndInspiration.js';
 
 type Computed = Extract<ReturnType<typeof executeRuleAction>, { ok: true }>['value'];
 type Character = typeof characters.$inferSelect;
 type Run = typeof ruleRuns.$inferSelect;
 export type ActionRecord = {
   damage?: ReturnType<typeof resolveTypedDndDamage>;
+  boardTarget?: NonNullable<RuleCommand['boardTarget']>;
+  hitDamage?: NonNullable<RuleRun['hitDamage']>;
+  damageRunId?: string;
+  sourceAttackId?: string;
+  hitDamageEligible?: true;
+  heroicReroll?: true;
+  inspiration?: NonNullable<RuleRun['inspiration']>;
+  weaponLabel?: string;
+  spellLabel?: string;
   pin: CharacterPackagePin;
   ownerAtExecution: string | null;
   audience: RuleAction['audience'];
@@ -58,6 +71,10 @@ function runtimeValue<T>(ctx: CampaignContext, result: RuleResult<T>, code: stri
   return result.value;
 }
 const defaultPolicy = { automatic: true, difficulty: 0, revision: 0 };
+function automationFor(definition: RulesetDefinition, action: RuleAction) {
+  return definition.version === dndExpandedLevelOneVersion && dndEditionForPackage(definition) && action.id === 'cast-cantrip'
+    ? 'auto' : action.automation;
+}
 export async function readPolicy(ctx: CampaignContext) {
   const [row] = await ctx.tx
     .select({ automatic: rulePolicies.automatic, difficulty: rulePolicies.difficulty, revision: rulePolicies.revision })
@@ -117,6 +134,9 @@ function view(run: Run): RuleRun {
     rolls,
     effects,
     ...(run.record.d20 && { d20: run.record.d20 }),
+    ...(run.record.hitDamage && { hitDamage: run.record.hitDamage }),
+    ...(run.record.inspiration && { inspiration: run.record.inspiration }),
+    ...(run.record.heroicReroll && !run.record.inspiration && { heroicReroll: true }),
   };
 }
 function allowedRun(row: Run, ctx: CampaignContext) {
@@ -171,7 +191,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
           id: a.id,
           label: weapon && isDndLevelOneWeaponAction(a.id) ? weapon.label + ' · ' + a.label : a.label,
           description: a.description,
-          automation: a.automation,
+          automation: automationFor(d, a),
           difficulty: ctx.manager
             ? a.audience === 'manager' && policy.revision
               ? policy.difficulty
@@ -208,11 +228,13 @@ export async function availableActions(ctx: CampaignContext, id: string) {
     )
     .orderBy(desc(ruleRuns.createdAt), desc(ruleRuns.id))
     .limit(30);
+  const inspiration = inspirationEdition(row);
   return {
     actions,
     conditions,
     history: history.filter((r) => allowedRun(r, ctx)).map(view),
     policy,
+    ...(inspiration && { inspiration: { edition: inspiration, available: await inspired(ctx, id) } }),
   };
 }
 async function targetValue(
@@ -261,9 +283,19 @@ async function applyResult(ctx: CampaignContext, row: Character, run: Run) {
     .values({ characterId: row.id, states })
     .onConflictDoUpdate({ target: ruleCharacterStates.characterId, set: { states } });
   await ctx.tx.update(ruleRuns).set({ status: 'applied' }).where(eq(ruleRuns.id, run.id));
+  await syncConcentrationAfterRule(ctx, row, run, run.record.baseResult ?? result.values);
+  await awardHumanRestInspiration(ctx, row, run.actionId);
   await recordPublicResult(ctx, run);
   return { run: view({ ...run, status: 'applied' }) };
 }
+
+function actionSummary(action: RuleAction, result: Computed, labels: { weapon?: string | undefined; spell?: string | undefined; armour?: number | undefined }) {
+  const outcome = action.outcomes.find(item => item.id === result.outcomeId)!;
+  const dice = result.rolls.slice(0, 12).map(roll => `D${roll.sides}=${roll.value}`).join(', ');
+  return [action.label, labels.weapon, labels.spell, labels.armour === undefined ? null : `AC ${labels.armour}`,
+    dice, String(result.score), outcome.label, ...result.messages].filter(Boolean).join(' · ').slice(0, 1950);
+}
+
 export async function execute(ctx: CampaignContext, key: string, id: string, input: RuleCommand) {
   const row = await getCharacter(ctx, id);
   if (row.archivedAt || row.formatVersion !== 2) fail(409, 'INVALID_TRANSITION');
@@ -291,10 +323,9 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       } else if (input.difficulty !== undefined && (!ctx.manager || action.audience !== 'manager')) fail(403, 'FORBIDDEN');
       const spell = spells?.find(candidate => candidate.id === input.spellId);
       if ((spells && !spell) || (!spells && input.spellId)) throw new RulesFault(422, 'INVALID_ACTION_INPUT');
-      if (
-        (input.mode === 'apply' && (action.automation !== 'auto' || !policy.automatic)) ||
-        (input.mode === 'confirm' && action.automation === 'calculate')
-      )
+      const automation = automationFor(def, action);
+      if ((input.mode === 'apply' && (automation !== 'auto' || !policy.automatic)) ||
+          (input.mode === 'confirm' && automation === 'calculate'))
         throw new RulesFault(409, 'AUTOMATION_RESTRICTED');
       const target = await targetValue(ctx, def, action, row, input.targetCharacterId, input.expectedTargetRevision);
       const activeStates = await currentStates(ctx,id);
@@ -313,7 +344,15 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       const damage = input.damageComponents ? resolveTypedDndDamage(input.damageComponents, values, states) : undefined;
       const difficulty = damage ? (damage.total ? -damage.total : 0) : board?.armourClass ?? input.difficulty ??
         (action.audience === 'manager' && policy.revision ? (policy.difficulty ?? action.difficulty) : action.difficulty);
-      const circumstances = board?.longRange ? { advantage: Boolean(input.d20?.advantage), disadvantage: true } : input.d20;
+      if (input.spendInspiration) {
+        if (inspirationEdition(row) !== '2014' || !isDndD20Action(def, action) ||
+            !/(?:-check|-save|-attack(?:-strength|-dexterity)?|^death-save)$/.test(action.id))
+          throw new RulesFault(422, 'INVALID_ACTION_INPUT');
+        await spendInspiration(ctx, id);
+      }
+      const circumstances = board?.longRange || input.spendInspiration ? {
+        advantage: Boolean(input.spendInspiration || input.d20?.advantage), disadvantage: Boolean(board?.longRange || input.d20?.disadvantage),
+      } : input.d20;
       const d20 = dndActionCircumstances(def, action.id, values, states, circumstances);
       const result = runtimeValue(
         ctx,
@@ -331,16 +370,8 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         ),
         'RULE_ACTION_FAILED',
       );
-      const outcome = action.outcomes.find((o) => o.id === result.outcomeId)!;
-      const dice = result.rolls
-        .slice(0, 12)
-        .map((r) => 'D' + r.sides + '=' + r.value)
-        .join(', ');
-      const summary = [action.label, weapon?.label, spell?.label, manualDifficulty === 'armour-class' && !board ? 'AC ' + difficulty : null,
-        dice, String(result.score), outcome.label, ...result.messages]
-        .filter(Boolean)
-        .join(' · ')
-        .slice(0, 1950);
+      const summary = actionSummary(action, result, { weapon: weapon?.label, spell: spell?.label,
+        armour: manualDifficulty === 'armour-class' && !board ? difficulty : undefined });
       const baseResult=modifiers.length ? baseAfterAction(row.values,values,result.values,modifiers,form) : undefined;
       if(baseResult===null || baseResult&&!evaluateRuleFields(def,row.formId,baseResult).ok) throw new RulesFault(422,'EQUIPMENT_EFFECT_OUT_OF_RANGE');
       const baseStates=new Set(activeStates);
@@ -363,11 +394,18 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         policyRevision: policy.revision,
         target: target ?? null,
         ...(d20 && { d20 }),
-        ...(spell && { spellId: spell.id }),
-        ...(weapon && { weaponId: weapon.id }),
+        ...(spell && { spellId: spell.id, spellLabel: spell.label }),
+        ...(weapon && { weaponId: weapon.id, weaponLabel: weapon.label }),
         ...(damage && { damage }),
+        ...(board && input.boardTarget && { boardTarget: input.boardTarget }),
+        ...(board && def.version === dndExpandedLevelOneVersion && board.targetPackageId === def.packageId &&
+          board.targetPackageVersion === def.version && supportsHitDamage(action.id, weapon?.id, spell?.id) && { hitDamageEligible: true }),
+        ...(input.spendInspiration && { inspiration: { edition: '2014' } }),
+        ...(input.mode === 'calculate' && result.rolls.length > 0 && result.rolls.length <= 32 && action.audience === 'owner' &&
+          inspirationEdition(row) === '2024' && { heroicReroll: true }),
         result,
       };
+      if (record.hitDamageEligible && ['hit', 'critical'].includes(result.outcomeId)) record.hitDamage = { status: 'ready', rolls: [], components: [] };
       const [run] = await ctx.tx
         .insert(ruleRuns)
         .values({
@@ -388,6 +426,40 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
     },
     async (runId) => ({ run: view(await getRun(ctx, id, runId)) }),
   );
+}
+
+export async function rerollWithHeroicInspiration(ctx: CampaignContext, key: string, id: string, runId: string,
+  input: { dieIndex: number; expectedRevision: number }) {
+  const row = await getCharacter(ctx, id);
+  const run = await getRun(ctx, id, runId);
+  if (inspirationEdition(row) !== '2024' || run.actorId !== ctx.userId) fail(403, 'FORBIDDEN');
+  return mutate(ctx, key, 'dnd.inspiration.reroll', { id, runId, ...input }, 200, async () => {
+    const record = run.record;
+    const [latest] = await ctx.tx.select({ id: ruleRuns.id }).from(ruleRuns).where(and(eq(ruleRuns.campaignId, ctx.campaignId),
+      eq(ruleRuns.characterId, id))).orderBy(desc(ruleRuns.createdAt), desc(ruleRuns.id)).limit(1);
+    const original = record.result.rolls[input.dieIndex];
+    if (!record.heroicReroll || record.inspiration || run.status !== 'calculated' || !original || latest?.id !== runId ||
+      run.expectedRevision !== row.revision || input.expectedRevision !== row.revision || record.pin.digest !== row.digest ||
+      record.hitDamage && record.hitDamage.status !== 'ready') throw new RulesFault(409, 'INSPIRATION_UNAVAILABLE');
+    if (record.hitDamageEligible) await recheckHitParticipants(ctx, run);
+    await spendInspiration(ctx, id);
+    const definition = await publishedPackage(ctx.tx, record.pin);
+    const action = definition.actions.find(item => item.id === run.actionId && item.formId === row.formId);
+    if (!action) fail(404, 'NOT_FOUND');
+    const rolls = record.result.rolls.map((die, index) => index === input.dieIndex ? { sides: die.sides, value: rollServerDie(die.sides) } : die);
+    const result = runtimeValue(ctx, replayRuleAction(withDndWeapon(withDndD20(definition, action.id, record.d20), action.id, record.weaponId), {
+      formId: row.formId, actionId: action.id, values: record.inputs, states: record.initialStates, difficulty: record.difficulty,
+      ...(record.target !== null && { target: record.target }),
+    }, rolls), 'RULE_ACTION_FAILED');
+    const next: ActionRecord = { ...record, result, inspiration: { edition: '2024', dieIndex: input.dieIndex, original },
+      summary: actionSummary(action, result, { weapon: record.weaponLabel, spell: record.spellLabel,
+        armour: !record.boardTarget && dndLevelOneActionInput(definition, action.id, record.inputs).manualDifficulty === 'armour-class'
+          ? record.difficulty : undefined }) };
+    delete next.hitDamage;
+    if (next.hitDamageEligible && ['hit', 'critical'].includes(result.outcomeId)) next.hitDamage = { status: 'ready', rolls: [], components: [] };
+    await ctx.tx.update(ruleRuns).set({ record: next }).where(eq(ruleRuns.id, run.id));
+    return { id: runId, data: { run: view({ ...run, record: next }) } };
+  }, async () => ({ run: view(await getRun(ctx, id, runId)) }));
 }
 export async function confirm(ctx: CampaignContext, key: string, id: string, runId: string, expectedRevision: number) {
   const row = await getCharacter(ctx, id);
@@ -426,6 +498,71 @@ export async function confirm(ctx: CampaignContext, key: string, id: string, run
     },
     async (resultId) => ({ run: view(await getRun(ctx, id, resultId)) }),
   );
+}
+
+async function updateHitRecord(ctx: CampaignContext, run: Run, damage: NonNullable<RuleRun['hitDamage']>, damageRunId?: string) {
+  const record: ActionRecord = { ...run.record, hitDamage: damage, ...(damageRunId && { damageRunId }) };
+  await ctx.tx.update(ruleRuns).set({ record }).where(eq(ruleRuns.id, run.id));
+  return { run: view({ ...run, record }) };
+}
+
+async function recheckHitParticipants(ctx: CampaignContext, run: Run) {
+  const source = await getCharacter(ctx, run.characterId);
+  if (!run.record.boardTarget || !run.targetId || source.archivedAt || source.digest !== run.record.pin.digest) fail(404, 'NOT_FOUND');
+  const role = (await lockCampaignRoles(ctx.tx, ctx.campaignId, [run.actorId])).get(run.actorId);
+  if (!role || role === 'PLAYER' && source.ownerUserId !== run.actorId) fail(403, 'FORBIDDEN');
+  const origin = { ...ctx, userId: run.actorId, manager: role !== 'PLAYER' };
+  const { target } = await resolveBoardParticipants(origin, source.id, run.record.boardTarget);
+  if (target.characterId !== run.targetId) fail(404, 'NOT_FOUND');
+  return run.targetId;
+}
+
+export async function proposeHitDamage(ctx: CampaignContext, key: string, id: string, runId: string) {
+  const run = await getRun(ctx, id, runId);
+  if (!ctx.manager && run.actorId !== ctx.userId) fail(403, 'FORBIDDEN');
+  await recheckHitParticipants(ctx, run);
+  return mutate(ctx, key, 'rule.hit-damage.propose', { id, runId }, 201, async () => {
+    if (run.record.hitDamage?.status !== 'ready') throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
+    const definition = await publishedPackage(ctx.tx, run.record.pin);
+    const damage = rollHitDamage(definition, run.actionId, run.record);
+    return { id: run.id, data: await updateHitRecord(ctx, run, { ...damage, status: 'proposed' }) };
+  }, async () => ({ run: view(await getRun(ctx, id, runId)) }));
+}
+
+export async function decideHitDamage(ctx: CampaignContext, key: string, id: string, runId: string, decision: HitDamageDecision) {
+  if (!ctx.manager) fail(403, 'FORBIDDEN');
+  const run = await getRun(ctx, id, runId);
+  return mutate<{ run: RuleRun; targetForRefresh?: string }>(ctx, key, 'rule.hit-damage.decide', { id, runId, ...decision }, 200, async () => {
+    const damage = run.record.hitDamage;
+    if (damage?.status !== 'proposed') throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
+    if (decision.decision === 'dismiss') return { id: runId, data: await updateHitRecord(ctx, run, { ...damage, status: 'dismissed' }) };
+    const targetId = await recheckHitParticipants(ctx, run);
+    const target = await getCharacter(ctx, targetId);
+    if (target.archivedAt || target.revision !== decision.expectedRevision || target.packageId !== run.record.pin.packageId ||
+        target.version !== dndExpandedLevelOneVersion) fail(409, 'REVISION_CONFLICT');
+    const { data: { run: pending } } = await execute(ctx, randomUUID(), targetId, {
+      actionId: 'adjust-health', expectedRevision: target.revision, mode: 'confirm', damageComponents: decision.components,
+    });
+    await ctx.tx.update(ruleRuns).set({ record: sql`jsonb_set(${ruleRuns.record}, '{sourceAttackId}', to_jsonb(${runId}::text))` })
+      .where(eq(ruleRuns.id, pending.id));
+    await confirm(ctx, randomUUID(), targetId, pending.id, target.revision);
+    const updated = await updateHitRecord(ctx, run, { ...damage, status: 'applied', components: decision.components }, pending.id);
+    return { id: runId, data: { ...updated, targetForRefresh: targetId } };
+  }, async () => ({ run: view(await getRun(ctx, id, runId)) }));
+}
+
+export async function pendingHitDamage(ctx: CampaignContext): Promise<PendingHitDamage> {
+  if (!ctx.manager) fail(403, 'FORBIDDEN');
+  const target = ctx.tx.$with('damage_target').as(ctx.tx.select({ id: characters.id, name: characters.name, revision: characters.revision })
+    .from(characters).where(eq(characters.campaignId, ctx.campaignId)));
+  const rows = await ctx.tx.with(target).select({ run: ruleRuns, source: characters.name, target: target.name, revision: target.revision })
+    .from(ruleRuns).innerJoin(characters, eq(ruleRuns.characterId, characters.id)).innerJoin(target, eq(ruleRuns.targetId, target.id))
+    .where(and(eq(ruleRuns.campaignId, ctx.campaignId), sql`${ruleRuns.record}->'hitDamage'->>'status' = 'proposed'`))
+    .orderBy(desc(ruleRuns.createdAt), desc(ruleRuns.id)).limit(25);
+  return { items: rows.map(({ run, source, target, revision }) => ({
+    runId: run.id, sourceId: run.characterId, source, target, action: run.record.label, expectedRevision: revision, damage: run.record.hitDamage!,
+    ...(run.record.spellId && { spellId: run.record.spellId }), ...(run.record.weaponId && { weaponId: run.record.weaponId }),
+  })) };
 }
 
 export async function replay(ctx: CampaignContext, id: string, runId: string) {
