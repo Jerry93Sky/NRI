@@ -1,0 +1,123 @@
+{
+  "scenario": "greyhaven-fog-pixi-2048-v1",
+  "players": 2,
+  "scope": "Complete isolated API run including fixture setup and simultaneous reload",
+  "routeCounts": [
+    {
+      "route": "GET /api/assets/:assetId",
+      "responses": 2
+    },
+    {
+      "route": "GET /api/auth/me",
+      "responses": 8
+    },
+    {
+      "route": "GET /api/campaigns",
+      "responses": 4
+    },
+    {
+      "route": "GET /api/campaigns/:campaignId/adventure",
+      "responses": 4
+    },
+    {
+      "route": "GET /api/campaigns/:campaignId/initiative",
+      "responses": 28
+    },
+    {
+      "route": "GET /api/campaigns/:campaignId/members",
+      "responses": 4
+    },
+    {
+      "route": "GET /api/campaigns/:campaignId/messages",
+      "responses": 4
+    },
+    {
+      "route": "GET /api/campaigns/:campaignId/scenes",
+      "responses": 4
+    },
+    {
+      "route": "GET /api/ready",
+      "responses": 1
+    },
+    {
+      "route": "GET /api/scenes/:sceneId/doors",
+      "responses": 32
+    },
+    {
+      "route": "GET /api/scenes/:sceneId/fog",
+      "responses": 24
+    },
+    {
+      "route": "GET /api/scenes/:sceneId/geometry",
+      "responses": 4
+    },
+    {
+      "route": "GET /api/scenes/:sceneId/layers",
+      "responses": 28
+    },
+    {
+      "route": "GET /api/scenes/:sceneId/objects",
+      "responses": 28
+    },
+    {
+      "route": "GET /api/scenes/:sceneId/tokens",
+      "responses": 28
+    },
+    {
+      "route": "PATCH /api/scenes/:sceneId",
+      "responses": 1
+    },
+    {
+      "route": "PATCH /api/scenes/:sceneId/geometry/:obstacleId",
+      "responses": 2
+    },
+    {
+      "route": "PATCH /api/scenes/:sceneId/geometry/visibility-policy",
+      "responses": 1
+    },
+    {
+      "route": "POST /api/auth/register",
+      "responses": 3
+    },
+    {
+      "route": "POST /api/campaigns",
+      "responses": 1
+    },
+    {
+      "route": "POST /api/campaigns/:campaignId/assets",
+      "responses": 1
+    },
+    {
+      "route": "POST /api/invitations",
+      "responses": 1
+    },
+    {
+      "route": "POST /api/invitations/:token/accept",
+      "responses": 2
+    },
+    {
+      "route": "POST /api/scenes",
+      "responses": 1
+    },
+    {
+      "route": "POST /api/scenes/:sceneId/geometry",
+      "responses": 2
+    },
+    {
+      "route": "POST /api/tokens",
+      "responses": 2
+    },
+    {
+      "route": "POST /api/tokens/:tokenId/owner",
+      "responses": 2
+    },
+    {
+      "route": "PUT /api/scenes/:sceneId/background",
+      "responses": 1
+    },
+    {
+      "route": "PUT /api/scenes/:sceneId/lighting",
+      "responses": 3
+    }
+  ]
+}

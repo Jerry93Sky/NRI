@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · R3 Network Architecture
+
+- Scoped personal HTTP quotas to server-issued session credentials, retained separate IP limits for login and registration, and split gameplay traffic by category.
+- Added bounded `Retry-After` recovery for reads and a browser test that confirms private fog renders through Pixi after throttling. [Verification and open criteria](docs/releases/REBUILD_R3_NETWORK_ARCHITECTURE.md)
+
 ## EVERDOOR Rebuild · parallel delivery
 
 - Compressed the play-sheet header and localized edition-specific action, skill, spell, and equipment labels while preserving authored content.

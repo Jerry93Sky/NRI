@@ -4,6 +4,8 @@
 
 Игровой лист D&D имеет три представления, отдельное редактирование и избранные действия. Для пакетов `0.3.0` обеих редакций игрок бросает связанный урон после попадания, управляет концентрацией и использует вдохновение по правилам своей редакции. Ведущий может исправить предложение урона перед применением. Цель 350 мс для приватного тумана до PixiJS остаётся открытой. [Игровые проверки R4 / R5.1](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md) · [Независимые ветки тумана и Map Studio](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)
 
+Ветка R3 Network Architecture разделяет HTTP-квоты игроков за общим IP и восстанавливает чтение приватного тумана по `Retry-After`. [Проверки сети и ограничения](docs/releases/REBUILD_R3_NETWORK_ARCHITECTURE.md)
+
 **EVERDOOR Rebuild · R2.** Рабочий игровой стол поддерживает три компоновки ведущего и две игрока. Настройки сохраняются по кампании и роли, библиотека и видимость доступны со стола. В Hearth доступны два отдельных фундамента D&D. Новый Character Studio открыт отдельно как дизайн для оценки. [Стол R2](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [Правила D0](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [Дизайн C0](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
 
 **EVERDOOR Rebuild · R0–R1.** Владелец отклонил общий игровой опыт сборки `23d9132`. Отдельные прототипы показывают три стола ведущего, два стола игрока и Character Studio с примером D&D. Их можно открыть и сравнить до решения о рабочем интерфейсе. [Аудит](docs/audits/PRODUCT_RESET_AUDIT.md) · [Прототипы](prototypes/rebuild-r1/README.md) · [Этапы R0–R8](docs/product/EVERDOOR_REBUILD_ROADMAP.md)
