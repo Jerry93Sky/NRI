@@ -182,6 +182,7 @@ export const starterMaps = [
   { title: 'The Forgotten Clearing', ru: 'Забытая поляна', description: 'A trail, stone ruins and a fire at dusk.' },
   { title: 'The Hollow Vault', ru: 'Подземелье Пустого Свода', description: 'Connected rooms, lanterns and doors with different states.' },
   { title: 'Brookhaven Village', ru: 'Деревня Брукхейвен', description: 'Six buildings around a well and riverside square.' },
+  { title: 'The Lantern and Trough', ru: 'Таверна «Фонарь и поилка»', description: 'A road inn with a common room, kitchen, storeroom and stable yard.' },
 ] as const;
 
 export function starterMap(index: number, ru = false): MapDocument {
@@ -241,7 +242,7 @@ export function starterMap(index: number, ru = false): MapDocument {
     use('brokenPillar', 353, 578, 'STRUCTURES'); use('ironGrate', 493, 414, 'STRUCTURES');
     use('brazier', 773, 565, 'FURNITURE');
     for (const [x, y] of [[508,220],[502,508],[738,271],[740,722]]) { use('lantern', x!, y!, 'DECORATIONS'); light(x!, y!, 216); }
-  } else {
+  } else if (index === 3) {
     doc.ground = 'dryGrass';
     trail('shallows', 90, [[1050,0],[1010,294],[1070,533],[1010,698],[1046,900]], 'WATER');
     trail('gravel', 80, [[0,400],[440,407],[790,400],[1200,408]]);
@@ -259,6 +260,44 @@ export function starterMap(index: number, ru = false): MapDocument {
       use('fence', x! + w! / 2, y! - 25, 'STRUCTURES');
     }
     for (const [x, y] of [[70,100],[64,750],[225,788],[842,795],[922,146],[920,658]]) use('oak', x!, y!, 'NATURE');
+  } else {
+    doc.ground = 'earth';
+    doc.lighting.ambient = 'NIGHT';
+    trail('gravel', 88, [[0,728],[416,691],[742,704],[1200,631]]);
+    trail('stone', 48, [[490,627],[490,700]], 'FLOORS');
+    const mainRoom = room(190, 166, 600, 461, 'wood', 'CLOSED', true);
+    room(820, 166, 229, 202, 'tile', 'CLOSED');
+    room(820, 404, 229, 223, 'stone', 'CLOSED');
+    const east = doc.elements.find((item): item is MapBarrier => item.kind === 'BARRIER' &&
+      item.roomId === mainRoom && item.obstacle.start.x === 790 && item.obstacle.end.x === 790);
+    if (east) {
+      const door = splitMapBarrier(east, { x: 790, y: 536 }, 'DOOR', 38, uid)!;
+      doc.elements.splice(doc.elements.indexOf(east), 1, ...door);
+    }
+    use('bakingOven', 971, 220, 'FURNITURE', 1.15);
+    use('cookpot', 912, 230, 'FURNITURE');
+    use('firewoodStack', 975, 330, 'FURNITURE');
+    use('scribeDesk', 254, 226, 'FURNITURE', 1.12);
+    use('campBench', 499, 226, 'FURNITURE', 1.35);
+    const tables = [[340,345],[569,335],[380,487],[640,488]] as const;
+    for (const [i, [x, y]] of tables.entries()) {
+      use('table', x, y, 'FURNITURE', 1.25, i % 2 ? 90 : 0);
+      use('chair', x - 47, y, 'FURNITURE', 1, 90);
+      use('chair', x + 47, y, 'FURNITURE', 1, -90);
+      use('lantern', x, y - 70, 'DECORATIONS', .75);
+      light(x, y - 40, 190);
+    }
+    use('rainBarrel', 964, 442, 'FURNITURE');
+    use('supplyCrate', 947, 533, 'FURNITURE');
+    use('grainSacks', 850, 496, 'FURNITURE');
+    use('waterTrough', 956, 712, 'STRUCTURES', 1.2);
+    use('fence', 1084, 755, 'STRUCTURES', 1.4, 90);
+    use('handcart', 1121, 657, 'DECORATIONS', .95, -25);
+    use('rockCairn', 165, 661, 'NATURE');
+    use('crankWell', 110, 737, 'STRUCTURES');
+    use('oak', 95, 235, 'NATURE', 1.25);
+    use('berryBush', 1069, 534, 'NATURE');
+    light(947, 254, 158); light(917, 507, 130); light(486, 655, 168);
   }
   return doc;
 }

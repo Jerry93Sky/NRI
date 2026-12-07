@@ -1,6 +1,6 @@
 # NRI Platform
 
-В R6 добавлены три оригинальных покрытия для карты, пола и крыши. В библиотеке прототипа девять версионируемых материалов. [Отчёт палитры](docs/releases/R6_MAP_STUDIO_EXPANDED_PALETTE_REPORT.md)
+Map Studio открывает редактируемые примеры лесной дороги, таверны и деревни в 2D и 2.5D. В отдельном прототипе R6 девять версионируемых покрытий. [Карты и проверка](docs/releases/R6_MAP_STUDIO_EDITABLE_EXAMPLES.md) · [Отчёт палитры](docs/releases/R6_MAP_STUDIO_EXPANDED_PALETTE_REPORT.md)
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** Ведущий управляет светом и обзором из заголовка стола, выбирает режим камеры и использует библиотеку внутри сцены. Текущий цикл также добавляет индивидуальное динамическое зрение, три рабочих представления листа и игровые маршруты первого уровня для D&D 2014 и 2024. [Решение владельца](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Сравнение игрового стола](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Статус и проверки](docs/development/CURRENT_EXECUTION_STATE.md)
 

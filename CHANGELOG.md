@@ -1,5 +1,9 @@
 # Changelog
 
+## R6 Map Studio · editable examples
+
+- Added a one-floor road inn assembled from individual rooms, doors, props, and light sources. Forest, tavern, and village examples can be saved and exported as editable maps in either projection. [Verification](docs/releases/R6_MAP_STUDIO_EDITABLE_EXAMPLES.md)
+
 ## R6 Map Studio · expanded prototype palette
 
 - Added river shingle, terracotta floor tiles, and clay roof shingles. Chromium verified placement, both projections, and reopening the saved drawing. [Evidence](docs/releases/R6_MAP_STUDIO_EXPANDED_PALETTE_REPORT.md)

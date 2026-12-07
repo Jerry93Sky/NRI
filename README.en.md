@@ -1,6 +1,6 @@
 # NRI Platform
 
-R6 adds three original ground, floor, and roof surfaces. The prototype library contains nine versioned materials. [Palette verification](docs/releases/R6_MAP_STUDIO_EXPANDED_PALETTE_REPORT.md)
+Map Studio opens editable forest road, tavern, and village examples in 2D and 2.5D. The separate R6 prototype library contains nine versioned materials. [Maps and verification](docs/releases/R6_MAP_STUDIO_EDITABLE_EXAMPLES.md) · [Palette verification](docs/releases/R6_MAP_STUDIO_EXPANDED_PALETTE_REPORT.md)
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)
 
