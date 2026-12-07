@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { readFile, writeFile } from 'node:fs/promises';
 import { cpus, platform, release, totalmem } from 'node:os';
 import type { SceneLighting } from '@nri/contracts/geometry';
+import { fogLabManifest, fogLabMediaType, fogLabStrategy, type FogLabStrategy } from '@nri/contracts';
 import { waitForMovableToken } from '../e2e/helpers/tabletop';
 
 type Point = { x: number; y: number };
@@ -24,8 +25,9 @@ async function request<T>(actor: APIRequestContext, path: string, method: 'GET' 
   return response.json();
 }
 
-function installProbe() {
+function installProbe(transport: FogLabStrategy | null) {
   const root = window as InstrumentedWindow;
+  if (transport) root.__everdoorFogLab = transport;
   root.__fogTrace = { phases: [], probes: [], releasedAt: null };
   root.__everdoorFogTiming = (phase, timestamp) => {
     root.__fogTrace.phases.push({ phase, at: performance.timeOrigin + timestamp });
@@ -104,7 +106,9 @@ test('records normal tabletop fog updates through the actual Pixi render', async
   const sustainedMs = Number(process.env.NRI_FOG_MINUTES ?? '0') * 60_000;
   const intervalMs = Number(process.env.NRI_FOG_INTERVAL_MS ?? (players === 4 ? '3000' : players === 2 ? '1600' : '1100'));
   const load = process.env.NRI_FOG_LOAD ?? 'movement';
-  expect([1, 2, 4]).toContain(players);
+  const transport = process.env.NRI_FOG_TRANSPORT ? fogLabStrategy.parse(process.env.NRI_FOG_TRANSPORT) : null;
+  if (transport) expect(baseURL).toBe('http://127.0.0.1:4256');
+  expect([1, 2, 4, 6]).toContain(players);
   expect(Number.isInteger(rounds) && rounds >= 1 && rounds <= 1000).toBe(true);
   expect(Number.isFinite(sustainedMs) && sustainedMs >= 0 && sustainedMs <= 40 * 60_000).toBe(true);
   expect(Number.isInteger(intervalMs) && intervalMs >= 0 && intervalMs <= 10_000).toBe(true);
@@ -143,7 +147,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     });
     const doorFields = { ...barrier, kind: 'DOOR', doorState: 'CLOSED', start: { x: 704, y: 416 }, end: { x: 704, y: 576 } };
     let { obstacle: door } = await request<{ obstacle: { id: string; version: number } }>(manager.request, route + '/geometry', 'POST', 201, doorFields);
-    const rows = [7, 11, 15, 19];
+    const rows = [7, 11, 15, 19, 23, 27];
     const tokens = [];
     for (let index = 0; index < players; index++) {
       const { token } = await request<{ token: { id: string } }>(manager.request, '/api/tokens', 'POST', 201,
@@ -162,7 +166,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     const table = `/#campaigns/${campaign.id}/table`;
     const coldFrames = await Promise.all(viewers.map(async (page, index) => {
       expect((await page.request.get(`/api/assets/${asset.id}`)).status()).toBe(404);
-      await page.addInitScript(installProbe);
+      await page.addInitScript(installProbe, transport);
       await page.goto(table);
       await expect(page.locator('.live-status')).toHaveText('Live');
       await page.getByRole('button', { name: 'Fit scene', exact: true }).click();
@@ -195,6 +199,8 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     const results: { event: string; samples: Sample[]; missing: number[]; failed: boolean;
       incomplete?: { viewer: number; phases: Phase[]; probes: Probe[]; releasedAt: number | null }[] }[] = [];
     const reconnectFrames: { viewer: number; navigationToNextFrameMs: number }[] = [];
+    const reconnectFailures: { viewer: number; surface: boolean; visibility: string; phases: string[]; status: (number | null)[] }[] = [];
+    const labChecks: string[] = [];
     const begin = Date.now();
     const deadline = begin + sustainedMs;
     const report = async () => {
@@ -206,7 +212,8 @@ test('records normal tabletop fog updates through the actual Pixi render', async
         environment: { platform: platform(), release: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length,
           totalMemoryBytes: totalmem(), chromium: browser.version(), node: process.version, gpu, viewport, projection: 'TOP_DOWN',
           scene: { width, height, grid }, backgroundLoad: process.env.NRI_FOG_BACKGROUND ?? 'not recorded' },
-        players, load, intervalMs, coldFrames, reconnectFrames, events: results.length, elapsedMs: Date.now() - begin, samples: samples.length,
+        players, load, transport: transport ?? 'full-webp', intervalMs, coldFrames, reconnectFrames, reconnectFailures, labChecks,
+        events: results.length, elapsedMs: Date.now() - begin, samples: samples.length,
         failures: results.filter(result => result.failed || result.missing.length).length,
         abortedRequests: attempts.filter(probe => probe.failed).length,
         byteCount: attempts.reduce((sum, probe) => sum + (probe.bytes ?? 0), 0),
@@ -278,15 +285,70 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     await report();
     expect(results.length).toBeGreaterThanOrEqual(rounds);
     expect(results.every(result => !result.failed && !result.missing.length)).toBe(true);
+    if (process.env.NRI_FOG_CAPTURE === '1') await viewers[0].screenshot({ path: info.outputPath('fog-rendered.png') });
     if (load === 'mixed') {
       await Promise.all(viewers.map(async (page, index) => {
         const start = Date.now();
-        await page.reload();
-        await expect(page.locator('.live-status')).toHaveText('Live');
-        await expect.poll(async () => (await readTrace(page)).phases.some(entry => entry.phase === 'next-frame')).toBe(true);
-        const frame = (await readTrace(page)).phases.find(entry => entry.phase === 'next-frame')!;
-        reconnectFrames.push({ viewer: index + 1, navigationToNextFrameMs: frame.at - start });
+        try {
+          await page.reload();
+          await expect(page.locator('.live-status')).toHaveText('Live');
+          await expect.poll(async () => (await readTrace(page)).phases.some(entry => entry.phase === 'next-frame')).toBe(true);
+          const frame = (await readTrace(page)).phases.find(entry => entry.phase === 'next-frame')!;
+          reconnectFrames.push({ viewer: index + 1, navigationToNextFrameMs: frame.at - start });
+        } catch {
+          const trace = await readTrace(page);
+          reconnectFailures.push({ viewer: index + 1, surface: await canvas(page).count() > 0,
+            visibility: await page.evaluate(() => document.visibilityState), phases: trace.phases.map(phase => phase.phase),
+            status: trace.probes.map(probe => probe.status ?? null) });
+        }
       }));
+      await report();
+      expect(reconnectFailures).toEqual([]);
+    }
+    if (transport && process.env.NRI_FOG_VERIFY_LAB === '1') {
+      expect(viewers.length).toBeGreaterThanOrEqual(2);
+      const requestRaster = (page: Page, base?: string, scenePath=route) => page.request.get(scenePath + '/fog', {
+        headers: { 'x-everdoor-fog-lab': transport, ...(base && { 'x-everdoor-fog-lab-base': base }) },
+      });
+      async function parseRaster(response: Awaited<ReturnType<typeof requestRaster>>) {
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type']).toBe(fogLabMediaType);
+        expect(response.headers()['cache-control']).toBe('private, no-store');
+        const bytes = await response.body();
+        return fogLabManifest.parse(JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE()).toString()));
+      }
+      const viewer = viewers[0];
+      const second = viewers[1]!;
+      const first = await parseRaster(await requestRaster(viewer));
+      expect((await parseRaster(await requestRaster(viewer, first.revision))).base).toBe(first.revision);
+      const other = await parseRaster(await requestRaster(second, first.revision));
+      expect(other.base).toBeNull();
+      labChecks.push('same audience reuses its own base', 'different audience receives a complete authorized frame');
+      expect((await parseRaster(await requestRaster(viewer, '0'.repeat(32)))).base).toBeNull();
+      labChecks.push('missing base receives a complete authorized frame');
+      await request(manager.request, route + '/lighting', 'PUT', 200, { lighting: { ...lighting, ambient: 'TWILIGHT',
+        vision: { enabled: true, zones: [{ id: crypto.randomUUID(), position: { x: 470, y: 440 }, radius: 64, effect: 'MAGICAL_DARKNESS' }] },
+      }, expectedRevision: await revision() });
+      expect((await parseRaster(await requestRaster(viewer, first.revision))).base).toBeNull();
+      labChecks.push('a new magical darkness zone resets ancestry');
+      const revoked = await manager.request.delete(`/api/campaigns/${campaign.id}/members/${people[1]!.user.id}`);
+      expect(revoked.status()).toBe(204);
+      const denied = await requestRaster(viewer, first.revision);
+      expect(denied.status()).toBe(404);
+      expect(denied.headers()['cache-control']).toBe('private, no-store');
+      expect(await denied.json()).toEqual({ error: 'NOT_FOUND' });
+      labChecks.push('revoked viewer receives no bytes of the map');
+      const next = await request<{ scene: { id: string; version: number; title: string } }>(
+        manager.request, route + '/duplicate', 'POST', 201);
+      const newRoute = '/api/scenes/' + next.scene.id;
+      const switchStarted = Date.now();
+      await request(manager.request, newRoute + '/activate', 'PUT', 200, { expectedVersion: next.scene.version });
+      await expect(second.locator('.scene-tab-wrap.selected .scene-tab')).toContainText(next.scene.title);
+      await expect.poll(async () => (await readTrace(second)).phases.some(entry =>
+        entry.phase === 'next-frame' && entry.at >= switchStarted)).toBe(true);
+      expect((await requestRaster(second, other.revision)).status()).toBe(404);
+      expect((await parseRaster(await requestRaster(second, other.revision, newRoute))).base).toBeNull();
+      labChecks.push('scene switch denies the old scene and starts a complete frame');
       await report();
     }
   } finally { await Promise.all(contexts.map(context => context.close())); }

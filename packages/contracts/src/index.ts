@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { characterPackagePinSchema } from '@nri/contracts/characters';
 import type { MapSceneAppearance } from './mapStudio.js';
 import { campaignDoorDraftSchema } from '@nri/contracts/campaign-doors';
+export * from '#fog-lab';
 
 export const idSchema = z.string().uuid();
 export const registerSchema = z.object({ email: z.email().max(254), password: z.string().min(12).max(128), displayName: z.string().trim().min(1).max(48) });

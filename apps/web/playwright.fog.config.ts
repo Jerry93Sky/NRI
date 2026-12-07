@@ -13,7 +13,10 @@ export default defineConfig({
   ...main,
   testDir: './profiles',
   timeout: 55 * 60_000,
-  use: { ...main.use, trace: 'off', screenshot: 'off', video: 'off' },
+  use: { ...main.use, trace: 'off', screenshot: 'off', video: 'off',
+    ...(process.env.NRI_FOG_RENDERER === 'hardware' && {
+      channel: 'chrome', launchOptions: { args: ['--use-angle=d3d11', '--enable-gpu'] },
+    }) },
   webServer: {
     command: `node node_modules/vite/bin/vite.js preview --outDir ../../.data/fog-profile/web --host 127.0.0.1 --port ${new URL(process.env.PLAYWRIGHT_BASE_URL!).port} --strictPort`,
     url: process.env.PLAYWRIGHT_BASE_URL!,

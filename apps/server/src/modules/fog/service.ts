@@ -36,7 +36,10 @@ async function readExploration(tx: Transaction, sceneId: string, userId: string,
   return stored?.explored.length === bytes ? stored.explored : Buffer.alloc(bytes);
 }
 
-export async function readFogRaster(tokenHash: string, sceneId: string, render = renderFogRaster,
+type FogRenderScope = { layoutKey: string; geometryRevision: number };
+type FogRenderer = (...args: [...Parameters<typeof renderFogRaster>, FogRenderScope]) => Promise<Buffer>;
+
+export async function readFogRaster(tokenHash: string, sceneId: string, render: FogRenderer = renderFogRaster,
   { previewPlayerId, signal, profile }: { previewPlayerId?: string; signal?: AbortSignal; profile?: FogProfile } = {}) {
   const initial = await db.transaction(async (tx) => {
     profile?.mark('waitInitialTransaction');
@@ -92,7 +95,8 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
   const spatialState = JSON.stringify([positions(lighting.lights), initial.depiction]);
   const state = JSON.stringify([initial.layoutKey, initial.revision, spatialState, visible.toString('base64'), composed.toString('base64')]);
   const cached = cacheable ? cachedPlayerFog(audience, state) : undefined;
-  const image = cached ?? await render(layout, visible, composed, initial.storagePath, shade, profile);
+  const image = cached ?? await render(layout, visible, composed, initial.storagePath, shade, profile,
+    { layoutKey: initial.layoutKey, geometryRevision: initial.revision });
   if (cached) profile?.mark('cachedRaster');
   if (signal?.aborted) return { error: 'FOG_CANCELLED' } as const;
   const result = await db.transaction(async (tx) => {

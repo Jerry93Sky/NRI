@@ -1,0 +1,25 @@
+name: R3 protected fog lab
+on:
+  push:
+    branches: ['codex/r3-protected-fog-lab']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lab-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare pnpm@12.23.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-tracked-secrets.mjs
+      - run: pnpm typecheck
+      - run: pnpm --filter @nri/server test src/modules/fog/protectedLab.test.ts
+      - run: pnpm --filter @nri/web test src/features/tabletop/protectedFogLab.test.ts
+      - run: pnpm --filter @nri/web build

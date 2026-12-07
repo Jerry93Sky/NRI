@@ -44,6 +44,7 @@ const summary = {
   environment: browser.environment,
   players: browser.players,
   load: browser.load,
+  transport: browser.transport ?? 'full-webp',
   intervalMs: browser.intervalMs,
   events: browser.events,
   elapsedMs: browser.elapsedMs,
@@ -56,6 +57,8 @@ const summary = {
   receivedFogBytes: browser.byteCount,
   coldRequestToNextFrameMs: summarize(browser.coldFrames.map(frame => frame.requestToNextFrame)),
   reconnectNavigationToNextFrameMs: summarize((browser.reconnectFrames ?? []).map(frame => frame.navigationToNextFrameMs)),
+  reconnectFailures: browser.reconnectFailures ?? [],
+  labChecks: browser.labChecks ?? [],
   eventToPixiRenderMs: summarize(completeEvents.map(event => Math.max(...event.samples.map(sample => sample.ms.toPixiRender)))),
   eventToNextFrameMs: summarize(completeEvents.map(event => Math.max(...event.samples.map(sample => sample.ms.toNextFrame)))),
   stageMs: {

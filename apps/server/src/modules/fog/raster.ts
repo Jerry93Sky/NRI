@@ -10,7 +10,7 @@ const channels = 3;
 const decodedMapBudget = 32 * 1024 * 1024;
 const decodedMapLifetime = 30_000;
 
-type Raster = { width: number; height: number; pixels: Buffer };
+export type Raster = { width: number; height: number; pixels: Buffer };
 type ColorFactors = [number, number, number];
 export type LightShading = (point: ScenePoint) => ColorFactors | { factors: ColorFactors; monochrome: boolean };
 const decodedMaps = new Map<string, { image: Raster; expires: number }>();
@@ -107,16 +107,22 @@ export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: B
   return { width, height, pixels };
 }
 
-export async function renderFogRaster(layout: FogLayout, visible: Buffer, explored: Buffer, storagePath: string | null, shade?: LightShading, profile?: FogProfile) {
+export async function renderFogPixels(layout: FogLayout, visible: Buffer, explored: Buffer, storagePath: string | null, shade?: LightShading, profile?: FogProfile) {
   const { default: sharp } = await import('sharp');
   const knownPixels = visible.some(Boolean) || explored.some(Boolean);
   const source = knownPixels && storagePath ? await decodeMap(storagePath, sharp) : undefined;
   profile?.mark('decodeMap');
   const composed = composeFogPixels(layout, visible, explored, source, shade);
   profile?.mark('composePixels');
+  return composed;
+}
+
+export async function renderFogRaster(...args: Parameters<typeof renderFogPixels>) {
+  const { default: sharp } = await import('sharp');
+  const composed = await renderFogPixels(...args);
   // In lossless WebP this quality value controls compression effort. RGB values stay exact.
   const encoded = await sharp(composed.pixels, { raw: { width: composed.width, height: composed.height, channels } })
     .webp({ lossless: true, effort: 1, quality: 20 }).toBuffer();
-  profile?.mark('encodeWebp');
+  args[5]?.mark('encodeWebp');
   return encoded;
 }

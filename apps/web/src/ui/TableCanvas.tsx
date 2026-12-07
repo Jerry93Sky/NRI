@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import {TokenHud,type TokenPick,type BoardProjection} from '../features/tabletop/TokenHud';
 import { ObjectHud, type ObjectCommand, type ObjectPick } from '../features/tabletop/ObjectHud';
 import '../features/tabletop/tokenHud.css';
-import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text } from 'pixi.js';
-import type { FederatedPointerEvent, Texture } from 'pixi.js';
+import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import type { FederatedPointerEvent } from 'pixi.js';
 import { isGeometryArtwork, type PublicSceneObject, type PublicToken } from '@nri/contracts';
 import { isDegenerateSegment, normalizeScenePoint, planWallGroupMove, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene,
   type MovedWallSegment, type SceneLight, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
@@ -14,6 +14,7 @@ import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contract
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
 import type { GeometryCanvasControls, LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
 import { reportFogPhase } from '../features/tabletop/fogTiming';
+import { fogLabFrame } from '../features/tabletop/protectedFogLab';
 import { measureSceneDistance, zoomToPointer } from './canvasMath';
 import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
@@ -512,10 +513,43 @@ export function TableCanvas(props: Props) {
         objectsDisplay.addChild(shape);
       }
     };
+    const labSprites = new Map<string, { sprite: Sprite; source: HTMLCanvasElement }>();
+    const removeLabSprite = (id: string, sprite: Sprite) => {
+      sprite.removeFromParent();
+      sprite.texture.destroy(true);
+      sprite.destroy();
+      labSprites.delete(id);
+    };
     const redrawMap = async () => {
       const revision = ++backgroundRevision;
-      mapLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
       const sourceUrl = latest.current.backgroundUrl;
+      const lab = sourceUrl ? fogLabFrame(sourceUrl) : undefined;
+      if (lab) {
+        if (!labSprites.size) mapLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
+        for (const [id, entry] of labSprites) {
+          if (lab.surfaces.get(id)?.canvas !== entry.source) removeLabSprite(id, entry.sprite);
+        }
+        const scaleX = latest.current.sceneWidth / lab.width;
+        const scaleY = latest.current.sceneHeight / lab.height;
+        for (const [id, { x, y, canvas }] of lab.surfaces) {
+          let entry = labSprites.get(id);
+          if (!entry) {
+            entry = { sprite: new Sprite(Texture.from(canvas, true)), source: canvas };
+            labSprites.set(id, entry);
+            mapLayer.addChild(entry.sprite);
+          }
+          entry.sprite.position.set(x * scaleX, y * scaleY);
+          entry.sprite.scale.set(scaleX, scaleY);
+        }
+        if (window.__everdoorFogTiming) {
+          fogReadyForFrame = revision;
+          reportFogPhase('texture-ready');
+        }
+        requestFrame();
+        return;
+      }
+      for (const [id, entry] of labSprites) removeLabSprite(id, entry.sprite);
+      mapLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
       if (!sourceUrl) return;
       try {
         const texture = await loadTexture(sourceUrl);
@@ -1363,6 +1397,7 @@ export function TableCanvas(props: Props) {
       clearRemotePointers();
       for (const entry of decorations.values()) entry.graphic.destroy({ children: true, context: true });
       decorations.clear();
+      for (const [id, entry] of labSprites) removeLabSprite(id, entry.sprite);
       if (initialized && !destroyed) { destroyed = true; app.destroy(true, { children: true }); }
       tokenTextures.clear(); objectTextures.clear();
       releaseUnusedAssetTextures();
