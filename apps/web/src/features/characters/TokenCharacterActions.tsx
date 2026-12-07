@@ -6,7 +6,8 @@ import type { PublicToken } from '@nri/contracts';
 import { characterPersistenceResponses, type AdjustLinkedCharacterResource, type BindTokenCharacter } from '@nri/contracts/character-persistence';
 import { sheetProfileSchema, type SheetProfile } from '@nri/contracts/sheet-profile';
 import {InventoryPanel} from './InventoryPanel';
-import {CharacterRuleActions} from './CharacterRuleActions';
+import { CharacterRuleActions } from './CharacterRuleActions';
+import { sceneActionTargets } from './boardActionTargets';
 import { DndConcentrationBadge } from './DndConcentration';
 import { isOfficialDnd } from './dndPresentationCopy';
 import { appliesToCharacter } from './CharacterFields';
@@ -50,8 +51,7 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
   const path = `${base}/tokens/${tokenId}/character`;
   const sheet = link?.sheet;
   const board = selected && boardTokens ? { sceneId: selected.sceneId, sourceTokenId: selected.id, pick: pickBoardTarget,
-    targets: boardTokens.filter(token => token.sceneId === selected.sceneId && token.id !== selected.id)
-      .map((token, index) => ({ id: token.id, label: canManage || token.showName ? token.name : `${i18n.language.startsWith('ru') ? 'Токен' : 'Token'} ${index + 1}` })) } : undefined;
+    targets: sceneActionTargets(selected.sceneId, boardTokens, canManage, i18n.language.startsWith('ru')) } : undefined;
   const artwork = sheet && images?.characterId === sheet.character.id ? images.profile : null;
   const load = useCallback(async () => {
     const version = ++request.current;

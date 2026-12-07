@@ -13,6 +13,7 @@ import {sheetProfileSchema,type SheetProfile} from '@nri/contracts/sheet-profile
 import {InventoryPanel} from './InventoryPanel';
 import {SheetFolio} from './SheetFolio';
 import { CharacterRuleActions } from './CharacterRuleActions';
+import type { BoardActionTargets } from './boardActionTargets';
 import { DndAdvancementPanel } from './DndAdvancementPanel';
 import { CharacterAdmissions, PersonalTemplates } from './CharacterWorkflow';
 import { collectSheetValues, SheetGroups } from './CharacterFields';
@@ -37,12 +38,13 @@ function changedSheet(sheet: CharacterSheetView, fields: FormData): UpdateCharac
 }
 
 type SheetTab = 'sheet' | 'inventory' | 'equipment' | 'magic' | 'profile';
-function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId, initialTab, viewerId, embedded, onOpenFull }: {
+function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefresh, managerMembers, portraitAssetId, initialTab, viewerId, embedded, onOpenFull, board }: {
   path: string; campaignId:string; compact: boolean; copy: Copy; onBack: () => void; externalRefresh: number; managerMembers: Member[] | null;
   portraitAssetId: string | null;
   initialTab: SheetTab;
   viewerId?: string | undefined;
   embedded: boolean;
+  board?: BoardActionTargets | undefined;
   onOpenFull?: ((characterId: string) => void) | undefined;
 }) {
   const ru=copy===russian;
@@ -166,7 +168,7 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
   const actions = sheet?.character.pin.formatVersion === 2 && !sheet.character.archivedAt &&
     <CharacterRuleActions path={path} revision={sheet.character.revision} manager={Boolean(managerMembers)} requestedAction={requestedAction}
       packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}
-      disabled={blocked} refresh={externalRefresh} viewerId={viewerId} magicOnly={tab === 'magic'}
+      disabled={blocked} refresh={externalRefresh} viewerId={viewerId} magicOnly={tab === 'magic'} board={board}
       onCommitted={() => setLoadAttempt((attempt) => attempt + 1)} />;
   const magic = sheet && dnd && !blocked && <DndSheetMagic values={sheet.character.values}
     packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version} ru={ru}
@@ -262,12 +264,13 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
   </div>;
 }
 
-export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose, embedded = false, initialTab = 'sheet', viewerId, placementTokenId, onOpenFull }: {
+export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose, embedded = false, initialTab = 'sheet', viewerId, placementTokenId, onOpenFull, board }: {
   campaignId: string; connected: boolean; canManage?: boolean; socket?: Socket; initialCharacterId: string | null;
   members: Member[]; onClose: () => void;
   compact: boolean; initialSection: 'characters' | 'admissions'; portraitAssetId: string | null; embedded?: boolean; initialTab?: SheetTab;
   viewerId?: string | undefined;
   placementTokenId?: string | null | undefined;
+  board?: BoardActionTargets | undefined;
   onOpenFull?: ((characterId: string) => void) | undefined;
 }) {
   const { i18n } = useTranslation();
@@ -368,7 +371,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
       : selected
         ? <CampaignSheet campaignId={campaignId} compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
           portraitAssetId={selected === initialCharacterId ? portraitAssetId : null} initialTab={initialTab} viewerId={viewerId}
-          embedded={embedded} onOpenFull={onOpenFull}
+          embedded={embedded} onOpenFull={onOpenFull} board={board}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>
           {error && <div className="character-studio-navigation">

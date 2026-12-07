@@ -1,3 +1,4 @@
+import { sceneActionTargets } from '../features/characters/boardActionTargets';
 import {CampaignDoorSettings} from '../features/experience/DoorStudio';
 import {LiveLibrary} from '../features/live-library/LiveLibrary';
 import {QuickNpc} from '../features/tabletop/QuickNpc';
@@ -1427,6 +1428,8 @@ export function App() {
     ? tokens.find(token => token.ownerUserId === user.id && selectedTokenIds.includes(token.id)) ??
       tokens.find(token => token.ownerUserId === user.id)
     : undefined;
+  const characterBoard = atTable && connected && scene && scene.campaignId === campaign?.campaign.id &&
+    (canManage || scene.isActive) ? { sceneId: scene.id, targets: sceneActionTargets(scene.id, tokens, canManage, language === 'ru') } : undefined;
   const adventurePanel = campaign && <Suspense fallback={null}><CampaignAdventure key={currentCharacterStudioScope}
     campaignId={campaign.campaign.id} showBoard={!atTable} role={campaign.role === 'OWNER' || campaign.role === 'GM' ? campaign.role : 'PLAYER'}
     language={language} socket={socket} /></Suspense>;
@@ -1710,7 +1713,7 @@ export function App() {
               <Suspense fallback={<p role="status">{t('loading')}</p>}>
                 <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected} socket={socket}
                   members={members} compact embedded initialCharacterId={null} initialSection="characters" portraitAssetId={null}
-                  viewerId={user.id} placementTokenId={compactHero?.id}
+                  viewerId={user.id} placementTokenId={compactHero?.id} board={characterBoard}
                   onOpenFull={characterId => openTokenSheet(characterId, compactHero?.id ?? '')}
                   onClose={() => focusWorkspaceTab('all')}/>
               </Suspense>
@@ -1733,7 +1736,7 @@ export function App() {
     {campaign && characterStudioScope === currentCharacterStudioScope && <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected}
         canManage={canManage} socket={socket} members={members} compact={false} initialSection={studioSection} initialTab={studioTab} initialCharacterId={characterStudioSheet} viewerId={user.id}
-        placementTokenId={atTable && !canManage ? compactHero?.id : undefined}
+        placementTokenId={atTable && !canManage ? compactHero?.id : undefined} board={characterBoard}
         portraitAssetId={tokens.find((token) => token.id === portraitToken && (canManage || token.ownerUserId === user.id))?.imageAssetId ?? null} onClose={() => setCharacterStudioScope('')} />
     </Suspense>}
     {canManage && manualInvite && manualInvite.campaignId === campaign?.campaign.id && <div className="manual-invitation">

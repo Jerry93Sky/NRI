@@ -21,6 +21,7 @@ import {
   dndInspirationGrantResponseSchema,
   heroicRerollSchema,
   pendingHitDamageSchema,
+  ruleActionsQuerySchema,
   ruleActionsResponseSchema,
   ruleCommandSchema,
   rulePolicyCommandSchema,
@@ -179,11 +180,12 @@ export function registerRulesRoutes(app: FastifyInstance, io: Server) {
     );
     return reply.code(result.status).send(rulePolicyResponseSchema.parse(result.data));
   });
-  app.get(actions, async (r) =>
-    ruleActionsResponseSchema.parse(
-      await campaignScope(actor(r), param(r, 'campaignId'), false, (ctx) => availableActions(ctx, param(r, 'id'))),
-    ),
-  );
+  app.get(actions, async (r) => {
+    const { sceneId } = parse(ruleActionsQuerySchema, r.query);
+    return ruleActionsResponseSchema.parse(
+      await campaignScope(actor(r), param(r, 'campaignId'), false, (ctx) => availableActions(ctx, param(r, 'id'), sceneId)),
+    );
+  });
   app.get(actions + '/:runId/replay', async (r) =>
     ruleReplayResponseSchema.parse(
       await campaignScope(actor(r), param(r, 'campaignId'), false, (ctx) =>

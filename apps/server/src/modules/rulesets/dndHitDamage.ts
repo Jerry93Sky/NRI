@@ -19,8 +19,10 @@ const cantripDamage: Partial<Record<string, DamageProfile>> = {
 };
 
 export function supportsHitDamage(actionId: string, weapon?: DndWeaponId, spellId?: string) {
-  return Boolean(actionId === 'unarmed-attack' || weapon && /^weapon-attack-(strength|dexterity)$/.test(actionId)
-    || actionId === 'spell-attack' && spellId && cantripDamage[spellId]);
+  return Boolean(actionId === 'unarmed-attack'
+    || weapon && /^weapon-attack-(strength|dexterity)$/.test(actionId)
+    || actionId === 'spell-attack' && spellId && cantripDamage[spellId]
+    || actionId === 'guiding-bolt-attack' && spellId === 'guiding-bolt');
 }
 
 export function rollHitDamage(definition: RulesetDefinition, attackId: string, record: ActionRecord) {
@@ -44,9 +46,12 @@ export function rollHitDamage(definition: RulesetDefinition, attackId: string, r
     if (strength === undefined) throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
     return { rolls: [], components: strength >= 0 ? [{ type: 'bludgeoning' as const, amount: 1 + strength }] : [] };
   }
-  const spell = record.spellId && cantripDamage[record.spellId];
-  if (!spell || attackId !== 'spell-attack') throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
+  const guidingBolt = attackId === 'guiding-bolt-attack' && record.spellId === 'guiding-bolt';
+  const spell: DamageProfile | undefined = guidingBolt ? ['radiant', 6] :
+    attackId === 'spell-attack' && record.spellId ? cantripDamage[record.spellId] : undefined;
+  if (!spell) throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
   const [type, sides] = spell;
-  const rolls = Array.from({ length: critical ? 2 : 1 }, () => ({ sides, value: rollServerDie(sides) }));
+  const count = (guidingBolt ? 4 : 1) * (critical ? 2 : 1);
+  const rolls = Array.from({ length: count }, () => ({ sides, value: rollServerDie(sides) }));
   return { rolls, components: [{ type, amount: rolls.reduce((total, die) => total + die.value, 0) }] };
 }

@@ -7,6 +7,8 @@ import { dndInspirationGrantResponseSchema, pendingHitDamageSchema, ruleActionsR
 import { api } from '../../services/api';
 import { dndActionDescription, dndActionName, dndConditionName, dndOptionName, dndRunSummary, isOfficialDnd } from './dndPresentationCopy';
 import { DndConcentrationPanel } from './DndConcentration';
+import { getTabletopActionCards, TabletopActionCards, type ActionCard } from './TabletopActionCards';
+import type { BoardActionTargets } from './boardActionTargets';
 import './characterRuleActions.css';
 
 type Actions = ReturnType<typeof ruleActionsResponseSchema.parse>;
@@ -19,8 +21,6 @@ const damageLabels: Record<DamageType, string> = {
   acid: 'Кислотный', bludgeoning: 'Дробящий', cold: 'Холодом', fire: 'Огнём', force: 'Силовым полем', lightning: 'Электричеством',
   necrotic: 'Некротический', piercing: 'Колющий', poison: 'Ядом', psychic: 'Психический', radiant: 'Излучением', slashing: 'Рубящий', thunder: 'Звуком',
 };
-export type BoardActionTargets = { sceneId: string; sourceTokenId: string; targets: { id: string; label: string }[];
-  pick?: ((select: (id: string) => void) => void) | undefined };
 const favoritesEvent = 'everdoor-rule-favorites';
 
 function readFavorites(key: string) {
@@ -59,6 +59,9 @@ const english = {
   spendInspiration: 'Spend Inspiration for Advantage', rerollDie: 'Reroll die', inspirationHeld: 'Available', inspirationEmpty: 'Unavailable',
   inspirationSpent: 'Inspiration spent', inspirationUnavailable: 'Inspiration has already been spent or the roll is no longer eligible.',
   wardSelf: 'Apply +2 AC to this character',
+  source: 'Acting token', chooseSource: 'Choose your token', chooseBoardTarget: 'Choose a token',
+  noBoardSource: 'Link this character to a token in the current scene to target the map.',
+  self: 'Self', rollAttack: 'Roll attack', castSpell: 'Cast spell', manualAction: 'Open manual controls',
 };
 const russian: typeof english = {
   title: 'Действия по правилам', action: 'Действие', cost: 'Стоимость', target: 'Персонаж-цель', choose: 'Выберите персонажа',
@@ -88,6 +91,9 @@ const russian: typeof english = {
   spendInspiration: 'Потратить вдохновение на преимущество', rerollDie: 'Перебросить кубик', inspirationHeld: 'Доступно', inspirationEmpty: 'Недоступно',
   inspirationSpent: 'Вдохновение потрачено', inspirationUnavailable: 'Вдохновение уже потрачено или бросок больше нельзя перебросить.',
   wardSelf: 'Дать этому персонажу +2 к КД',
+  source: 'Токен персонажа', chooseSource: 'Выберите свой токен', chooseBoardTarget: 'Выберите токен',
+  noBoardSource: 'Привяжите персонажа к токену текущей сцены, чтобы выбрать цель на карте.',
+  self: 'На себя', rollAttack: 'Бросить атаку', castSpell: 'Применить заклинание', manualAction: 'Открыть ручные настройки',
 };
 
 export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction, viewerId, magicOnly = false, board, packageId, packageVersion }: {
@@ -101,8 +107,12 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
-  const localizedDnd = copy === russian && isOfficialDnd(packageId);
+  const officialDnd = isOfficialDnd(packageId);
+  const expandedDnd = officialDnd && hasExpandedDndRules(packageVersion);
+  const localizedDnd = copy === russian && officialDnd;
   const endpoint = path + '/rule-actions';
+  const boardSceneQuery = !board?.sourceTokenId ? board?.sceneId : undefined;
+  const bookEndpoint = boardSceneQuery ? `${endpoint}?sceneId=${encodeURIComponent(boardSceneQuery)}` : endpoint;
   const characterList = path.slice(0, path.lastIndexOf('/'));
   const campaign = characterList.slice(0, characterList.lastIndexOf('/'));
   const [replay, setReplay] = useState<ReturnType<typeof ruleReplayResponseSchema.parse> | null>(null);
@@ -115,6 +125,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const [spendInspiration, setSpendInspiration] = useState(false);
   const [targetId, setTargetId] = useState('');
   const [pickedToken, setPickedToken] = useState('');
+  const [pickedSource, setPickedSource] = useState('');
+  const [pickedCard, setPickedCard] = useState('');
   const [manualDifficulty, setManualDifficulty] = useState('');
   const [typedHealth, setTypedHealth] = useState(false);
   const [damageRows, setDamageRows] = useState(() => [emptyDamage(0)]);
@@ -135,11 +147,15 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const appliedShortcut = useRef<number | null>(null);
   const available = book?.actions.filter(item => !magicOnly || Boolean(item.spells)) ?? [];
   const action = available.find(item => item.id === actionId) ?? available[0];
+  const actionCards = officialDnd ? getTabletopActionCards(available, localizedDnd, expandedDnd) : [];
+  const selectedCard = actionCards.find(card => card.id === pickedCard && card.actionId === action?.id);
+  const selectedSpell = action?.spells?.find(spell => spell.id === spellId);
   const useClassicInspiration = book?.inspiration?.edition === '2014' && book.inspiration.available && action?.d20 &&
     /(?:-check|-save|-attack(?:-strength|-dexterity)?|^death-save)$/.test(action.id);
   const favoriteActions = available.filter(item => favorites.includes(item.id));
   const readyActions = available.filter(item => !favorites.includes(item.id) &&
-    (item.spells || /^(weapon-attack|second-wind|lay-on-hands|short-rest|long-rest)/.test(item.id))).slice(0, 6);
+    !actionCards.some(card => card.actionId === item.id) &&
+    /^(weapon-attack|second-wind|lay-on-hands|short-rest|long-rest)/.test(item.id)).slice(0, 6);
   const targetField = action?.targetFieldId;
   const target = cards.find((item) => item.id === targetId);
   const needsArmour = action?.manualDifficulty === 'armour-class';
@@ -147,8 +163,15 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const supportsTypedDamage = manager && needsHealth && action?.typedDamage;
   const usingTypedDamage = Boolean(supportsTypedDamage && typedHealth);
   const damageRequest = dndDamageComponentsSchema.safeParse(damageRows.map(row => ({ type: row.type, amount: Number(row.amount) })));
-  const boardTarget = needsArmour && board && pickedToken ? board.targets.find(token => token.id === pickedToken) : undefined;
+  const sourceIds = board?.sourceTokenId ? [board.sourceTokenId] :
+    book?.boardSources && book.boardSources.sceneId === board?.sceneId ? book.boardSources.tokenIds : [];
+  const sources = board?.targets.filter(token => sourceIds.includes(token.id)) ?? [];
+  const sourceId = board?.sourceTokenId ?? (sources.length === 1 ? sources[0]?.id : sources.find(token => token.id === pickedSource)?.id);
+  const targetTokens = board?.targets.filter(token => !sourceIds.includes(token.id)) ?? [];
+  const supportsBoardTarget = needsArmour && (!action?.spells || Boolean(selectedSpell?.reach));
+  const boardTarget = supportsBoardTarget && sourceId ? targetTokens.find(token => token.id === pickedToken) : undefined;
   const boardSelectionLost = Boolean(needsArmour && pickedToken && !boardTarget);
+  const cardNeedsTarget = selectedCard?.target === 'board' && Boolean(sourceIds.length);
   const difficultyValue = Number(manualDifficulty);
   const validDifficulty = usingTypedDamage ? damageRequest.success : Boolean(boardTarget) || !action?.manualDifficulty ||
     Boolean(manualDifficulty.trim()) && Number.isInteger(difficultyValue) &&
@@ -156,13 +179,13 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const validSpell = !action?.spells || action.spells.some(spell => spell.id === spellId);
   useEffect(() => {
     const controller = new AbortController();
-    void api(endpoint, { signal: controller.signal }).then((raw) => {
+    void api(bookEndpoint, { signal: controller.signal }).then((raw) => {
       if (!controller.signal.aborted) setBook(ruleActionsResponseSchema.parse(raw));
     }).catch((cause: Error) => {
       if (!controller.signal.aborted) { setBook(null); setError(cause.message); }
     });
     return () => controller.abort();
-  }, [endpoint, revision, refresh, attempt]);
+  }, [bookEndpoint, revision, refresh, attempt]);
   useEffect(() => {
     if (!targetField) return;
     const controller = new AbortController();
@@ -196,12 +219,14 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     catch { setFavorites(next); }
   }
 
-  function chooseAction(id: string) {
+  function chooseAction(id: string, card?: ActionCard) {
     setActionId(id); setTargetId(''); setPickedToken(''); setPage(''); setMode('');
+    setPickedCard(card?.id ?? '');
+    setError('');
     setAdvantage(false); setDisadvantage(false);
     setSpendInspiration(false);
-    setWardSelf(false);
-    setManualDifficulty(''); setSpellId(''); setTypedHealth(false); setDamageRows([emptyDamage(0)]);
+    setWardSelf(card?.target === 'self');
+    setManualDifficulty(''); setSpellId(card?.spellId ?? ''); setTypedHealth(false); setDamageRows([emptyDamage(0)]);
   }
 
   function changeDamage(id: number, update: Partial<Pick<DamageRow, 'type' | 'amount'>>) {
@@ -261,7 +286,10 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       const code = (cause as Error).message;
       setError(code);
       setRetry(code === 'OUTCOME_UNKNOWN' ? intent : null);
-      if (['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(code) && !(code === 'NOT_FOUND' && intent.data.boardTarget)) setBook(null);
+      const unavailableTarget = code === 'NOT_FOUND' && (intent.data.boardTarget ||
+        intent.path.endsWith('/confirm') && book?.history.some(run => run.actionId === 'guiding-bolt-attack' &&
+          intent.path === `${endpoint}/${run.id}/confirm`));
+      if (['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(code) && !unavailableTarget) setBook(null);
       if (code === 'REVISION_CONFLICT') onCommitted();
     } finally {
       if (command.current === controller) command.current = null;
@@ -277,7 +305,9 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
   const automatic = Boolean(book?.policy.automatic && action?.automation === 'auto');
   const defaultMode = automatic ? 'apply' : action?.automation === 'calculate' ? 'calculate' : 'confirm';
   const chosenMode = mode === 'apply' && !automatic ? defaultMode : mode || defaultMode;
-  const canWardSelf = isOfficialDnd(packageId) && hasExpandedDndRules(packageVersion) && action?.id === 'cast-level-one-slot' &&
+  const usesSpellSlot = action?.id === 'guiding-bolt-attack';
+  const executionMode = usingTypedDamage ? 'confirm' : boardTarget && !usesSpellSlot ? 'calculate' : chosenMode;
+  const canWardSelf = expandedDnd && action?.id === 'cast-level-one-slot' &&
     spellId === 'shield-of-faith' && chosenMode !== 'calculate';
   const shortcuts = (label: string, entries: typeof available) => entries.length > 0 && <div role="group" aria-label={label} className="sheet-action-shortcuts">
     <h4>{label}</h4>
@@ -306,15 +336,25 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
       {book.conditions.length > 0 && <p>{copy.conditions} · {book.conditions.map(condition => dndConditionName(condition, localizedDnd)).join(', ')}</p>}
       {magicOnly && !action && <p>{copy.magicEmpty}</p>}
       {action && <fieldset className="rules-command" disabled={disabled || busy || Boolean(retry)}>
-        {shortcuts(copy.favorites, favoriteActions)}
-        {shortcuts(copy.ready, readyActions)}
-        <label className="rules-action-selector">{copy.action}<select ref={actionPicker} aria-label={copy.action} value={action.id}
-          onChange={(e) => chooseAction(e.target.value)}>
-          {available.map((entry) => <option value={entry.id} key={entry.id}>{dndActionName(entry.id, entry.label, localizedDnd)}</option>)}
-        </select></label>
-        {favoritesKey && <button type="button" className="quiet-button" aria-pressed={favorites.includes(action.id)}
-          onClick={() => toggleFavorite(action.id)}>{favorites.includes(action.id) ? copy.favoriteRemove : copy.favoriteAdd}</button>}
-        {action.description && !usingTypedDamage && (board || !isOfficialDnd(packageId)) &&
+        {actionCards.length > 0 && <TabletopActionCards cards={actionCards} picked={selectedCard?.id ?? ''}
+          choose={card => chooseAction(card.actionId, card)} ru={localizedDnd} />}
+        {selectedCard ? <div className="tabletop-action-selection">
+          <div className="tabletop-selection-title">
+            <h4>{selectedCard.name}{selectedCard.target === 'self' && ' · ' + copy.self}</h4>
+            <button type="button" className="quiet-button" onClick={() => setPickedCard('')}>{copy.manualAction}</button>
+          </div>
+          {selectedCard.target === 'board' && sourceIds.length === 0 && <p>{copy.noBoardSource}</p>}
+        </div> : <>
+          {shortcuts(copy.favorites, favoriteActions)}
+          {shortcuts(copy.ready, readyActions)}
+          <label className="rules-action-selector">{copy.action}<select ref={actionPicker} aria-label={copy.action} value={action.id}
+            onChange={(e) => chooseAction(e.target.value)}>
+            {available.map((entry) => <option value={entry.id} key={entry.id}>{dndActionName(entry.id, entry.label, localizedDnd)}</option>)}
+          </select></label>
+          {favoritesKey && <button type="button" className="quiet-button" aria-pressed={favorites.includes(action.id)}
+            onClick={() => toggleFavorite(action.id)}>{favorites.includes(action.id) ? copy.favoriteRemove : copy.favoriteAdd}</button>}
+        </>}
+        {action.description && !selectedCard && !usingTypedDamage && (sourceId || !officialDnd) &&
           <p>{dndActionDescription(action.description, localizedDnd)}</p>}
         {action.d20 && <div className="sheet-d20-circumstances" role="group" aria-label={copy.circumstances}>
           <label><input type="checkbox" checked={advantage} onChange={(event) => setAdvantage(event.target.checked)} />{copy.advantage}</label>
@@ -323,14 +363,29 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         </div>}
         {useClassicInspiration && <label><input type="checkbox" checked={spendInspiration}
           onChange={event => setSpendInspiration(event.target.checked)} />{copy.spendInspiration}</label>}
-        {action.costs.length > 0 && <p>{copy.cost} · {action.costs.map((c) => dndOptionName(c.fieldId, c.label, localizedDnd) + ' ' + c.amount).join(', ')}</p>}
-        {needsArmour && board && <label>{copy.boardTarget}<select value={pickedToken} onChange={(event) => setPickedToken(event.currentTarget.value)}>
-          <option value="">{copy.manualTarget}</option>
+        {!selectedCard && action.costs.length > 0 && <p>{copy.cost} · {action.costs.map((c) => dndOptionName(c.fieldId, c.label, localizedDnd) + ' ' + c.amount).join(', ')}</p>}
+        {supportsBoardTarget && sources.length > 1 && !board?.sourceTokenId && <label>{copy.source}
+          <select aria-label={copy.source} value={sourceId ?? ''} onChange={event => {
+            setPickedSource(event.currentTarget.value);
+            setPickedToken('');
+            setError('');
+          }}>
+            <option value="">{copy.chooseSource}</option>
+            {sources.map(token => <option key={token.id} value={token.id}>{token.label}</option>)}
+          </select>
+        </label>}
+        {supportsBoardTarget && sourceId && <label>{copy.boardTarget}<select aria-label={copy.boardTarget} value={pickedToken} onChange={event => {
+          setPickedToken(event.currentTarget.value);
+          setError('');
+        }}>
+          <option value="">{cardNeedsTarget ? copy.chooseBoardTarget : copy.manualTarget}</option>
           {boardSelectionLost && <option value={pickedToken}>{copy.targetUnavailable}</option>}
-          {board.targets.map(token => <option key={token.id} value={token.id}>{token.label}</option>)}
+          {targetTokens.map(token => <option key={token.id} value={token.id}>{token.label}</option>)}
         </select></label>}
-        {needsArmour && board?.pick && board.targets.length > 0 && <button type="button" className="quiet-button"
-          onClick={() => board.pick?.(setPickedToken)}>{copy.pickTarget}</button>}
+        {supportsBoardTarget && sourceId && board?.pick && targetTokens.length > 0 && <button type="button" className="quiet-button"
+          onClick={() => board.pick?.(id => {
+            if (targetTokens.some(token => token.id === id)) { setPickedToken(id); setError(''); }
+          })}>{copy.pickTarget}</button>}
         {supportsTypedDamage && <label className="rules-damage-toggle"><input type="checkbox" checked={typedHealth}
           onChange={event => setTypedHealth(event.currentTarget.checked)} />{copy.typedDamage}</label>}
         {usingTypedDamage && <div className="rules-damage-components">
@@ -349,37 +404,39 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
             onClick={() => setDamageRows(rows => [...rows, emptyDamage(++damageSequence.current)])}>{copy.addDamage}</button>
           <p>{copy.damageReview}</p>
         </div>}
-        {((needsArmour && !pickedToken) || (needsHealth && !usingTypedDamage)) && <label>{needsArmour ? copy.armourClass : copy.healthChange}
+        {((needsArmour && !pickedToken && !cardNeedsTarget) || (needsHealth && !usingTypedDamage)) && <label>{needsArmour ? copy.armourClass : copy.healthChange}
           <input type="number" step="1" min={needsArmour ? 0 : -400} max={needsArmour ? 50 : 400}
             aria-label={needsArmour ? copy.armourClass : copy.healthChange}
             value={manualDifficulty} onChange={(e) => setManualDifficulty(e.target.value)} />
         </label>}
-        {action.spells && <label>{copy.spell}
+        {action.spells && !selectedCard && <label>{copy.spell}
           <select aria-label={copy.spell} value={validSpell ? spellId : ''} onChange={(e) => { setSpellId(e.target.value); setWardSelf(false); }}>
             <option value="">{copy.chooseSpell}</option>
             {action.spells.map(spell => <option key={spell.id} value={spell.id}>{dndOptionName(spell.id, spell.label, localizedDnd)}</option>)}
           </select>
         </label>}
-        {canWardSelf && <label><input type="checkbox" checked={wardSelf} onChange={event => setWardSelf(event.target.checked)} />{copy.wardSelf}</label>}
+        {canWardSelf && !selectedCard && <label><input type="checkbox" checked={wardSelf} onChange={event => setWardSelf(event.target.checked)} />{copy.wardSelf}</label>}
         {targetField && <label>{copy.target}<select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
           <option value="">{copy.choose}</option>{cards.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>{next && <button type="button" onClick={() => setPage(next)}>{copy.more}</button>}</label>}
-        {!action.d20 && !usingTypedDamage && <label>{copy.mode}<select aria-label={copy.mode} value={chosenMode} onChange={(e) => setMode(e.target.value)}>
+        {!action.d20 && !selectedCard && !usingTypedDamage && <label>{copy.mode}<select aria-label={copy.mode} value={chosenMode} onChange={(e) => setMode(e.target.value)}>
           <option value="calculate">{copy.calculate}</option>
           {action.automation !== 'calculate' && <option value="confirm">{copy.confirm}</option>}
           {automatic && <option value="apply">{copy.apply}</option>}
         </select></label>}
-        <button type="button" className="button primary" disabled={boardSelectionLost || Boolean(targetField && !target) || !validDifficulty || !validSpell}
+        <button type="button" className="button primary" disabled={boardSelectionLost || cardNeedsTarget && !boardTarget || Boolean(targetField && !target) || !validDifficulty || !validSpell}
           onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision,
-            mode: usingTypedDamage ? 'confirm' : boardTarget ? 'calculate' : chosenMode,
+            mode: executionMode,
             ...(action.d20 && { d20: { advantage, disadvantage } }),
             ...(useClassicInspiration && spendInspiration && { spendInspiration: true }),
-            ...(boardTarget && board ? { boardTarget: { sceneId: board.sceneId, sourceTokenId: board.sourceTokenId, targetTokenId: boardTarget.id } } :
+            ...(boardTarget && board && sourceId ? { boardTarget: { sceneId: board.sceneId, sourceTokenId: sourceId, targetTokenId: boardTarget.id } } :
               usingTypedDamage && damageRequest.success ? { damageComponents: damageRequest.data } : action.manualDifficulty ? { difficulty: difficultyValue } : {}),
             ...(action.spells && { spellId }),
             ...(canWardSelf && wardSelf && { concentrationTarget: 'self' }),
-            ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>{copy.execute}</button>
-        {action.description && !usingTypedDamage && !board && isOfficialDnd(packageId) &&
+            ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>
+          {selectedCard?.target === 'board' ? copy.rollAttack : selectedCard ? copy.castSpell : copy.execute}
+        </button>
+        {action.description && !selectedCard && !usingTypedDamage && !sourceId && officialDnd &&
           <details className="dnd-action-help"><summary>{copy === russian ? 'Как работает действие' : 'How this action works'}</summary>
             <p>{dndActionDescription(action.description, localizedDnd)}</p>
           </details>}
@@ -420,7 +477,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         {run.hitDamage && <p>{copy.hitDamageStatus[run.hitDamage.status]}
           {run.hitDamage.rolls.length > 0 && ` · ${run.hitDamage.rolls.map(({ sides, value }) => `D${sides} → ${value}`).join(', ')}`}
         </p>}
-        {run.hitDamage?.status === 'ready' && <button className="button secondary" type="button" disabled={disabled || busy || Boolean(retry)}
+        {run.hitDamage?.status === 'ready' && run.status !== 'pending' && <button className="button secondary" type="button" disabled={disabled || busy || Boolean(retry)}
           onClick={() => void send({ path: `${endpoint}/${run.id}/hit-damage`, method: 'POST', data: {} })}>{copy.rollHitDamage}</button>}
         {run.status === 'pending' && <button className="button secondary" disabled={disabled || busy || Boolean(retry)}
           onClick={() => void send({ path: endpoint + '/' + run.id + '/confirm', method: 'POST',

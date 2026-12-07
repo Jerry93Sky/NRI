@@ -43,6 +43,8 @@ export const ruleRunSchema = z.strictObject({
   heroicReroll: z.literal(true).optional(),
   pin: characterPackagePinSchema,
 });
+const attackReach = z.tuple([integer.positive(), integer.positive()]);
+export const ruleActionsQuerySchema = z.strictObject({ sceneId: z.uuid().optional() });
 export const ruleActionsResponseSchema = z.strictObject({
   actions: z.array(
     z.strictObject({
@@ -55,13 +57,20 @@ export const ruleActionsResponseSchema = z.strictObject({
       d20: z.literal(true).optional(),
       manualDifficulty: z.enum(['armour-class', 'health']).optional(),
       typedDamage: z.literal(true).optional(),
-      spells: z.array(z.strictObject({ id: ruleId, label: z.string() })).optional(),
+      attackCard: z.strictObject({
+        name: z.string(),
+        ability: z.enum(['strength', 'dexterity']),
+        damageDice: z.strictObject({ count: integer.positive(), sides: integer.min(2) }),
+        reach: attackReach,
+      }).optional(),
+      spells: z.array(z.strictObject({ id: ruleId, label: z.string(), reach: attackReach.optional() })).optional(),
       targetFieldId: ruleId.optional(),
       costs: z.array(z.strictObject({ fieldId: ruleId, label: z.string(), amount: integer })),
     }),
   ),
   conditions: z.array(z.string()),
   history: z.array(ruleRunSchema),
+  boardSources: z.strictObject({ sceneId: z.uuid(), tokenIds: z.array(z.uuid()) }).optional(),
   policy,
   inspiration: z.strictObject({ edition: z.enum(['2014', '2024']), available: z.boolean() }).optional(),
 });
@@ -83,7 +92,8 @@ export const ruleCommandSchema = z
     damageComponents: dndDamageComponentsSchema.optional(),
   })
   .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision) &&
-    (!v.boardTarget || (!v.targetCharacterId && v.difficulty === undefined && v.mode === 'calculate')) &&
+    (!v.boardTarget || (!v.targetCharacterId && v.difficulty === undefined &&
+      (v.actionId === 'guiding-bolt-attack' && v.spellId === 'guiding-bolt' ? v.mode !== 'calculate' : v.mode === 'calculate'))) &&
     (!v.damageComponents || (v.actionId === 'adjust-health' && v.mode === 'confirm' && v.difficulty === undefined && !v.boardTarget && !v.targetCharacterId)) &&
     (!v.concentrationTarget || (v.actionId === 'cast-level-one-slot' && v.spellId === 'shield-of-faith' && v.mode !== 'calculate')));
 export const rulePolicyCommandSchema = z.strictObject({

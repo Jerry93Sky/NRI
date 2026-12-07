@@ -16,17 +16,28 @@ type Reach = readonly [normal: number, maximum: number];
 const rangedWeaponReach: Record<string, Reach> = {
   'light-crossbow': [80, 320], shortbow: [80, 320], longbow: [150, 600], dart: [20, 60],
 };
-const cantripReach: Record<string, number> = {
+const spellAttackReach: Record<string, number> = {
   'fire-bolt': 120, 'ray-of-frost': 60, 'shocking-grasp': 5, 'eldritch-blast': 120, 'thorn-whip': 30,
+  'guiding-bolt': 120,
 };
 
 export function boardAttackReach(edition: DndEdition, weapon: DndWeapon | null, spellId?: string): Reach | null {
   if (spellId) {
-    const range = spellId === 'produce-flame' ? (edition === '2024' ? 60 : 30) : cantripReach[spellId];
+    const range = spellId === 'produce-flame' ? (edition === '2024' ? 60 : 30) : spellAttackReach[spellId];
     return range ? [range, range] : null;
   }
   if (!weapon) return null;
   return weapon.ranged ? rangedWeaponReach[weapon.id] ?? null : [5, 5];
+}
+
+export async function boardSourceTokenIds(ctx: CampaignContext, characterId: string, sceneId: string) {
+  const sources = await ctx.tx.select({ id: tokens.id }).from(tokens)
+    .innerJoin(scenes, eq(scenes.id, tokens.sceneId))
+    .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, ctx.campaignId), isNull(scenes.archivedAt),
+      eq(tokens.characterId, characterId), isNull(tokens.deletedAt),
+      ctx.manager ? undefined : and(eq(scenes.isActive, true), eq(tokens.ownerUserId, ctx.userId), eq(tokens.hidden, false))))
+    .orderBy(asc(tokens.id));
+  return sources.map(token => token.id);
 }
 
 export async function resolveBoardParticipants(ctx: CampaignContext, actorCharacterId: string, input: Target) {

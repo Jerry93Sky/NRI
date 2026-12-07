@@ -26,7 +26,7 @@ import {
   isDndD20Action, isDndLevelOneWeaponAction, withDndD20, withDndWeapon,
   type DndWeaponId,
 } from './dnd.js';
-import { boardAttackReach, resolveBoardParticipants, resolveDndBoardTarget } from './dndBoardTarget.js';
+import { boardAttackReach, boardSourceTokenIds, resolveBoardParticipants, resolveDndBoardTarget } from './dndBoardTarget.js';
 import { rollHitDamage, supportsHitDamage } from './dndHitDamage.js';
 import { syncConcentrationAfterRule } from './dndConcentration.js';
 import { awardHumanRestInspiration, inspirationEdition, inspired, spendInspiration } from './dndInspiration.js';
@@ -120,22 +120,23 @@ function view(run: Run): RuleRun {
     summary,
     result: { score, rolls, outcomeId, messages, effects },
   } = run.record;
+  const concealedUntilConfirmed = run.status === 'pending' && run.actionId === 'guiding-bolt-attack' && Boolean(run.record.boardTarget);
   return {
     id: run.id,
     actionId: run.actionId,
     label,
-    summary,
+    summary: concealedUntilConfirmed ? label : summary,
     pin,
     createdAt: run.createdAt.toISOString(),
     expectedRevision: run.expectedRevision,
     status: run.status,
-    score,
-    outcomeId,
-    messages,
-    rolls,
-    effects,
+    score: concealedUntilConfirmed ? 0 : score,
+    outcomeId: concealedUntilConfirmed ? 'pending' : outcomeId,
+    messages: concealedUntilConfirmed ? [] : messages,
+    rolls: concealedUntilConfirmed ? [] : rolls,
+    effects: concealedUntilConfirmed ? [] : effects,
     ...(run.record.d20 && { d20: run.record.d20 }),
-    ...(run.record.hitDamage && { hitDamage: run.record.hitDamage }),
+    ...(!concealedUntilConfirmed && run.record.hitDamage && { hitDamage: run.record.hitDamage }),
     ...(run.record.inspiration && { inspiration: run.record.inspiration }),
     ...(run.record.heroicReroll && !run.record.inspiration && { heroicReroll: true }),
   };
@@ -155,7 +156,7 @@ async function getRun(ctx: CampaignContext, characterId: string, id: string) {
   if (!row || !allowedRun(row, ctx)) fail(404, 'NOT_FOUND');
   return row;
 }
-export async function availableActions(ctx: CampaignContext, id: string) {
+export async function availableActions(ctx: CampaignContext, id: string, sceneId?: string) {
   const row = await getCharacter(ctx, id);
   const { policy } = await readPolicy(ctx);
   if (row.formatVersion !== 2) return { actions: [], conditions: [], history: [], policy };
@@ -164,7 +165,8 @@ export async function availableActions(ctx: CampaignContext, id: string) {
   const gear=await activeRuleEffects(ctx.tx,row);
   const values=applyModifiers(row.values,form,gear.modifiers);
   const states = [...new Set([...(await currentStates(ctx,id)),...gear.states])];
-  const levelOne = isDndLevelOnePackageVersion(d.version) && Boolean(dndEditionForPackage(d));
+  const edition = dndEditionForPackage(d);
+  const levelOne = isDndLevelOnePackageVersion(d.version) && Boolean(edition);
   const weapon = levelOne ? dndEquippedWeapon(d, values, gear.mainHandTags) : null;
   const actions = row.archivedAt
     ? []
@@ -188,22 +190,37 @@ export async function availableActions(ctx: CampaignContext, id: string) {
           });
           return availability.ok && availability.value;
         })
-        .map((a) => ({
-          id: a.id,
-          label: weapon && isDndLevelOneWeaponAction(a.id) ? weapon.label + ' · ' + a.label : a.label,
-          description: a.description,
-          automation: automationFor(d, a),
-          difficulty: ctx.manager
-            ? a.audience === 'manager' && policy.revision
-              ? policy.difficulty
-              : a.difficulty
-            : null,
-          audience: a.audience,
-          ...(isDndD20Action(d, a) && { d20: true as const }),
-          ...dndLevelOneActionInput(d, a.id, values),
-          ...(a.targetFieldId && { targetFieldId: a.targetFieldId }),
-          costs: a.costs.map((c) => ({ ...c, label: form.fields.find((f) => f.id === c.fieldId)!.label })),
-        }));
+        .map((a) => {
+          const presentation = dndLevelOneActionInput(d, a.id, values);
+          const weaponReach = weapon && edition && a.id.startsWith('weapon-attack-') ? boardAttackReach(edition, weapon) : null;
+          const spells = presentation.spells?.map(spell => {
+            const reach = edition && presentation.manualDifficulty === 'armour-class' ? boardAttackReach(edition, null, spell.id) : null;
+            return { ...spell, ...(reach && { reach }) };
+          });
+          return {
+            id: a.id,
+            label: weapon && isDndLevelOneWeaponAction(a.id) ? weapon.label + ' · ' + a.label : a.label,
+            description: a.description,
+            automation: automationFor(d, a),
+            difficulty: ctx.manager
+              ? a.audience === 'manager' && policy.revision
+                ? policy.difficulty
+                : a.difficulty
+              : null,
+            audience: a.audience,
+            ...(isDndD20Action(d, a) && { d20: true as const }),
+            ...presentation,
+            ...(spells && { spells }),
+            ...(weapon && weaponReach && { attackCard: {
+              name: weapon.label,
+              ability: a.id.endsWith('-dexterity') ? 'dexterity' as const : 'strength' as const,
+              damageDice: { count: weapon.count, sides: weapon.sides },
+              reach: weaponReach,
+            } }),
+            ...(a.targetFieldId && { targetFieldId: a.targetFieldId }),
+            costs: a.costs.map((c) => ({ ...c, label: form.fields.find((f) => f.id === c.fieldId)!.label })),
+          };
+        });
   const active = new Set(states);
   const conditions = d.states.filter(s => active.has(s.id) && (ctx.manager || s.read !== 'manager')).map(s => s.label);
   if (levelOne && values['hit-points'] === 0) {
@@ -234,6 +251,7 @@ export async function availableActions(ctx: CampaignContext, id: string) {
     actions,
     conditions,
     history: history.filter((r) => allowedRun(r, ctx)).map(view),
+    ...(sceneId && levelOne && !row.archivedAt && { boardSources: { sceneId, tokenIds: await boardSourceTokenIds(ctx, id, sceneId) } }),
     policy,
     ...(inspiration && { inspiration: { edition: inspiration, available: await inspired(ctx, id) } }),
   };
@@ -497,8 +515,18 @@ export async function confirm(ctx: CampaignContext, key: string, id: string, run
       if (!originalManager && (row.ownerUserId !== run.actorId || action.audience === 'manager' || managerHealth))
         fail(403, 'FORBIDDEN');
       const origin = { ...ctx, manager: originalManager, userId: run.actorId };
-      await targetValue(origin, def, action, row, run.targetId, run.targetRevision);
-      if (run.actorId !== ctx.userId) await targetValue(ctx, def, action, row, run.targetId, run.targetRevision);
+      if (run.record.boardTarget) {
+        const edition = dndEditionForPackage(def);
+        const reach = edition && run.actionId === 'guiding-bolt-attack' && run.record.spellId === 'guiding-bolt'
+          ? boardAttackReach(edition, null, run.record.spellId) : null;
+        if (!reach) throw new RulesFault(422, 'INVALID_ACTION_INPUT');
+        const board = await resolveDndBoardTarget(origin, row.id, run.record.boardTarget, reach);
+        if (board.characterId !== run.targetId || board.characterRevision !== run.targetRevision || board.armourClass !== run.record.difficulty)
+          fail(409, 'REVISION_CONFLICT');
+      } else {
+        await targetValue(origin, def, action, row, run.targetId, run.targetRevision);
+        if (run.actorId !== ctx.userId) await targetValue(ctx, def, action, row, run.targetId, run.targetRevision);
+      }
       return { id: runId, data: await applyResult(ctx, row, run) };
     },
     async (resultId) => ({ run: view(await getRun(ctx, id, resultId)) }),
@@ -527,7 +555,7 @@ export async function proposeHitDamage(ctx: CampaignContext, key: string, id: st
   if (!ctx.manager && run.actorId !== ctx.userId) fail(403, 'FORBIDDEN');
   await recheckHitParticipants(ctx, run);
   return mutate(ctx, key, 'rule.hit-damage.propose', { id, runId }, 201, async () => {
-    if (run.record.hitDamage?.status !== 'ready') throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
+    if (run.status === 'pending' || run.record.hitDamage?.status !== 'ready') throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
     const definition = await publishedPackage(ctx.tx, run.record.pin);
     const damage = rollHitDamage(definition, run.actionId, run.record);
     return { id: run.id, data: await updateHitRecord(ctx, run, { ...damage, status: 'proposed' }) };

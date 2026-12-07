@@ -73,6 +73,10 @@ const weapons: Readonly<Record<string, string>> = {
   Dart: 'Дротик', Shortsword: 'Короткий меч', Rapier: 'Рапира', Quarterstaff: 'Боевой посох', Longsword: 'Длинный меч',
 };
 
+export function dndWeaponName(label: string, translated: boolean) {
+  return translated ? from(weapons, label, label) : label;
+}
+
 const equipmentDetails: Readonly<Record<string, string>> = {
   'Heavy armour. Base Armor Class 16.': 'Тяжёлый доспех. Базовый КД 16.',
   'Light armour. Base Armor Class 11 plus Dexterity modifier.': 'Лёгкий доспех. КД 11 + модификатор Ловкости.',
