@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dndFighterProgressionVersion } from '@nri/contracts/dnd';
+import { dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
 import { resolveDndLevelOne } from '@nri/contracts/dnd-level-one';
 import { dndFighterSecondLevel } from '@nri/contracts/dnd-progression';
 import { builtInRulesets, evaluateRuleFields, executeRuleAction, type RuleValues } from '@nri/contracts/rules';
@@ -39,5 +39,41 @@ describe.each(['2014', '2024'] as const)('D&D %s Fighter progression', edition =
       'action-surge': 1, 'hit-dice': edition === '2014' ? 1 : 2,
     } } });
     expect(definition.actions.find(action => action.id === 'action-surge')?.description?.includes('non-Magic')).toBe(edition === '2024');
+  });
+});
+
+describe.each(['2014', '2024'] as const)('D&D %s Champion at level 3', edition => {
+  const definition = builtInRulesets().find(rule => rule.packageId === 'everdoor.dnd-' + edition &&
+    rule.version === dndFighterSubclassVersion)!;
+  const { values, formId } = resolveDndLevelOne({
+    edition, packageVersion: dndFighterSubclassVersion, classId: 'fighter', originId: 'human',
+    backgroundId: edition === '2014' ? 'acolyte' : 'soldier',
+    abilityAllocation: { method: 'standard-array', scores: { strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10 } },
+    classSkills: edition === '2014' ? ['athletics', 'history'] : ['insight', 'history'],
+    ...(edition === '2024' && { abilityIncreases: { strength: 2, constitution: 1 }, speciesSkill: 'arcana' }),
+  });
+  const second = { ...values, level: 2, 'fighter-level-two-hit-die': 6, 'hit-dice': 2, 'action-surge': 1 };
+  const champion = { ...second, level: 3, 'fighter-level-three-hit-die': 6, 'fighter-champion': 1, 'hit-dice': 3 };
+  const run = (actionId: string, snapshot: RuleValues, die: number, difficulty = 50) =>
+    executeRuleAction(definition, { actionId, formId, values: snapshot, states: [], difficulty }, () => die);
+
+  it('automatically hits on 19 and 20 with an attack, including through high AC', () => {
+    for (const actionId of ['weapon-attack-strength', 'weapon-attack-dexterity', 'unarmed-attack']) {
+      expect(run(actionId, champion, 18)).toMatchObject({ ok: true, value: { outcomeId: 'miss' } });
+      for (const die of [19, 20]) {
+        expect(run(actionId, champion, die)).toMatchObject({ ok: true, value: { outcomeId: 'critical' } });
+      }
+      expect(run(actionId, champion, 1, 0)).toMatchObject({ ok: true, value: { outcomeId: 'miss' } });
+    }
+    expect(run('weapon-attack-strength', second, 19)).toMatchObject({ ok: true, value: { outcomeId: 'miss' } });
+    expect(run('unarmed-attack', second, 19).ok).toBe(false);
+  });
+
+  it('retains Hit Point gains, the proficiency bonus and the edition’s long-rest recovery', () => {
+    expect(evaluateRuleFields(definition, formId, champion)).toMatchObject({ ok: true, value: {
+      'hit-points-max': edition === '2014' ? 28 : 34, 'proficiency-bonus': 2, 'action-surge-max': 1,
+    } });
+    expect(run('long-rest', { ...champion, 'hit-dice': 0, 'action-surge': 0 }, 4, 0))
+      .toMatchObject({ ok: true, value: { values: { 'action-surge': 1, 'hit-dice': edition === '2014' ? 1 : 3 } } });
   });
 });

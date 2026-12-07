@@ -49,13 +49,14 @@ export function dndFormName(label: string, translated: boolean) {
 
 export function dndPackageName(label: string, translated: boolean) {
   return translated ? label.replace(/^(D&D (?:2014|2024)) · (Foundation|Level one expanded|Level one)$/, (_, edition: string, version: string) =>
-    `${edition} · ${from({ Foundation: 'Базовые правила', 'Level one expanded': 'Расширенный первый уровень', 'Level one': 'Первый уровень' }, version, version)}`) : label;
+    `${edition} · ${from({ Foundation: 'Базовые правила', 'Level one expanded': 'Расширенный первый уровень', 'Level one': 'Первый уровень', 'Fighter subclasses': 'Подклассы воина' }, version, version)}`) : label;
 }
 
 const actions: Readonly<Record<string, string>> = {
   'death-save': 'Спасбросок от смерти', 'action-surge': 'Всплеск действий', 'second-wind': 'Второе дыхание', 'short-rest': 'Короткий отдых без кости хитов', 'long-rest': 'Длительный отдых',
   'lay-on-hands': 'Наложение рук · восстановить себе 1 хит', 'cast-level-one-slot': 'Сотворить подготовленное заклинание',
   'spell-attack': 'Атака заговором', 'weapon-attack-strength': 'Атака оружием · Сила', 'weapon-attack-dexterity': 'Атака оружием · Ловкость',
+  'unarmed-attack': 'Безоружный удар · урон',
   'initiative-check': 'Инициатива', 'adjust-health': 'Применить лечение или урон', 'weapon-damage-strength': 'Урон оружием · Сила',
   'weapon-damage-dexterity': 'Урон оружием · Ловкость', 'weapon-critical-strength': 'Критический урон · Сила',
   'weapon-critical-dexterity': 'Критический урон · Ловкость', 'start-rage': 'Войти в ярость', 'end-rage': 'Прекратить ярость',

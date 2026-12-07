@@ -1,4 +1,4 @@
-import { dndD20Expression, dndEditionForPackage, hasExpandedDndRules, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
+import { dndD20Expression, dndEditionForPackage, dndFighterSubclassVersion, hasExpandedDndRules, isDndLevelOnePackageVersion, type DndD20Context } from '@nri/contracts/dnd';
 import { dndCantripAttacks, dndLevelOneMagic, dndLevelOneOptions, readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import type { RuleAction, RuleExpr, RulesetDefinition, RuleValues } from '@nri/contracts/rules';
 import { RulesFault } from './packages.js';
@@ -102,7 +102,9 @@ export function dndActionCircumstances(definition: RulesetDefinition, actionId: 
   const raging = states.includes('rage-active') && Number(values['armour-grade']) < 3
     && ['strength-check', 'strength-save', 'athletics-check'].includes(actionId);
   const innate = values['innate-sorcery-active'] === 1 && ['spell-attack', 'guiding-bolt-attack'].includes(actionId);
-  return raging || innate ? { advantage: true, disadvantage: input?.disadvantage ?? false } : input;
+  const athlete = definition.version === dndFighterSubclassVersion && dndEditionForPackage(definition) === '2024' &&
+    values['fighter-champion'] === 1 && ['athletics-check', 'initiative-check'].includes(actionId);
+  return raging || innate || athlete ? { advantage: true, disadvantage: input?.disadvantage ?? false } : input;
 }
 
 // Keep the published definition and its digest fixed. Only the selected Test's
@@ -132,7 +134,7 @@ export function dndLevelOneActionInput(definition: RulesetDefinition, actionId: 
   if (!edition || !isDndLevelOnePackageVersion(definition.version)) return {};
   if (actionId === 'adjust-health') return { manualDifficulty: 'health' as const,
     ...(hasExpandedDndRules(definition.version) && { typedDamage: true as const }) };
-  if (actionId.startsWith('weapon-attack-')) return { manualDifficulty: 'armour-class' as const };
+  if (actionId.startsWith('weapon-attack-') || actionId === 'unarmed-attack') return { manualDifficulty: 'armour-class' as const };
   if (hasExpandedDndRules(definition.version)) {
     const profile = readDndLevelOneProfile(values);
     const magic = profile && dndLevelOneMagic(edition, profile.classId, definition.version, undefined, profile.classFeature);

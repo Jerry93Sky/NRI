@@ -3,7 +3,7 @@ import {
   characterAbilityRollTotals, characterDraftResponses, characterPersistenceResponses, readDndDraftCreation,
   type CharacterDraft, type CharacterDraftContent,
 } from '@nri/contracts/character-persistence';
-import { dndAbilities, dndAbilitySchema, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndLevelOneVersion, dndSkills, isDndLevelOnePackageVersion, dndStandardArray, type DndAbility } from '@nri/contracts/dnd';
+import { dndAbilities, dndAbilitySchema, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndFighterSubclassVersion, dndLevelOneVersion, dndSkills, isDndLevelOnePackageVersion, dndStandardArray, type DndAbility } from '@nri/contracts/dnd';
 import {
   dndLevelOneEquipmentOptions, dndLevelOneFeatureOptions, dndLevelOneLanguages, dndLevelOneMagic,
   dndLevelOneOptions, dndLevelOneScores, resolveDndLevelOne, type DndLevelOneCreation,
@@ -184,6 +184,7 @@ export function CharacterBuilder({ draft, ru, onFinished, onClose }: {
             if (!isDndLevelOnePackageVersion(version)) return;
             setContent(current => ({ ...current, packageVersion: version }));
           }}>
+          <option value={dndFighterSubclassVersion}>{t('Развитие воина 1–3 · 0.5.0', 'Fighter advancement 1–3 · 0.5.0')}</option>
           <option value={dndFighterProgressionVersion}>{t('Развитие воина 1–2 · 0.4.0', 'Fighter advancement 1–2 · 0.4.0')}</option>
           <option value={dndExpandedLevelOneVersion}>{t('Первый уровень · расширенный набор 0.3.0', 'Level one · expanded 0.3.0')}</option>
           <option value={dndLevelOneVersion}>{t('Первый уровень · совместимость 0.2.0', 'Level one · legacy 0.2.0')}</option>

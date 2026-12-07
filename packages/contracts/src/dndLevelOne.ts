@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  dndAbilitySchema, dndEditionSchema, dndFighterProgressionVersion, dndLevelOnePackageVersions, dndLevelOneVersion, hasExpandedDndRules,
+  dndAbilitySchema, dndEditionSchema, dndFighterSubclassVersion, dndLevelOnePackageVersions, dndLevelOneVersion, hasExpandedDndRules, hasDndFighterProgression,
   dndScoreAllocationSchema, dndSkillSchema, type DndAbility, type DndEdition,
 } from '@nri/contracts/dnd';
 import {
@@ -192,10 +192,14 @@ export function resolveDndLevelOne(raw: unknown) {
         originId === 'tiefling' || originId === 'dragonborn' ? ['fire'] : [], immunities: [], vulnerabilities: [] }),
     });
   }
-  if (packageVersion === dndFighterProgressionVersion) {
+  if (hasDndFighterProgression(packageVersion)) {
     values['fighter-level-two-hit-die'] = 0;
     values['action-surge'] = 0;
     values['health-bonus-per-level'] = originId === 'dwarf' ? 1 : edition === '2024' && originId === 'human' ? 2 : 0;
+  }
+  if (packageVersion === dndFighterSubclassVersion) {
+    values['fighter-level-three-hit-die'] = 0;
+    values['fighter-champion'] = 0;
   }
   for (const ability of dndAbilitySchema.options) values[ability + '-save-rank'] = selectedClass.savingThrows.includes(ability) ? 1 : 0;
   for (const skill of dndSkillSchema.options) values[skill + '-rank'] = expertise.includes(skill) ? 2 : proficient.includes(skill) ? 1 : 0;

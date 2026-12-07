@@ -341,7 +341,8 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
       if (weaponAction && (!weapon || !dndWeaponUsesAbility(action.id, weapon)))
         throw new RulesFault(422, 'INVALID_ACTION_INPUT');
       const edition = dndEditionForPackage(def);
-      const reach = input.boardTarget && edition ? boardAttackReach(edition, weapon, spell?.id) : null;
+      const reach = input.boardTarget && edition ? (action.id === 'unarmed-attack' ? [5, 5] as const
+        : boardAttackReach(edition, weapon, spell?.id)) : null;
       if (input.boardTarget && !reach) throw new RulesFault(422, 'INVALID_ACTION_INPUT');
       const board = input.boardTarget && reach ? await resolveDndBoardTarget(ctx, row.id, input.boardTarget, reach) : null;
       const damage = input.damageComponents ? resolveTypedDndDamage(input.damageComponents, values, states) : undefined;

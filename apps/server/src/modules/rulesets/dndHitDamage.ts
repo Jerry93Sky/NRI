@@ -1,5 +1,5 @@
 import type { DndDamageComponents } from '@nri/contracts/dnd';
-import { executeRuleAction, type RulesetDefinition } from '@nri/contracts/rules';
+import { evaluateRuleFields, executeRuleAction, type RulesetDefinition } from '@nri/contracts/rules';
 import { rollServerDie } from '../../domain/serverDice.js';
 import type { ActionRecord } from './actions.js';
 import { withDndWeapon, type DndWeaponId } from './dnd.js';
@@ -19,7 +19,7 @@ const cantripDamage: Partial<Record<string, DamageProfile>> = {
 };
 
 export function supportsHitDamage(actionId: string, weapon?: DndWeaponId, spellId?: string) {
-  return Boolean(weapon && /^weapon-attack-(strength|dexterity)$/.test(actionId)
+  return Boolean(actionId === 'unarmed-attack' || weapon && /^weapon-attack-(strength|dexterity)$/.test(actionId)
     || actionId === 'spell-attack' && spellId && cantripDamage[spellId]);
 }
 
@@ -36,6 +36,13 @@ export function rollHitDamage(definition: RulesetDefinition, attackId: string, r
     return { rolls: result.value.rolls, components: result.value.score > 0 ? [{
       type: weaponType[record.weaponId], amount: result.value.score,
     }] : [] };
+  }
+  if (attackId === 'unarmed-attack') {
+    const result = evaluateRuleFields(definition, record.formId!, record.inputs);
+    if (!result.ok) throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
+    const strength = result.value['strength-modifier'];
+    if (strength === undefined) throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');
+    return { rolls: [], components: strength >= 0 ? [{ type: 'bludgeoning' as const, amount: 1 + strength }] : [] };
   }
   const spell = record.spellId && cantripDamage[record.spellId];
   if (!spell || attackId !== 'spell-attack') throw new RulesFault(409, 'HIT_DAMAGE_UNAVAILABLE');

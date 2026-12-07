@@ -23,7 +23,8 @@ export const dndFoundations = {
 export const dndLevelOneVersion = '0.2.0';
 export const dndExpandedLevelOneVersion = '0.3.0';
 export const dndFighterProgressionVersion = '0.4.0';
-export const dndLevelOnePackageVersions = [dndLevelOneVersion, dndExpandedLevelOneVersion, dndFighterProgressionVersion] as const;
+export const dndFighterSubclassVersion = '0.5.0';
+export const dndLevelOnePackageVersions = [dndLevelOneVersion, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndFighterSubclassVersion] as const;
 export type DndLevelOnePackageVersion = typeof dndLevelOnePackageVersions[number];
 
 export function isDndLevelOnePackageVersion(version: string): version is DndLevelOnePackageVersion {
@@ -31,7 +32,11 @@ export function isDndLevelOnePackageVersion(version: string): version is DndLeve
 }
 
 export function hasExpandedDndRules(version: string | undefined) {
-  return version === dndExpandedLevelOneVersion || version === dndFighterProgressionVersion;
+  return version === dndExpandedLevelOneVersion || hasDndFighterProgression(version);
+}
+
+export function hasDndFighterProgression(version: string | undefined) {
+  return version === dndFighterProgressionVersion || version === dndFighterSubclassVersion;
 }
 
 export const dndDamageTypeSchema = z.enum(['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic',

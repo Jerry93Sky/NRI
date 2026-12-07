@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { dndExpandedLevelOneVersion, dndLevelOneCreationSchema, readDndLevelOneProfile, resolveDndLevelOne } from '@nri/contracts/dnd-level-one';
-import type { DndEdition } from '@nri/contracts/dnd';
+import { dndFighterSubclassVersion, type DndEdition } from '@nri/contracts/dnd';
 import { blankItem, validateItemPolicy } from '@nri/contracts/item-studio';
 import { ruleCommandSchema } from '@nri/contracts/rule-http';
 import { compileRuleset, evaluateRuleFields, executeRuleAction, replayRuleAction, type RuleValues } from '@nri/contracts/rules';
 import { applyModifiers } from '../inventory/effective.js';
 import { dndActionCircumstances, dndEquippedWeapon, dndLevelOneActionInput, dndWeaponUsesAbility, withDndD20, withDndWeapon } from './dnd.js';
 import { resolveTypedDndDamage } from './dndDamage.js';
+import { rollHitDamage } from './dndHitDamage.js';
 import { officialVersions } from './packages.js';
 
 const scores = { strength: 15, dexterity: 14, constitution: 13, intelligence: 12, wisdom: 10, charisma: 8 };
@@ -120,18 +121,20 @@ describe.each(['2014', '2024'] as const)('Expanded D&D %s', edition => {
 
   it('compiles the published packages and keeps all published digests', () => {
     const pins = officialVersions.filter(entry => entry.pin.packageId === 'everdoor.dnd-' + edition);
-    expect(pins.map(entry => entry.pin.version)).toEqual(['0.1.0', '0.2.0', '0.3.0', '0.4.0']);
-    expect(pins.map(entry => compileRuleset(entry.definition).ok)).toEqual([true, true, true, true]);
+    expect(pins.map(entry => entry.pin.version)).toEqual(['0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0']);
+    expect(pins.map(entry => compileRuleset(entry.definition).ok)).toEqual([true, true, true, true, true]);
     expect(pins.map(entry => entry.pin.digest)).toEqual(edition === '2014' ? [
       '3b6ac25e1ea7caaa39de05698bb039ff2a39f414c205050c5a364caeb92530a7',
       '560801ad540b3ea968dc5036af90fe209e7f712f3496a9be5b24adb6269cf596',
       '60e3aa0429f97f40d4bb15fca469248120526c684e4e4928c8612bb9fdff45ed',
       'fc038d71dd3392f1b0ce8cb5b56bfd06e2c325c3e1c8e563df1a762a4ed6416d',
+      'aa66116c7ab98c2915253deb8c2a1062ba72c28262ce951a9cd9b8df80ce6876',
     ] : [
       'e9cee26e22829796cfcb878cba4c961d0d67e783980fcc5e85f0cad497b2ad8a',
       '4ce5b96e0b19394801bf9e3aa4de28969b791092c649e3b55adf6b26b7aa05ca',
       '027196afd2c7118a2206c46526e21ef8a1c4c3577c49b42b73a9077999511305',
       'be10c80269acbfcf5f491e1e04840ed80cc17924167fbf3684cf3e43ae7d86fc',
+      '7c289a97a6fa46000ee9499561f9278b0326a3850afe255a29a53ba810566879',
     ]);
   });
 });
@@ -394,4 +397,58 @@ it('requires confirmation and a bounded typed packet without a competing manual 
     { ...valid, damageComponents: [{ type: 'fire', amount: 300 }, { type: 'cold', amount: 101 }] }]) {
     expect(ruleCommandSchema.safeParse(candidate).success).toBe(false);
   }
+});
+
+describe.each(['2014', '2024'] as const)('D&D %s Champion action authority', edition => {
+  const definitionEntry = officialVersions.find(entry => entry.pin.packageId === 'everdoor.dnd-' + edition &&
+    entry.pin.version === dndFighterSubclassVersion)!;
+  const guide = references[edition].find(reference => reference.classId === 'fighter')!;
+  const { definition, pin } = definitionEntry;
+  const { formId, values } = resolveDndLevelOne(prepare(edition, guide, { packageVersion: dndFighterSubclassVersion }));
+  const champion = { ...values, level: 3, 'fighter-level-two-hit-die': 6, 'fighter-level-three-hit-die': 6, 'fighter-champion': 1 };
+
+  it('resolves linked weapon and unarmed damage from the critical outcome', () => {
+    const example = { definition, formId, values: champion };
+    const weapon = withDndWeapon(definition, 'weapon-attack-strength', 'greatsword');
+    const result = action({ ...example, definition: weapon }, 'weapon-attack-strength', champion, [19], [], 50);
+    expect(result.outcomeId).toBe('critical');
+    const record = { formId, inputs: champion, initialStates: [], pin, ownerAtExecution: null, audience: 'owner' as const,
+      label: 'Champion attack', summary: 'Attack', difficulty: 50, policyRevision: 0, target: null, result };
+    const damage = rollHitDamage(definition, 'weapon-attack-strength', { ...record, weaponId: 'greatsword' });
+    expect(damage.rolls.map(roll => roll.sides)).toEqual([6, 6, 6, 6]);
+    expect(damage.components).toEqual([{ type: 'slashing', amount: damage.rolls.reduce((sum, roll) => sum + roll.value, 3) }]);
+
+    const unarmed = action(example, 'unarmed-attack', champion, [19], [], 50);
+    expect(unarmed.outcomeId).toBe('critical');
+    expect(rollHitDamage(definition, 'unarmed-attack', { ...record, result: unarmed })).toEqual({
+      rolls: [], components: [{ type: 'bludgeoning', amount: 4 }],
+    });
+    expect(rollHitDamage(definition, 'unarmed-attack', { ...record, result: { ...unarmed, outcomeId: 'hit' } })).toEqual({
+      rolls: [], components: [{ type: 'bludgeoning', amount: 4 }],
+    });
+  });
+
+  it('applies Remarkable Athlete only to the 2024 Champion’s Athletics and Initiative', () => {
+    for (const id of ['athletics-check', 'initiative-check']) {
+      const circumstances = dndActionCircumstances(definition, id, champion, []);
+      const modified = withDndD20(definition, id, circumstances);
+      const revised = edition === '2024';
+      expect(circumstances).toEqual(revised ? { advantage: true, disadvantage: false } : undefined);
+      expect(action({ definition: modified, formId, values: champion }, id, champion, revised ? [4, 17] : [17]).rolls)
+        .toHaveLength(revised ? 2 : 1);
+      const disadvantages = dndActionCircumstances(definition, id, champion, [], { advantage: false, disadvantage: true });
+      expect(disadvantages).toEqual({ advantage: revised, disadvantage: true });
+      if (revised) expect(withDndD20(definition, id, disadvantages)).toBe(definition);
+      expect(dndActionCircumstances(definition, id, values, [])).toBeUndefined();
+    }
+    expect(dndActionCircumstances(definition, 'strength-check', champion, [])).toBeUndefined();
+  });
+
+  it('does not change spell critical thresholds in the subclass package', () => {
+    const caster = references[edition].find(reference => reference.classId === 'sorcerer')!;
+    const { formId: casterForm, values: casterValues } = resolveDndLevelOne(prepare(edition, caster, { packageVersion: dndFighterSubclassVersion }));
+    const example = { definition, formId: casterForm, values: casterValues };
+    expect(action(example, 'spell-attack', casterValues, [19], [], 50).outcomeId).toBe('miss');
+    expect(action(example, 'spell-attack', casterValues, [20], [], 50).outcomeId).toBe('critical');
+  });
 });

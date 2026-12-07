@@ -1,5 +1,5 @@
 import {
-  dndAbilities, dndAbilitySchema, dndD20Expression, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
+  dndAbilities, dndAbilitySchema, dndD20Expression, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndFighterSubclassVersion, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
   type DndAbility, type DndEdition,
 } from '@nri/contracts/dnd';
 import { dndFighterSecondLevel } from '@nri/contracts/dnd-progression';
@@ -118,11 +118,11 @@ function heals(value: RuleExpr) {
   return set('hit-points', op('min', maxHealth, plus(hitPoints, value)));
 }
 
-function attack(id: string, label: string, modifier: RuleExpr, available = isAlive) {
+function attack(id: string, label: string, modifier: RuleExpr, available = isAlive, criticalFloor?: RuleExpr) {
   const raw = op('sub', score, modifier);
   return ruleAction(id, label, 'Enter the Armor Class given by the GM. Compare the total to it, then resolve damage separately.',
     plus(die(20), modifier), { available, outcomes: [
-      { id: 'critical', label: 'Critical hit', when: op('eq', raw, literal(20)), effects: [] },
+      { id: 'critical', label: 'Critical hit', when: criticalFloor ? op('gte', raw, criticalFloor) : op('eq', raw, literal(20)), effects: [] },
       { id: 'miss', label: 'Miss', when: op('or', op('eq', raw, literal(1)), op('lt', score, difficulty)), effects: [] },
       { id: 'hit', label: 'Hit', effects: [] },
     ] });
@@ -460,5 +460,56 @@ export function createDndFighterProgressionRules(edition: DndEdition): RulesetDe
     ...expanded, version: dndFighterProgressionVersion, name: `D&D ${edition} · Fighter advancement`,
     description: 'Expanded first-level rules and single-class Fighter advancement to second level.',
     forms: [{ ...form, label: 'D&D character', fields }], actions,
+  };
+}
+
+export function createDndFighterSubclassRules(edition: DndEdition): RulesetDefinition {
+  const prior = createDndFighterProgressionRules(edition);
+  const form = prior.forms[0]!;
+  const level = field('level');
+  const champion = op('eq', field('fighter-champion'), literal(1));
+  const strength = field('strength-modifier');
+  const constitution = field('constitution-modifier');
+  const cantrip = prior.actions.find(action => action.id === 'spell-attack')!;
+  if (cantrip.check.op !== 'add' || !cantrip.check.args[1]) throw new Error('D&D spell attack bonus is missing');
+  const spellAttackBonus = cantrip.check.args[1];
+  const thirdLevelHealth = op('if', op('eq', level, literal(3)),
+    plus(op('max', literal(1), plus(field('fighter-level-three-hit-die'), constitution)), field('health-bonus-per-level')), literal(0));
+  const fields = form.fields.map((value): RuleField => {
+    if (value.id === 'level' && value.kind === 'attribute') return { ...value, kind: 'resource', max: 3 };
+    if (value.id === 'hit-dice' && value.kind === 'resource') return { ...value, max: 3 };
+    if (value.kind === 'attribute' && ['fighter-level-two-hit-die', 'health-bonus-per-level'].includes(value.id)) return { ...value, kind: 'resource' };
+    if (value.id === 'hit-points-max' && value.kind === 'derived' && value.formula.op === 'add') {
+      const [base] = value.formula.args;
+      const second = op('if', op('gte', level, literal(2)),
+        plus(op('max', literal(1), plus(field('fighter-level-two-hit-die'), constitution)), field('health-bonus-per-level')), literal(0));
+      return { ...value, formula: op('add', base!, second, thirdLevelHealth) };
+    }
+    if (value.id === 'action-surge-max' && value.kind === 'derived') return {
+      ...value, formula: op('if', op('gte', level, literal(2)), literal(1), literal(0)),
+    };
+    return value;
+  });
+  fields.push(
+    { ...tracked('fighter-level-three-hit-die', 'Third-level Hit Die result', 'recovery', 0, 10, 0), edit: 'readonly' },
+    { ...tracked('fighter-champion', 'Champion subclass', 'identity', 0, 1, 0), edit: 'readonly' },
+    derived('spell-attack-bonus', 'Spell attack bonus', 'magic', -3, 7, spellAttackBonus),
+  );
+  const criticalFloor = op('sub', literal(20), field('fighter-champion'));
+  const actions = prior.actions.map(action => {
+    if (action.id === 'action-surge') return { ...action, available: op('and', isAlive, op('gte', level, literal(2))) };
+    const spell = ['spell-attack', 'guiding-bolt-attack'].includes(action.id);
+    const weapon = action.id.startsWith('weapon-attack-');
+    if (!spell && !weapon || action.check.op !== 'add') return action;
+    const bonus = spell ? field('spell-attack-bonus') : action.check.args[1]!;
+    const adjusted = attack(action.id, action.label, bonus, action.available, weapon ? criticalFloor : undefined);
+    return { ...action, check: adjusted.check, outcomes: adjusted.outcomes };
+  });
+  actions.push(attack('unarmed-attack', 'Unarmed Strike · damage option',
+    plus(strength, field('proficiency-bonus')), op('and', isAlive, champion), criticalFloor));
+  return {
+    ...prior, version: dndFighterSubclassVersion, name: `D&D ${edition} · Fighter subclasses`,
+    description: 'Expanded first-level rules and Fighter advancement through level three with the SRD Champion.',
+    forms: [{ ...form, fields }], actions,
   };
 }
