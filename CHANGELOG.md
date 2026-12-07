@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · R6 Map Studio preparation
+
+- Built a standalone browser prototype for multi-floor plans with wall openings, linked stairs, footprint-bound roofs, materials, both map projections, undo, local persistence, and independent copies.
+- Documented the proposed building and media models and added art references for five environments. [Prototype and verification](docs/releases/R6_MAP_STUDIO_PREPARATION_REPORT.md)
+
 ## EVERDOOR Rebuild · R3 / R4 / R5.1 verification
 
 - Added automatic token vision from pinned characters, explicit GM overrides, drawable light and fog areas, and replayable editing history. Profiled the approved map output through PixiJS.
