@@ -2,6 +2,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
 import { dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
 import { dndAdvancementViewSchema } from '@nri/contracts/dnd-progression';
+import { rulesMigrationPreviewSchema, rulesMigrationReceiptSchema } from '@nri/contracts/rules-migration';
+import type { InventoryView } from '@nri/contracts/inventory';
 import { ruleRunResponseSchema, rulesetBuiltinsSchema } from '@nri/contracts/rule-http';
 
 test.use({ locale: 'en-US', actionTimeout: 12000 });
@@ -41,7 +43,8 @@ async function seedFighter(page: Page, player: Page, edition: '2014' | '2024', p
   const { campaign } = await write<{ campaign: { id: string } }>(page.request, '/api/campaigns', 'POST', 201,
     { title: `Fighter training ${crypto.randomUUID().slice(-5)}`, rulesPin: pin });
   const campaignPath = `/api/campaigns/${campaign.id}`;
-  await write(page.request, '/api/scenes', 'POST', 201, { campaignId: campaign.id, title: 'Training hall' });
+  const { scene } = await write<{ scene: { id: string } }>(page.request, '/api/scenes', 'POST', 201,
+    { campaignId: campaign.id, title: 'Training hall' });
   const { invitation } = await write<{ invitation: string }>(page.request, '/api/invitations', 'POST', 201, { campaignId: campaign.id });
   await write(player.request, `/api/invitations/${invitation}/accept`, 'POST', 200);
 
@@ -73,7 +76,7 @@ async function seedFighter(page: Page, player: Page, edition: '2014' | '2024', p
   const advancement = sheet + '/advancement';
   const status = async () => dndAdvancementViewSchema.parse(await (await player.request.get(advancement)).json());
   const character = async () => characterPersistenceResponses.character.parse(await (await player.request.get(sheet)).json()).character;
-  return { campaign, name, advancement, status, character, pin, revised };
+  return { campaign, scene, name, advancement, status, character, pin, revised, template, admission, sheet };
 }
 
 for (const edition of ['2014', '2024'] as const) {
@@ -253,6 +256,124 @@ for (const edition of ['2014', '2024'] as const) {
       expect(corrected.derived['hit-points-max']).toBe(before.derived['hit-points-max']);
       expect((await status()).history.map(entry => entry.record.command)).toEqual(['revert', 'advance', 'advance']);
       expect(await rollAthletics()).toBe(1);
+    } finally { await playerContext.close(); }
+  });
+}
+
+for (const edition of ['2014', '2024'] as const) {
+  test(`D&D ${edition} migrates an existing campaign without altering the current game`, async ({ page, browser, baseURL }, info) => {
+    const playerContext = await browser.newContext({ baseURL, locale: 'en-US' });
+    try {
+      const player = await playerContext.newPage();
+      const { campaign, scene, name, advancement, status, character, pin, template, admission, sheet } =
+        await seedFighter(page, player, edition, dndFighterProgressionVersion);
+      const path = '/api/campaigns/' + campaign.id;
+      const endpoint = path + '/rules-migration';
+      const preview = async () => {
+        const response = await page.request.get(endpoint);
+        expect(response.status()).toBe(200);
+        return rulesMigrationPreviewSchema.parse(await response.json()).plan!;
+      };
+      await write(page.request, advancement, 'POST', 200, {
+        command: 'advance', expectedRevision: (await status()).revision,
+        method: { type: 'experience', total: 300 }, hitPointsMethod: 'fixed',
+      });
+      const { token } = await write<{ token: { id: string; version: number } }>(
+        page.request, '/api/tokens', 'POST', 201, { name, sceneId: scene.id, x: 4, y: 4 });
+      const placementPath = path + '/tokens/' + token.id + '/character';
+      const linked = await page.request.patch(placementPath, { data: {
+        expectedTokenVersion: token.version, characterId: (await character()).id,
+      }, headers: { 'Idempotency-Key': crypto.randomUUID() } });
+      expect(linked.status()).toBe(200);
+      const placement = characterPersistenceResponses.tokenCharacter.parse(await linked.json());
+      const readInventory = async () => {
+        const response = await player.request.get(sheet + '/inventory');
+        expect(response.status()).toBe(200);
+        return await response.json() as InventoryView;
+      };
+      const gmSheet = await openSheet(page, campaign.id, name);
+      const panel = gmSheet.getByRole('region', { name: 'Fighter advancement', exact: true });
+      await panel.locator('summary').first().click();
+      const stale = await preview();
+      await panel.getByRole('button', { name: 'Open Action Surge' }).click();
+      const appliedSurge = page.waitForResponse(item => item.url().endsWith('/rule-actions') && item.request().method() === 'POST');
+      await gmSheet.getByRole('button', { name: 'Run action', exact: true }).click();
+      expect((await appliedSurge).status()).toBe(201);
+      await expect.poll(async () => (await status()).actionSurge).toBe(0);
+      const sheetBefore = await character();
+      const itemsBefore = await readInventory();
+      expect(itemsBefore.items.filter(item => item.equippedSlot).length).toBeGreaterThan(0);
+      const statusBefore = await status();
+      expect((await player.request.get(endpoint)).status()).toBe(403);
+      await write(player.request, endpoint, 'POST', 403, { target: stale.target, fingerprint: stale.fingerprint, confirmed: true });
+      const rejected = await write<{ error: string }>(page.request, endpoint, 'POST', 409, {
+        target: stale.target, fingerprint: stale.fingerprint, confirmed: true,
+      });
+      expect(rejected.error).toBe('RULESET_MIGRATION_STALE');
+      const pending = await write<{ admission: { id: string; revision: number } }>(
+        player.request, path + '/character-admissions', 'POST', 201,
+        { templateId: template.id, expectedTemplateRevision: template.revision },
+      );
+      const blocked = await preview();
+      expect(blocked.blockers).toContainEqual({ code: 'PENDING_ADMISSIONS', count: 1 });
+      expect((await write<{ error: string }>(page.request, endpoint, 'POST', 409, {
+        target: blocked.target, fingerprint: blocked.fingerprint, confirmed: true,
+      })).error).toBe('RULESET_MIGRATION_BLOCKED');
+      await write(player.request, path + '/character-admissions/' + pending.admission.id + '/decision', 'POST', 200, {
+        expectedRevision: pending.admission.revision, decision: 'CANCEL',
+      });
+      const current = await preview();
+      const { items } = rulesetBuiltinsSchema.parse(await (await page.request.get('/api/rulesets/builtins')).json());
+      const otherEdition = items.find(item => item.pin.packageId === 'everdoor.dnd-' + (edition === '2014' ? '2024' : '2014') &&
+        item.pin.version === dndFighterSubclassVersion)!;
+      await write(page.request, endpoint, 'POST', 409, {
+        target: otherEdition.pin, fingerprint: current.fingerprint, confirmed: true,
+      });
+      expect((await character()).pin).toEqual(pin);
+
+      await gmSheet.getByRole('button', { name: 'Applications', exact: true }).click();
+      const update = gmSheet.getByRole('region', { name: 'Campaign rules update' });
+      await update.getByRole('button', { name: 'Preview rules update' }).click();
+      await expect(update.getByText('0.4.0 → 0.5.0', { exact: true })).toBeVisible();
+      await expect(update.getByRole('button', { name: 'Apply rules update' })).toBeDisabled();
+      await update.getByText('Affected characters', { exact: false }).click();
+      await expect(update.getByText(name, { exact: false })).toBeVisible();
+      if (process.env.NRI_CLOSURE_VISUAL === '1') await page.screenshot({ path: info.outputPath(`rules-migration-${edition}.png`) });
+      await update.getByRole('checkbox').check();
+      const committed = page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === 'POST');
+      await update.getByRole('button', { name: 'Apply rules update' }).click();
+      const response = await committed;
+      expect(response.status()).toBe(200);
+      const receipt = rulesMigrationReceiptSchema.parse(await response.json());
+      const retry = await page.request.post(endpoint, { data: response.request().postDataJSON(),
+        headers: { 'Idempotency-Key': (await response.request().headerValue('idempotency-key'))! } });
+      expect(retry.status()).toBe(200);
+      expect(await retry.json()).toEqual(receipt);
+
+      const after = await character();
+      expect(after).toMatchObject({ id: sheetBefore.id, ownerUserId: sheetBefore.ownerUserId, pin: receipt.plan.target,
+        values: sheetBefore.values, derived: sheetBefore.derived, revision: sheetBefore.revision + 1 });
+      expect((await readInventory()).items).toEqual(itemsBefore.items);
+      expect((await readInventory()).effectiveValues).toMatchObject(itemsBefore.effectiveValues);
+      expect(characterPersistenceResponses.tokenCharacter.parse(await (await page.request.get(placementPath)).json()))
+        .toMatchObject({ tokenVersion: placement.tokenVersion, linked: true, sheet: { character: { id: after.id, pin: after.pin } } });
+      expect((await status()).history).toEqual(statusBefore.history);
+      const priorTemplate = characterPersistenceResponses.template.parse(await (
+        await player.request.get('/api/character-templates/' + template.id)).json());
+      expect(priorTemplate.template.pin).toEqual(pin);
+      const priorAdmission = characterPersistenceResponses.admission.parse(await (
+        await page.request.get(path + '/character-admissions/' + admission.id)).json());
+      expect(priorAdmission.admission.pin).toEqual(pin);
+
+      await player.goto('about:blank');
+      const reopened = await openSheet(player, campaign.id, name);
+      await reopened.getByRole('region', { name: 'Fighter advancement' }).locator('summary').first().click();
+      await expect(reopened.getByText('Next level 3', { exact: false })).toBeVisible();
+      await write(page.request, advancement, 'POST', 200, {
+        command: 'advance', expectedRevision: after.revision,
+        method: { type: 'experience', total: 900 }, hitPointsMethod: 'fixed', subclass: 'champion',
+      });
+      expect(await status()).toMatchObject({ level: 3, subclass: 'champion', actionSurge: 0 });
     } finally { await playerContext.close(); }
   });
 }

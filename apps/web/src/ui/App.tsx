@@ -1735,7 +1735,7 @@ export function App() {
     </ExchangeDialog>}
     {campaign && characterStudioScope === currentCharacterStudioScope && <Suspense fallback={<p role="status">{t('loading')}</p>}>
       <CharacterStudio key={currentCharacterStudioScope} campaignId={campaign.campaign.id} connected={connected}
-        canManage={canManage} socket={socket} members={members} compact={false} initialSection={studioSection} initialTab={studioTab} initialCharacterId={characterStudioSheet} viewerId={user.id}
+        canManage={canManage} owner={campaign.role === 'OWNER'} socket={socket} members={members} compact={false} initialSection={studioSection} initialTab={studioTab} initialCharacterId={characterStudioSheet} viewerId={user.id}
         placementTokenId={atTable && !canManage ? compactHero?.id : undefined} board={characterBoard}
         portraitAssetId={tokens.find((token) => token.id === portraitToken && (canManage || token.ownerUserId === user.id))?.imageAssetId ?? null} onClose={() => setCharacterStudioScope('')} />
     </Suspense>}

@@ -10,6 +10,8 @@ import {
 } from '@nri/contracts/rules';
 import { api } from '../../services/api';
 import { InstrumentIcon } from '../experience/InstrumentIcon';
+import { dndEditionForPackage } from '@nri/contracts/dnd';
+import { DndProgressionAtlas } from './DndProgressionAtlas';
 import { HomebrewStudio } from './HomebrewStudio';
 import {
   coverFor,
@@ -50,6 +52,7 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
     formName: string;
   } | null>(null);
   const [info, setInfo] = useState<Builtin | CharacterStarter | null>(null);
+  const infoEdition = info && dndEditionForPackage(info.pin);
   const file = useRef<HTMLInputElement>(null),
     initialOpened = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -538,6 +541,7 @@ export function RulesetLibrary({ language, onClose, onUseRuleset, initialRuleset
               {info.form.label} · {info.form.fields.map((f) => f.label).join(', ')}
             </p>
           )}
+          {infoEdition && <DndProgressionAtlas key={infoEdition} edition={infoEdition} ru={language === 'ru'} />}
           <p className="rules-id">
             v{info.pin.version} · {info.pin.digest.slice(0, 12)}
           </p>

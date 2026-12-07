@@ -9,6 +9,8 @@ import {
   updateCharacterSheetSchema,
 } from '@nri/contracts/character-persistence';
 import { dndAdvancementCommandSchema, dndAdvancementViewSchema } from '@nri/contracts/dnd-progression';
+import { applyRulesMigrationSchema, rulesMigrationReceiptSchema } from '@nri/contracts/rules-migration';
+import { applyRulesMigration, previewRulesMigration } from '../rulesets/campaignMigration.js';
 import { actor, command, param, parse } from './request.js';
 import { changeAdvancement, readAdvancement } from './progression.js';
 import { registerSheetProfile } from './profile.js';
@@ -88,6 +90,17 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     const { expectedRevision } = parse(copyTemplateSchema, request.body);
     const result = await personalScope(actor(request), ctx => copyTemplate(ctx, command(request), param(request, 'id'), expectedRevision));
     return reply.code(result.status).send(responses.template.parse(result.data));
+  });
+
+  app.get(path + '/rules-migration', async (request) =>
+    campaignScope(actor(request), param(request, 'campaignId'), false, previewRulesMigration));
+  app.post(path + '/rules-migration', { bodyLimit }, async (request, reply) => {
+    const campaignId = param(request, 'campaignId');
+    const result = await campaignScope(actor(request), campaignId, true,
+      ctx => applyRulesMigration(ctx, command(request), parse(applyRulesMigrationSchema, request.body)));
+    const data = rulesMigrationReceiptSchema.parse(result.data);
+    if (result.id) for (const sheet of data.plan.characters) invalidateSheet(request, campaignId, sheet.id);
+    return reply.code(result.status).send(data);
   });
 
   app.get(path + '/rules-lock', async (request) => responses.rulesLock.parse(

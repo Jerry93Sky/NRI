@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { dndAdvancementViewSchema, dndFighterSecondLevel, dndFighterThirdLevel, type DndAdvancementCommand, type DndAdvancementView } from '@nri/contracts/dnd-progression';
+import { dndClassProgression } from '@nri/contracts/dnd-class-progression';
 import { api } from '../../services/api';
 import './dndAdvancement.css';
 
@@ -117,7 +118,8 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
   const nextLevel = currentLevel < (view?.maximumLevel ?? 2) ? currentLevel + 1 : null;
   const features = view && dndFighterSecondLevel[view.edition];
   const third = view && dndFighterThirdLevel[view.edition];
-  const requiredExperience = nextLevel === 3 ? third?.experience : features?.experience;
+  const next = view && nextLevel ? dndClassProgression(view.edition, 'fighter', nextLevel) : null;
+  const requiredExperience = next?.experience;
   const message = error === 'REVISION_CONFLICT' || error === 'INVALID_TRANSITION' ? copy.conflict
     : error === 'OUTCOME_UNKNOWN' ? copy.interrupted : error === 'INSUFFICIENT_EXPERIENCE' && requiredExperience ?
       copy.notEnough(requiredExperience) : error === 'SUBCLASS_REQUIRED' ? copy.missingSubclass : copy.error;

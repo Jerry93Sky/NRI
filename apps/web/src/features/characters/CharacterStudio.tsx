@@ -264,8 +264,8 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
   </div>;
 }
 
-export function CharacterStudio({ campaignId, connected, canManage = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose, embedded = false, initialTab = 'sheet', viewerId, placementTokenId, onOpenFull, board }: {
-  campaignId: string; connected: boolean; canManage?: boolean; socket?: Socket; initialCharacterId: string | null;
+export function CharacterStudio({ campaignId, connected, canManage = false, owner = false, socket, initialCharacterId, members, compact, initialSection, portraitAssetId, onClose, embedded = false, initialTab = 'sheet', viewerId, placementTokenId, onOpenFull, board }: {
+  campaignId: string; connected: boolean; canManage?: boolean; owner?: boolean; socket?: Socket; initialCharacterId: string | null;
   members: Member[]; onClose: () => void;
   compact: boolean; initialSection: 'characters' | 'admissions'; portraitAssetId: string | null; embedded?: boolean; initialTab?: SheetTab;
   viewerId?: string | undefined;
@@ -366,7 +366,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, sock
       : section === 'library'
         ? <PersonalTemplates campaignId={campaignId} canManage={canManage} copy={copy} viewerId={viewerId} />
         : section === 'admissions'
-          ? <CharacterAdmissions campaignId={campaignId} canManage={canManage} copy={copy}
+          ? <CharacterAdmissions campaignId={campaignId} canManage={canManage} owner={owner} copy={copy}
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
         ? <CampaignSheet campaignId={campaignId} compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}

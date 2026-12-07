@@ -2,8 +2,9 @@ import { and, desc, eq } from 'drizzle-orm';
 import { dndEditionForPackage, dndFighterSubclassVersion, hasDndFighterProgression } from '@nri/contracts/dnd';
 import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import {
-  dndAdvancementViewSchema, dndFighterSecondLevel, dndFighterThirdLevel, type DndAdvancementCommand, type DndAdvancementRecord,
+  dndAdvancementViewSchema, type DndAdvancementCommand, type DndAdvancementRecord,
 } from '@nri/contracts/dnd-progression';
+import { dndClassProgression } from '@nri/contracts/dnd-class-progression';
 import { characterLevelHistory, characters } from '../../db/schema.js';
 import { rollServerDie } from '../../domain/serverDice.js';
 import { publishedPackage, RulesFault, validateRulesState } from '../rulesets/packages.js';
@@ -45,15 +46,15 @@ export async function changeAdvancement(ctx: CampaignContext, key: string, chara
     if (advance && (destination === 3) !== Boolean(command.subclass)) {
       throw new RulesFault(422, destination === 3 ? 'SUBCLASS_REQUIRED' : 'INVALID_ACTION_INPUT');
     }
-    const stage = dndFighterSecondLevel[edition];
-    const requiredExperience = third ? dndFighterThirdLevel[edition].experience : stage.experience;
+    const stage = dndClassProgression(edition, 'fighter', destination)!;
+    const requiredExperience = stage.experience;
     if (advance && command.method.type === 'experience' && command.method.total < requiredExperience) {
       throw new RulesFault(422, 'INSUFFICIENT_EXPERIENCE');
     }
 
     const definition = await publishedPackage(ctx.tx, row);
     const current = validateRulesState(definition, row, true).derived;
-    const die = advance ? command.hitPointsMethod === 'roll' ? rollServerDie(stage.hitDie) : stage.fixedHitPoints : 0;
+    const die = advance ? command.hitPointsMethod === 'roll' ? rollServerDie(stage.hitDie) : stage.fixedHitDie : 0;
     const values = {
       ...row.values, level: destination,
       [third ? 'fighter-level-three-hit-die' : 'fighter-level-two-hit-die']: die,

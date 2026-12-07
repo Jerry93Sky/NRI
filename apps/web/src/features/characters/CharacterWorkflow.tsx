@@ -9,6 +9,8 @@ import { CharacterBuilder, characterDraftPath } from './CharacterBuilder';
 import { DndSheetReadout, SheetIdentity, SheetModePicker, useSheetMode } from './SheetPresentation';
 import { dndFormName, dndPackageName, isOfficialDnd } from './dndPresentationCopy';
 import { SheetFolio } from './SheetFolio';
+import { dndEditionForPackage, dndFighterProgressionVersion } from '@nri/contracts/dnd';
+import { RulesMigrationPanel } from './RulesMigrationPanel';
 
 type Template = ReturnType<typeof responses.template.parse>['template'];
 type Admission = ReturnType<typeof responses.admission.parse>['admission'];
@@ -328,7 +330,7 @@ function ApplicationReview({ admission, path, starter, canManage, onUpdated, onO
   </div>;
 }
 
-export function CharacterAdmissions({ campaignId, canManage, copy, onOpen }: Props & { onOpen: (id: string) => void }) {
+export function CharacterAdmissions({ campaignId, canManage, owner, copy, onOpen }: Props & { owner: boolean; onOpen: (id: string) => void }) {
   const [selected, select] = useState<string | null>(null);
   const path = '/api/campaigns/' + campaignId;
   const admissions = path + '/character-admissions';
@@ -338,6 +340,8 @@ export function CharacterAdmissions({ campaignId, canManage, copy, onOpen }: Pro
   const starters = useCharacterResource('/api/campaigns/' + campaignId + '/character-starters', responses.starters.parse);
   const rules = useCharacterResource(canManage ? path + '/rules-lock' : null, responses.rulesLock.parse);
   const item = details.value?.admission;
+  const pin = rules.value?.rulesLock?.pin;
+  const [migrated, setMigrated] = useState(false);
   const error = listing.error || details.error || starters.error || rules.error;
   const loading = listing.loading || details.loading || starters.loading || rules.loading;
   return <>
@@ -356,6 +360,10 @@ export function CharacterAdmissions({ campaignId, canManage, copy, onOpen }: Pro
       : <>
         {canManage && rules.value && starters.value && <CampaignRules key={rules.value.rulesLock?.revision ?? 'unset'}
           path={path + '/rules-lock'} rules={rules.value.rulesLock} starters={starters.value.items} copy={copy} onUpdated={rules.reload} />}
+        {owner && (migrated || (pin?.version === dndFighterProgressionVersion && dndEditionForPackage(pin))) &&
+          <RulesMigrationPanel endpoint={path + '/rules-migration'} ru={copy === russian} onApplied={() => {
+            setMigrated(true); rules.reload(); starters.reload(); listing.reload();
+          }} />}
         {listing.value?.items.length === 0 && <p className="muted">{copy.emptyAdmissions}</p>}
         {listing.value && <ul className="character-studio-list">{listing.value.items.map((item) => <li key={item.id}>
           <button type="button" className="button secondary" onClick={() => select(item.id)}>

@@ -4,6 +4,7 @@ import {scenes,sceneObjects,sceneLayers,tokens} from '../../db/schema.js';
 import type {CampaignContext} from '../characters/persistence.js';
 import {grantHeld,transferHeld,listHeld,type Holder} from '../inventory/service.js';
 import {readPlayerSceneProjection} from '../visibility/projection.js';
+import { compatibleItemPins, equalRulesPins } from '../rulesets/dndVersionCompatibility.js';
 import {controlled,characterHolder,rows,reject,manager,lot,offered,changeCurrency} from './common.js';
 
 type Site={id:string;campaign_id:string;object_id:string;name:string;kind:SiteKind;access:SiteAccess;granted:string[];reach:number;version:number;treasury:Record<string,number>;scene_id:string;x:number;y:number;width:number;height:number;public_object:boolean};
@@ -162,7 +163,9 @@ export async function siteCommand(ctx:CampaignContext,c:SiteCommand):Promise<{id
   await offered(ctx,from,[c.line]);
   const item=(await listHeld(ctx,from)).find(i=>i.id===c.line.itemId)!;
   const price=item.spec.price;
-  if(!price||!item.spec.rulesPin||item.spec.rulesPin.digest!==person.digest)return reject('PRICE_UNAVAILABLE');
+  const pin = item.spec.rulesPin;
+  if (!price || !pin || !compatibleItemPins(person).some(candidate => equalRulesPins(candidate, pin)))
+    return reject('PRICE_UNAVAILABLE');
   const cost=price.amount*c.line.quantity;
   const balance=(Object.hasOwn(s.treasury,price.currency)?s.treasury[price.currency]!:0)+(buying?cost:-cost);
   if(!Number.isSafeInteger(balance)||balance<0)return reject('MERCHANT_FUNDS');

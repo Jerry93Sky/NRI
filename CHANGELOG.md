@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · class progression and package migration
+
+- Added a Hearth class reference, declarative level schedules, and 480 structural checks for D&D 2014 and 2024. Fighter advancement retrieves XP and Hit Dice from the shared model.
+- Added a campaign-owner preview and transactional 0.4.0 → 0.5.0 migration for each D&D edition. Historical pins, equipment, and token links are retained. [Verification](docs/releases/REBUILD_DATA_DRIVEN_TRACKS.md)
+
 ## EVERDOOR Rebuild · R5.2 cards and Fighter level three
 
 - Open weapon and prepared spell cards from the playable character sheet and token actions. Supported attacks resolve against a map target through the server and use the existing GM damage review. [Workflows and coverage](docs/releases/REBUILD_R52_ACTION_CARDS.md)
