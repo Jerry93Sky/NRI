@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import {TokenHud,type TokenPick,type BoardProjection} from '../features/tabletop/TokenHud';
 import { ObjectHud, type ObjectCommand, type ObjectPick } from '../features/tabletop/ObjectHud';
 import '../features/tabletop/tokenHud.css';
-import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text } from 'pixi.js';
-import type { FederatedPointerEvent, Texture } from 'pixi.js';
+import { Application, Assets, Container, Ellipse, Graphics, Matrix, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import type { FederatedPointerEvent } from 'pixi.js';
 import { isGeometryArtwork, type PublicSceneObject, type PublicToken } from '@nri/contracts';
 import { isDegenerateSegment, normalizeScenePoint, planWallGroupMove, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene,
   type MovedWallSegment, type SceneLight, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
@@ -38,6 +38,7 @@ type Props = {
   onObjectMenu?: (id:string)=>void;
   previewOnly?: boolean;
   assetBase?: string;
+  layeredFog?: { canvas: HTMLCanvasElement; sequence: number } | undefined;
   backgroundUrl?: string | undefined; sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
   onMove: (token: PublicToken, x: number, y: number, via?:ScenePoint[]) => unknown; onMoveGroup: (tokenIds: string[], deltaX: number, deltaY: number) => void; selectedTokenIds: string[]; canEdit: (token: PublicToken) => boolean; onDropTokenAsset: (assetId: string, x: number, y: number) => void; fitLabel: string; rulerActive: boolean; rulerLabel: string; selectionMode: boolean; selectionLabel: string; onSelectTokens: (ids: string[]) => void; pointerActive: boolean; pointerLabel: string; onSharePointer: (x: number, y: number) => void; drawMode: boolean; onCreateDrawing: (points: Array<{ x: number; y: number }>) => void;
   calibrationActive: boolean; gridPreviewSize: number | null; gridPreviewOffsetX: number | null; gridPreviewOffsetY: number | null; onCalibrationComplete: (start: { x: number; y: number }, end: { x: number; y: number }) => void;
@@ -118,6 +119,14 @@ export function TableCanvas(props: Props) {
     const unloadingAssetUrls = new Map<string, Promise<void>>();
     let priorProps: Props | undefined;
     let backgroundRevision = 0;
+    let layeredMap: { canvas: HTMLCanvasElement; texture: Texture; sprite: Sprite } | undefined;
+    function destroyLayeredMap() {
+      if (!layeredMap) return;
+      layeredMap.sprite.removeFromParent();
+      layeredMap.sprite.destroy();
+      layeredMap.texture.destroy(true);
+      layeredMap = undefined;
+    }
     let fogReadyForFrame: number | undefined;
     let objectTexturesChanged = false;
     let deferredObjectTexture = false;
@@ -514,6 +523,25 @@ export function TableCanvas(props: Props) {
     };
     const redrawMap = async () => {
       const revision = ++backgroundRevision;
+      const layer = latest.current.layeredFog;
+      if (layer) {
+        if (layeredMap?.canvas !== layer.canvas) {
+          destroyLayeredMap();
+          mapLayer.removeChildren().forEach(child => child.destroy({ children: true }));
+          const texture = Texture.from(layer.canvas);
+          const sprite = new Sprite(texture);
+          layeredMap = { canvas: layer.canvas, texture, sprite };
+          mapLayer.addChild(sprite);
+        }
+        layeredMap.sprite.width = latest.current.sceneWidth;
+        layeredMap.sprite.height = latest.current.sceneHeight;
+        layeredMap.texture.source.update();
+        fogReadyForFrame = revision;
+        reportFogPhase('texture-ready');
+        requestFrame();
+        return;
+      }
+      destroyLayeredMap();
       mapLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
       const sourceUrl = latest.current.backgroundUrl;
       if (!sourceUrl) return;
@@ -832,7 +860,7 @@ export function TableCanvas(props: Props) {
         || props.selectedTokenIds !== prior?.selectedTokenIds || props.gridSize !== prior?.gridSize || tokenTexturesChanged || sceneChanged) {
         redrawTokens();
       }
-      if (sceneChanged || props.backgroundUrl !== prior?.backgroundUrl || sizeChanged) void redrawMap();
+      if (sceneChanged || props.backgroundUrl !== prior?.backgroundUrl || props.layeredFog !== prior?.layeredFog || sizeChanged) void redrawMap();
       objectTexturesChanged = false;
       tokenTexturesChanged = false;
       priorProps = props;
@@ -1363,6 +1391,7 @@ export function TableCanvas(props: Props) {
       clearRemotePointers();
       for (const entry of decorations.values()) entry.graphic.destroy({ children: true, context: true });
       decorations.clear();
+      destroyLayeredMap();
       if (initialized && !destroyed) { destroyed = true; app.destroy(true, { children: true }); }
       tokenTextures.clear(); objectTextures.clear();
       releaseUnusedAssetTextures();
@@ -1372,7 +1401,7 @@ export function TableCanvas(props: Props) {
   useEffect(() => {
     const canvas = host.current?.querySelector('canvas');
     if (canvas) canvas.dispatchEvent(new Event('nri-refresh'));
-  }, [tokens, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.lighting, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
+  }, [tokens, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, props.layeredFog, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.lighting, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
 
   const contextual = props.connected && !props.previewOnly && !props.onPlaceAt;
   const ru = i18n.language.startsWith('ru');

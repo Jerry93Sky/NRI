@@ -16,6 +16,7 @@ jobs:
       DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_fog_test
       SESSION_SECRET: ci-network-only-secret-is-not-for-deployment
       NRI_API_URL: http://127.0.0.1:3000
+      NRI_EXPERIMENTAL_LAYERED_FOG: ${{ github.ref_name == 'codex/r3-separated-private-vision' && '1' || '0' }}
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:4175
       WEB_ORIGIN: http://127.0.0.1:4175
       UPLOAD_DIR: /tmp/everdoor-network-uploads
@@ -61,3 +62,8 @@ jobs:
           curl -fsS "$NRI_API_URL/api/ready" >/dev/null
           pnpm --filter @nri/server exec node scripts/scene-fog.mjs
           pnpm --filter @nri/web e2e e2e/scene-fog.spec.ts
+          if [ "$NRI_EXPERIMENTAL_LAYERED_FOG" = 1 ]; then
+            export API_PROXY_TARGET="$NRI_API_URL" NRI_FOG_PIXI=1 NRI_FOG_MODE=layered NRI_FOG_ROUNDS=3
+            pnpm --filter @nri/web exec vite build --outDir ../../.data/fog-profile/web --emptyOutDir
+            pnpm --filter @nri/web exec playwright test --config playwright.fog.config.ts
+          fi

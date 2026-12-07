@@ -1,5 +1,7 @@
 # NRI Platform
 
+The R3 branch can deliver revealed map pixels and masks over HTTP for PixiJS to render in the browser. The default transport uses WebP. [Verification and measurements](docs/releases/REBUILD_R3_LIVE_VISION.md)
+
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)
 
 The D&D play sheet has three layouts, a separate editor, and favorite actions. In both `0.3.0` packages, players roll damage from a recorded hit, manage Concentration, and spend Inspiration according to the edition. The GM can revise proposed damage before applying it. The 350 ms target for private fog through PixiJS remains open. [R4 / R5.1 gameplay verification](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md) · [Separate fog lab and Map Studio branches](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)

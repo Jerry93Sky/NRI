@@ -23,7 +23,7 @@ function discardMap(path: string) {
   decodedMaps.delete(path);
 }
 
-async function decodeMap(path: string, sharp: typeof import('sharp').default): Promise<Raster> {
+export async function decodeMap(path: string, sharp: typeof import('sharp').default): Promise<Raster> {
   // Asset uploads use immutable, randomly keyed file paths. Unmasked pixels stay in server memory.
   const entry = decodedMaps.get(path);
   if (entry && entry.expires > performance.now()) return entry.image;
@@ -57,7 +57,7 @@ function axisSamples(outputSize: number, sceneSize: number, cellSize: number, so
   });
 }
 
-export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: Buffer, source?: Raster, shade?: LightShading): Raster {
+export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: Buffer, source?: Raster, shade?: LightShading, alpha?: Uint8Array): Raster {
   const scale = Math.min(1, maxOutputAxis / Math.max(layout.width, layout.height));
   const width = Math.max(1, Math.round(layout.width * scale));
   const height = Math.max(1, Math.round(layout.height * scale));
@@ -89,6 +89,7 @@ export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: B
         const sourceRow = source ? scanline.sample * source.width * channels : 0;
         for (const point of columnsByCell[column]!) {
           const output = outputRow + point.output * channels;
+          if (alpha) alpha[output / channels] = 255;
           const sample = sourceRow + point.sample * channels;
           const sourcePixels = source?.pixels;
           const gray = monochrome && sourcePixels ? .2126 * sourcePixels[sample]! + .7152 * sourcePixels[sample + 1]! +

@@ -1,5 +1,9 @@
 # Changelog
 
+## EVERDOOR Rebuild · R3 live vision experiment
+
+- Added opt-in HTTP delivery of authorized discovery pixels and visibility masks with actual PixiJS rendering, per-session base receipts, and full-raster recovery. [Verification and limits](docs/releases/REBUILD_R3_LIVE_VISION.md)
+
 ## EVERDOOR Rebuild · R3 Network Architecture
 
 - Scoped personal HTTP quotas to server-issued session credentials, retained separate IP limits for login and registration, and split gameplay traffic by category.

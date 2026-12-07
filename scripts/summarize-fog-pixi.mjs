@@ -49,6 +49,7 @@ for (const profile of profiles.values()) statuses[profile.status] = (statuses[pr
 const summary = {
   scenario: browser.scenario ?? 'greyhaven-fog-pixi-2048-v1',
   environment: browser.environment,
+  transport: browser.transport ?? 'raster',
   players: browser.players,
   load: browser.load,
   intervalMs: browser.intervalMs,

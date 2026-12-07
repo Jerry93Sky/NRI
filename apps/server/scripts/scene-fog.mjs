@@ -225,6 +225,40 @@ try {
     assert.deepEqual([imageA(48, 48), imageA(208, 48), imageA(48, 224)], [leftColor, wallColor, wallColor]);
     assert.deepEqual([imageB(48, 48), imageB(208, 48), imageB(208, 224)], [wallColor, rightColor, wallColor]);
   });
+  if (process.env.NRI_EXPERIMENTAL_LAYERED_FOG === '1') await check('layer packets contain only delivered pixels for this player and session', async () => {
+    const media = 'application/vnd.everdoor.fog-layers+json';
+    const headers = { accept: media };
+    const cold = async (actor, base) => {
+      const response = await request(actor, fogPath, 'GET', undefined, 200,
+        { ...headers, ...(base && { 'x-everdoor-fog-base': base }) });
+      assert.equal(response.headers.get('content-type'), media);
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      return response.json();
+    };
+    const sample = async (packet, x, y) => {
+      const { data, info } = await sharp(Buffer.from(packet.discovery, 'base64')).raw().toBuffer({ resolveWithObject: true });
+      assert.equal(info.channels, 4);
+      const offset = (y * info.width + x) * 4;
+      return [...data.subarray(offset, offset + 4)];
+    };
+    const first = await cold(a);
+    assert.equal(first.base, null);
+    assert.deepEqual(await sample(first, 48, 48), [...leftColor, 255]);
+    assert.deepEqual(await sample(first, 208, 48), [0, 0, 0, 0]);
+    const next = await cold(a, first.receipt);
+    assert.equal(next.base, first.receipt);
+    assert.equal(next.discovery, '');
+    assert.equal(next.known, first.known);
+    const other = await cold(b, next.receipt);
+    assert.equal(other.base, null);
+    assert.deepEqual(await sample(other, 48, 48), [0, 0, 0, 0]);
+    assert.deepEqual(await sample(other, 208, 48), [...rightColor, 255]);
+    const secondSession = await authenticate(a.email);
+    assert.equal((await cold(secondSession, next.receipt)).base, null);
+    await request(stranger, fogPath, 'GET', undefined, 404, { ...headers, 'x-everdoor-fog-base': next.receipt });
+    assert.equal((await request(owner, scenePath + '/player-view/' + a.id + '/fog',
+      'GET', undefined, 200, headers)).headers.get('content-type'), 'image/webp');
+  });
   await check('exploration persists for the same recipient after a move and a new authenticated session', async () => {
     socket = io(api.origin, { autoConnect: false, reconnection: false, timeout: 5000,
       transports: ['websocket'], extraHeaders: { cookie: a.cookie } });

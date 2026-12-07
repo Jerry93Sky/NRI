@@ -7,7 +7,7 @@ import { auditTableTraffic } from './tableTraffic';
 
 type Point = { x: number; y: number };
 type Phase = { phase: string; at: number };
-type Probe = { sample: string; at: number; status?: number; bytes?: number; failed?: boolean };
+type Probe = { sample: string; at: number; status?: number; bytes?: number; media?: string; failed?: boolean };
 type Trace = { phases: Phase[]; probes: Probe[]; releasedAt: number | null };
 type InstrumentedWindow = Window & { __fogTrace: Trace };
 type Sample = { viewer: number; sample: string; ms: Record<string, number>; probes: Probe[]; bytes: number };
@@ -48,6 +48,7 @@ function installProbe() {
     try {
       const response = await browserFetch(input, { ...init, headers });
       probe.status = response.status;
+      probe.media = response.headers.get('content-type')?.split(';')[0];
       probe.bytes = Number(response.headers.get('content-length') ?? 0);
       return response;
     } catch (error) {
@@ -160,7 +161,8 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     lighting.lights.push({ id: crypto.randomUUID(), position: { x: 870, y: 450 }, radius: 250, brightRadius: 110,
       tint: '#96bfff', intensity: .8, enabled: true });
     await request(manager.request, route + '/lighting', 'PUT', 200, { lighting, expectedRevision: await revision() });
-    const table = `/#campaigns/${campaign.id}/table`;
+    const layered = process.env.NRI_FOG_MODE === 'layered';
+    const table = `/${layered ? '?fogLayers=1' : ''}#campaigns/${campaign.id}/table`;
     const traffic = process.env.NRI_FOG_TRAFFIC === '1' && baseURL ? auditTableTraffic(new URL(baseURL).origin, viewers) : undefined;
     const coldFrames = await Promise.all(viewers.map(async (page, index) => {
       expect((await page.request.get(`/api/assets/${asset.id}`)).status()).toBe(404);
@@ -172,6 +174,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
       const trace = await readTrace(page);
       const frame = trace.phases.find(entry => entry.phase === 'next-frame')!;
       const probe = trace.probes.findLast(entry => entry.status === 200 && entry.at <= frame.at)!;
+      expect(probe.media).toBe(layered ? 'application/vnd.everdoor.fog-layers+json' : 'image/webp');
       return { viewer: index + 1, sample: probe.sample, requestToNextFrame: frame.at - probe.at };
     }));
     const bounds = await Promise.all(viewers.map(page => canvas(page).boundingBox()));
@@ -208,7 +211,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
         environment: { platform: platform(), release: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length,
           totalMemoryBytes: totalmem(), chromium: browser.version(), node: process.version, gpu, viewport, projection: 'TOP_DOWN',
           scene: { width, height, grid }, backgroundLoad: process.env.NRI_FOG_BACKGROUND ?? 'not recorded' },
-        players, load, intervalMs, coldFrames, reconnectFrames, events: results.length, elapsedMs: Date.now() - begin, samples: samples.length,
+        transport: layered ? 'layers' : 'raster', players, load, intervalMs, coldFrames, reconnectFrames, events: results.length, elapsedMs: Date.now() - begin, samples: samples.length,
         failures: results.filter(result => result.failed || result.missing.length).length,
         abortedRequests: attempts.filter(probe => probe.failed).length,
         byteCount: attempts.reduce((sum, probe) => sum + (probe.bytes ?? 0), 0),

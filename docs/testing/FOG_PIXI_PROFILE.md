@@ -24,6 +24,8 @@ $env:NRI_FOG_BACKGROUND = 'опишите фоновую нагрузку'
 node node_modules/@playwright/test/cli.js test --config playwright.fog.config.ts --output ../../.data/fog-profile/series
 ```
 
+Для живого эксперимента на ветке раздельной видимости включите серверный `NRI_EXPERIMENTAL_LAYERED_FOG=1`. При одинаковых настройках профиля задайте `NRI_FOG_MODE=layered` для слоёв, затем `NRI_FOG_MODE=raster` для WebP. Браузерный сценарий проверяет тип полученного кадра.
+
 Браузерный файл `fog-pixi-series.json` содержит анонимные числовые стадии, исходы и маркеры. Сервер пишет стадии и RSS только при `NODE_ENV=test` и `NRI_FOG_PROFILE=1`. Публичный сводный файл удаляет маркеры и содержит только условия, статистику, объём данных, коды результатов и память.
 
 ```text

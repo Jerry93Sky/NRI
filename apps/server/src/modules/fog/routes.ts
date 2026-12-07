@@ -9,6 +9,8 @@ import { withSceneAudience } from '../../realtime/campaignAudience.js';
 import { digest, parseBody } from '../../security/access.js';
 import { operationRequestId } from '../../security/operationReceipts.js';
 import { readFogRaster, resetSceneFog } from './service.js';
+import { layeredFogMedia } from '@nri/contracts/private-fog';
+import { prepareLayeredFog } from './layers.js';
 import { createFogProfile } from './profiling.js';
 
 const fogPath = '/api/scenes/:sceneId/fog';
@@ -39,7 +41,12 @@ export function registerFogRoutes(app: FastifyInstance, io: Server) {
         status = 503;
         return reply.header('Retry-After', '1').code(status).send({ error: 'FOG_BUSY' });
       }
-      const result = await readFogRaster(digest(cookie), params.sceneId, undefined, {
+      const tokenHash = digest(cookie);
+      const base = z.uuid().safeParse(request.headers['x-everdoor-fog-base']);
+      const layers = !preview && process.env.NRI_EXPERIMENTAL_LAYERED_FOG === '1' &&
+        request.headers.accept === layeredFogMedia
+        ? prepareLayeredFog(JSON.stringify([tokenHash, params.sceneId]), base.success ? base.data : null) : undefined;
+      const result = await readFogRaster(tokenHash, params.sceneId, layers?.render, {
         ...(params.playerId && { previewPlayerId: params.playerId }), profile, signal: cancelled.signal,
       });
       if ('error' in result) {
@@ -48,7 +55,8 @@ export function registerFogRoutes(app: FastifyInstance, io: Server) {
       }
       status = 200;
       bytes = result.image.byteLength;
-      return reply.type('image/webp').header('X-Content-Type-Options', 'nosniff').header('Accept-Ranges', 'none').send(result.image);
+      layers?.commit();
+      return reply.type(layers ? layeredFogMedia : 'image/webp').header('X-Content-Type-Options', 'nosniff').header('Accept-Ranges', 'none').send(result.image);
     } finally {
       reply.raw.removeListener('close', cancel);
       release?.();
