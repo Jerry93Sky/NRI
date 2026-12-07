@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { camera, floorElevation } from './render.mjs';
+import { materials, materialUrl } from './materials.mjs';
 import { prototypeServer } from './serve.mjs';
 
 const requireWeb = createRequire(new URL('../../apps/web/package.json', import.meta.url));
@@ -19,6 +20,11 @@ const results = { viewport, operator: 'Chromium / Playwright on a fresh isolated
 try {
   const page = await browser.newPage({ viewport });
   page.on('pageerror', reason => results.browserErrors.push(String(reason)));
+  const fullTextures = new Set();
+  page.on('response', response => {
+    const path = new URL(response.url()).pathname;
+    if (/\/art\/materials\/[^/]+\.v\d+\.webp$/u.test(path) && response.ok()) fullTextures.add(path);
+  });
   const drawing = page.locator('#map');
   const tools = page.getByRole('complementary', { name: 'Инструменты строительства' });
   const properties = page.getByRole('complementary', { name: 'Свойства чертежа' });
@@ -42,6 +48,19 @@ try {
     results.canvasClicks++;
   }
   async function screenshot(name, fullPage = false) { await page.screenshot({ path: resolve(evidence, `${name}.png`), animations: 'disabled', fullPage }); }
+  async function canvasColor(x, y, view = 'top') {
+    const bounds = await drawing.boundingBox();
+    const point = camera(bounds.width, bounds.height, view).project({ x, y });
+    return drawing.evaluate((canvas, { x, y }) => {
+      const ratio = canvas.width / canvas.getBoundingClientRect().width;
+      const data = canvas.getContext('2d').getImageData(Math.round(x * ratio) - 3, Math.round(y * ratio) - 3, 7, 7).data;
+      const mean = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        for (let n = 0; n < mean.length; n++) mean[n] += data[i + n] / 49;
+      }
+      return mean.map(Math.round);
+    }, point);
+  }
 
   await page.goto(origin);
   await expect(page.getByRole('heading', { name: 'Таверна «Северный фонарь»' })).toBeVisible();
@@ -128,6 +147,91 @@ try {
   await choose('Сохранённые чертежи', { label: 'Двухэтажная таверна' });
   await expect(page.getByRole('heading', { name: 'Двухэтажная таверна' })).toBeVisible();
   results.elapsedMs = Math.round(performance.now() - started);
+
+  const materialStart = performance.now();
+  const counted = ['clicks', 'canvasClicks', 'selectChanges', 'projectionChanges', 'floorChanges', 'reloads'];
+  const countStart = Object.fromEntries(counted.map(key => [key, results[key]]));
+  await click('Материалы');
+  const library = page.getByRole('region', { name: 'Библиотека материалов' });
+  await expect(library.getByRole('article')).toHaveCount(materials.length);
+  const water = library.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Вода лесного пруда' }) });
+  expect(fullTextures.has('/art/materials/spring-water.v1.webp')).toBe(false);
+  await screenshot('materials-catalog');
+  await click('На карту', water);
+  await expect(page.getByLabel('Поверхность карты')).toHaveValue('spring-water@1');
+  await expect.poll(async () => { const [red, green] = await canvasColor(2.2, 1.8); return green - red; }).toBeGreaterThan(25);
+  await projection('2.5D');
+  await expect.poll(async () => { const [red, green] = await canvasColor(2.2, 1.8, 'dimetric'); return green - red; }).toBeGreaterThan(25);
+  await projection('2D');
+
+  const unavailable = '**/packed-earth.v1.webp';
+  await page.route(unavailable, route => route.fulfill({ status: 503 }));
+  await choose('Поверхность карты', 'packed-earth@1');
+  await expect(feedback).toHaveText(/пока недоступен/u);
+  await expect(page.getByLabel('Поверхность карты')).toHaveValue('packed-earth@1');
+  await page.unroute(unavailable);
+  await click('Повторить загрузку материалов');
+  await expect.poll(async () => { const [red, green] = await canvasColor(2.2, 1.8); return red - green; }).toBeGreaterThan(20);
+  await click('Отменить');
+  await expect(page.getByLabel('Поверхность карты')).toHaveValue('spring-water@1');
+  await click('Повторить');
+  await expect(page.getByLabel('Поверхность карты')).toHaveValue('packed-earth@1');
+
+  await choose('Материал пола', 'oak-planks@1');
+  await boardPoint(9, 9);
+  await choose('Материал комнаты', 'limestone-paving@1');
+  await expect(page.getByLabel('Материал пола')).toHaveValue('oak-planks@1');
+  await expect.poll(async () => {
+    const [floorRed, floorGreen] = await canvasColor(13.9, 9.2);
+    const [roomRed, roomGreen] = await canvasColor(9, 8);
+    return (floorRed - floorGreen) - (roomRed - roomGreen);
+  }).toBeGreaterThan(14);
+  await screenshot('textured-floor-top');
+  await projection('2.5D');
+  await expect.poll(async () => {
+    const [floorRed, floorGreen] = await canvasColor(13.9, 9.2, 'dimetric');
+    const [roomRed, roomGreen] = await canvasColor(9, 8, 'dimetric');
+    return (floorRed - floorGreen) - (roomRed - roomGreen);
+  }).toBeGreaterThan(14);
+  await screenshot('textured-floor-dimetric');
+  await floor('2 этаж');
+  await expect(page.getByLabel('Материал пола')).not.toHaveValue('oak-planks@1');
+  await click('Крыша', tools);
+  await choose('Материал крыши', 'weathered-slate@1');
+  await expect.poll(() => fullTextures.has('/art/materials/weathered-slate.v1.webp')).toBe(true);
+  await screenshot('textured-roof-dimetric');
+  await click('Сохранить');
+  await page.reload();
+  results.reloads++;
+  await expect(page.getByLabel('Поверхность карты')).toHaveValue('packed-earth@1');
+  await expect(page.getByLabel('Материал пола')).toHaveValue('oak-planks@1');
+  await boardPoint(9, 9);
+  await expect(page.getByLabel('Материал комнаты')).toHaveValue('limestone-paving@1');
+  await click('Крыша', tools);
+  await expect(page.getByLabel('Материал крыши')).toHaveValue('weathered-slate@1');
+  await click('Создать копию');
+  await choose('Поверхность карты', 'meadow-grass@1');
+  await choose('Сохранённые чертежи', { label: 'Двухэтажная таверна' });
+  await expect(page.getByLabel('Поверхность карты')).toHaveValue('packed-earth@1');
+
+  const files = materials.flatMap(material => [material, material.thumbnail]);
+  const sizes = await page.evaluate(async files => Promise.all(files.map(async file => {
+    const image = new Image();
+    image.src = file;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  })), files.map(file => materialUrl(file.file)));
+  expect(sizes).toEqual(files.map(file => file.resolution));
+  expect((await page.request.get(new URL('art/materials/unknown.v1.webp', origin).href)).status()).toBe(404);
+  expect((await page.request.get(new URL('art/materials/PROMPTS.md', origin).href)).status()).toBe(404);
+  expect((await page.request.head(new URL('art/materials/spring-water.v1.webp', origin).href)).headers()['cache-control']).toContain('immutable');
+  results.materialWorkflow = {
+    ...Object.fromEntries(counted.map(key => [key, results[key] - countStart[key]])),
+    elapsedMs: Math.round(performance.now() - materialStart), decodedTextures: materials.length, decodedThumbnails: materials.length,
+    canvasProjections: ['2D', '2.5D'], temporarySourceError: 503, recovered: true, independentCopy: true,
+  };
+  // Keep the original route counters comparable with the previous prototype.
+  Object.assign(results, countStart);
 
   await control('Художественные эталоны').click();
   const gallery = page.getByRole('region', { name: 'Художественные эталоны' });

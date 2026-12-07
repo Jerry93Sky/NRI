@@ -1,6 +1,11 @@
+import { materialOptions } from './materials.mjs';
+
 export const world = Object.freeze({ width: 24, depth: 16 });
-export const floorMaterials = Object.freeze({ timber: 'Дубовые доски', stone: 'Известняк', tiles: 'Терракотовая плитка' });
-export const roofMaterials = Object.freeze({ terracotta: 'Терракота', slate: 'Сланец', straw: 'Дранка' });
+export const groundMaterials = Object.freeze({ grid: 'Сетка', ...materialOptions('ground') });
+export const floorMaterials = Object.freeze({
+  timber: 'Дубовые доски', stone: 'Известняк', tiles: 'Терракотовая плитка', ...materialOptions('floor'),
+});
+export const roofMaterials = Object.freeze({ terracotta: 'Терракота', slate: 'Сланец', straw: 'Дранка', ...materialOptions('roof') });
 export const roofKinds = Object.freeze({ gable: 'Двускатная', shed: 'Односкатная', flat: 'Плоская' });
 
 const same = (a, b) => a.x === b.x && a.y === b.y;
@@ -109,6 +114,7 @@ export function createDocument(name = 'Новое здание', id = defaultId)
 
 export function assertDocument(state) {
   if (!state || state.format !== 1 || !validId(state.id) || !validText(state.name) || !count(state.contour, 16) || !count(state.floors, 4) || !count(state.stairs, 12)) error('Не удалось открыть документ здания.');
+  if (state.ground !== undefined && !keyValid(groundMaterials, state.ground)) error('Поверхность карты недоступна.');
   if (state.contour.length ? !validContour(state.contour) || !state.floors.length : state.floors.length || state.stairs.length || state.roof !== null) error('Контур должен быть замкнут и не пересекать себя.');
   const ids = new Set([state.id]);
   function entity(value) {
@@ -121,6 +127,7 @@ export function assertDocument(state) {
     for (const [index, room] of floor.rooms.entries()) {
       entity(room);
       if (!validText(room.name) || !gridPoint(room) || !Number.isInteger(room.width) || !Number.isInteger(room.depth) || room.width < 2 || room.depth < 2 || room.width >= world.width || room.depth >= world.depth || !inBuilding(room, state.contour)) error('Поместите комнату внутри контура. Минимальный размер 2 × 2 клетки.');
+      if (room.material !== undefined && !keyValid(floorMaterials, room.material)) error('Материал комнаты недоступен.');
       if (floor.rooms.slice(0, index).some(other => roomsConflict(room, other))) error('Оставьте зазор между комнатами.');
     }
     const walls = wallsFor(state, floor);
@@ -186,10 +193,18 @@ export function changeBuilding(state, action, id = defaultId) {
       next.roof = { id: next.roof?.id ?? id(), buildingId: next.id, kind: action.shape, material: next.roof?.material ?? 'terracotta' };
       break;
     }
-    case 'material':
-      if (action.target === 'roof' && next.roof) next.roof.material = action.value;
-      if (action.target === 'floor') floor().material = action.value;
+    case 'material': {
+      if (action.target === 'ground') next.ground = action.value;
+      else if (action.target === 'floor') floor().material = action.value;
+      else if (action.target === 'roof' && next.roof) next.roof.material = action.value;
+      else if (action.target === 'room') {
+        const room = floor().rooms.find(room => room.id === action.id);
+        if (!room) error('Выберите комнату.');
+        if (action.value === '') delete room.material;
+        else room.material = action.value;
+      } else error('Поверхность недоступна.');
       break;
+    }
     case 'rename': {
       const subject = action.id === next.id ? next : action.id === action.floorId ? floor() : floor().rooms.find(room => room.id === action.id);
       if (!subject) error('Выберите комнату или этаж.');
@@ -247,14 +262,19 @@ export function exampleTavern(id = defaultId) {
   use({ kind: 'room', floorId, a: { x: 14, y: 5 }, b: { x: 18, y: 8 } });
   use({ kind: 'rename', floorId, id: state.floors[0].rooms[0].id, name: 'Общий зал' });
   use({ kind: 'rename', floorId, id: state.floors[0].rooms[1].id, name: 'Кухня' });
+  use({ kind: 'material', target: 'ground', value: 'meadow-grass@1' });
+  use({ kind: 'material', target: 'floor', floorId, value: 'oak-planks@1' });
+  use({ kind: 'material', target: 'room', floorId, id: state.floors[0].rooms[1].id, value: 'limestone-paving@1' });
   use({ kind: 'opening', floorId, point: { x: 9, y: 13 }, opening: 'door' });
   use({ kind: 'opening', floorId, point: { x: 11, y: 3 }, opening: 'window' });
   use({ kind: 'floor-add' });
   const upper = state.floors[1].id;
+  use({ kind: 'material', target: 'floor', floorId: upper, value: 'oak-planks@1' });
   use({ kind: 'room', floorId: upper, a: { x: 6, y: 5 }, b: { x: 18, y: 9 } });
   use({ kind: 'rename', floorId: upper, id: state.floors[1].rooms[0].id, name: 'Гостевые покои' });
   use({ kind: 'opening', floorId: upper, point: { x: 12, y: 13 }, opening: 'window' });
   use({ kind: 'stairs', floorId, to: upper, point: { x: 16, y: 10 } });
   use({ kind: 'roof', shape: 'gable' });
+  use({ kind: 'material', target: 'roof', value: 'weathered-slate@1' });
   return state;
 }

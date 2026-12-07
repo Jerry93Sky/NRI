@@ -13,6 +13,7 @@
     <div class="brand"><a href="#editor" aria-label="EVERDOOR, строительный редактор"><span class="brand-mark" aria-hidden="true"></span> EVERDOOR</a><span>Map Studio</span></div>
     <nav aria-label="Разделы прототипа" class="navigation">
       <button type="button" data-tab="editor" aria-pressed="true" aria-controls="editor">Строительство</button>
+      <button type="button" data-tab="materials" aria-pressed="false" aria-controls="materials">Материалы</button>
       <button type="button" data-tab="gallery" aria-pressed="false" aria-controls="gallery">Художественные эталоны</button>
     </nav>
     <span class="scope">Локальный прототип R6</span>
@@ -78,6 +79,12 @@
         </aside>
       </div>
       <p class="notification" id="status" role="status" aria-live="polite"></p>
+      <button type="button" id="retry-media" hidden>Повторить загрузку материалов</button>
+    </section>
+
+    <section id="materials" aria-label="Библиотека материалов" hidden>
+      <div class="gallery-heading"><h1>Материалы</h1></div>
+      <div class="material-grid" id="material-catalog"></div>
     </section>
 
     <section id="gallery" aria-label="Художественные эталоны" hidden>

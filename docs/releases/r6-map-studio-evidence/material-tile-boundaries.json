@@ -1,0 +1,32 @@
+[
+  {
+    "id": "meadow-grass",
+    "horizontal": 2.07,
+    "vertical": 2.22
+  },
+  {
+    "id": "packed-earth",
+    "horizontal": 2.07,
+    "vertical": 2.04
+  },
+  {
+    "id": "limestone-paving",
+    "horizontal": 2.18,
+    "vertical": 2.19
+  },
+  {
+    "id": "spring-water",
+    "horizontal": 1.5,
+    "vertical": 1.44
+  },
+  {
+    "id": "oak-planks",
+    "horizontal": 2.42,
+    "vertical": 2.17
+  },
+  {
+    "id": "weathered-slate",
+    "horizontal": 1.93,
+    "vertical": 1.9
+  }
+]

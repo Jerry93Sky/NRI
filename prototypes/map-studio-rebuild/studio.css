@@ -71,6 +71,9 @@ canvas[data-mode]:not([data-mode='select']) { cursor: crosshair; }
 .inspector { padding: 14px 13px; border-left: 1px solid var(--line); }
 .inspector label { display: grid; gap: 3px; color: #c8caba; font-size: 12px; margin-bottom: 10px; }
 .inspector input, .inspector select { width: 100%; font-size: 13px; }
+.material-picker > span { display: flex; align-items: center; gap: 7px; }
+.material-picker select { flex: 1; }
+.material-picker img { width: 32px; height: 32px; flex: 0 0 32px; border: 1px solid var(--line); border-radius: 4px; }
 .inspector h3 { font-family: Georgia, serif; font-size: 15px; font-weight: 500; margin: 0 0 6px; color: #edcc98; }
 .inspector p { margin: 5px 0 12px; color: var(--dim); font-size: 12px; }
 .group { padding: 10px 0; border-top: 1px solid #435347; }
@@ -91,7 +94,17 @@ canvas[data-mode]:not([data-mode='select']) { cursor: crosshair; }
 .art-card img { display: block; width: 100%; aspect-ratio: 3 / 2; max-height: 590px; object-fit: contain; border-radius: 5px; background: #302a22; }
 .art-card p { color: var(--dim); font-size: 12px; margin: 9px 0 0; }
 .art-card a { color: var(--accent); }
+.material-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 16px; }
+.material-card { padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.material-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 5px; background: #302a22; }
+.material-card h2 { font: 500 18px Georgia, serif; margin: 11px 0 6px; }
+.material-card p { margin: 0 0 12px; color: var(--dim); font-size: 12px; }
+.material-card .actions { display: flex; align-items: start; gap: 5px; flex-wrap: wrap; }
+.material-card button { padding: 4px 8px; min-height: 31px; font-size: 12px; text-align: left; }
 
+@media (min-width: 801px) {
+  .inspector { max-height: min(600px, max(440px, calc(100dvh - 211px))); overflow-y: auto; }
+}
 @media (max-width: 1050px) {
   .workspace { grid-template-columns: 132px minmax(0, 1fr) 194px; }
   main { padding-inline: 14px; }
@@ -113,6 +126,7 @@ canvas[data-mode]:not([data-mode='select']) { cursor: crosshair; }
 }
 @media (max-width: 550px) {
   .top { display: flex; flex-wrap: wrap; padding-block: 8px; gap: 0; }
+  .navigation { justify-content: flex-start; flex-wrap: wrap; }
   .project { display: block; }
   .project-actions { margin-top: 10px; }
   .board-bar { flex-wrap: wrap; }

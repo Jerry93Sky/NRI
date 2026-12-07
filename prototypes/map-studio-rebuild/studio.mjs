@@ -1,4 +1,5 @@
-import { assertDocument, changeBuilding, createDocument, duplicateBuilding, exampleTavern, floorMaterials, roofKinds, roofMaterials, world } from './building.mjs';
+import { assertDocument, changeBuilding, createDocument, duplicateBuilding, exampleTavern, floorMaterials, groundMaterials, roofKinds, roofMaterials, world } from './building.mjs';
+import { findMaterial, materials, materialReference, materialUrl } from './materials.mjs';
 import { camera, floorElevation, render, sceneHit } from './render.mjs';
 
 const key = 'everdoor-r6-design-1';
@@ -24,8 +25,10 @@ function readCatalog() {
 
 let catalog = readCatalog();
 let building = catalog.documents.find(item => item.id === catalog.active) ?? exampleTavern();
-const state = { building, floorId: building.floors[0]?.id, view: 'top', showRoof: false, selection: null, tool: building.floors.length ? 'select' : 'contour', corners: [], anchor: null, hover: null };
+const state = { building, floorId: building.floors[0]?.id, view: 'top', showRoof: false, selection: null,
+  tool: building.floors.length ? 'select' : 'contour', corners: [], anchor: null, hover: null, imageFor: materialImage };
 const past = [], future = [];
+const textures = new Map(), failedTextures = new Set();
 let keyPoint = { x: 12, y: 8 };
 let nextFloorId;
 let frame = 0;
@@ -33,6 +36,24 @@ let frame = 0;
 function boardPaint() {
   if (frame) return;
   frame = requestAnimationFrame(() => { frame = 0; render(map, state); });
+}
+
+function materialImage(material) {
+  const reference = materialReference(material);
+  if (!textures.has(reference)) {
+    textures.set(reference, null);
+    const image = new Image();
+    image.src = materialUrl(material.file);
+    void image.decode().then(() => {
+      textures.set(reference, image);
+      boardPaint();
+    }).catch(() => {
+      failedTextures.add(reference);
+      $('#retry-media').hidden = false;
+      notify(`Материал «${material.label}» пока недоступен. Чертёж и выбранная ссылка сохранены.`, 'error');
+    });
+  }
+  return textures.get(reference);
 }
 
 function saved(message) {
@@ -183,6 +204,21 @@ function dropdown(label, choices, value, changed) {
   return field;
 }
 
+function materialPicker(label, choices, value, changed) {
+  const field = dropdown(label, Object.entries(choices), value, changed);
+  const current = findMaterial(value);
+  if (current) {
+    field.classList.add('material-picker');
+    const line = element('span');
+    const image = element('img');
+    image.src = materialUrl(current.thumbnail.file);
+    image.alt = '';
+    line.append(image, field.lastElementChild);
+    field.append(line);
+  }
+  return field;
+}
+
 function button(name, handler, className = '') {
   const node = element('button', name, className);
   node.type = 'button';
@@ -206,6 +242,9 @@ function refreshInspector(floor) {
   identity.append(inputField('Название', building.name, name => {
     requireSave({ kind: 'rename', id: building.id, name }, 'Название обновлено.');
   }));
+  identity.append(materialPicker('Поверхность карты', groundMaterials, building.ground ?? 'grid', value => {
+    requireSave({ kind: 'material', target: 'ground', value }, 'Поверхность карты изменена.');
+  }));
   if (!floor) {
     identity.append(element('p', 'Замкнутый контур создаст фундамент и первый этаж.'));
     return;
@@ -224,7 +263,7 @@ function refreshInspector(floor) {
       }
     }));
     if (building.roof) {
-      detail.append(dropdown('Материал крыши', Object.entries(roofMaterials), building.roof.material, value => {
+      detail.append(materialPicker('Материал крыши', roofMaterials, building.roof.material, value => {
         requireSave({ kind: 'material', target: 'roof', value }, 'Материал крыши изменён.');
       }));
       detail.append(button(state.showRoof ? 'Скрыть крышу' : 'Показать крышу', () => {
@@ -243,7 +282,7 @@ function refreshInspector(floor) {
   }
 
   const onFloor = group(properties, floor.name);
-  onFloor.append(dropdown('Материал пола', Object.entries(floorMaterials), floor.material, value => {
+  onFloor.append(materialPicker('Материал пола', floorMaterials, floor.material, value => {
     requireSave({ kind: 'material', target: 'floor', value }, 'Материал пола изменён.');
   }));
 
@@ -264,6 +303,9 @@ function refreshInspector(floor) {
     if (kind === 'room') {
       detail.append(inputField('Название комнаты', selected.name, name => {
         requireSave({ kind: 'rename', id: selected.id, name }, 'Название комнаты обновлено.');
+      }));
+      detail.append(materialPicker('Материал комнаты', { '': 'Как на этаже', ...floorMaterials }, selected.material ?? '', value => {
+        requireSave({ kind: 'material', target: 'room', id: selected.id, value }, 'Материал комнаты изменён.');
       }));
       detail.append(element('p', `${selected.width} × ${selected.depth} кл. · ${selected.width * selected.depth} кл.²`));
     }
@@ -436,6 +478,13 @@ $('#copy').addEventListener('click', () => {
 $('#save').addEventListener('click', () => { saved('Чертёж сохранён в этом браузере.'); updateUi(); });
 $('#undo').addEventListener('click', () => timeTravel(past, future, 'Последнее изменение отменено.'));
 $('#redo').addEventListener('click', () => timeTravel(future, past, 'Изменение восстановлено.'));
+$('#retry-media').addEventListener('click', () => {
+  for (const reference of failedTextures) textures.delete(reference);
+  failedTextures.clear();
+  $('#retry-media').hidden = true;
+  notify('Загрузка материалов запущена повторно.');
+  boardPaint();
+});
 $('#close-contour').addEventListener('click', closeContour);
 $('#add-floor').addEventListener('click', () => {
   if (requireSave({ kind: 'floor-add' }, 'Добавлен отдельный этаж.')) setFloor(building.floors.at(-1).id);
@@ -487,15 +536,47 @@ for (const [slug, title, caption] of art) {
   $('#artwork').append(card);
 }
 
-function tabs(which) {
-  document.querySelector('#editor').hidden = which !== 'editor';
-  document.querySelector('#gallery').hidden = which !== 'gallery';
+function refreshMaterials() {
+  const targetNames = { ground: 'На карту', floor: 'На текущий этаж', roof: 'На крышу' };
+  const catalog = $('#material-catalog');
+  catalog.replaceChildren();
+  for (const material of materials) {
+    const card = element('article', '', 'material-card');
+    const thumbnail = element('img');
+    thumbnail.src = materialUrl(material.thumbnail.file);
+    thumbnail.alt = '';
+    thumbnail.loading = 'lazy';
+    const options = element('div', '', 'actions');
+    for (const target of material.slots) {
+      const apply = button(targetNames[target], () => {
+        if (requireSave({ kind: 'material', target, value: materialReference(material) }, `Материал «${material.label}» применён.`)) {
+          if (target === 'roof') {
+            state.floorId = building.floors.at(-1).id;
+            state.showRoof = true;
+            updateUi();
+          }
+          location.hash = 'editor';
+        }
+      });
+      apply.disabled = target === 'roof' && !building.roof || target === 'floor' && !findFloor();
+      options.append(apply);
+    }
+    card.append(thumbnail, element('h2', material.label), element('p', `${material.worldCells.join(' × ')} кл. · ${material.resolution.join(' × ')} px`), options);
+    catalog.append(card);
+  }
+}
+
+function tabs() {
+  const hash = location.hash.slice(1);
+  const which = ['editor', 'materials', 'gallery'].includes(hash) ? hash : 'editor';
+  for (const section of ['editor', 'materials', 'gallery']) $(`#${section}`).hidden = which !== section;
   for (const item of $all('[data-tab]')) item.setAttribute('aria-pressed', String(item.dataset.tab === which));
+  if (which === 'materials') refreshMaterials();
   if (which === 'editor') boardPaint();
 }
 for (const item of $all('[data-tab]')) item.addEventListener('click', () => { location.hash = item.dataset.tab; });
-window.addEventListener('hashchange', () => tabs(location.hash === '#gallery' ? 'gallery' : 'editor'));
+window.addEventListener('hashchange', tabs);
 new ResizeObserver(boardPaint).observe(map);
 saved();
 updateUi();
-tabs(location.hash === '#gallery' ? 'gallery' : 'editor');
+tabs();

@@ -85,3 +85,35 @@ test('both projections round-trip shared world coordinates and only dimetric ren
     else ok(second.y < first.y);
   }
 });
+
+test('material references stay scoped to the map, floor, room and roof', () => {
+  const original = exampleTavern();
+  const [first, second] = original.floors;
+  const room = first.rooms[0];
+  const next = apply(original, 'material', { target: 'room', floorId: first.id, id: room.id, value: 'packed-earth@1' });
+  equal(next.floors[0].rooms[0].material, 'packed-earth@1');
+  equal(next.floors[0].material, first.material);
+  equal(next.floors[1].material, second.material);
+  equal(next.roof.material, original.roof.material);
+  equal(next.ground, original.ground);
+  equal(original.floors[0].rooms[0].material, undefined);
+  const duplicate = duplicateBuilding(JSON.parse(JSON.stringify(next)));
+  equal(duplicate.floors[0].rooms[0].material, 'packed-earth@1');
+  notEqual(duplicate.floors[0].rooms[0].id, room.id);
+  equal(apply(next, 'material', { target: 'room', floorId: first.id, id: room.id, value: '' }).floors[0].rooms[0].material, undefined);
+  throws(() => apply(next, 'material', { target: 'floor', floorId: first.id, value: 'spring-water@1' }), /свойства этажа/u);
+  throws(() => apply(next, 'material', { target: 'ground', value: 'meadow-grass@22' }), /недоступна/u);
+  throws(() => apply(next, 'material', { target: 'room', floorId: first.id, id: second.rooms[0].id, value: 'oak-planks@1' }), /Выберите комнату/u);
+});
+
+test('historic prototypes reopen with their original material aliases and no added fields', () => {
+  const original = exampleTavern();
+  delete original.ground;
+  original.floors[0].material = 'timber';
+  original.floors[1].material = 'tiles';
+  delete original.floors[0].rooms[1].material;
+  original.roof.material = 'slate';
+  const decoded = JSON.parse(JSON.stringify(original));
+  deepEqual(assertDocument(decoded), original);
+  equal(duplicateBuilding(decoded).floors[1].material, 'tiles');
+});

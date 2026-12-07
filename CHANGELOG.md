@@ -2,6 +2,8 @@
 
 ## EVERDOOR Rebuild · R6 Map Studio preparation
 
+- Added a material library with six original repeatable surfaces. The prototype applies them to the map, floor, room, or roof in both projections, preserves versioned references in local drawings, and supports retrying failed loads.
+- Specified compatible reading, authorization, deduplication, and recovery for a future server media library. [Media design](docs/architecture/R6_MAP_MEDIA_LIBRARY.md)
 - Built a standalone browser prototype for multi-floor plans with wall openings, linked stairs, footprint-bound roofs, materials, both map projections, undo, local persistence, and independent copies.
 - Documented the proposed building and media models and added art references for five environments. [Prototype and verification](docs/releases/R6_MAP_STUDIO_PREPARATION_REPORT.md)
 

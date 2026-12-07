@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { isMaterialFile } from './materials.mjs';
 
-const types = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8', webp: 'image/webp' };
+const types = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8',
+  json: 'application/json; charset=utf-8', webp: 'image/webp' };
 
 export function prototypeServer() {
   return createServer(async (request, response) => {
@@ -13,9 +15,13 @@ export function prototypeServer() {
     try {
       const path = new URL(request.url, 'http://127.0.0.1').pathname;
       const file = path === '/' ? 'index.html' : path.slice(1);
-      if (!/^(?:index\.html|studio\.css|(?:studio|building|render)\.mjs|art\/(?:forest-road|forest-clearing|dungeon|village|tavern)\.webp)$/u.test(file)) { response.writeHead(404).end(); return; }
+      const versionedMaterial = isMaterialFile(file);
+      if (!versionedMaterial && !/^(?:index\.html|studio\.css|(?:studio|building|render|materials)\.mjs|art\/materials\/manifest\.json|art\/(?:forest-road|forest-clearing|dungeon|village|tavern)\.webp)$/u.test(file)) {
+        response.writeHead(404).end(); return;
+      }
       const content = await readFile(new URL(file, import.meta.url));
       const type = types[file.split('.').at(-1)];
+      if (versionedMaterial) response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       response.writeHead(200, { 'Content-Type': type, 'Content-Length': content.length });
       response.end(request.method === 'HEAD' ? undefined : content);
     } catch (reason) {

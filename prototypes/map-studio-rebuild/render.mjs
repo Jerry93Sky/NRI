@@ -1,4 +1,5 @@
 import { inside, nearestWall, onWall, wallPieces, wallsFor, world } from './building.mjs';
+import { findMaterial } from './materials.mjs';
 
 const elevations = [0, 1.65, 3.3, 4.95];
 const surface = {
@@ -48,6 +49,25 @@ function polygon(ctx, points, fill, stroke, weight = 1) {
   if (stroke) { ctx.lineWidth = weight; ctx.strokeStyle = stroke; ctx.stroke(); }
 }
 
+function paintMaterial(ctx, points, reference, imageFor, project, tint) {
+  const material = findMaterial(reference);
+  const image = material && imageFor?.(material);
+  if (!image || points.length < 3) return false;
+  const pattern = ctx.createPattern(image, 'repeat');
+  if (!pattern) return false;
+  const origin = project({ x: 0, y: 0 });
+  const u = project({ x: material.worldCells[0], y: 0 });
+  const v = project({ x: 0, y: material.worldCells[1] });
+  pattern.setTransform(new DOMMatrix([
+    (u.x - origin.x) / image.naturalWidth, (u.y - origin.y) / image.naturalWidth,
+    (v.x - origin.x) / image.naturalHeight, (v.y - origin.y) / image.naturalHeight,
+    origin.x, origin.y,
+  ]));
+  polygon(ctx, points, pattern);
+  if (tint) polygon(ctx, points, tint);
+  return true;
+}
+
 function segment(ctx, a, b, color, width = 1) {
   ctx.beginPath();
   ctx.moveTo(a.x, a.y);
@@ -74,7 +94,7 @@ function label(ctx, point, text, tone = '#e6d3ac') {
   ctx.fillText(text, point.x, point.y + 3, width - 12);
 }
 
-function terrain(ctx, cam, width, height) {
+function terrain(ctx, cam, width, height, reference, imageFor) {
   const halo = ctx.createRadialGradient(width * 0.5, height * 0.49, 25, width * 0.5, height * 0.5, width * 0.65);
   halo.addColorStop(0, '#2b3529');
   halo.addColorStop(1, '#161b17');
@@ -85,7 +105,8 @@ function terrain(ctx, cam, width, height) {
   ctx.shadowColor = '#111810'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12;
   polygon(ctx, corners, '#303a2c');
   ctx.restore();
-  for (let x = 0; x < world.width; x++) {
+  const textured = paintMaterial(ctx, corners, reference, imageFor, point => cam.project(point), '#18211b32');
+  for (let x = 0; !textured && x < world.width; x++) {
     for (let y = 0; y < world.depth; y++) {
       const shade = numberAt(x, y);
       polygon(ctx, square(x, y, 1).map(point => cam.project(point)), shade % 2 ? '#f0dbc00b' : '#121a180c');
@@ -99,10 +120,12 @@ function terrain(ctx, cam, width, height) {
   polygon(ctx, corners, null, '#8b8b6474');
 }
 
-function renderSurface(ctx, cam, points, z, kind, isRoom) {
-  const palette = surface[kind];
+function renderSurface(ctx, cam, points, z, kind, isRoom, imageFor) {
+  const projection = point => cam.project(point, z);
+  const coordinates = points.map(projection);
+  if (paintMaterial(ctx, coordinates, kind, imageFor, projection, isRoom ? '#f5d6b019' : '#1f1b1229')) return;
+  const palette = surface[kind] ?? surface.stone;
   const sizes = bounds(points);
-  const coordinates = points.map(point => cam.project(point, z));
   polygon(ctx, coordinates, isRoom ? palette.room : palette.floor);
   ctx.save();
   path(ctx, coordinates); ctx.clip();
@@ -128,10 +151,10 @@ function drawFloor(ctx, cam, building, selected, index, state) {
     }
     if (index > 0) polygon(ctx, contour.map(point => cam.project(point, z - 1.64)), '#251e1758', '#775b4566');
   }
-  renderSurface(ctx, cam, contour, z, selected.material, false);
+  renderSurface(ctx, cam, contour, z, selected.material, false, state.imageFor);
   for (const room of selected.rooms) {
     const shape = square(room.x, room.y, room.width, room.depth);
-    renderSurface(ctx, cam, shape, z, selected.material, true);
+    renderSurface(ctx, cam, shape, z, room.material ?? selected.material, true, state.imageFor);
     if (state.selection?.id === room.id) polygon(ctx, shape.map(point => cam.project(point, z)), '#ddb37720', '#f1c979', 2);
   }
   const ordered = wallsFor(building, selected).flatMap(wall => wallPieces(wall, selected)).sort((a, b) => {
@@ -253,7 +276,7 @@ function drawRoof(ctx, cam, building, floorIndex, state) {
   };
   const z = floorElevation(floorIndex) + (cam.isometric ? 1.65 : 1.15);
   const positions = roof.kind === 'gable' ? [roofHalf(contour, shorter, center, -1), roofHalf(contour, shorter, center, 1)] : [contour];
-  const roofPalette = roofColor[roof.material];
+  const roofPalette = roofColor[roof.material] ?? roofColor.slate;
   if (cam.isometric) {
     for (const wall of visibleFacades(contour, building.floors[floorIndex], building, cam)) {
       const crossesRidge = (wall.a[shorter] - center) * (wall.b[shorter] - center) < 0;
@@ -264,18 +287,26 @@ function drawRoof(ctx, cam, building, floorIndex, state) {
   }
   const surfaces = positions.map((poly, index) => ({ poly, index, mapped: poly.map(point => cam.project(point, z + slopeAt(point))) }));
   for (const face of surfaces) {
-    polygon(ctx, face.mapped, roofPalette[face.index], state.selection?.kind === 'roof' ? '#f3c886' : roofPalette[2], 2.4);
+    if (face.mapped.length < 3) continue;
+    const edge = state.selection?.kind === 'roof' ? '#f3c886' : roofPalette[2];
+    const pitch = roof.kind === 'flat' ? 0
+      : (roof.kind === 'shed' ? 1.4 : face.index === 0 ? 3.5 : -3.5) / (max - min);
+    const base = slopeAt(face.poly[0]) - face.poly[0][shorter] * pitch;
+    const roofPlane = point => cam.project(point, z + base + point[shorter] * pitch);
+    if (paintMaterial(ctx, face.mapped, roof.material, state.imageFor, roofPlane, face.index === 1 ? '#10171b38' : null)) {
+      polygon(ctx, face.mapped, null, edge, 2.4);
+      continue;
+    }
+    polygon(ctx, face.mapped, roofPalette[face.index], edge, 2.4);
     ctx.save();
-    if (face.mapped.length >= 3) {
-      path(ctx, face.mapped); ctx.clip();
-      const sections = bounds(face.poly);
-      for (let y = sections.minY; y <= sections.maxY; y += 0.44) {
-        const a = { x: sections.minX, y }, b = { x: sections.maxX, y };
-        segment(ctx, cam.project(a, z + slopeAt(a)), cam.project(b, z + slopeAt(b)), `${roofPalette[2]}66`, 1);
-        for (let x = sections.minX + (Math.round(y * 3) % 2 ? 0.35 : 0.7); x < sections.maxX; x += 0.85) {
-          const c = { x, y }, d = { x, y: y + 0.44 };
-          segment(ctx, cam.project(c, z + slopeAt(c)), cam.project(d, z + slopeAt(d)), `${roofPalette[2]}55`);
-        }
+    path(ctx, face.mapped); ctx.clip();
+    const sections = bounds(face.poly);
+    for (let y = sections.minY; y <= sections.maxY; y += 0.44) {
+      const a = { x: sections.minX, y }, b = { x: sections.maxX, y };
+      segment(ctx, roofPlane(a), roofPlane(b), `${roofPalette[2]}66`, 1);
+      for (let x = sections.minX + (Math.round(y * 3) % 2 ? 0.35 : 0.7); x < sections.maxX; x += 0.85) {
+        const c = { x, y }, d = { x, y: y + 0.44 };
+        segment(ctx, roofPlane(c), roofPlane(d), `${roofPalette[2]}55`);
       }
     }
     ctx.restore();
@@ -336,7 +367,7 @@ export function render(canvas, state) {
   const cam = camera(width, height, state.view);
   const index = state.building.floors.findIndex(floor => floor.id === state.floorId);
   const floor = state.building.floors[index];
-  terrain(ctx, cam, width, height);
+  terrain(ctx, cam, width, height, state.building.ground, state.imageFor);
   if (floor) {
     const roofVisible = state.showRoof && state.building.roof && index === state.building.floors.length - 1;
     if (roofVisible && cam.isometric) drawExterior(ctx, cam, state.building);

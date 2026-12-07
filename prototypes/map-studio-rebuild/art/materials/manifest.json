@@ -1,0 +1,247 @@
+{
+  "format": 1,
+  "origins": {
+    "method": "OpenAI ImageGen, original for EVERDOOR",
+    "externalInputs": false,
+    "distribution": "Included in the EVERDOOR repository for this requested release. No standalone or project-wide license assigned.",
+    "derivation": "Lanczos downscale to 512 px, 24 px periodic edge blend, RGB WebP at quality 88."
+  },
+  "materials": [
+    {
+      "id": "meadow-grass",
+      "version": 1,
+      "label": "Луговая трава",
+      "file": "meadow-grass.v1.webp",
+      "sha256": "5a8d623b7d5e2683e361abfa3acf2e5c092bfb25dd1eefd4fb6e31c7ec9d795a",
+      "bytes": 73066,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "ground"
+      ],
+      "sourceSha256": "493bb24e785686d7420b33e6c101b32022e0c9af75f9a185cfea8494a78dd15a",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "meadow-grass.v1.thumb.webp",
+        "sha256": "747bc21e15eafd84fa7b21dd9f9eba69928ba69f32a8e5065261c8f4c7e7fccb",
+        "bytes": 5580,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    },
+    {
+      "id": "packed-earth",
+      "version": 1,
+      "label": "Плотная земля",
+      "file": "packed-earth.v1.webp",
+      "sha256": "c2c904d7fdfd1b7c67230487c97083a108c3a83c77a5237aa69846d2bb8552d3",
+      "bytes": 67426,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "ground",
+        "floor"
+      ],
+      "sourceSha256": "59d908e8b13707372ccaa7ecb52a7e8820cd1539229fbe7516643ff00c63d809",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "packed-earth.v1.thumb.webp",
+        "sha256": "8df17824671c7fb5c8428b76a9609b3f7839aa79af25cf9ceb277c153e7f59f7",
+        "bytes": 5310,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    },
+    {
+      "id": "limestone-paving",
+      "version": 1,
+      "label": "Плиты известняка",
+      "file": "limestone-paving.v1.webp",
+      "sha256": "eb4ac7bf9b443c944c38ec3de9ac45d4cb865c2f4474ce08c3896f275cec6487",
+      "bytes": 72454,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "ground",
+        "floor"
+      ],
+      "sourceSha256": "fee19638c7901e15402070c390c0b5517b42324ed291c110476c6101c9be7f3f",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "limestone-paving.v1.thumb.webp",
+        "sha256": "ae8e19aecc4c7848b8cb2832a26d960717382542ab2a800c5b73f506cf4b1d8a",
+        "bytes": 7118,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    },
+    {
+      "id": "spring-water",
+      "version": 1,
+      "label": "Вода лесного пруда",
+      "file": "spring-water.v1.webp",
+      "sha256": "992d17955b5976e4edcdc5e8b0556780ef46611c613c801205fd7c6a53c3500c",
+      "bytes": 21766,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        6,
+        6
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "ground"
+      ],
+      "sourceSha256": "17f1fd86f0f2e6cf9e0890648e47d619833757eb39fd59939cfc7a10dfbadb7b",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "spring-water.v1.thumb.webp",
+        "sha256": "68ae3df979dc3c97a6da6f829ebd65ad4b0f6e6b55a4c5062325c8786811bb9d",
+        "bytes": 3082,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    },
+    {
+      "id": "oak-planks",
+      "version": 1,
+      "label": "Дуб с патиной",
+      "file": "oak-planks.v1.webp",
+      "sha256": "69f0cbdae3123bf7648d0b22ee8a899e4453cbea57866f5524c78e4e00015329",
+      "bytes": 65312,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "floor"
+      ],
+      "sourceSha256": "5744d7be44ed2cd66af7d628a726a597a878928f66bd217b8eb47c0695acaf03",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "oak-planks.v1.thumb.webp",
+        "sha256": "1d23f3debcd11cbe37cba1e635f6b3dfea88cfb8b431d35dbd8bdef90b6cf026",
+        "bytes": 5912,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    },
+    {
+      "id": "weathered-slate",
+      "version": 1,
+      "label": "Выветренный сланец",
+      "file": "weathered-slate.v1.webp",
+      "sha256": "e93a2142c200c4774dbd77b1e0321b496b43e2b67c6bb578cd548cc9fc18002f",
+      "bytes": 51436,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "roof"
+      ],
+      "sourceSha256": "8b7faca6e3e041a0c51d00ad6c517159613734913b0b3e1405608699f8592569",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "weathered-slate.v1.thumb.webp",
+        "sha256": "538a2b072562eebb1c9768b556872937e482042f3e97bf5227241fabb1993f57",
+        "bytes": 5390,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 
 The D&D play sheet has three layouts, a separate editor, and favorite actions. Pinned sheets provide token vision, and GMs can draw fog areas on the map. Separate `0.3.0` packages extend first-level creation to the twelve classes in each edition. The D&D 2014 and 2024 journeys both completed 32 steps in Chromium. The 350 ms target for private fog through PixiJS remains open. [R3 / R4 / R5.1 results and open criteria](docs/releases/REBUILD_R3_R4_R51_CLOSURE_REPORT.md)
 
-**Map Studio · R6 preparation.** The building prototype exercises footprints, floors, openings, stairs, roofs, and materials in 2D and 2.5D. A separate gallery presents art references for five types of terrain and buildings. [Run the prototype](prototypes/map-studio-rebuild/README.md) · [Preparation results](docs/releases/R6_MAP_STUDIO_PREPARATION_REPORT.md)
+**Map Studio · R6 preparation.** Apply six original materials to the map, floor, room, and roof in the 2D and 2.5D building prototype. A gallery presents art references for five types of terrain and buildings. [Run the prototype](prototypes/map-studio-rebuild/README.md) · [Preparation results](docs/releases/R6_MAP_STUDIO_PREPARATION_REPORT.md)
 
 **EVERDOOR Rebuild · R2.** The live tabletop has three GM layouts and two player layouts. Workspace preferences follow the campaign and role, and the library and visibility controls are available on the table. Hearth offers two separate D&D foundations. The new Character Studio is available as an independent design prototype. [R2 tabletop](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 foundation](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 design](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
 
