@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · R5.2 cards and Fighter level three
+
+- Open weapon and prepared spell cards from the playable character sheet and token actions. Supported attacks resolve against a map target through the server and use the existing GM damage review. [Workflows and coverage](docs/releases/REBUILD_R52_ACTION_CARDS.md)
+- Added D&D 2014 and 2024 `0.5.0` packages with Fighter level three, an explicit Champion selection, edition-specific features, and a GM correction back to level two. [Advancement and coverage](docs/releases/REBUILD_R52_FIGHTER_CHAMPION.md)
+
 ## EVERDOOR Rebuild · R5.2 gameplay slice
 
 - Added separate D&D 2014 and 2024 `0.4.0` packages with Fighter advancement from level one to two, authoritative advancement history, GM correction, and Action Surge recovery. Historical package pins retain their digests. [Verification and limits](docs/releases/REBUILD_R52_FIGHTER_ADVANCEMENT.md)

@@ -168,15 +168,29 @@ describe.each(['2014', '2024'] as const)('D&D %s class play scenarios', edition 
     expect(action(example, 'long-rest', rested.values).values['bardic-inspiration']).toBe(1);
   });
 
-  it('Cleric spends a prepared Guiding Bolt slot on a hit and another on a miss', () => {
+  it('Cleric spends a Guiding Bolt slot and rolls only linked hit or critical damage', () => {
     const example = fixture(edition, 'cleric');
-    expect(dndLevelOneActionInput(example.definition, 'guiding-bolt-attack', example.values))
+    const { definition, formId, values } = example;
+    const { pin } = officialVersions.find(entry => entry.definition === definition)!;
+    const spellId = 'guiding-bolt';
+    const actionId = 'guiding-bolt-attack';
+    expect(dndLevelOneActionInput(definition, actionId, values))
       .toMatchObject({ spells: [{ id: 'guiding-bolt' }] });
-    const hit = action(example, 'guiding-bolt-attack', example.values, [11], [], 13);
+    const hit = action(example, actionId, values, [11], [], 13);
     expect(hit).toMatchObject({ score: 13, outcomeId: 'hit', values: { 'spell-slots': 1 } });
-    const miss = action(example, 'guiding-bolt-attack', hit.values, [1], [], 13);
+    const miss = action(example, actionId, hit.values, [1], [], 13);
     expect(miss).toMatchObject({ score: 3, outcomeId: 'miss', values: { 'spell-slots': 0 } });
-    expectUnavailable(example, 'guiding-bolt-attack', miss.values);
+    const critical = action(example, actionId, values, [20], [], 13);
+    expect(critical.outcomeId).toBe('critical');
+    const record = { formId, inputs: values, initialStates: [], pin, ownerAtExecution: null, audience: 'owner' as const,
+      label: 'Guiding Bolt', summary: 'Guiding Bolt', spellId, difficulty: 13, policyRevision: 0, target: null };
+    for (const [result, count] of [[hit, 4], [critical, 8]] as const) {
+      const damage = rollHitDamage(definition, actionId, { ...record, result });
+      expect(damage.rolls.map(roll => roll.sides)).toEqual(Array<number>(count).fill(6));
+      expect(damage.components).toEqual([{ type: 'radiant', amount: damage.rolls.reduce((sum, roll) => sum + roll.value, 0) }]);
+    }
+    expect(() => rollHitDamage(definition, actionId, { ...record, result: miss })).toThrow();
+    expectUnavailable(example, actionId, miss.values);
     expect(action(example, 'long-rest', miss.values).values['spell-slots']).toBe(2);
   });
 

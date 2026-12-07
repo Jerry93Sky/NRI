@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
+import { dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
 import { dndConcentrationResponseSchema, ruleActionsResponseSchema, ruleRunResponseSchema, rulesetBuiltinsSchema } from '@nri/contracts/rule-http';
 
 test.use({ locale: 'en-US', actionTimeout: 12_000 });
@@ -33,8 +34,8 @@ async function openSheet(page: Page, campaignId: string, name: string) {
   return dialog;
 }
 
-for (const edition of ['2014', '2024'] as const) {
-  test(`D&D ${edition} cards recover targets, roll damage and persist spell slots`, async ({ page, browser, baseURL }, info) => {
+for (const [edition, packageVersion] of [['2014', dndFighterProgressionVersion], ['2024', dndFighterSubclassVersion]] as const) {
+  test(`D&D ${edition} ${packageVersion} cards recover targets, roll damage and persist spell slots`, async ({ page, browser, baseURL }, info) => {
     const gm = page;
     const playerContext = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1440, height: 900 } });
     try {
@@ -42,7 +43,7 @@ for (const edition of ['2014', '2024'] as const) {
       await register(gm, 'Cards GM');
       const { user } = await register(player, 'Cards player');
       const { items } = rulesetBuiltinsSchema.parse(await (await gm.request.get('/api/rulesets/builtins')).json());
-      const pin = items.find(item => item.pin.packageId === `everdoor.dnd-${edition}` && item.pin.version === '0.4.0')!.pin;
+      const pin = items.find(item => item.pin.packageId === `everdoor.dnd-${edition}` && item.pin.version === packageVersion)!.pin;
       const { campaign } = await write<{ campaign: { id: string } }>(gm.request, '/api/campaigns', 'POST', 201,
         { title: `Card rehearsal ${crypto.randomUUID().slice(-5)}`, rulesPin: pin });
       const campaignPath = `/api/campaigns/${campaign.id}`;
