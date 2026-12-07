@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { readFile, writeFile } from 'node:fs/promises';
 import { cpus, platform, release, totalmem } from 'node:os';
 import type { SceneLighting } from '@nri/contracts/geometry';
+import { newMap } from '@nri/contracts/map-studio';
 import { waitForMovableToken } from '../e2e/helpers/tabletop';
 import { auditTableTraffic } from './tableTraffic';
 
@@ -106,6 +107,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
   const sustainedMs = Number(process.env.NRI_FOG_MINUTES ?? '0') * 60_000;
   const intervalMs = Number(process.env.NRI_FOG_INTERVAL_MS ?? (players >= 4 ? '3000' : players === 2 ? '1600' : '1100'));
   const load = process.env.NRI_FOG_LOAD ?? 'movement';
+  const projection = process.env.NRI_FOG_PROJECTION === 'dimetric' ? 'DIMETRIC' : 'TOP_DOWN';
   expect([1, 2, 4, 6]).toContain(players);
   expect(Number.isInteger(rounds) && rounds >= 1 && rounds <= 1000).toBe(true);
   expect(Number.isFinite(sustainedMs) && sustainedMs >= 0 && sustainedMs <= 40 * 60_000).toBe(true);
@@ -124,8 +126,22 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     const { campaign } = await request<{ campaign: { id: string } }>(manager.request, '/api/campaigns', 'POST', 201, { title: 'Fog frame profile' });
     const { invitation } = await request<{ invitation: string }>(manager.request, '/api/invitations', 'POST', 201, { campaignId: campaign.id });
     await Promise.all(viewers.map(page => request(page.request, `/api/invitations/${invitation}/accept`, 'POST', 200)));
-    const { scene } = await request<{ scene: { id: string; version: number } }>(manager.request, '/api/scenes', 'POST', 201,
-      { campaignId: campaign.id, title: 'Night profile', gridSize: grid });
+    const createProfileScene = async () => {
+      type Scene = { id: string; version: number; isActive: boolean };
+      if (projection === 'TOP_DOWN') return (await request<{ scene: Scene }>(manager.request, '/api/scenes', 'POST', 201,
+        { campaignId: campaign.id, title: 'Night profile', gridSize: grid })).scene;
+      const map = newMap('Night profile', width, height);
+      const library = '/api/map-studio/projects';
+      const { project } = await request<{ project: { id: string; revision: number } }>(manager.request, library, 'POST', 201,
+        { ...map, projection, grid: { ...map.grid, size: grid } });
+      const { sceneId } = await request<{ sceneId: string }>(manager.request, library + '/' + project.id + '/publish', 'POST', 201,
+        { campaignId: campaign.id, projection, revision: project.revision, requestId: crypto.randomUUID() });
+      const scenes = await request<Scene[]>(manager.request, '/api/campaigns/' + campaign.id + '/scenes', 'GET', 200);
+      const scene = scenes.find(item => item.id === sceneId)!;
+      return scene.isActive ? scene : (await request<{ scene: Scene }>(manager.request, '/api/scenes/' + scene.id + '/activate', 'PUT', 200,
+        { expectedVersion: scene.version })).scene;
+    };
+    const scene = await createProfileScene();
     const route = `/api/scenes/${scene.id}`;
     const frame = await request<{ scene: { version: number } }>(manager.request, route, 'PATCH', 200,
       { width, height, gridEnabled: false, expectedVersion: scene.version });
@@ -177,12 +193,19 @@ test('records normal tabletop fog updates through the actual Pixi render', async
       expect(probe.media).toBe(layered ? 'application/vnd.everdoor.fog-layers+json' : 'image/webp');
       return { viewer: index + 1, sample: probe.sample, requestToNextFrame: frame.at - probe.at };
     }));
+    if (process.env.NRI_FOG_EVIDENCE === '1') {
+      await Promise.all(viewers.map((page, index) => canvas(page).screenshot({ path: info.outputPath(`player-${index + 1}.png`) })));
+    }
     const bounds = await Promise.all(viewers.map(page => canvas(page).boundingBox()));
     const screen = (row: number, column: number, index: number): Point => {
       const b = bounds[index]!;
-      const scale = Math.max(.1, Math.min(4, Math.min(b.width / width, b.height / height) * .9));
-      return { x: b.x + b.width / 2 + (column * grid - width / 2) * scale,
-        y: b.y + b.height / 2 + (row * grid - height / 2) * scale };
+      const dimetric = projection === 'DIMETRIC';
+      const viewWidth = dimetric ? width + height : width;
+      const viewHeight = dimetric ? viewWidth / 2 : height;
+      const scale = Math.max(.1, Math.min(4, Math.min(b.width / viewWidth, b.height / viewHeight) * .9));
+      const x = column * grid - width / 2, y = row * grid - height / 2;
+      return { x: b.x + b.width / 2 + (dimetric ? x - y : x) * scale,
+        y: b.y + b.height / 2 + (dimetric ? (x + y) / 2 : y) * scale };
     };
     const columns = viewers.map(() => 6);
     const move = async (index: number) => {
@@ -209,7 +232,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
       await writeFile(info.outputPath('fog-pixi-series.json'), JSON.stringify({
         scenario,
         environment: { platform: platform(), release: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length,
-          totalMemoryBytes: totalmem(), chromium: browser.version(), node: process.version, gpu, viewport, projection: 'TOP_DOWN',
+          totalMemoryBytes: totalmem(), chromium: browser.version(), node: process.version, gpu, viewport, projection,
           scene: { width, height, grid }, backgroundLoad: process.env.NRI_FOG_BACKGROUND ?? 'not recorded' },
         transport: layered ? 'layers' : 'raster', players, load, intervalMs, coldFrames, reconnectFrames, events: results.length, elapsedMs: Date.now() - begin, samples: samples.length,
         failures: results.filter(result => result.failed || result.missing.length).length,

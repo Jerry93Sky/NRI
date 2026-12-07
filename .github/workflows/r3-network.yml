@@ -66,4 +66,5 @@ jobs:
             export API_PROXY_TARGET="$NRI_API_URL" NRI_FOG_PIXI=1 NRI_FOG_MODE=layered NRI_FOG_ROUNDS=3
             pnpm --filter @nri/web exec vite build --outDir ../../.data/fog-profile/web --emptyOutDir
             pnpm --filter @nri/web exec playwright test --config playwright.fog.config.ts
+            NRI_FOG_PROJECTION=dimetric NRI_FOG_PLAYERS=1 pnpm --filter @nri/web exec playwright test --config playwright.fog.config.ts
           fi
