@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-07",
+  "environment": "isolated synthetic PostgreSQL and HTTPS",
+  "firstRestore": {
+    "tablesMatched": 57,
+    "mediaFiles": 0,
+    "archiveSha256": "d510825572d8ffac9db2bf9af0da69b4ea4cd8516ecc9d2d8bd2bcff6094c2eb",
+    "migration": "0053",
+    "previousApplicationTablesMatchedAfterMigration": true
+  },
+  "secondRestore": {
+    "tablesMatched": 58,
+    "mediaFilesMatched": 2,
+    "archiveSha256": "23d2aa9346dde09871d310539983a5bdf220c5ff585e46e0466ded0d98a1b945",
+    "ownerDownloadDigestMatches": true,
+    "nonMemberStatus": 404
+  },
+  "browser": {
+    "editions": [
+      "2014",
+      "2024"
+    ],
+    "secureSessionCookie": true,
+    "httpOnlySessionCookie": true,
+    "wss": true,
+    "highestObservedLevel": 5
+  }
+}
