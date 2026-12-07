@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { dndAdvancementViewSchema, dndFighterSecondLevel, dndFighterThirdLevel, type DndAdvancementCommand, type DndAdvancementView } from '@nri/contracts/dnd-progression';
+import { dndAbilities, dndAbilitySchema, type DndAbility } from '@nri/contracts/dnd';
+import { dndAdvancementDraftViewSchema, dndAdvancementViewSchema, dndFighterSecondLevel, dndFighterThirdLevel, type DndAdvancementChoices, type DndAdvancementCommand, type DndAdvancementDraftView, type DndAdvancementView } from '@nri/contracts/dnd-progression';
 import { dndClassProgression } from '@nri/contracts/dnd-class-progression';
 import { api } from '../../services/api';
 import './dndAdvancement.css';
@@ -45,8 +46,8 @@ const russian: typeof english = {
   success: 'История уровней обновлена.',
 };
 
-export function DndAdvancementPanel({ path, revision, level, manager, disabled, ru, onChange, onSurge }: {
-  path: string; revision: number; level: 1 | 2 | 3; manager: boolean; disabled: boolean; ru: boolean;
+export function DndAdvancementPanel({ path, revision, level, execution, manager, disabled, ru, onChange, onSurge }: {
+  path: string; revision: number; level: number; execution: boolean; manager: boolean; disabled: boolean; ru: boolean;
   onChange: () => void; onSurge: () => void;
 }) {
   const copy = ru ? russian : english;
@@ -56,6 +57,9 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
   const [method, setMethod] = useState<'milestone' | 'experience'>('milestone');
   const [experience, setExperience] = useState('');
   const [subclass, setSubclass] = useState<'' | 'champion'>('');
+  const [primaryAbility, setPrimaryAbility] = useState<DndAbility | ''>('');
+  const [secondaryAbility, setSecondaryAbility] = useState<DndAbility | ''>('');
+  const [draft, setDraft] = useState<DndAdvancementDraftView['draft']>(null);
   const [hpMethod, setHpMethod] = useState<'fixed' | 'roll'>('fixed');
   const [error, setError] = useState('');
   const [committed, setCommitted] = useState(false);
@@ -67,9 +71,22 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    void api(endpoint, { signal: controller.signal }).then(value => {
+    const options = { signal: controller.signal };
+    void Promise.all([api(endpoint, options), execution ? api(endpoint + '/draft', options) : null]).then(([value, saved]) => {
       if (!controller.signal.aborted) {
         const response = dndAdvancementViewSchema.parse(value);
+        if (saved) {
+          const loaded = dndAdvancementDraftViewSchema.parse(saved).draft;
+          setDraft(loaded);
+          if (loaded) {
+            setMethod(loaded.choices.method.type);
+            setExperience(loaded.choices.method.type === 'experience' ? String(loaded.choices.method.total) : '');
+            setSubclass(loaded.choices.subclass ?? '');
+            setHpMethod(loaded.choices.hitPointsMethod);
+            setPrimaryAbility(loaded.choices.abilityIncrease?.[0]?.ability ?? '');
+            setSecondaryAbility(loaded.choices.abilityIncrease?.[1]?.ability ?? '');
+          }
+        }
         setError(current => current === 'REQUEST_FAILED' ? '' : current);
         setView(previous => previous && previous.revision > response.revision ? previous : response);
       }
@@ -77,7 +94,7 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
       if (!controller.signal.aborted) { setView(null); setError('REQUEST_FAILED'); }
     });
     return () => controller.abort();
-  }, [endpoint, open, revision, reload]);
+  }, [endpoint, execution, open, revision, reload]);
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
@@ -91,7 +108,8 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
         recoverable: true, signal: controller.signal });
       if (controller.signal.aborted) return;
       setView(dndAdvancementViewSchema.parse(result));
-      setPending(null); setCommitted(true);
+      setPending(null); setCommitted(true); setDraft(null);
+      setPrimaryAbility(''); setSecondaryAbility('');
       onChange();
     } catch (reason) {
       if (controller.signal.aborted) return;
@@ -105,13 +123,33 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
     }
   }
 
+  async function saveDraft(choices: DndAdvancementChoices) {
+    if (!view || inFlight.current) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    setBusy(true); setError(''); setCommitted(false);
+    try {
+      const result = await api(endpoint + '/draft', { method: 'PUT', recoverable: true, signal: controller.signal,
+        body: JSON.stringify({ expectedRevision: view.revision, expectedDraftRevision: draft?.revision ?? null, choices }) });
+      if (!controller.signal.aborted) setDraft(dndAdvancementDraftViewSchema.parse(result).draft);
+    } catch (reason) {
+      if (!controller.signal.aborted) {
+        const code = (reason as Error).message;
+        setError(code);
+        if (code === 'REVISION_CONFLICT') setReload(value => value + 1);
+      }
+    } finally {
+      if (inFlight.current === controller) inFlight.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
   function advance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!view || disabled || busy || pending || !manager) return;
-    const basis = method === 'experience' ? { type: 'experience' as const, total: Number(experience) } : { type: 'milestone' as const };
-    if (nextLevel === 3 && !subclass) return;
-    void send({ command: 'advance', expectedRevision: view.revision, method: basis, hitPointsMethod: hpMethod,
-      ...(nextLevel === 3 && subclass && { subclass }) });
+    if (!view || disabled || busy || pending) return;
+    if (execution) void saveDraft(choices);
+    else if (manager && (nextLevel !== 3 || subclass))
+      void send({ command: 'advance', expectedRevision: view.revision, ...choices });
   }
 
   const currentLevel = view?.level ?? level;
@@ -120,9 +158,32 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
   const third = view && dndFighterThirdLevel[view.edition];
   const next = view && nextLevel ? dndClassProgression(view.edition, 'fighter', nextLevel) : null;
   const requiredExperience = next?.experience;
+  const tr = (en: string, local: string) => ru ? local : en;
+  const choices: DndAdvancementChoices = {
+    method: method === 'experience' ? { type: 'experience', total: Number(experience) } : { type: 'milestone' },
+    hitPointsMethod: hpMethod,
+    ...(nextLevel === 3 && subclass && { subclass }),
+    ...(next?.decisions.improvement && primaryAbility && { abilityIncrease: secondaryAbility
+      ? [{ ability: primaryAbility, points: 1 }, { ability: secondaryAbility, points: 1 }]
+      : [{ ability: primaryAbility, points: 2 }] }),
+  };
+  const draftReady = draft?.characterRevision === view?.revision && JSON.stringify(draft?.choices) === JSON.stringify(choices);
+  const draftIssues = {
+    SUBCLASS_REQUIRED: copy.missingSubclass,
+    ABILITY_INCREASE_REQUIRED: tr('Choose an ability increase to continue.', 'Выберите повышение характеристик.'),
+    ABILITY_LIMIT: tr('The chosen increase exceeds 20.', 'Выбранное повышение превышает предел 20.'),
+    INSUFFICIENT_EXPERIENCE: copy.notEnough(requiredExperience ?? 0),
+    INVALID_ACTION_INPUT: copy.error, REVISION_CONFLICT: copy.conflict,
+  };
+  const abilityLabels = { strength: 'Сила', dexterity: 'Ловкость', constitution: 'Телосложение',
+    intelligence: 'Интеллект', wisdom: 'Мудрость', charisma: 'Харизма' };
   const message = error === 'REVISION_CONFLICT' || error === 'INVALID_TRANSITION' ? copy.conflict
     : error === 'OUTCOME_UNKNOWN' ? copy.interrupted : error === 'INSUFFICIENT_EXPERIENCE' && requiredExperience ?
-      copy.notEnough(requiredExperience) : error === 'SUBCLASS_REQUIRED' ? copy.missingSubclass : copy.error;
+      copy.notEnough(requiredExperience) : error === 'SUBCLASS_REQUIRED' ? copy.missingSubclass
+      : error === 'ADVANCEMENT_DRAFT_STALE' ? tr('This preview changed. Save it again before confirming.', 'План изменился. Сохраните его ещё раз перед подтверждением.')
+      : error === 'ADVANCEMENT_HAS_DEPENDENCIES' ? tr('A later edit changed an ability from this level. Review the sheet before correcting it.',
+        'Поздняя правка изменила характеристику этого уровня. Сверьте лист перед исправлением.')
+      : copy.error;
 
   return <section className="dnd-advancement" aria-label={copy.title}>
     <details onToggle={event => setOpen(event.currentTarget.open)}>
@@ -135,7 +196,7 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
       {committed && <p role="status">{copy.success}</p>}
       {view && features && <>
         {nextLevel && <p>{copy.next} {nextLevel} · {copy.minimumXp} {requiredExperience}</p>}
-        {nextLevel && manager && <form onSubmit={advance}>
+        {nextLevel && (manager || execution) && <form onSubmit={advance}>
           <fieldset disabled={disabled || busy || Boolean(pending)}>
             <label>{copy.method}<select value={method} onChange={event => {
               setMethod(event.currentTarget.value === 'experience' ? 'experience' : 'milestone');
@@ -145,13 +206,55 @@ export function DndAdvancementPanel({ path, revision, level, manager, disabled, 
             <label>{copy.healthMethod}<select value={hpMethod} onChange={event => setHpMethod(event.currentTarget.value === 'roll' ? 'roll' : 'fixed')}>
               <option value="fixed">{copy.fixed}</option><option value="roll">{copy.roll}</option>
             </select></label>
-            {nextLevel === 3 && <label>{copy.subclass}<select required value={subclass}
+            {nextLevel === 3 && <label>{copy.subclass}<select required={!execution} value={subclass}
               onChange={event => setSubclass(event.currentTarget.value === 'champion' ? 'champion' : '')}>
               <option value="">{copy.chooseSubclass}</option><option value="champion">{copy.champion}</option>
             </select></label>}
-            <button type="submit" className="button primary">{copy.apply} {nextLevel}</button>
+            {execution && next?.decisions.improvement && <>
+              <label>{tr('Ability increase', 'Повышение характеристики')}
+                <select value={primaryAbility} onChange={event => {
+                  const value = dndAbilitySchema.safeParse(event.currentTarget.value);
+                  setPrimaryAbility(value.success ? value.data : '');
+                  setSecondaryAbility('');
+                }}>
+                  <option value="">{tr('Choose an ability', 'Выберите характеристику')}</option>
+                  {dndAbilitySchema.options.map(ability => <option key={ability} value={ability}>{ru ? abilityLabels[ability] : dndAbilities[ability]}</option>)}
+                </select>
+              </label>
+              <label>{tr('Optional second ability', 'Вторая характеристика по желанию')}
+                <select value={secondaryAbility} disabled={!primaryAbility} onChange={event => {
+                  const value = dndAbilitySchema.safeParse(event.currentTarget.value);
+                  setSecondaryAbility(value.success ? value.data : '');
+                }}>
+                  <option value="">{tr('+2 to the first ability', '+2 к первой характеристике')}</option>
+                  {dndAbilitySchema.options.filter(ability => ability !== primaryAbility).map(ability =>
+                    <option key={ability} value={ability}>{ru ? abilityLabels[ability] : dndAbilities[ability]} · +1</option>)}
+                </select>
+              </label>
+            </>}
+            <button type="submit" className="button primary">{execution
+              ? tr('Save draft and preview', 'Сохранить черновик и расчёт') : copy.apply + ' ' + nextLevel}</button>
           </fieldset>
         </form>}
+        {execution && draft && <div className="dnd-advancement-feature" aria-label={tr('Advancement preview', 'Предпросмотр повышения')}>
+          <h4>{tr('Saved advancement plan', 'Черновик повышения сохранён')}</h4>
+          <p>{copy.level} {draft.preview.from} → {draft.preview.to}</p>
+          {next && <p>{next.features.join(' · ')}</p>}
+          <p>{tr('Proficiency bonus', 'Бонус мастерства')} +{draft.preview.proficiencyBefore} → +{draft.preview.proficiencyAfter}</p>
+          <p>{tr('Second Wind maximum', 'Предел Второго дыхания')} {draft.preview.secondWindBefore} → {draft.preview.secondWindAfter}</p>
+          {draft.preview.hitPointsAfter && <p>{tr('Maximum Hit Points', 'Максимум хитов')} {draft.preview.hitPointsBefore} →
+            {' '}{Array.from(new Set(draft.preview.hitPointsAfter)).join('–')}</p>}
+          {draft.preview.issue && <p role="status">{draftIssues[draft.preview.issue]}</p>}
+          {manager && <button type="button" className="button primary"
+            disabled={disabled || busy || Boolean(pending) || !draftReady || Boolean(draft.preview.issue)}
+            onClick={() => view && void send({ command: 'advance', expectedRevision: view.revision,
+              expectedDraftRevision: draft.revision, ...draft.choices })}>{copy.apply} {draft.preview.to}</button>}
+        </div>}
+        {execution && currentLevel === 5 && <div className="dnd-advancement-feature">
+          <h4>{tr('Extra Attack', 'Дополнительная атака')}</h4>
+          <p>{tr('When you take the Attack action, roll two weapon attacks. The Game Master tracks this manually.',
+            'Действие «Атака» даёт два броска оружием. Ведущий учитывает их вручную.')}</p>
+        </div>}
         {currentLevel > 1 && <div className="dnd-advancement-feature">
           <h4>{copy.surge}</h4>
           <p>{features.additionalMagicAction ? copy.surge2014 : copy.surge2024} {copy.restored}</p>

@@ -6,7 +6,7 @@ export const ruleLimits = Object.freeze({
   bytes: 131072,
   inputNodes: 16000,
   expressionDepth: 12,
-  nodes: 1024,
+  nodes: 1088,
   steps: 2048,
   rolls: 128,
   effects: 18,

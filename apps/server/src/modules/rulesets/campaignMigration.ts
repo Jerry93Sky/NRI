@@ -9,21 +9,22 @@ import {
 } from '@nri/contracts/rules-migration';
 import { campaignRulesLocks, characters, ruleCharacterStates } from '../../db/schema.js';
 import { fail, mutate, type CampaignContext } from '../characters/persistence.js';
-import { dndFighterUpgrade, equalRulesPins } from './dndVersionCompatibility.js';
+import { compatibleItemPins, dndUpgrade, dndUpgradeTargets, equalRulesPins } from './dndVersionCompatibility.js';
 import { RulesFault, ruleForm, validateRulesState } from './packages.js';
 
 type Apply = z.infer<typeof applyRulesMigrationSchema>;
 
-async function prepare(ctx: CampaignContext, target?: Apply['target']) {
+async function prepare(ctx: CampaignContext, target?: Apply['target'] | string) {
   if (ctx.members.get(ctx.userId) !== 'OWNER') fail(403, 'FORBIDDEN');
   const [lock] = await ctx.tx.select().from(campaignRulesLocks).where(eq(campaignRulesLocks.campaignId, ctx.campaignId));
-  const upgrade = lock && dndFighterUpgrade(lock, target);
+  const targets = lock ? dndUpgradeTargets(lock).map(entry => entry.pin) : [];
+  const upgrade = lock && dndUpgrade(lock, target);
   if (!lock || !upgrade) {
     if (target) throw new RulesFault(409, 'RULESET_MIGRATION_UNAVAILABLE');
-    return null;
+    return { plan: null, converted: [], targets } as const;
   }
 
-  const { from, to } = upgrade;
+  const { from, to, path } = upgrade;
   const sheets = await ctx.tx.select({ sheet: characters, states: ruleCharacterStates.states })
     .from(characters).leftJoin(ruleCharacterStates, eq(ruleCharacterStates.characterId, characters.id))
     .where(and(eq(characters.campaignId, ctx.campaignId), eq(characters.managedCampaignPinId, ctx.campaignId)))
@@ -54,11 +55,15 @@ async function prepare(ctx: CampaignContext, target?: Apply['target']) {
     try {
       if (!equalRulesPins(sheet, from.pin) || sheet.revision >= 2147483647 ||
           states?.some(state => !to.definition.states.some(next => next.id === state))) return null;
-      const before = validateRulesState(from.definition, sheet, true).derived;
-      const form = ruleForm(to.definition, sheet.formId);
-      const values = { ...defaultRuleValues(form), ...sheet.values };
-      const after = validateRulesState(to.definition, { formId: sheet.formId, values }, false).derived;
-      if (Object.entries(before).some(([field, value]) => after[field] !== value)) return null;
+      let values = sheet.values;
+      let before = validateRulesState(from.definition, sheet, true).derived;
+      for (const stage of path) {
+        const form = ruleForm(stage.definition, sheet.formId);
+        values = { ...defaultRuleValues(form), ...values };
+        const after = validateRulesState(stage.definition, { formId: sheet.formId, values }, false).derived;
+        if (Object.entries(before).some(([field, value]) => after[field] !== value)) return null;
+        before = after;
+      }
       return { id: sheet.id, revision: sheet.revision, values };
     } catch (error) {
       // Unavailable fields and malformed stored values must fail closed with a readable plan.
@@ -68,11 +73,12 @@ async function prepare(ctx: CampaignContext, target?: Apply['target']) {
   });
   const invalidSheets = converted.filter(sheet => !sheet).length;
   if (invalidSheets) blockers.push({ code: 'INCOMPATIBLE_SHEET', count: invalidSheets });
+  const itemPins = compatibleItemPins(to.pin);
   const invalidItems = inventory.filter(({ document }) => {
     const item = itemDocumentSchema.safeParse(document);
     if (!item.success) return true;
     const pin = item.data.rulesPin;
-    return pin && !(equalRulesPins(pin, from.pin) || equalRulesPins(pin, to.pin)) ||
+    return pin && !itemPins.some(candidate => equalRulesPins(candidate, pin)) ||
       !validateItemPolicy(item.data, pin ? to.definition : null);
   }).length;
   if (invalidItems) blockers.push({ code: 'INCOMPATIBLE_ITEM', count: invalidItems });
@@ -84,29 +90,31 @@ async function prepare(ctx: CampaignContext, target?: Apply['target']) {
   })).digest('hex');
   const plan = rulesMigrationPlanSchema.parse({
     current: from.pin, target: to.pin, lockRevision: lock.revision, fingerprint,
-    changes: ['CHAMPION', 'ATTACK_CARDS', 'UNARMED_STRIKE'],
+    changes: path.flatMap(stage => [...stage.changes]), stages: path.map(stage => stage.pin),
     characters: sheets.map(({ sheet, states }) => ({
       id: sheet.id, name: sheet.name, revision: sheet.revision, archived: Boolean(sheet.archivedAt),
-      level: typeof sheet.values.level === 'number' ? sheet.values.level : null,
+      level: typeof sheet.values.level === 'number' && Number.isInteger(sheet.values.level) &&
+        sheet.values.level >= 1 && sheet.values.level <= 20 ? sheet.values.level : null,
       activeEffects: (states?.length ?? 0) + Number(concentrating.has(sheet.id)),
     })),
     items: inventory.length, blockers,
   });
-  return { plan, converted };
+  return { plan, converted, targets };
 }
 
-export async function previewRulesMigration(ctx: CampaignContext) {
-  return { plan: (await prepare(ctx))?.plan ?? null };
+export async function previewRulesMigration(ctx: CampaignContext, targetVersion?: string) {
+  const { plan, targets } = await prepare(ctx, targetVersion);
+  return { plan, targets };
 }
 
 export function applyRulesMigration(ctx: CampaignContext, key: string, input: Apply) {
   if (ctx.members.get(ctx.userId) !== 'OWNER') fail(403, 'FORBIDDEN');
   return mutate<RulesMigrationReceipt>(ctx, key, 'campaign.rules.migrate', input, 200, async () => {
     const prepared = await prepare(ctx, input.target);
-    if (!prepared) throw new RulesFault(409, 'RULESET_MIGRATION_UNAVAILABLE');
     const { plan, converted } = prepared;
+    if (!plan) throw new RulesFault(409, 'RULESET_MIGRATION_UNAVAILABLE');
     if (plan.fingerprint !== input.fingerprint) throw new RulesFault(409, 'RULESET_MIGRATION_STALE');
-    if (plan.blockers.length) throw new RulesFault(409, 'RULESET_MIGRATION_BLOCKED');
+    if (plan.blockers.length || plan.lockRevision >= 2147483647) throw new RulesFault(409, 'RULESET_MIGRATION_BLOCKED');
 
     const now = new Date();
     const revision = plan.lockRevision + 1;

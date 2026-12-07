@@ -1,4 +1,4 @@
-import { dndEditionForPackage, dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
+import { dndEditionForPackage, dndExecutionVersion, dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
 import { exactPin, officialVersions, type PinColumns } from './packages.js';
 
 export function equalRulesPins(left: PinColumns, right: PinColumns) {
@@ -6,21 +6,41 @@ export function equalRulesPins(left: PinColumns, right: PinColumns) {
     left.formatVersion === right.formatVersion && left.semanticsVersion === right.semanticsVersion;
 }
 
-export function dndFighterUpgrade(source: PinColumns, requested?: PinColumns) {
-  if (source.version !== dndFighterProgressionVersion || !dndEditionForPackage(source)) return null;
-  const from = officialVersions.find(entry => equalRulesPins(entry.pin, source));
-  const to = officialVersions.find(entry =>
-    entry.pin.packageId === source.packageId && entry.pin.version === dndFighterSubclassVersion);
-  if (!from || !to || (requested && !equalRulesPins(to.pin, requested))) return null;
-  return { from, to };
+const edges = [
+  { from: dndFighterProgressionVersion, to: dndFighterSubclassVersion,
+    changes: ['CHAMPION', 'ATTACK_CARDS', 'UNARMED_STRIKE'] },
+  { from: dndFighterSubclassVersion, to: dndExecutionVersion,
+    changes: ['ADVANCEMENT_DRAFT', 'ABILITY_INCREASE', 'LEVEL_FIVE'] },
+] as const;
+
+export function dndUpgradeTargets(source: PinColumns) {
+  if (!dndEditionForPackage(source) || !officialVersions.some(entry => equalRulesPins(entry.pin, source))) return [];
+  const targets = [];
+  let version = source.version;
+  for (const edge of edges) {
+    if (edge.from !== version) continue;
+    const entry = officialVersions.find(entry => entry.pin.packageId === source.packageId && entry.pin.version === edge.to);
+    if (!entry) break;
+    targets.push({ ...entry, changes: edge.changes });
+    version = edge.to;
+  }
+  return targets;
 }
 
-// Item revisions stay immutable. This exact built-in pair preserves the item policy.
-// Compatibility is directional, so a newer item cannot introduce mechanics into an older game.
+export function dndUpgrade(source: PinColumns, requested?: PinColumns | string) {
+  const targets = dndUpgradeTargets(source);
+  const index = requested === undefined ? 0 : targets.findIndex(({ pin }) => typeof requested === 'string'
+    ? pin.version === requested : equalRulesPins(pin, requested));
+  const from = officialVersions.find(({ pin }) => equalRulesPins(pin, source));
+  const to = targets[index];
+  if (!from || !to) return null;
+  return { from, to, path: targets.slice(0, index + 1) };
+}
+
+// Items retain their historical definitions and pins. Each edge must be a declared migration in the same edition.
 export function compatibleItemPins(current: PinColumns) {
   const pin = exactPin(current);
-  if (pin.version !== dndFighterSubclassVersion || !dndEditionForPackage(pin)) return [pin];
-  const previous = officialVersions.find(entry =>
-    entry.pin.packageId === pin.packageId && entry.pin.version === dndFighterProgressionVersion);
-  return previous && dndFighterUpgrade(previous.pin, pin) ? [pin, previous.pin] : [pin];
+  if (!dndEditionForPackage(pin)) return [pin];
+  return [pin, ...officialVersions.filter(entry => entry.pin.packageId === pin.packageId &&
+    dndUpgradeTargets(entry.pin).some(target => equalRulesPins(target.pin, pin))).map(entry => entry.pin)];
 }

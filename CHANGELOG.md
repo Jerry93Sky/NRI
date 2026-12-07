@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · Fighter progression execution
+
+- D&D 2014 and 2024 `0.6.0` packages support Fighter advancement through level 5, with a saved player plan, server-side preview, GM confirmation, ability increases and correction history.
+- Campaign lobby settings offer a same-edition migration preview and can apply the full 0.4.0 → 0.5.0 → 0.6.0 path atomically. [Coverage and verification](docs/releases/REBUILD_R52_PROGRESSION_EXECUTION.md)
+
 ## EVERDOOR Rebuild · class progression and package migration
 
 - Added a Hearth class reference, declarative level schedules, and 480 structural checks for D&D 2014 and 2024. Fighter advancement retrieves XP and Hit Dice from the shared model.

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
+import { dndExecutionVersion, dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
 import { resolveDndLevelOne } from '@nri/contracts/dnd-level-one';
 import { dndFighterSecondLevel } from '@nri/contracts/dnd-progression';
-import { builtInRulesets, evaluateRuleFields, executeRuleAction, type RuleValues } from '@nri/contracts/rules';
+import { builtInRulesets, compileRuleset, evaluateRuleFields, executeRuleAction, type RuleValues } from '@nri/contracts/rules';
 
 describe.each(['2014', '2024'] as const)('D&D %s Fighter progression', edition => {
   const definition = builtInRulesets().find(rule => rule.packageId === 'everdoor.dnd-' + edition &&
@@ -75,5 +75,31 @@ describe.each(['2014', '2024'] as const)('D&D %s Champion at level 3', edition =
     } });
     expect(run('long-rest', { ...champion, 'hit-dice': 0, 'action-surge': 0 }, 4, 0))
       .toMatchObject({ ok: true, value: { values: { 'action-surge': 1, 'hit-dice': edition === '2014' ? 1 : 3 } } });
+  });
+});
+
+describe.each(['2014', '2024'] as const)('D&D %s execution package', edition => {
+  const definition = builtInRulesets().find(rule => rule.packageId === 'everdoor.dnd-' + edition &&
+    rule.version === dndExecutionVersion)!;
+  const { values, formId } = resolveDndLevelOne({
+    edition, packageVersion: dndExecutionVersion, classId: 'fighter', originId: 'human',
+    backgroundId: edition === '2014' ? 'acolyte' : 'soldier',
+    abilityAllocation: { method: 'standard-array', scores: { strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10 } },
+    classSkills: edition === '2014' ? ['athletics', 'history'] : ['insight', 'history'],
+    ...(edition === '2024' && { abilityIncreases: { strength: 2, constitution: 1 }, speciesSkill: 'arcana' }),
+  });
+  const grown = { ...values, constitution: 17, level: 5, 'fighter-level-two-hit-die': 6,
+    'fighter-level-three-hit-die': 6, 'fighter-champion': 1, 'level-four-hit-die': 6, 'level-five-hit-die': 6,
+    'second-wind-max': edition === '2014' ? 1 : 3, 'second-wind': 0, 'hit-dice': 0 };
+  it('counts all five Hit Dice, the new Constitution modifier and level-five proficiency', () => {
+    expect(compileRuleset(definition)).toMatchObject({ ok: true });
+    expect(evaluateRuleFields(definition, formId, grown)).toMatchObject({ ok: true, value: {
+      'hit-points-max': edition === '2014' ? 49 : 59, 'proficiency-bonus': 3,
+    } });
+  });
+  it('recovers the edition-specific number of spent Hit Dice and restores Second Wind up to its current cap', () => {
+    expect(executeRuleAction(definition, { actionId: 'long-rest', formId, values: grown, states: [], difficulty: 0 }, () => 1))
+      .toMatchObject({ ok: true, value: { values: { 'hit-dice': edition === '2014' ? 2 : 5,
+        'second-wind': edition === '2014' ? 1 : 3 } } });
   });
 });

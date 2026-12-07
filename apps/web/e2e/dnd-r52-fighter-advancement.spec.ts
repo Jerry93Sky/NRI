@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
-import { dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
+import { dndExecutionVersion, dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
 import { dndAdvancementViewSchema } from '@nri/contracts/dnd-progression';
 import { rulesMigrationPreviewSchema, rulesMigrationReceiptSchema } from '@nri/contracts/rules-migration';
 import type { InventoryView } from '@nri/contracts/inventory';
@@ -399,3 +399,90 @@ test('Hearth exposes the edition-specific class reference ahead of package detai
   await classic.getByRole('combobox', { name: 'Class level', exact: true }).selectOption('2');
   await expect(classic.getByText('1 → 2', { exact: true })).toBeVisible();
 });
+
+for (const edition of ['2014', '2024'] as const) {
+  test('Fighter execution ' + edition + ' preserves a player draft, applies levels through five and corrects an ability', async ({ browser, page, baseURL }, info) => {
+    const playerContext = await browser.newContext({ baseURL, locale: 'en-US' });
+    try {
+      const player = await playerContext.newPage();
+      const { campaign, name, advancement, status, character } = await seedFighter(page, player, edition,
+        edition === '2014' ? dndFighterProgressionVersion : dndFighterSubclassVersion);
+      const endpoint = '/api/campaigns/' + campaign.id + '/rules-migration';
+      await page.goto('/#campaigns/' + campaign.id);
+      await page.getByText('Campaign rules settings', { exact: true }).click();
+      const rules = page.getByRole('region', { name: 'Campaign rules update' });
+      await rules.getByRole('button', { name: 'Preview rules update' }).click();
+      if (edition === '2014') {
+        await rules.getByRole('combobox', { name: 'Target version' }).selectOption(dndExecutionVersion);
+        await expect(rules.getByText('Migration path · 0.4.0 → 0.5.0 → 0.6.0', { exact: true })).toBeVisible();
+      }
+      await expect(rules.getByText('Fighter level 5 and proficiency bonus')).toBeVisible();
+      await rules.getByRole('checkbox').check();
+      const migration = page.waitForResponse(item => item.url().endsWith(endpoint) && item.request().method() === 'POST');
+      await rules.getByRole('button', { name: 'Apply rules update' }).click();
+      expect((await migration).status()).toBe(200);
+      expect((await character()).pin.version).toBe(dndExecutionVersion);
+
+      const gmSheet = await openSheet(page, campaign.id, name);
+      let playerSheet = await openSheet(player, campaign.id, name);
+      const gm = gmSheet.getByRole('region', { name: 'Fighter advancement', exact: true });
+      let draftPanel = playerSheet.getByRole('region', { name: 'Fighter advancement', exact: true });
+      await gm.locator('summary').first().click();
+      await draftPanel.locator('summary').first().click();
+      await draftPanel.getByLabel('Advancement method').selectOption('experience');
+      await draftPanel.getByRole('spinbutton', { name: 'Experience points' }).fill('300');
+      const saved = player.waitForResponse(result => result.url().endsWith('/advancement/draft') && result.request().method() === 'PUT');
+      await draftPanel.getByRole('button', { name: 'Save draft and preview' }).click();
+      expect((await saved).status()).toBe(200);
+      await expect(draftPanel.getByText('Saved advancement plan')).toBeVisible();
+      await player.goto('about:blank');
+      playerSheet = await openSheet(player, campaign.id, name);
+      draftPanel = playerSheet.getByRole('region', { name: 'Fighter advancement', exact: true });
+      await draftPanel.locator('summary').first().click();
+      await expect(draftPanel.getByRole('spinbutton', { name: 'Experience points' })).toHaveValue('300');
+      await expect(draftPanel.getByRole('button', { name: 'Advance to level 2' })).toHaveCount(0);
+      await write(player.request, advancement, 'POST', 403, {
+        command: 'advance', expectedRevision: (await status()).revision,
+        method: { type: 'experience', total: 300 }, hitPointsMethod: 'fixed', expectedDraftRevision: 1,
+      });
+
+      // The leading GM tab opened before the player’s save. Reopening loads the shared draft.
+      await gm.locator('summary').first().click();
+      await gm.locator('summary').first().click();
+      await expect(gm.getByRole('button', { name: 'Advance to level 2' })).toBeEnabled();
+      await gm.getByRole('button', { name: 'Advance to level 2' }).click();
+      await expect(gm.getByText('Advanced to level 2', { exact: true })).toBeVisible();
+      await gm.getByLabel('Advancement method').selectOption('milestone');
+      await gm.getByLabel('Fighter subclass').selectOption('champion');
+      await gm.getByRole('button', { name: 'Save draft and preview' }).click();
+      await gm.getByRole('button', { name: 'Advance to level 3' }).click();
+      await expect(gm.getByText('Advanced to level 3', { exact: true })).toBeVisible();
+      const before = await character();
+
+      await gm.getByRole('combobox', { name: 'Ability increase', exact: true }).selectOption('constitution');
+      await gm.getByRole('button', { name: 'Save draft and preview' }).click();
+      await expect(gm.getByRole('button', { name: 'Advance to level 4' })).toBeEnabled();
+      if (process.env.NRI_CLOSURE_VISUAL === '1') await gm.screenshot({ path: info.outputPath('execution-level-four-' + edition + '.png') });
+      await gm.getByRole('button', { name: 'Advance to level 4' }).click();
+      await expect(gm.getByText('Advanced to level 4', { exact: true })).toBeVisible();
+      expect((await character()).values.constitution).toBe(Number(before.values.constitution) + 2);
+
+      await gm.getByRole('button', { name: 'Save draft and preview' }).click();
+      await expect(gm.getByText('Proficiency bonus +2 → +3')).toBeVisible();
+      await gm.getByRole('button', { name: 'Advance to level 5' }).click();
+      await expect(gm.getByText('Advanced to level 5', { exact: true })).toBeVisible();
+      await expect(gm.getByRole('heading', { name: 'Extra Attack' })).toBeVisible();
+      expect((await character()).derived).toMatchObject({
+        'proficiency-bonus': 3, 'hit-points-max': edition === '2014' ? 49 : 59,
+      });
+      expect((await character()).values).toMatchObject({ 'hit-dice': 5, 'second-wind-max': edition === '2014' ? 1 : 3 });
+      for (const to of [4, 3]) {
+        page.once('dialog', prompt => prompt.accept());
+        await gm.getByRole('button', { name: 'Correct by returning to level ' + to }).click();
+        await expect(gm.getByText('Returned to level ' + to, { exact: true })).toBeVisible();
+      }
+      expect((await character()).values.constitution).toBe(before.values.constitution);
+      expect((await status()).history).toHaveLength(6);
+    } finally { await playerContext.close(); }
+  });
+}

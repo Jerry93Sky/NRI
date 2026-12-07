@@ -1,6 +1,6 @@
 # NRI Platform
 
-Hearth includes a level 1–20 reference for all 12 classes in D&D 2014 and 2024. The campaign owner can preview and apply an update from 0.4.0 to 0.5.0 within the same edition. Verified playable advancement currently covers Fighter through level 3. [Reports and verification](docs/releases/REBUILD_DATA_DRIVEN_TRACKS.md)
+Hearth includes a level 1–20 reference for all 12 classes in D&D 2014 and 2024. In package `0.6.0`, players can save a Fighter advancement plan and the GM can apply levels through level 5. Campaign owners can preview and follow the migration path within the same edition from lobby settings. [Coverage and verification](docs/releases/REBUILD_R52_PROGRESSION_EXECUTION.md)
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)
 

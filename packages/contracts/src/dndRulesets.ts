@@ -1,5 +1,5 @@
 import {
-  dndAbilities, dndAbilitySchema, dndD20Expression, dndExpandedLevelOneVersion, dndFighterProgressionVersion, dndFighterSubclassVersion, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
+  dndAbilities, dndAbilitySchema, dndD20Expression, dndExpandedLevelOneVersion, dndExecutionVersion, dndFighterProgressionVersion, dndFighterSubclassVersion, dndFoundations, dndLevelOneVersion, dndSkills, dndStandardArray,
   type DndAbility, type DndEdition,
 } from '@nri/contracts/dnd';
 import { dndFighterSecondLevel } from '@nri/contracts/dnd-progression';
@@ -512,4 +512,43 @@ export function createDndFighterSubclassRules(edition: DndEdition): RulesetDefin
     description: 'Expanded first-level rules and Fighter advancement through level three with the SRD Champion.',
     forms: [{ ...form, fields }], actions,
   };
+}
+
+export function createDndExecutionRules(edition: DndEdition): RulesetDefinition {
+  const prior = createDndFighterSubclassRules(edition);
+  const form = prior.forms[0]!;
+  const level = field('level');
+  const constitution = field('constitution-modifier');
+  const healthGain = (at: number, id: string) => op('if', op('gte', level, literal(at)),
+    plus(op('max', literal(1), plus(field(id), constitution)), field('health-bonus-per-level')), literal(0));
+  const fields = form.fields.map((value): RuleField => {
+    if (value.kind === 'resource' && ['level', 'hit-dice'].includes(value.id)) return { ...value, max: 5 };
+    if (value.kind === 'derived' && value.id === 'proficiency-bonus')
+      return { ...value, max: 3, formula: op('if', op('gte', level, literal(5)), literal(3), literal(2)) };
+    if (value.kind === 'derived' && value.id === 'hit-points-max')
+      return { ...value, formula: op('add',
+        op('max', literal(1), op('add', field('hit-die'), constitution, field('health-bonus'))),
+        healthGain(2, 'fighter-level-two-hit-die'), healthGain(3, 'fighter-level-three-hit-die'),
+        healthGain(4, 'level-four-hit-die'), healthGain(5, 'level-five-hit-die')) };
+    if (edition === '2024' && value.kind === 'resource' && ['second-wind', 'second-wind-max'].includes(value.id))
+      return { ...value, max: 3 };
+    if (edition === '2024' && value.kind === 'derived' && value.id === 'second-wind-after-short-rest')
+      return { ...value, max: 3 };
+    return value;
+  });
+  fields.push(
+    { ...tracked('level-four-hit-die', 'Fourth-level Hit Die result', 'recovery', 0, 10, 0), edit: 'readonly' },
+    { ...tracked('level-five-hit-die', 'Fifth-level Hit Die result', 'recovery', 0, 10, 0), edit: 'readonly' },
+  );
+  const recoveredDice = edition === '2014'
+    ? op('min', level, plus(field('hit-dice'), op('if', op('gte', level, literal(4)), literal(2), literal(1))))
+    : level;
+  const actions = prior.actions.map(action => action.id !== 'long-rest' ? action : {
+    ...action,
+    outcomes: action.outcomes.map(outcome => ({ ...outcome, effects: outcome.effects.map(effect =>
+      'fieldId' in effect && effect.fieldId === 'hit-dice' ? set('hit-dice', recoveredDice) : effect) })),
+  });
+  return { ...prior, version: dndExecutionVersion, name: 'D&D ' + edition + ' · Fighter level 5', actions,
+    description: 'Server-reviewed Fighter advancement through level 5. Ability increases and Hit Dice apply to the live sheet.',
+    forms: [{ ...form, fields }] };
 }

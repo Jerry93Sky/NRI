@@ -5,7 +5,7 @@ import {
   characterPersistenceResponses, type CharacterSheetView, type UpdateCharacterSheet,
 } from '@nri/contracts/character-persistence';
 import type { CharacterState } from '@nri/contracts/characters';
-import { hasDndFighterProgression } from '@nri/contracts/dnd';
+import { dndExecutionVersion, hasDndFighterProgression } from '@nri/contracts/dnd';
 import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import { api } from '../../services/api';
 import type { Member } from '../tabletop/models';
@@ -209,11 +209,11 @@ function CampaignSheet({ path, campaignId, compact, copy, onBack, externalRefres
     <div hidden={!playTab}>
     {sheet && dnd && <>
       <div hidden={editing}>
-        {tab === 'sheet' && (sheet.character.values.level === 1 || sheet.character.values.level === 2 || sheet.character.values.level === 3) &&
+        {tab === 'sheet' && typeof sheet.character.values.level === 'number' &&
           sheet.character.kind === 'PC' && !sheet.character.archivedAt && hasDndFighterProgression(sheet.character.pin.version) &&
           readDndLevelOneProfile(sheet.character.values)?.classId === 'fighter' &&
           <DndAdvancementPanel key={sheet.character.id} path={path} revision={sheet.character.revision}
-            level={sheet.character.values.level} manager={Boolean(managerMembers)} disabled={blocked} ru={ru} onChange={() => setLoadAttempt(value => value + 1)}
+            level={sheet.character.values.level} execution={sheet.character.pin.version === dndExecutionVersion} manager={Boolean(managerMembers)} disabled={blocked} ru={ru} onChange={() => setLoadAttempt(value => value + 1)}
             onSurge={() => setRequestedAction(current => ({ id: 'action-surge', sequence: (current?.sequence ?? 0) + 1 }))} />}
         <DndSheetReadout values={sheet.character.values} derived={sheet.character.derived} ru={ru}
           mode={editorMode.mode} identity={identity} actions={actions} magic={magic} magicOnly={tab === 'magic'}

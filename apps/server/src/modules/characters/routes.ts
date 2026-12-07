@@ -8,11 +8,11 @@ import {
   setCampaignRulesLockSchema, setCharacterArchiveSchema, setCharacterOwnerSchema, updateCharacterTemplateSchema,
   updateCharacterSheetSchema,
 } from '@nri/contracts/character-persistence';
-import { dndAdvancementCommandSchema, dndAdvancementViewSchema } from '@nri/contracts/dnd-progression';
-import { applyRulesMigrationSchema, rulesMigrationReceiptSchema } from '@nri/contracts/rules-migration';
+import { dndAdvancementCommandSchema, dndAdvancementDraftUpdateSchema, dndAdvancementDraftViewSchema, dndAdvancementViewSchema } from '@nri/contracts/dnd-progression';
+import { applyRulesMigrationSchema, rulesMigrationQuerySchema, rulesMigrationReceiptSchema } from '@nri/contracts/rules-migration';
 import { applyRulesMigration, previewRulesMigration } from '../rulesets/campaignMigration.js';
 import { actor, command, param, parse } from './request.js';
-import { changeAdvancement, readAdvancement } from './progression.js';
+import { changeAdvancement, readAdvancement, readAdvancementDraft, saveAdvancementDraft } from './progression.js';
 import { registerSheetProfile } from './profile.js';
 import { registerCharacterCreation } from './creation.js';
 import { registerRulesRoutes } from '../rulesets/routes.js';
@@ -46,6 +46,16 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
   });
 
   const advancement = path + '/characters/:id/advancement';
+  app.get(advancement + '/draft', async request => dndAdvancementDraftViewSchema.parse(
+    await campaignScope(actor(request), param(request, 'campaignId'), false,
+      ctx => readAdvancementDraft(ctx, param(request, 'id'))),
+  ));
+  app.put(advancement + '/draft', { bodyLimit }, async (request, reply) => {
+    const input = parse(dndAdvancementDraftUpdateSchema, request.body);
+    const result = await campaignScope(actor(request), param(request, 'campaignId'), true,
+      ctx => saveAdvancementDraft(ctx, command(request), param(request, 'id'), input));
+    return reply.code(result.status).send(dndAdvancementDraftViewSchema.parse(result.data));
+  });
   app.get(advancement, async request => dndAdvancementViewSchema.parse(
     await campaignScope(actor(request), param(request, 'campaignId'), false,
       ctx => readAdvancement(ctx, param(request, 'id'))),
@@ -93,7 +103,8 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
   });
 
   app.get(path + '/rules-migration', async (request) =>
-    campaignScope(actor(request), param(request, 'campaignId'), false, previewRulesMigration));
+    campaignScope(actor(request), param(request, 'campaignId'), false,
+      ctx => previewRulesMigration(ctx, parse(rulesMigrationQuerySchema, request.query).targetVersion)));
   app.post(path + '/rules-migration', { bodyLimit }, async (request, reply) => {
     const campaignId = param(request, 'campaignId');
     const result = await campaignScope(actor(request), campaignId, true,

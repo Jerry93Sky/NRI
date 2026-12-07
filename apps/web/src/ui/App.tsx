@@ -1,4 +1,5 @@
 import { sceneActionTargets } from '../features/characters/boardActionTargets';
+import { CampaignRuleSettings } from '../features/characters/CampaignRuleSettings';
 import {CampaignDoorSettings} from '../features/experience/DoorStudio';
 import {LiveLibrary} from '../features/live-library/LiveLibrary';
 import {QuickNpc} from '../features/tabletop/QuickNpc';
@@ -1512,6 +1513,7 @@ export function App() {
       : !atTable ? <><CampaignLobby key={currentCharacterStudioScope} campaign={campaign} userId={user.id} socket={socket} members={members} scene={scenes.find((item) => item.isActive) ?? null}
         connected={connected} busy={busy} onBack={leaveCampaign} onEnter={() => {setTableCampaignId(campaign.campaign.id);location.hash='campaigns/'+campaign.campaign.id+'/table';}}
         onCharacters={() => openCharacters()} onApplications={() => openCharacters('admissions')} onInvite={() => void invite()} chat={campaignChat} adventure={adventurePanel} />
+        {campaign.role === 'OWNER' && <CampaignRuleSettings key={campaign.campaign.id} campaignId={campaign.campaign.id} ru={language === 'ru'} />}
         {canManage&&<div className="lobby-door-setting"><CampaignDoorSettings entry={campaign} onSaved={updateDoor}/></div>}</>
       : <section className={`table-layout recovery-table ${layout !== 'classic' ? 'rebuild-workspace' : ''} ${canManage ? 'gm-workspace' : 'player-workspace'}`}
         data-layout={layout} data-panel-pinned={workspace.panelPinned} data-panel-tab={tab}>
