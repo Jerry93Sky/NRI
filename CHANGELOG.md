@@ -1,5 +1,9 @@
 # Changelog
 
+## EVERDOOR Rebuild · R3 protected fog experiment
+
+- Added isolated browser and server comparisons of full WebP, three protected tile sizes, rectangle updates, and hybrid delivery. The experiment retains server-side redaction and verifies response ancestry and checksums. [Experiment evidence](docs/releases/REBUILD_R3_PROTECTED_FOG_LAB.md)
+
 ## EVERDOOR Rebuild · R3 / R4 / R5.1 verification
 
 - Added automatic token vision from pinned characters, explicit GM overrides, drawable light and fog areas, and replayable editing history. Profiled the approved map output through PixiJS.

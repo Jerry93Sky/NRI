@@ -1,0 +1,370 @@
+{
+  "scenario": "greyhaven-fog-pixi-2048-v1",
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpu": "AMD Ryzen 5 7500F 6-Core Processor             ",
+    "logicalCpus": 12,
+    "totalMemoryBytes": 33946218496,
+    "chromium": "158.0.8127.108",
+    "node": "v24.13.0",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.16.1088)",
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "projection": "TOP_DOWN",
+    "scene": {
+      "width": 2048,
+      "height": 2048,
+      "grid": 64
+    },
+    "backgroundLoad": "Concurrent development and normal workstation services"
+  },
+  "players": 2,
+  "load": "movement",
+  "transport": "full-webp",
+  "intervalMs": 1600,
+  "events": 10,
+  "elapsedMs": 16092,
+  "completedViewerSamples": 20,
+  "incompleteEvents": 0,
+  "matchedServerResponses": 20,
+  "serverStatusCounts": {
+    "200": 20
+  },
+  "serverCancellationCount": 0,
+  "browserAbortedRequests": 0,
+  "receivedFogBytes": 3282590,
+  "coldRequestToNextFrameMs": {
+    "count": 2,
+    "p50": 1051.7,
+    "p95": 1156.8,
+    "p99": 1156.8,
+    "max": 1156.8
+  },
+  "reconnectNavigationToNextFrameMs": null,
+  "reconnectFailures": [],
+  "labChecks": [],
+  "eventToPixiRenderMs": {
+    "count": 10,
+    "p50": 482.1,
+    "p95": 578.7,
+    "p99": 578.7,
+    "max": 578.7
+  },
+  "eventToNextFrameMs": {
+    "count": 10,
+    "p50": 483.3,
+    "p95": 580.7,
+    "p99": 580.7,
+    "max": 580.7
+  },
+  "stageMs": {
+    "browser": {
+      "bodyToTexture": {
+        "count": 20,
+        "p50": 10.7,
+        "p95": 13.1,
+        "p99": 15.8,
+        "max": 15.8
+      },
+      "coalescingAndScheduling": {
+        "count": 20,
+        "p50": 52.2,
+        "p95": 55.7,
+        "p99": 57,
+        "max": 57
+      },
+      "commandAcknowledged": {
+        "count": 10,
+        "p50": 33.7,
+        "p95": 105.4,
+        "p99": 105.4,
+        "max": 105.4
+      },
+      "headersToBody": {
+        "count": 20,
+        "p50": 0.7,
+        "p95": 2.4,
+        "p99": 5.6,
+        "max": 5.6
+      },
+      "pointerToDispatch": {
+        "count": 10,
+        "p50": 0.2,
+        "p95": 0.7,
+        "p99": 0.7,
+        "max": 0.7
+      },
+      "rendererToNextFrame": {
+        "count": 20,
+        "p50": 2.8,
+        "p95": 3.9,
+        "p99": 4.3,
+        "max": 4.3
+      },
+      "requestToHeaders": {
+        "count": 20,
+        "p50": 345.3,
+        "p95": 393.1,
+        "p99": 401.8,
+        "max": 401.8
+      },
+      "textureToPixiRender": {
+        "count": 20,
+        "p50": 8.3,
+        "p95": 10.7,
+        "p99": 11.4,
+        "max": 11.4
+      },
+      "toInvalidation": {
+        "count": 20,
+        "p50": 55.8,
+        "p95": 118.1,
+        "p99": 118.2,
+        "max": 118.2
+      },
+      "toNextFrame": {
+        "count": 20,
+        "p50": 477.7,
+        "p95": 567.1,
+        "p99": 580.7,
+        "max": 580.7
+      },
+      "toPixiRender": {
+        "count": 20,
+        "p50": 476.9,
+        "p95": 564,
+        "p99": 578.7,
+        "max": 578.7
+      }
+    },
+    "server": {
+      "authorizeFinal": {
+        "count": 20,
+        "p50": 11.6,
+        "p95": 22.9,
+        "p99": 24.7,
+        "max": 24.7
+      },
+      "authorizeInitial": {
+        "count": 20,
+        "p50": 18.7,
+        "p95": 35.4,
+        "p99": 64.4,
+        "max": 64.4
+      },
+      "commitInitialTransaction": {
+        "count": 20,
+        "p50": 12.9,
+        "p95": 27.9,
+        "p99": 31.4,
+        "max": 31.4
+      },
+      "composePixels": {
+        "count": 20,
+        "p50": 11.1,
+        "p95": 17.6,
+        "p99": 26.5,
+        "max": 26.5
+      },
+      "decodeMap": {
+        "count": 20,
+        "p50": 0.2,
+        "p95": 0.2,
+        "p99": 0.4,
+        "max": 0.4
+      },
+      "encodeWebp": {
+        "count": 20,
+        "p50": 211.7,
+        "p95": 240.2,
+        "p99": 256.9,
+        "max": 256.9
+      },
+      "explorationLock": {
+        "count": 20,
+        "p50": 1.5,
+        "p95": 6.7,
+        "p99": 9.2,
+        "max": 9.2
+      },
+      "lockAndReadSight": {
+        "count": 20,
+        "p50": 4.3,
+        "p95": 10.8,
+        "p99": 21.9,
+        "max": 21.9
+      },
+      "queue": {
+        "count": 20,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "readAsset": {
+        "count": 20,
+        "p50": 1.7,
+        "p95": 6.7,
+        "p99": 22.9,
+        "max": 22.9
+      },
+      "readExploration": {
+        "count": 20,
+        "p50": 2.1,
+        "p95": 10.1,
+        "p99": 34.7,
+        "max": 34.7
+      },
+      "readSight": {
+        "count": 20,
+        "p50": 5.6,
+        "p95": 12.2,
+        "p99": 33.5,
+        "max": 33.5
+      },
+      "verifyExplorationAndCommit": {
+        "count": 20,
+        "p50": 12.8,
+        "p95": 63.6,
+        "p99": 79.1,
+        "max": 79.1
+      },
+      "verifyMask": {
+        "count": 20,
+        "p50": 2.5,
+        "p95": 4.3,
+        "p99": 7.3,
+        "max": 7.3
+      },
+      "visibilityMask": {
+        "count": 20,
+        "p50": 2.6,
+        "p95": 4,
+        "p99": 4.9,
+        "max": 4.9
+      },
+      "waitFinalTransaction": {
+        "count": 20,
+        "p50": 1.5,
+        "p95": 5.5,
+        "p99": 10.4,
+        "max": 10.4
+      },
+      "waitInitialTransaction": {
+        "count": 20,
+        "p50": 4.1,
+        "p95": 38.2,
+        "p99": 39,
+        "max": 39
+      }
+    },
+    "serverTotal": {
+      "count": 20,
+      "p50": 339.5,
+      "p95": 387.9,
+      "p99": 396.3,
+      "max": 396.3
+    },
+    "outsideServerProfileToHeaders": {
+      "count": 20,
+      "p50": 4.7,
+      "p95": 8.8,
+      "p99": 10.8,
+      "max": 10.8
+    }
+  },
+  "serverRssBytes": {
+    "first": 306155520,
+    "last": 270884864,
+    "max": 306155520
+  },
+  "admission": {
+    "maxQueued": 0,
+    "maxActive": 2,
+    "lastQueued": 0
+  },
+  "workloads": {
+    "movement": {
+      "bodyToTexture": {
+        "count": 20,
+        "p50": 10.7,
+        "p95": 13.1,
+        "p99": 15.8,
+        "max": 15.8
+      },
+      "coalescingAndScheduling": {
+        "count": 20,
+        "p50": 52.2,
+        "p95": 55.7,
+        "p99": 57,
+        "max": 57
+      },
+      "commandAcknowledged": {
+        "count": 10,
+        "p50": 33.7,
+        "p95": 105.4,
+        "p99": 105.4,
+        "max": 105.4
+      },
+      "headersToBody": {
+        "count": 20,
+        "p50": 0.7,
+        "p95": 2.4,
+        "p99": 5.6,
+        "max": 5.6
+      },
+      "pointerToDispatch": {
+        "count": 10,
+        "p50": 0.2,
+        "p95": 0.7,
+        "p99": 0.7,
+        "max": 0.7
+      },
+      "rendererToNextFrame": {
+        "count": 20,
+        "p50": 2.8,
+        "p95": 3.9,
+        "p99": 4.3,
+        "max": 4.3
+      },
+      "requestToHeaders": {
+        "count": 20,
+        "p50": 345.3,
+        "p95": 393.1,
+        "p99": 401.8,
+        "max": 401.8
+      },
+      "textureToPixiRender": {
+        "count": 20,
+        "p50": 8.3,
+        "p95": 10.7,
+        "p99": 11.4,
+        "max": 11.4
+      },
+      "toInvalidation": {
+        "count": 20,
+        "p50": 55.8,
+        "p95": 118.1,
+        "p99": 118.2,
+        "max": 118.2
+      },
+      "toNextFrame": {
+        "count": 20,
+        "p50": 477.7,
+        "p95": 567.1,
+        "p99": 580.7,
+        "max": 580.7
+      },
+      "toPixiRender": {
+        "count": 20,
+        "p50": 476.9,
+        "p95": 564,
+        "p99": 578.7,
+        "max": 578.7
+      }
+    }
+  }
+}
