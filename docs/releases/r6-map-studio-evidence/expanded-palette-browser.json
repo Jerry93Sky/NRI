@@ -1,0 +1,46 @@
+{
+  "viewport": {
+    "width": 1366,
+    "height": 768
+  },
+  "operator": "Chromium / Playwright on a fresh isolated local origin",
+  "start": "Blank drawing, one local document library",
+  "finish": "Two floors, linked stairs, edited openings and materials, two projections, restored drawing and independent duplicate",
+  "clicks": 20,
+  "canvasClicks": 13,
+  "selectChanges": 5,
+  "textEdits": 3,
+  "keyboardShortcuts": 1,
+  "projectionChanges": 1,
+  "floorChanges": 3,
+  "reloads": 1,
+  "browserErrors": [],
+  "correctedErrors": [
+    "An outside corner was rejected. The valid anchor was reused."
+  ],
+  "elapsedMs": 2083,
+  "materialWorkflow": {
+    "clicks": 22,
+    "canvasClicks": 2,
+    "selectChanges": 9,
+    "projectionChanges": 5,
+    "floorChanges": 3,
+    "reloads": 2,
+    "elapsedMs": 4123,
+    "decodedTextures": 9,
+    "decodedThumbnails": 9,
+    "canvasProjections": [
+      "2D",
+      "2.5D"
+    ],
+    "temporarySourceError": 503,
+    "recovered": true,
+    "independentCopy": true,
+    "addedMaterials": [
+      "river-shingle@1",
+      "terracotta-tiles@1",
+      "clay-roof@1"
+    ]
+  },
+  "decodedArtwork": 5
+}

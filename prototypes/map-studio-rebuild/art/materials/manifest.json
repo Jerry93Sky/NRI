@@ -242,6 +242,123 @@
           192
         ]
       }
+    },
+    {
+      "id": "terracotta-tiles",
+      "version": 1,
+      "label": "Терракотовая плитка",
+      "file": "terracotta-tiles.v1.webp",
+      "sha256": "76807bf79ad9569133115c257efb6e3febaa2934e68276b5cac5fd6e40688355",
+      "bytes": 46030,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "floor"
+      ],
+      "sourceSha256": "7670c88b13d08866110fc0d57d5edb898dbde6dc534390414cbf6e989d265af6",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "terracotta-tiles.v1.thumb.webp",
+        "sha256": "32e39c3028d2c1151d3c857109f582bdfb3c489b828d7b737695a3dc5157ba29",
+        "bytes": 4594,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    },
+    {
+      "id": "river-shingle",
+      "version": 1,
+      "label": "Речная галька",
+      "file": "river-shingle.v1.webp",
+      "sha256": "f36bb714b80c76d50bb0261cdab51b7097c0f25fa6b8368f0998ebe38b19f1c4",
+      "bytes": 87476,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "ground"
+      ],
+      "sourceSha256": "dcb40894e615872011f32683cdef94579c9909693eb03625fc6a5e444bceff28",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "river-shingle.v1.thumb.webp",
+        "sha256": "a59c88074a6c510f3c0f68bc80894c8275a97c8d3db601801d7db551c5e1905e",
+        "bytes": 11092,
+        "resolution": [
+          192,
+          192
+        ]
+      }
+    },
+    {
+      "id": "clay-roof",
+      "version": 1,
+      "label": "Глиняная черепица",
+      "file": "clay-roof.v1.webp",
+      "sha256": "517372cbd41f6da17a7e09995734be4af80037daaddc4cf2bfafc71422796c43",
+      "bytes": 56794,
+      "resolution": [
+        512,
+        512
+      ],
+      "worldCells": [
+        4,
+        4
+      ],
+      "anchor": "world-origin",
+      "perspective": "orthographic-surface",
+      "projections": [
+        "2D",
+        "2.5D"
+      ],
+      "slots": [
+        "roof"
+      ],
+      "sourceSha256": "5902e56c6009cf7392ebca2f0c040ff0c698bcf1f7cac839b6d0cb33de9b54c3",
+      "sourceResolution": [
+        1254,
+        1254
+      ],
+      "thumbnail": {
+        "file": "clay-roof.v1.thumb.webp",
+        "sha256": "2b90037819065f78e0d95cff937cd99d04d8cc58e29fff321287d462496aa1a6",
+        "bytes": 8156,
+        "resolution": [
+          192,
+          192
+        ]
+      }
     }
   ]
 }

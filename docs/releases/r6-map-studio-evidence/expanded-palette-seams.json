@@ -1,0 +1,38 @@
+{
+  "metric": "Mean RGB level difference between opposite pixel edges",
+  "materials": [
+    {
+      "id": "terracotta-tiles",
+      "boundaryRgbBefore": [
+        9.74,
+        9.27
+      ],
+      "boundaryRgbAfter": [
+        2.34,
+        2.55
+      ]
+    },
+    {
+      "id": "river-shingle",
+      "boundaryRgbBefore": [
+        15.28,
+        15.9
+      ],
+      "boundaryRgbAfter": [
+        2.39,
+        2.31
+      ]
+    },
+    {
+      "id": "clay-roof",
+      "boundaryRgbBefore": [
+        8.08,
+        19.11
+      ],
+      "boundaryRgbAfter": [
+        2.43,
+        2.79
+      ]
+    }
+  ]
+}

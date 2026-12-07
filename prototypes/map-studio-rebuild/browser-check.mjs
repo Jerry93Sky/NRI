@@ -214,6 +214,29 @@ try {
   await choose('Сохранённые чертежи', { label: 'Двухэтажная таверна' });
   await expect(page.getByLabel('Поверхность карты')).toHaveValue('packed-earth@1');
 
+  await projection('2D');
+  await floor('1 этаж');
+  await choose('Поверхность карты', 'river-shingle@1');
+  await choose('Материал пола', 'terracotta-tiles@1');
+  await click('Крыша', tools);
+  await choose('Материал крыши', 'clay-roof@1');
+  for (const id of ['river-shingle', 'terracotta-tiles', 'clay-roof'])
+    await expect.poll(() => fullTextures.has('/art/materials/' + id + '.v1.webp')).toBe(true);
+  await click('Выбор', tools);
+  await screenshot('expanded-palette-top');
+  await projection('2.5D');
+  await floor('2 этаж');
+  await click('Крыша', tools);
+  await expect(page.getByLabel('Материал крыши')).toHaveValue('clay-roof@1');
+  await screenshot('expanded-palette-roof');
+  await click('Сохранить');
+  await page.reload();
+  results.reloads++;
+  await expect(page.getByLabel('Поверхность карты')).toHaveValue('river-shingle@1');
+  await expect(page.getByLabel('Материал пола')).toHaveValue('terracotta-tiles@1');
+  await click('Крыша', tools);
+  await expect(page.getByLabel('Материал крыши')).toHaveValue('clay-roof@1');
+
   const files = materials.flatMap(material => [material, material.thumbnail]);
   const sizes = await page.evaluate(async files => Promise.all(files.map(async file => {
     const image = new Image();
@@ -229,6 +252,7 @@ try {
     ...Object.fromEntries(counted.map(key => [key, results[key] - countStart[key]])),
     elapsedMs: Math.round(performance.now() - materialStart), decodedTextures: materials.length, decodedThumbnails: materials.length,
     canvasProjections: ['2D', '2.5D'], temporarySourceError: 503, recovered: true, independentCopy: true,
+    addedMaterials: ['river-shingle@1', 'terracotta-tiles@1', 'clay-roof@1'],
   };
   // Keep the original route counters comparable with the previous prototype.
   Object.assign(results, countStart);

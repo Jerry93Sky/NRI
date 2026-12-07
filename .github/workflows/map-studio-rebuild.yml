@@ -1,0 +1,28 @@
+name: R6 Map Studio prototype
+on:
+  push:
+    branches: ['codex/map-studio-rebuild']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prototype:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.13.0
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare pnpm@12.23.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-tracked-secrets.mjs
+      - run: node --test prototypes/map-studio-rebuild/building.test.mjs
+      - run: node prototypes/map-studio-rebuild/verify-art.mjs
+      - run: pnpm --filter @nri/web exec playwright install --with-deps chromium
+      - run: node prototypes/map-studio-rebuild/browser-check.mjs
+        env:
+          R6_CHECK_ART: '1'

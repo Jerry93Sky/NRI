@@ -1,5 +1,9 @@
 # Changelog
 
+## R6 Map Studio · expanded prototype palette
+
+- Added river shingle, terracotta floor tiles, and clay roof shingles. Chromium verified placement, both projections, and reopening the saved drawing. [Evidence](docs/releases/R6_MAP_STUDIO_EXPANDED_PALETTE_REPORT.md)
+
 ## EVERDOOR Rebuild · R6 Map Studio preparation
 
 - Added a material library with six original repeatable surfaces. The prototype applies them to the map, floor, room, or roof in both projections, preserves versioned references in local drawings, and supports retrying failed loads.
