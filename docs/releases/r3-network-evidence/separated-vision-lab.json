@@ -1,0 +1,607 @@
+{
+  "node": "v24.13.0",
+  "width": 640,
+  "height": 416,
+  "results": [
+    {
+      "series": 1,
+      "mode": "full",
+      "players": 1,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 53.7,
+        "p95": 88.09,
+        "p99": 135.18
+      },
+      "totalMs": {
+        "p50": 62.7,
+        "p95": 99.21,
+        "p99": 147.37
+      },
+      "payloadBytes": {
+        "p50": 9750,
+        "p95": 12336,
+        "p99": 12972
+      },
+      "sumBytes": 976814,
+      "processMaxRssMiB": 167
+    },
+    {
+      "series": 1,
+      "mode": "separated",
+      "players": 1,
+      "events": 100,
+      "discoveries": 15,
+      "parityChecks": 10,
+      "serverMs": {
+        "p50": 0.18,
+        "p95": 57.96,
+        "p99": 68.87
+      },
+      "totalMs": {
+        "p50": 5.49,
+        "p95": 74.44,
+        "p99": 88.34
+      },
+      "payloadBytes": {
+        "p50": 269,
+        "p95": 837,
+        "p99": 1034
+      },
+      "sumBytes": 35138,
+      "processMaxRssMiB": 194
+    },
+    {
+      "series": 2,
+      "mode": "separated",
+      "players": 1,
+      "events": 100,
+      "discoveries": 15,
+      "parityChecks": 10,
+      "serverMs": {
+        "p50": 0.14,
+        "p95": 55.21,
+        "p99": 67.64
+      },
+      "totalMs": {
+        "p50": 4.39,
+        "p95": 72.04,
+        "p99": 80.68
+      },
+      "payloadBytes": {
+        "p50": 269,
+        "p95": 837,
+        "p99": 1034
+      },
+      "sumBytes": 35138,
+      "processMaxRssMiB": 167
+    },
+    {
+      "series": 2,
+      "mode": "full",
+      "players": 1,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 49.64,
+        "p95": 97.81,
+        "p99": 152.12
+      },
+      "totalMs": {
+        "p50": 58.54,
+        "p95": 110.74,
+        "p99": 164.78
+      },
+      "payloadBytes": {
+        "p50": 9750,
+        "p95": 12336,
+        "p99": 12972
+      },
+      "sumBytes": 976814,
+      "processMaxRssMiB": 166
+    },
+    {
+      "series": 3,
+      "mode": "full",
+      "players": 1,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 48.38,
+        "p95": 73.66,
+        "p99": 84.88
+      },
+      "totalMs": {
+        "p50": 57.16,
+        "p95": 82.87,
+        "p99": 100.53
+      },
+      "payloadBytes": {
+        "p50": 9750,
+        "p95": 12336,
+        "p99": 12972
+      },
+      "sumBytes": 976814,
+      "processMaxRssMiB": 176
+    },
+    {
+      "series": 3,
+      "mode": "separated",
+      "players": 1,
+      "events": 100,
+      "discoveries": 15,
+      "parityChecks": 10,
+      "serverMs": {
+        "p50": 0.17,
+        "p95": 76.2,
+        "p99": 117.59
+      },
+      "totalMs": {
+        "p50": 6.28,
+        "p95": 98.98,
+        "p99": 142.39
+      },
+      "payloadBytes": {
+        "p50": 269,
+        "p95": 837,
+        "p99": 1034
+      },
+      "sumBytes": 35138,
+      "processMaxRssMiB": 188
+    },
+    {
+      "series": 1,
+      "mode": "full",
+      "players": 2,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 57.35,
+        "p95": 101.63,
+        "p99": 140.71
+      },
+      "totalMs": {
+        "p50": 66.92,
+        "p95": 118.21,
+        "p99": 155.96
+      },
+      "payloadBytes": {
+        "p50": 9932,
+        "p95": 12204,
+        "p99": 12910
+      },
+      "sumBytes": 1964208,
+      "processMaxRssMiB": 187
+    },
+    {
+      "series": 1,
+      "mode": "separated",
+      "players": 2,
+      "events": 100,
+      "discoveries": 30,
+      "parityChecks": 20,
+      "serverMs": {
+        "p50": 3.44,
+        "p95": 75.2,
+        "p99": 124.71
+      },
+      "totalMs": {
+        "p50": 11.81,
+        "p95": 96.97,
+        "p99": 176.22
+      },
+      "payloadBytes": {
+        "p50": 269,
+        "p95": 857,
+        "p99": 1469
+      },
+      "sumBytes": 72967,
+      "processMaxRssMiB": 200
+    },
+    {
+      "series": 2,
+      "mode": "separated",
+      "players": 2,
+      "events": 100,
+      "discoveries": 30,
+      "parityChecks": 20,
+      "serverMs": {
+        "p50": 3.35,
+        "p95": 56.03,
+        "p99": 65.97
+      },
+      "totalMs": {
+        "p50": 9.12,
+        "p95": 75.45,
+        "p99": 91.84
+      },
+      "payloadBytes": {
+        "p50": 269,
+        "p95": 857,
+        "p99": 1469
+      },
+      "sumBytes": 72967,
+      "processMaxRssMiB": 206
+    },
+    {
+      "series": 2,
+      "mode": "full",
+      "players": 2,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 57.7,
+        "p95": 113.21,
+        "p99": 170.19
+      },
+      "totalMs": {
+        "p50": 68.14,
+        "p95": 124.78,
+        "p99": 182.76
+      },
+      "payloadBytes": {
+        "p50": 9932,
+        "p95": 12204,
+        "p99": 12910
+      },
+      "sumBytes": 1964208,
+      "processMaxRssMiB": 201
+    },
+    {
+      "series": 3,
+      "mode": "full",
+      "players": 2,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 60.56,
+        "p95": 83.67,
+        "p99": 107.67
+      },
+      "totalMs": {
+        "p50": 71.38,
+        "p95": 92.56,
+        "p99": 120.21
+      },
+      "payloadBytes": {
+        "p50": 9932,
+        "p95": 12204,
+        "p99": 12910
+      },
+      "sumBytes": 1964208,
+      "processMaxRssMiB": 188
+    },
+    {
+      "series": 3,
+      "mode": "separated",
+      "players": 2,
+      "events": 100,
+      "discoveries": 30,
+      "parityChecks": 20,
+      "serverMs": {
+        "p50": 4.82,
+        "p95": 85.73,
+        "p99": 133.82
+      },
+      "totalMs": {
+        "p50": 12.1,
+        "p95": 108.23,
+        "p99": 180.29
+      },
+      "payloadBytes": {
+        "p50": 269,
+        "p95": 857,
+        "p99": 1469
+      },
+      "sumBytes": 72967,
+      "processMaxRssMiB": 208
+    },
+    {
+      "series": 1,
+      "mode": "full",
+      "players": 4,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 80.9,
+        "p95": 159,
+        "p99": 229.69
+      },
+      "totalMs": {
+        "p50": 92.58,
+        "p95": 177.12,
+        "p99": 248.32
+      },
+      "payloadBytes": {
+        "p50": 10000,
+        "p95": 12176,
+        "p99": 12910
+      },
+      "sumBytes": 3931020,
+      "processMaxRssMiB": 234
+    },
+    {
+      "series": 1,
+      "mode": "separated",
+      "players": 4,
+      "events": 100,
+      "discoveries": 60,
+      "parityChecks": 40,
+      "serverMs": {
+        "p50": 9.45,
+        "p95": 82.39,
+        "p99": 96.7
+      },
+      "totalMs": {
+        "p50": 21.46,
+        "p95": 107.72,
+        "p99": 127.9
+      },
+      "payloadBytes": {
+        "p50": 268,
+        "p95": 857,
+        "p99": 1972
+      },
+      "sumBytes": 148780,
+      "processMaxRssMiB": 269
+    },
+    {
+      "series": 2,
+      "mode": "separated",
+      "players": 4,
+      "events": 100,
+      "discoveries": 60,
+      "parityChecks": 40,
+      "serverMs": {
+        "p50": 10.57,
+        "p95": 102.02,
+        "p99": 156.21
+      },
+      "totalMs": {
+        "p50": 23.18,
+        "p95": 130.76,
+        "p99": 188.46
+      },
+      "payloadBytes": {
+        "p50": 268,
+        "p95": 857,
+        "p99": 1972
+      },
+      "sumBytes": 148780,
+      "processMaxRssMiB": 267
+    },
+    {
+      "series": 2,
+      "mode": "full",
+      "players": 4,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 83.05,
+        "p95": 145.09,
+        "p99": 204.79
+      },
+      "totalMs": {
+        "p50": 95.57,
+        "p95": 160.1,
+        "p99": 226.6
+      },
+      "payloadBytes": {
+        "p50": 10000,
+        "p95": 12176,
+        "p99": 12910
+      },
+      "sumBytes": 3931020,
+      "processMaxRssMiB": 264
+    },
+    {
+      "series": 3,
+      "mode": "full",
+      "players": 4,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 82.54,
+        "p95": 135.8,
+        "p99": 179.05
+      },
+      "totalMs": {
+        "p50": 93.97,
+        "p95": 151.98,
+        "p99": 192.29
+      },
+      "payloadBytes": {
+        "p50": 10000,
+        "p95": 12176,
+        "p99": 12910
+      },
+      "sumBytes": 3931020,
+      "processMaxRssMiB": 240
+    },
+    {
+      "series": 3,
+      "mode": "separated",
+      "players": 4,
+      "events": 100,
+      "discoveries": 60,
+      "parityChecks": 40,
+      "serverMs": {
+        "p50": 10.68,
+        "p95": 105,
+        "p99": 203.28
+      },
+      "totalMs": {
+        "p50": 25.34,
+        "p95": 134.82,
+        "p99": 247.78
+      },
+      "payloadBytes": {
+        "p50": 268,
+        "p95": 857,
+        "p99": 1972
+      },
+      "sumBytes": 148780,
+      "processMaxRssMiB": 265
+    },
+    {
+      "series": 1,
+      "mode": "full",
+      "players": 6,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 107.81,
+        "p95": 213.62,
+        "p99": 260.19
+      },
+      "totalMs": {
+        "p50": 128.42,
+        "p95": 243.09,
+        "p99": 272.46
+      },
+      "payloadBytes": {
+        "p50": 9932,
+        "p95": 11922,
+        "p99": 12742
+      },
+      "sumBytes": 5845858,
+      "processMaxRssMiB": 318
+    },
+    {
+      "series": 1,
+      "mode": "separated",
+      "players": 6,
+      "events": 100,
+      "discoveries": 90,
+      "parityChecks": 60,
+      "serverMs": {
+        "p50": 15.23,
+        "p95": 102.26,
+        "p99": 148.2
+      },
+      "totalMs": {
+        "p50": 32.39,
+        "p95": 127.5,
+        "p99": 170.35
+      },
+      "payloadBytes": {
+        "p50": 268,
+        "p95": 860,
+        "p99": 1998
+      },
+      "sumBytes": 224555,
+      "processMaxRssMiB": 356
+    },
+    {
+      "series": 2,
+      "mode": "separated",
+      "players": 6,
+      "events": 100,
+      "discoveries": 90,
+      "parityChecks": 60,
+      "serverMs": {
+        "p50": 14.81,
+        "p95": 103.89,
+        "p99": 152.39
+      },
+      "totalMs": {
+        "p50": 29.58,
+        "p95": 134.92,
+        "p99": 178.89
+      },
+      "payloadBytes": {
+        "p50": 268,
+        "p95": 860,
+        "p99": 1998
+      },
+      "sumBytes": 224555,
+      "processMaxRssMiB": 368
+    },
+    {
+      "series": 2,
+      "mode": "full",
+      "players": 6,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 79.07,
+        "p95": 142.27,
+        "p99": 195.17
+      },
+      "totalMs": {
+        "p50": 99.48,
+        "p95": 156.32,
+        "p99": 207.35
+      },
+      "payloadBytes": {
+        "p50": 9932,
+        "p95": 11922,
+        "p99": 12742
+      },
+      "sumBytes": 5845858,
+      "processMaxRssMiB": 366
+    },
+    {
+      "series": 3,
+      "mode": "full",
+      "players": 6,
+      "events": 100,
+      "discoveries": 0,
+      "parityChecks": 0,
+      "serverMs": {
+        "p50": 85.67,
+        "p95": 164.87,
+        "p99": 227.11
+      },
+      "totalMs": {
+        "p50": 102.05,
+        "p95": 188.49,
+        "p99": 240.22
+      },
+      "payloadBytes": {
+        "p50": 9932,
+        "p95": 11922,
+        "p99": 12742
+      },
+      "sumBytes": 5845858,
+      "processMaxRssMiB": 332
+    },
+    {
+      "series": 3,
+      "mode": "separated",
+      "players": 6,
+      "events": 100,
+      "discoveries": 90,
+      "parityChecks": 60,
+      "serverMs": {
+        "p50": 11.77,
+        "p95": 94.81,
+        "p99": 136.78
+      },
+      "totalMs": {
+        "p50": 24.5,
+        "p95": 120.62,
+        "p99": 157.9
+      },
+      "payloadBytes": {
+        "p50": 268,
+        "p95": 860,
+        "p99": 1998
+      },
+      "sumBytes": 224555,
+      "processMaxRssMiB": 366
+    }
+  ]
+}

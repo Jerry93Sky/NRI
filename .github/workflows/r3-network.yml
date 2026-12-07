@@ -1,7 +1,7 @@
 name: R3 Network Architecture
 on:
   push:
-    branches: ['codex/r3-network-architecture']
+    branches: ['codex/r3-network-architecture', 'codex/r3-separated-private-vision']
   workflow_dispatch:
 
 permissions:
@@ -42,6 +42,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/check-tracked-secrets.mjs
       - run: pnpm -r typecheck
+      - name: Verify the isolated layer compositor
+        if: github.ref_name == 'codex/r3-separated-private-vision'
+        run: pnpm --filter @nri/server exec tsx scripts/separated-vision-lab.ts --verify
       - run: pnpm --filter @nri/server test src/security/httpRateLimits.test.ts
       - run: pnpm --filter @nri/web test src/services/retryAfter.test.ts
       - run: pnpm --filter @nri/server build && pnpm --filter @nri/server db:migrate
