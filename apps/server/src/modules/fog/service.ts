@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { and, eq, sql } from 'drizzle-orm';
 import { uploadDirectory } from '../../config/runtime.js';
@@ -13,7 +14,7 @@ import { lockPreviewActor } from '../visibility/previewAccess.js';
 import { applyFogAreas, fogLayout, fogPathIsVisible, mergeFogMasks, visibleFogCells } from './mask.js';
 import { renderFogRaster, type LightShading } from './raster.js';
 import type { FogProfile } from './profiling.js';
-import { cachedPlayerFog, rememberPlayerFog } from './imageCache.js';
+import { cachedPlayerFog, joinPlayerFogRaster, rememberPlayerFog } from './imageCache.js';
 
 async function lockPlayerFogContext(tx: Transaction, tokenHash: string, sceneId: string, previewPlayerId?: string) {
   const actor = previewPlayerId
@@ -21,8 +22,9 @@ async function lockPlayerFogContext(tx: Transaction, tokenHash: string, sceneId:
     : await lockCampaignSceneActor(tx, tokenHash, sceneId);
   if ('error' in actor) return { ok: false, error: actor.error === 'UNAUTHENTICATED' ? actor.error : 'NOT_FOUND' } as const;
   if ((!previewPlayerId && actor.role !== 'PLAYER') || !actor.scene.isActive) return { ok: false, error: 'NOT_FOUND' } as const;
-  const settings = await readGeometrySettings(tx, sceneId);
-  if (!settings.tacticalVisibilityEnabled) return { ok: false, error: 'NOT_FOUND' } as const;
+  const [settings] = await tx.select({ revision: sceneGeometry.revision, enabled: sceneGeometry.tacticalVisibilityEnabled,
+    lighting: sceneGeometry.lighting }).from(sceneGeometry).where(eq(sceneGeometry.sceneId, sceneId));
+  if (!settings?.enabled) return { ok: false, error: 'NOT_FOUND' } as const;
   const { width, height, backgroundAssetId } = actor.scene;
   const layout = fogLayout(width, height);
   const layoutKey = [1, width, height, layout.cellSize, backgroundAssetId ?? 'no-map'].join(':');
@@ -45,7 +47,8 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
     if (!context.ok) return context;
     const { actor, viewerId, settings, layout, layoutKey } = context;
     const { backgroundAssetId, campaignId } = actor.scene;
-    const { byViewer, lighting, blockers, depiction } = await readSceneSightForPlayers(tx, actor.scene, [viewerId]);
+    const { byViewer, lighting, blockers, rasterInputs } = await readSceneSightForPlayers(tx, actor.scene, [viewerId],
+      { storedLighting: settings.lighting });
     profile?.mark('readSight');
     const sight = byViewer.get(viewerId)!;
     const explored = await readExploration(tx, sceneId, viewerId, layoutKey, layout.bytes);
@@ -59,7 +62,7 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
     }
     profile?.mark('readAsset');
     return { ok: true, userId: actor.userId, viewerId, campaignId, revision: settings.revision, layout, layoutKey, sight, explored, storagePath,
-      lighting, blockers, depiction: depiction(viewerId) } as const;
+      lighting, blockers, rasterInputs: rasterInputs() } as const;
   });
   profile?.mark('commitInitialTransaction');
   if (!initial.ok) return { error: initial.error } as const;
@@ -86,14 +89,15 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
   profile?.mark('visibilityMask');
   const cacheable = !previewPlayerId && render === renderFogRaster;
   const audience = JSON.stringify([initial.campaignId, sceneId, initial.viewerId]);
-  // layoutKey includes immutable map identity. Geometry revision also advances on lighting edits and fog reset.
-  // Token movements can reposition a light while the authorized grid bits remain identical.
-  const positions = (lights: typeof lighting.lights) => lights.map(({ id, position }) => [id, position.x, position.y]);
-  const spatialState = JSON.stringify([positions(lighting.lights), initial.depiction]);
-  const state = JSON.stringify([initial.layoutKey, initial.revision, spatialState, visible.toString('base64'), composed.toString('base64')]);
+  const state = cacheable ? createHash('sha256').update(JSON.stringify([
+    initial.layoutKey, initial.revision, initial.storagePath, initial.rasterInputs, visible.toString('base64'), composed.toString('base64'),
+  ])).digest('hex') : '';
   const cached = cacheable ? cachedPlayerFog(audience, state) : undefined;
-  const image = cached ?? await render(layout, visible, composed, initial.storagePath, shade, profile);
+  const renderImage = () => render(layout, visible, composed, initial.storagePath, shade, profile);
+  const shared = !cached && cacheable ? joinPlayerFogRaster(audience, state, renderImage) : undefined;
+  const image = cached ?? await (shared?.image ?? renderImage());
   if (cached) profile?.mark('cachedRaster');
+  if (shared?.joined) profile?.mark('joinedRaster');
   if (signal?.aborted) return { error: 'FOG_CANCELLED' } as const;
   const result = await db.transaction(async (tx) => {
     profile?.mark('waitFinalTransaction');
@@ -104,12 +108,11 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
     if (actor.userId !== initial.userId || viewerId !== initial.viewerId || settings.revision !== initial.revision || layoutKey !== initial.layoutKey) {
       return { error: 'FOG_CHANGED' } as const;
     }
-    const projected = await readSceneSightForPlayers(tx, actor.scene, [viewerId], true);
-    const sight = projected.byViewer.get(viewerId)!;
+    const projected = await readSceneSightForPlayers(tx, actor.scene, [viewerId],
+      { lockSources: true, storedLighting: settings.lighting });
     profile?.mark('lockAndReadSight');
-    if (JSON.stringify([positions(projected.lighting.lights), projected.depiction(viewerId)]) !== spatialState ||
-      !visibleFogCells(layout, sight).equals(visible)) return { error: 'FOG_CHANGED' } as const;
-    profile?.mark('verifyMask');
+    if (projected.rasterInputs() !== initial.rasterInputs) return { error: 'FOG_CHANGED' } as const;
+    profile?.mark('verifyRasterInputs');
     // Both an absent mask and concurrent updates for one recipient serialize here. Reset locks the scene exclusively.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${sceneId}), hashtext(${viewerId}))`);
     profile?.mark('explorationLock');

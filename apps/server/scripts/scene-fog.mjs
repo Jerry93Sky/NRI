@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { io } from 'socket.io-client';
 import { pool as appPool } from '../dist/db/index.js';
 import { readFogRaster } from '../dist/modules/fog/service.js';
+import { joinPlayerFogRaster } from '../dist/modules/fog/imageCache.js';
 import { digest } from '../dist/security/access.js';
 
 const api = new URL(process.env.NRI_API_URL ?? 'http://127.0.0.1:3013');
@@ -86,6 +87,7 @@ try {
   for (const actor of [a, b]) await request(actor, `/api/invitations/${invitation}/accept`, 'POST');
   const { scene: original } = await json(owner, '/api/scenes', 'POST', { campaignId: campaign.id, title: 'Fog room', gridSize: 32 }, 201);
   const scenePath = `/api/scenes/${original.id}`;
+  const snapshotPath = scenePath + '/player-snapshot';
   const mapPath = scenePath + '/background';
   const fogPath = scenePath + '/fog';
   const geometry = scenePath + '/geometry';
@@ -107,6 +109,39 @@ try {
   await json(owner, geometry, 'POST', wall, 201);
   const assetUrl = `/api/assets/${map.id}`;
 
+  async function checkSnapshot(actor, tacticalVisibility) {
+    const response = await request(actor, snapshotPath);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    const snapshot = await response.json();
+    assert.equal(snapshot.tacticalVisibility, tacticalVisibility);
+    const byId = rows => [...rows].sort((left, right) => left.id.localeCompare(right.id));
+    for (const resource of ['tokens', 'objects', 'layers']) {
+      assert.deepEqual(byId(snapshot[resource]), byId(await json(actor, scenePath + '/' + resource)));
+    }
+    return snapshot;
+  }
+
+  await check('pending raster coalesces only matching player inputs and recovers after failure', async () => {
+    const pending = Promise.withResolvers();
+    let runs = 0;
+    const draw = async () => { runs++; return pending.promise; };
+    const first = joinPlayerFogRaster('a', 'rev1', draw);
+    const same = joinPlayerFogRaster('a', 'rev1', draw);
+    const changed = joinPlayerFogRaster('a', 'rev2', draw);
+    const another = joinPlayerFogRaster('b', 'rev1', draw);
+    assert.equal(same.joined, true);
+    assert.equal(same.image, first.image);
+    assert.equal(changed.joined, false);
+    assert.equal(another.joined, false);
+    assert.notEqual(changed.image, first.image);
+    assert.notEqual(another.image, first.image);
+    const failure = Promise.allSettled([first.image, same.image, changed.image, another.image]);
+    pending.reject(new Error('synthetic raster failure'));
+    assert.ok((await failure).every(({ status }) => status === 'rejected'));
+    assert.equal(runs, 3);
+    assert.deepEqual(await joinPlayerFogRaster('a', 'rev1', async () => Buffer.from('new frame')).image, Buffer.from('new frame'));
+  });
+
   await check('legacy open map works before LOS and the fog route is scoped', async () => {
     await request(a, assetUrl);
     assert.deepEqual(await json(null, fogPath, 'GET', undefined, 401), { error: 'UNAUTHENTICATED' });
@@ -115,6 +150,17 @@ try {
       assert.equal(response.headers.get('cache-control'), 'private, no-store');
       assert.deepEqual(await response.json(), { error: 'NOT_FOUND' });
     }
+  });
+  await check('ordinary player snapshot matches existing active non-LOS APIs and denies other audiences', async () => {
+    const hidden = (await json(owner, '/api/tokens', 'POST', { sceneId: scene.id, name: 'Hidden fixture',
+      x: 1.5, y: 1.5, hidden: true, gmNote: 'Private fixture' }, 201)).token;
+    const snapshot = await checkSnapshot(a, false);
+    assert.ok(snapshot.tokens.some(({ id }) => id === source.id));
+    assert.ok(!snapshot.tokens.some(({ id }) => id === hidden.id));
+    assert.ok(!snapshot.layers.some(({ kind, visibleToPlayers }) => kind === 'GM' || !visibleToPlayers));
+    for (const actor of [stranger, owner]) await request(actor, snapshotPath, 'GET', undefined, 404);
+    await request(null, snapshotPath, 'GET', undefined, 401);
+    await request(a, `/api/scenes/${inactive.id}/player-snapshot`, 'GET', undefined, 404);
   });
   await check('private background is masked in scene metadata and never served through visible object references', async () => {
     const setting = await policy(true, false);
@@ -138,9 +184,13 @@ try {
   await check('GM player view matches each real participant and leaves exploration unchanged', async () => {
     const history = () => pool.query('SELECT user_id, layout_key, explored FROM scene_exploration WHERE scene_id=$1 ORDER BY user_id', [scene.id]).then(result => result.rows);
     const before = await history();
+    let projectedIds;
     for (const player of [a, b]) {
       const preview = scenePath + '/player-view/' + player.id;
       const snapshot = await json(owner, preview);
+      const current = await checkSnapshot(player, true);
+      if (projectedIds) assert.notDeepEqual(current.tokens.map(({ id }) => id), projectedIds);
+      else projectedIds = current.tokens.map(({ id }) => id);
       assert.equal(snapshot.scene.backgroundAssetId, null);
       const byId = rows => [...rows].sort((left, right) => left.id.localeCompare(right.id));
       for (const resource of ['tokens', 'objects', 'layers']) {
@@ -215,6 +265,28 @@ try {
     for (const variant of ['', '?variant=thumbnail']) await request(a, `/api/assets/${replacement.id}${variant}`, 'GET', undefined, 404);
     await pixels(a, fogPath);
   });
+  await check('a geometry revision committed during render prevents delivery and a fresh request recovers', async () => {
+    const cookieToken = b.cookie.slice(b.cookie.indexOf('=') + 1);
+    const result = await readFogRaster(digest(cookieToken), scene.id, async () => {
+      await json(owner, geometry, 'POST', { ...wall, start: { x: 0, y: 200 }, end: { x: 255, y: 200 } }, 201);
+      return Buffer.from('old geometry');
+    });
+    assert.deepEqual(result, { error: 'FOG_CHANGED' });
+    await checkSnapshot(b, true);
+    assert.deepEqual((await pixels(b, fogPath))(208, 48), rightColor);
+  });
+  await check('ending one session during render denies only that session', async () => {
+    const secondSession = await authenticate(b.email);
+    const cookieToken = secondSession.cookie.slice(secondSession.cookie.indexOf('=') + 1);
+    const stale = await readFogRaster(digest(cookieToken), scene.id, async () => {
+      await request(secondSession, '/api/auth/logout', 'POST', undefined, 204);
+      return Buffer.from('ended session');
+    });
+    assert.deepEqual(stale, { error: 'UNAUTHENTICATED' });
+    await request(secondSession, snapshotPath, 'GET', undefined, 401);
+    await checkSnapshot(b, true);
+    assert.deepEqual((await pixels(b, fogPath))(208, 48), rightColor);
+  });
   await check('revocation removes persisted exploration and denies direct or previously authorized requests', async () => {
     const cookieToken = a.cookie.slice(a.cookie.indexOf('=') + 1);
     const revokedDuringRender = await readFogRaster(digest(cookieToken), scene.id, async () => {
@@ -230,6 +302,7 @@ try {
     const forbidden = await request(a, fogPath, 'GET', undefined, 404);
     assert.equal(forbidden.headers.get('cache-control'), 'private, no-store');
     assert.deepEqual(await forbidden.json(), { error: 'NOT_FOUND' });
+    await request(a, snapshotPath, 'GET', undefined, 404);
     await request(owner, scenePath + '/player-view/' + a.id + '/fog', 'GET', undefined, 404);
     const stored = await pool.query('SELECT 1 FROM scene_exploration WHERE scene_id=$1 AND user_id=$2', [scene.id, a.id]);
     assert.equal(stored.rowCount, 0);
@@ -240,7 +313,14 @@ try {
     const settings = await json(owner, emptyGeometry);
     await json(owner, emptyGeometry + '/visibility-policy', 'PATCH',
       { enabled: true, backgroundMapPublic: false, expectedRevision: settings.revision });
-    await json(owner, `/api/scenes/${inactive.id}/activate`, 'PUT', { expectedVersion: inactive.version });
+    const cookieToken = b.cookie.slice(b.cookie.indexOf('=') + 1);
+    const stale = await readFogRaster(digest(cookieToken), scene.id, async () => {
+      await json(owner, `/api/scenes/${inactive.id}/activate`, 'PUT', { expectedVersion: inactive.version });
+      return Buffer.from('inactive scene');
+    });
+    assert.deepEqual(stale, { error: 'NOT_FOUND' });
+    await request(b, snapshotPath, 'GET', undefined, 404);
+    assert.deepEqual((await json(b, `/api/scenes/${inactive.id}/player-snapshot`)).tokens, []);
     await request(b, fogPath, 'GET', undefined, 404);
     const empty = await pixels(b, `/api/scenes/${inactive.id}/fog`);
     assert.deepEqual(empty(20, 20), wallColor);

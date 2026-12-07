@@ -93,6 +93,13 @@ export type PublicSceneObject = {
   mapAppearance?: MapSceneAppearance;
 };
 
+export type PlayerSceneSnapshot = {
+  tacticalVisibility: boolean;
+  layers: PublicSceneLayer[];
+  objects: PublicSceneObject[];
+  tokens: PublicToken[];
+};
+
 export function isGeometryArtwork(object: { mapAppearance?: MapSceneAppearance | null | undefined }) {
   return object.mapAppearance?.asset === 'wall' && !object.mapAppearance.sourceElementId;
 }

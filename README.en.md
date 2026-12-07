@@ -4,7 +4,7 @@
 
 The D&D play sheet has three layouts, a separate editor, and favorite actions. In both `0.3.0` packages, players roll damage from a recorded hit, manage Concentration, and spend Inspiration according to the edition. The GM can revise proposed damage before applying it. The 350 ms target for private fog through PixiJS remains open. [R4 / R5.1 gameplay verification](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md) · [Separate fog lab and Map Studio branches](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)
 
-The R3 Network Architecture branch separates HTTP quotas for players behind one IP and recovers private fog reads using `Retry-After`. [Network verification and limits](docs/releases/REBUILD_R3_NETWORK_ARCHITECTURE.md)
+The R3 Network Architecture branch separates HTTP quotas for players behind one IP and recovers private fog reads using `Retry-After`. A unified scene snapshot cuts player reads. The fog latency target of P95 ≤ 350 ms remains open. [Network verification and limits](docs/releases/REBUILD_R3_NETWORK_ARCHITECTURE.md)
 
 **EVERDOOR Rebuild · R2.** The live tabletop has three GM layouts and two player layouts. Workspace preferences follow the campaign and role, and the library and visibility controls are available on the table. Hearth offers two separate D&D foundations. The new Character Studio is available as an independent design prototype. [R2 tabletop](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 foundation](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 design](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
 

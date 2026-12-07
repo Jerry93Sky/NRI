@@ -4,6 +4,7 @@
 
 - Scoped personal HTTP quotas to server-issued session credentials, retained separate IP limits for login and registration, and split gameplay traffic by category.
 - Added bounded `Retry-After` recovery for reads and a browser test that confirms private fog renders through Pixi after throttling. [Verification and open criteria](docs/releases/REBUILD_R3_NETWORK_ARCHITECTURE.md)
+- Added one authorized player snapshot for layers, objects and tokens. In-flight requests for the same player and raster state can share the rendered bytes. Each response still rechecks the active session, permissions and authoritative inputs. [Snapshot verification and performance](docs/releases/REBUILD_R3_PLAYER_SNAPSHOT_REPORT.md)
 
 ## EVERDOOR Rebuild · parallel delivery
 

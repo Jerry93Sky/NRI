@@ -1,11 +1,16 @@
+import type { PublicToken, TokenResource } from '@nri/contracts';
 import { sceneObjects, scenes, tokens } from '../db/schema.js';
 import { type CampaignSceneRole } from '../domain/sceneAccess.js';
 
-export function publicToken(token: typeof tokens.$inferSelect, includeHidden = false, viewerUserId?: string) {
+function publicResource({ label, current, maximum, visible }: TokenResource) {
+  return visible ? { label, current, maximum } : null;
+}
+
+export function publicToken(token: typeof tokens.$inferSelect, includeHidden = false, viewerUserId?: string): PublicToken {
   const { marker,auraRadius,hidden: _hidden, resources: _resources, gmNote: _gmNote, ownerNote: _ownerNote, visionRadius, id, sceneId, name, x, y, color, imageAssetId, width, height, rotation, opacity, borderColor, zIndex, locked, showName, version, ownerUserId } = token;
   const result = { marker,auraRadius,id, sceneId, name, x, y, color, imageAssetId, width, height, rotation, opacity, borderColor, zIndex, locked, showName, version, ownerUserId };
-  const resources = token.characterId && !token.manualCharacter ? [null, null] : includeHidden ? token.resources : token.resources.map((resource) =>
-    resource.visible ? { label: resource.label, current: resource.current, maximum: resource.maximum } : null);
+  const resources: PublicToken['resources'] = token.characterId && !token.manualCharacter ? [null, null]
+    : includeHidden ? token.resources : [publicResource(token.resources[0]), publicResource(token.resources[1])];
   if (includeHidden) return { ...result, resources, visionRadius, hidden: token.hidden, gmNote: token.gmNote, ownerNote: token.ownerNote };
   return { ...result, resources, ...(viewerUserId && viewerUserId === token.ownerUserId ? { ownerNote: token.ownerNote } : {}) };
 }

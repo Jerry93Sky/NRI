@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Socket } from 'socket.io-client';
-import type { PublicSceneLayer, PublicSceneObject, PublicToken } from '@nri/contracts';
+import type { PlayerSceneSnapshot, PublicSceneLayer, PublicSceneObject, PublicToken } from '@nri/contracts';
 import { api } from '../../services/api';
 import type { Campaign, ChatItem, InitiativeView, Member, RollItem, Scene, SharedPointer, User } from './models';
 
@@ -93,31 +93,49 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
   }, [clearScene]);
 
   const reloadSceneContent = useCallback(async (sceneId: string, refreshTokens = false) => {
-    if (sceneIdRef.current !== sceneId) return;
-    if (refreshTokens) tokenSnapshot.current = null;
+    if (!isCurrentScope() || sceneIdRef.current !== sceneId) return;
+    const snapshot: TokenSnapshot | null = role === 'PLAYER' ? { sceneId, changes: [] } : null;
+    if (snapshot || refreshTokens) tokenSnapshot.current = snapshot;
     const request = ++contentRequest.current;
-    const currentScope = scopeRef.current;
-    const active = () => scopeRef.current === currentScope && sceneIdRef.current === sceneId && contentRequest.current === request;
+    const active = () => isCurrentScope() && sceneIdRef.current === sceneId && contentRequest.current === request;
     try {
-      const [nextLayers, nextObjects, nextTokens] = await Promise.all([
-        api<PublicSceneLayer[]>(`/api/scenes/${sceneId}/layers`),
-        api<PublicSceneObject[]>(`/api/scenes/${sceneId}/objects`),
-        refreshTokens ? api<PublicToken[]>(`/api/scenes/${sceneId}/tokens`) : Promise.resolve(null),
-      ]);
+      const readContent = async () => {
+        const [layers, objects, tokens] = await Promise.all([
+          api<PublicSceneLayer[]>(`/api/scenes/${sceneId}/layers`),
+          api<PublicSceneObject[]>(`/api/scenes/${sceneId}/objects`),
+          refreshTokens ? api<PublicToken[]>(`/api/scenes/${sceneId}/tokens`) : Promise.resolve(null),
+        ]);
+        return { layers, objects, tokens, tacticalVisibility: false };
+      };
+      const { layers: nextLayers, objects: nextObjects, tokens: nextTokens, tacticalVisibility } = snapshot
+        ? await api<PlayerSceneSnapshot>(`/api/scenes/${sceneId}/player-snapshot`)
+        : await readContent();
       if (!active()) return;
       const readableLayers = new Set(nextLayers.map(({ id }) => id));
       setLayers(nextLayers);
       setObjects(nextObjects.filter(({ layerId }) => readableLayers.has(layerId)));
-      if (nextTokens) setTokens(nextTokens);
+      if (nextTokens) {
+        // Tactical token visibility comes from the current snapshot and its scoped invalidations.
+        // An event from before tactical visibility was enabled cannot add a token to this projection.
+        setTokens(!tacticalVisibility && snapshot ? snapshot.changes.reduce((items, apply) => apply(items), nextTokens) : nextTokens);
+      }
       setActiveLayerId((current) => nextLayers.some((layer) => layer.id === current) ? current : nextLayers.find((layer) => layer.kind === 'OBJECTS')?.id ?? nextLayers[0]?.id ?? '');
-    } catch (error) { if (active()) setError((error as Error).message); }
-  }, [setError]);
+    } catch (error) {
+      if (active()) {
+        if (snapshot && error instanceof Error && (error.message === 'NOT_FOUND' || error.message === 'UNAUTHENTICATED')) clearScene();
+        setError((error as Error).message);
+      }
+    } finally {
+      if (snapshot && tokenSnapshot.current === snapshot) tokenSnapshot.current = null;
+    }
+  }, [clearScene, isCurrentScope, role, setError]);
 
   const openScene = useCallback(async (next: Scene) => {
-    if (next.campaignId !== campaignIdRef.current) return;
+    if (!isCurrentScope() || next.campaignId !== campaignIdRef.current) return;
     if (sceneIdRef.current !== next.id) clearScene();
     sceneIdRef.current = next.id;
     updateScene((current) => current?.id === next.id && current.version > next.version ? current : next);
+    if (role === 'PLAYER') return reloadSceneContent(next.id);
     const currentScope = scopeRef.current;
     const snapshot: TokenSnapshot = { sceneId: next.id, changes: [] };
     tokenSnapshot.current = snapshot;
@@ -130,7 +148,7 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
       }),
       reloadSceneContent(next.id),
     ]);
-  }, [clearScene, reloadSceneContent, setError]);
+  }, [clearScene, isCurrentScope, reloadSceneContent, role, setError]);
 
   useLayoutEffect(() => {
     clearScene();
@@ -290,8 +308,9 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
     const onDrawingPermission = ({ id }: { id: string }) => {
       if (current() && id === campaignId) void reconcileCampaignAvailability();
     };
-    const onSceneActivated = (event: { campaignId?: string }) => {
+    const onSceneActivated = (event: { campaignId?: string; sceneId?: string | null }) => {
       if (current() && (!event.campaignId || event.campaignId === campaignId)) {
+        if (!canManage && event.sceneId !== undefined && event.sceneId !== sceneIdRef.current) clearScene();
         void refreshScenes().catch(report);
         refreshInitiative();
       }
@@ -343,7 +362,8 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
     };
     const onVisibilityInvalidated = ({ sceneId, refreshSceneMetadata }: { sceneId: string; refreshSceneMetadata?: boolean }) => {
       if (!current() || sceneIdRef.current !== sceneId) return;
-      void reloadSceneContent(sceneId, true);
+      if (canManage) void reloadSceneContent(sceneId, true);
+      else reload({ sceneId });
       if (refreshSceneMetadata) void refreshScenes().catch(report);
       refreshInitiative();
     };

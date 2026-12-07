@@ -1,17 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { areaContains,areaPreviewSchema,isArea,createSceneLayerSchema, createSceneObjectSchema, duplicateSceneObjectsSchema, idSchema, isGeometryArtwork, updateSceneLayerSchema, updateSceneObjectSchema } from '@nri/contracts';
+import { areaContains,areaPreviewSchema,isArea,createSceneLayerSchema, createSceneObjectSchema, duplicateSceneObjectsSchema, idSchema, isGeometryArtwork, updateSceneLayerSchema, updateSceneObjectSchema, type PlayerSceneSnapshot } from '@nri/contracts';
 import { db } from '../../db/index.js';
 import { assets, auditEvents, campaigns, sceneLayers, sceneObjects, tokens } from '../../db/schema.js';
 import { canReadSceneLayer, canReadSceneTokens } from '../../domain/sceneAccess.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { digest, parseBody } from '../../security/access.js';
-import { sceneObjectProjection } from '../../domain/projections.js';
+import { publicToken, sceneObjectProjection } from '../../domain/projections.js';
 import { baseLayerKinds } from '../../domain/defaultLayers.js';
 import { cookieName } from '../../config/runtime.js';
-import { commandSessionIsActive, lockCommandSession } from '../../security/commandAccess.js';
+import { commandSessionIsActive, lockCommandSession, type Transaction } from '../../security/commandAccess.js';
 import { lockObjectLayers, lockObjectScene, lockSceneObjects } from '../objects/access.js';
 import { changeObjectLifecycle, clearOwnDrawings, deleteSceneObject } from '../objects/lifecycle.js';
 import { publishObjectLifecycle } from '../../realtime/objectLifecycleEvents.js';
@@ -20,6 +20,66 @@ import { isPublicLayer, publishSceneLayer, publishSceneObjects } from '../../rea
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 
 const lifecycleStatus = { INVALID: 400, UNAUTHENTICATED: 401, NOT_FOUND: 404, FORBIDDEN: 403, CONFLICT: 409, LAYER_LOCKED: 409, OBJECT_LOCKED: 409 };
+
+function readSceneLayers(tx: Transaction, sceneId: string) {
+  return tx.select().from(sceneLayers).where(eq(sceneLayers.sceneId, sceneId))
+    .orderBy(asc(sceneLayers.sortOrder), asc(sceneLayers.id));
+}
+
+function readUnprojectedSceneObjects(tx: Transaction, sceneId: string) {
+  return tx.select({ object: sceneObjects, layer: sceneLayers }).from(sceneObjects)
+    .innerJoin(sceneLayers, and(eq(sceneObjects.layerId, sceneLayers.id), eq(sceneLayers.sceneId, sceneId)))
+    .where(and(eq(sceneObjects.sceneId, sceneId), isNull(sceneObjects.deletedAt)))
+    .orderBy(asc(sceneObjects.zIndex), asc(sceneObjects.id));
+}
+
+function isSerializationFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  return ('code' in error && error.code === '40001') ||
+    (error instanceof Error && isSerializationFailure(error.cause));
+}
+
+async function readPlayerSceneSnapshot(tokenHash: string, sceneId: string) {
+  const read = () => db.transaction(async (tx) => {
+    const session = await lockCommandSession(tx, tokenHash);
+    if (!session) return { error: 'UNAUTHENTICATED' } as const;
+    const context = await lockObjectScene(tx, sceneId, session.userId);
+    if ('error' in context || context.role !== 'PLAYER' || !context.scene.isActive) return { error: 'NOT_FOUND' } as const;
+    const { scene, role } = context;
+    const [layers, visibility] = await Promise.all([
+      readSceneLayers(tx, scene.id),
+      readPlayerSceneProjection(tx, scene, session.userId),
+    ]);
+    const readableLayers = layers.filter((layer) => isPublicLayer(scene.isActive, layer));
+    const allowedLayerIds = new Set(readableLayers.map(({ id }) => id));
+    const [tokenRows, objectRows] = visibility
+      ? [visibility.tokens, visibility.objects]
+      : await Promise.all([
+        tx.select().from(tokens).where(and(eq(tokens.sceneId, scene.id), isNull(tokens.deletedAt))),
+        readUnprojectedSceneObjects(tx, scene.id).then((rows) => rows.map(({ object }) => object)),
+      ]);
+    if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
+    const snapshot: PlayerSceneSnapshot = {
+      tacticalVisibility: visibility !== null,
+      layers: readableLayers,
+      objects: objectRows.filter((object) => object.visible && allowedLayerIds.has(object.layerId))
+        .map((object) => sceneObjectProjection(object, role, session.userId)),
+      tokens: tokenRows.filter((token) => !token.hidden).map((token) => publicToken(token, false, session.userId)),
+    };
+    return { snapshot };
+  }, { isolationLevel: 'repeatable read' });
+  try {
+    return await read();
+  } catch (error) {
+    // An authority row changed between the consistent snapshot and its lock. Start with current authority.
+    if (!isSerializationFailure(error)) throw error;
+    try { return await read(); }
+    catch (retryError) {
+      if (!isSerializationFailure(retryError)) throw retryError;
+      return { error: 'CONFLICT' } as const;
+    }
+  }
+}
 
 async function readSceneContent(tokenHash: string, sceneId: string, resource: 'layers' | 'objects') {
   return db.transaction(async (tx) => {
@@ -30,22 +90,28 @@ async function readSceneContent(tokenHash: string, sceneId: string, resource: 'l
     const { role, scene } = context;
     if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
     if (resource === 'layers') {
-      const rows = await tx.select().from(sceneLayers).where(eq(sceneLayers.sceneId, scene.id))
-        .orderBy(asc(sceneLayers.sortOrder), asc(sceneLayers.id));
+      const rows = await readSceneLayers(tx, scene.id);
       return { rows: rows.filter((layer) => role !== 'PLAYER' || isPublicLayer(scene.isActive, layer)) };
     }
     const visibility = role === 'PLAYER' ? await readPlayerSceneProjection(tx, scene, session.userId) : null;
     if (visibility) return { rows: visibility.objects.map((object) => sceneObjectProjection(object, role, session.userId)) };
-    const rows = await tx.select({ object: sceneObjects, layer: sceneLayers }).from(sceneObjects)
-      .innerJoin(sceneLayers, and(eq(sceneObjects.layerId, sceneLayers.id), eq(sceneLayers.sceneId, scene.id)))
-      .where(and(eq(sceneObjects.sceneId, scene.id), isNull(sceneObjects.deletedAt)))
-      .orderBy(asc(sceneObjects.zIndex), asc(sceneObjects.id));
+    const rows = await readUnprojectedSceneObjects(tx, scene.id);
     return { rows: rows.filter(({ object, layer }) => role !== 'PLAYER' || (object.visible && isPublicLayer(scene.isActive, layer)))
       .map(({ object }) => sceneObjectProjection(object, role, session.userId)) };
   }, { isolationLevel: 'read committed' });
 }
 
 export function registerSceneContentRoutes(app: FastifyInstance, io: Server) {
+  app.get('/api/scenes/:sceneId/player-snapshot', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const cookie = request.cookies[cookieName];
+    if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
+    const sceneId = parseBody(idSchema, (request.params as { sceneId: string }).sceneId);
+    const result = await readPlayerSceneSnapshot(digest(cookie), sceneId);
+    if ('error' in result && result.error) return reply.code(lifecycleStatus[result.error]).send({ error: result.error });
+    return result.snapshot;
+  });
+
   app.post('/api/scenes/:sceneId/areas/preview',async(request,reply)=>{
     const cookie=request.cookies[cookieName],params=z.object({sceneId:idSchema}).safeParse(request.params);
     const input=areaPreviewSchema.safeParse(request.body);

@@ -4,6 +4,7 @@ const httpRoutes = new Set([
   '/api/auth/me', '/api/campaigns', '/api/campaigns/:id/members', '/api/campaigns/:id/messages',
   '/api/campaigns/:id/initiative', '/api/campaigns/:id/scenes', '/api/campaigns/:id/assets',
   '/api/scenes/:id/tokens', '/api/scenes/:id/layers', '/api/scenes/:id/objects', '/api/scenes/:id/fog',
+  '/api/scenes/:id/player-snapshot',
   '/api/scenes/:id/geometry', '/api/scenes/:id/geometry/:id', '/api/scenes/:id/lighting',
   '/api/scenes/:id/player-view/:id/fog', '/api/assets/:id',
 ]);

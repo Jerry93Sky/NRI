@@ -207,5 +207,40 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     expect(fog.status()).toBe(200);
     expect(fog.headers()['cache-control']).toBe('private, no-store');
     expect(fog.headers()['accept-ranges']).toBe('none');
+
+    const { scene: nextScene } = await json<{ scene: { id: string; version: number } }>(gm.request.post('/api/scenes', {
+      data: { campaignId: campaign.id, title: 'Quiet Landing', gridSize: 48 },
+    }), 201);
+    await player.locator('.r2-layout-picker select').selectOption('compact');
+    const hero = player.locator('.r2-hero-card');
+    await expect(hero).toContainText('Lantern Bearer');
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const originalSnapshot = scenePath + '/player-snapshot';
+    await player.route(`**${originalSnapshot}`, async (route) => {
+      const response = await route.fetch();
+      held.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    try {
+      await json(gm.request.post(scenePath + '/geometry', { data: {
+        kind: 'WALL', doorState: null, visibility: 'SECRET', blocksMovement: true, blocksVision: true,
+        start: { x: 16, y: 1900 }, end: { x: 64, y: 1900 },
+      } }), 201);
+      await held.promise;
+      const nextSnapshot = player.waitForResponse((response) =>
+        new URL(response.url()).pathname === `/api/scenes/${nextScene.id}/player-snapshot` && response.ok());
+      await json(gm.request.put(`/api/scenes/${nextScene.id}/activate`, { data: { expectedVersion: nextScene.version } }), 200);
+      expect(await (await nextSnapshot).json()).toMatchObject({ tokens: [], objects: [] });
+      await expect(player.locator('.canvas-toolbar')).toContainText('Quiet Landing');
+      const oldResponse = player.waitForResponse((response) => new URL(response.url()).pathname === originalSnapshot);
+      release.resolve();
+      expect(await (await oldResponse).json()).toMatchObject({ tokens: expect.arrayContaining([expect.objectContaining({ id: token.id })]) });
+      await player.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(player.locator('.canvas-toolbar')).toContainText('Quiet Landing');
+      await expect(hero).toContainText('Characters');
+      expect((await player.request.get(originalSnapshot)).status()).toBe(404);
+    } finally { release.resolve(); }
   } finally { await playerContext.close(); }
 });

@@ -28,7 +28,7 @@ export type PlayerSceneProjection = { tokenIds: Set<string>; objectIds: Set<stri
 type VisionScene = Pick<typeof scenes.$inferSelect, 'id' | 'width' | 'height' | 'gridSize'>;
 
 export async function readVisionBlockers(tx: Transaction, sceneId: string): Promise<VisionBlocker[]> {
-  const rows = await tx.select().from(sceneObstacles).where(eq(sceneObstacles.sceneId, sceneId));
+  const rows = await tx.select().from(sceneObstacles).where(eq(sceneObstacles.sceneId, sceneId)).orderBy(asc(sceneObstacles.id));
   return rows.map((obstacle) => ({
     id: obstacle.id,
     start: { x: obstacle.startX / sceneGeometryScale, y: obstacle.startY / sceneGeometryScale },
@@ -125,26 +125,34 @@ function playerSight(scene: Pick<VisionScene, 'width' | 'height' | 'gridSize'>, 
 }
 
 // Used after the caller has pinned an active LOS scene and current audience.
-export async function readSceneSightForPlayers(tx: Transaction, scene: VisionScene, viewerUserIds: Iterable<string>, lockSources = false) {
+export async function readSceneSightForPlayers(tx: Transaction, scene: VisionScene, viewerUserIds: Iterable<string>,
+  { lockSources = false, storedLighting }: { lockSources?: boolean; storedLighting?: SceneLighting } = {}) {
   const viewerIds = [...new Set(viewerUserIds)];
-  const [storedLighting, blockers] = await Promise.all([readSceneLighting(tx, scene.id), readVisionBlockers(tx, scene.id)]);
-  const party = await partySightOwners(tx, scene.id, storedLighting);
+  const [currentLighting, blockers] = await Promise.all([storedLighting ?? readSceneLighting(tx, scene.id), readVisionBlockers(tx, scene.id)]);
+  const party = await partySightOwners(tx, scene.id, currentLighting);
   const ownerIds = [...new Set([...viewerIds, ...(party ?? [])])];
-  const anchorIds = storedLighting.lights.flatMap(({ tokenId }) => tokenId ? [tokenId] : []);
+  const anchorIds = currentLighting.lights.flatMap(({ tokenId }) => tokenId ? [tokenId] : []);
   const sourceQuery = tx.select({ id: tokens.id, ownerUserId: tokens.ownerUserId, hidden: tokens.hidden, deletedAt: tokens.deletedAt,
     x: tokens.x, y: tokens.y, visionRadius: tokens.visionRadius, characterId: tokens.characterId }).from(tokens)
     .where(and(eq(tokens.sceneId, scene.id), eq(tokens.hidden, false), isNull(tokens.deletedAt),
       or(inArray(tokens.ownerUserId, ownerIds), inArray(tokens.id, anchorIds))));
   const orderedSources = sourceQuery.orderBy(asc(tokens.id));
   const sources = await (lockSources ? orderedSources.for('share') : orderedSources);
-  const lighting = resolveTokenLights(storedLighting, sources, scene.gridSize);
+  const lighting = resolveTokenLights(currentLighting, sources, scene.gridSize);
   const linked = await linkedSight(tx, scene.id, sources, lighting, new Set(ownerIds), lockSources);
-  const profiles = new Map(lighting.vision?.profiles?.map(entry => [entry.tokenId, entry]));
-  const illuminate = lighting.vision?.enabled ? createSceneIllumination(scene, lighting, blockers) : undefined;
-  const byViewer = new Map(viewerIds.map((id) => [id, playerSight(scene, id, sources, blockers, lighting, illuminate, party, linked)]));
-  const depiction = (id: string) => lighting.vision?.enabled ? sources.filter(({ ownerUserId }) => viewerCanUseSource(ownerUserId, id, party))
-    .map(token => [token.id, token.x, token.y, resolveTokenSight(token, profiles.get(token.id), linked?.get(token.id))]) : [];
-  return { lighting, blockers, byViewer, depiction };
+  // Capture the inputs used by playerSight and by raster shading. The final authority transaction
+  // compares the inputs themselves, which also detects changes that leave the coarse grid mask equal.
+  const rasterInputs = () => JSON.stringify([
+    scene.width, scene.height, scene.gridSize, lighting, blockers, sources,
+    party ? [...party].sort() : [], linked ? [...linked].sort(([left], [right]) => left.localeCompare(right)) : [],
+  ]);
+  return {
+    lighting, blockers, rasterInputs,
+    get byViewer() {
+      const illuminate = lighting.vision?.enabled ? createSceneIllumination(scene, lighting, blockers) : undefined;
+      return new Map(viewerIds.map((id) => [id, playerSight(scene, id, sources, blockers, lighting, illuminate, party, linked)]));
+    },
+  };
 }
 
 export async function readPlayerSceneProjection(tx: Transaction, scene: VisionScene, viewerUserId: string) {
