@@ -1,0 +1,504 @@
+{
+  "scenario": "greyhaven-fog-pixi-2048-v1",
+  "latencyMetric": "maximum viewer latency per completed event",
+  "series": [
+    {
+      "build": "b9025a0",
+      "workload": "movement-two-1",
+      "players": 2,
+      "load": "movement",
+      "intervalMs": 1600,
+      "events": 100,
+      "elapsedMs": 174016,
+      "completedViewerSamples": 200,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 200,
+      "browserAbortedRequests": 0,
+      "serverCancellationCount": 0,
+      "serverStatusCounts": {
+        "200": 200
+      },
+      "httpStatusCounts": {
+        "200": 1239,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 32825900,
+      "eventToPixiRenderMs": {
+        "count": 100,
+        "p50": 667.1,
+        "p95": 1503.6,
+        "p99": 1790.6,
+        "max": 3156.3
+      },
+      "eventToNextFrameMs": {
+        "count": 100,
+        "p50": 693.7,
+        "p95": 1529.5,
+        "p99": 1817.4,
+        "max": 3208.4
+      },
+      "serverRssBytes": {
+        "first": 310788096,
+        "last": 316743680,
+        "max": 326594560
+      },
+      "admission": {
+        "maxQueued": 0,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 305.5,
+        "composePixels": 41.7,
+        "lockAndReadSight": 21.9,
+        "verifyExplorationAndCommit": 366.7,
+        "requestToHeaders": 882.4,
+        "bodyToTexture": 82.1,
+        "coalescingAndScheduling": 68.5,
+        "rendererToNextFrame": 47.4
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    },
+    {
+      "build": "b9025a0",
+      "workload": "movement-two-2",
+      "players": 2,
+      "load": "movement",
+      "intervalMs": 1600,
+      "events": 100,
+      "elapsedMs": 175070,
+      "completedViewerSamples": 200,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 200,
+      "browserAbortedRequests": 0,
+      "serverCancellationCount": 0,
+      "serverStatusCounts": {
+        "200": 200
+      },
+      "httpStatusCounts": {
+        "200": 1245,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 32825900,
+      "eventToPixiRenderMs": {
+        "count": 100,
+        "p50": 693.2,
+        "p95": 1322.3,
+        "p99": 1565.7,
+        "max": 1585
+      },
+      "eventToNextFrameMs": {
+        "count": 100,
+        "p50": 729,
+        "p95": 1356.6,
+        "p99": 1607.4,
+        "max": 1610.3
+      },
+      "serverRssBytes": {
+        "first": 310308864,
+        "last": 298758144,
+        "max": 339066880
+      },
+      "admission": {
+        "maxQueued": 0,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 360.9,
+        "composePixels": 47.6,
+        "lockAndReadSight": 41,
+        "verifyExplorationAndCommit": 151.4,
+        "requestToHeaders": 923.1,
+        "bodyToTexture": 87.2,
+        "coalescingAndScheduling": 68.3,
+        "rendererToNextFrame": 46.2
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    },
+    {
+      "build": "b9025a0",
+      "workload": "movement-two-3",
+      "players": 2,
+      "load": "movement",
+      "intervalMs": 1600,
+      "events": 100,
+      "elapsedMs": 184001,
+      "completedViewerSamples": 200,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 200,
+      "browserAbortedRequests": 0,
+      "serverCancellationCount": 0,
+      "serverStatusCounts": {
+        "200": 200
+      },
+      "httpStatusCounts": {
+        "200": 1239,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 32825900,
+      "eventToPixiRenderMs": {
+        "count": 100,
+        "p50": 749.9,
+        "p95": 1953.3,
+        "p99": 3231,
+        "max": 3377.5
+      },
+      "eventToNextFrameMs": {
+        "count": 100,
+        "p50": 786,
+        "p95": 1978.8,
+        "p99": 3264.4,
+        "max": 3404.6
+      },
+      "serverRssBytes": {
+        "first": 294178816,
+        "last": 284958720,
+        "max": 320835584
+      },
+      "admission": {
+        "maxQueued": 0,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 345.6,
+        "composePixels": 48.9,
+        "lockAndReadSight": 37.8,
+        "verifyExplorationAndCommit": 562.6,
+        "requestToHeaders": 1497.3,
+        "bodyToTexture": 80,
+        "coalescingAndScheduling": 71,
+        "rendererToNextFrame": 49.2
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    },
+    {
+      "build": "b9025a0",
+      "workload": "sustained-two",
+      "players": 2,
+      "load": "mixed",
+      "intervalMs": 2600,
+      "events": 458,
+      "elapsedMs": 1202218,
+      "completedViewerSamples": 916,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 916,
+      "browserAbortedRequests": 27,
+      "serverCancellationCount": 27,
+      "serverStatusCounts": {
+        "200": 916,
+        "499": 27
+      },
+      "httpStatusCounts": {
+        "200": 6756,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 286815754,
+      "eventToPixiRenderMs": {
+        "count": 458,
+        "p50": 547.3,
+        "p95": 1305.2,
+        "p99": 2176.3,
+        "max": 4610.1
+      },
+      "eventToNextFrameMs": {
+        "count": 458,
+        "p50": 575.1,
+        "p95": 1341.5,
+        "p99": 2200.3,
+        "max": 4633.8
+      },
+      "serverRssBytes": {
+        "first": 278323200,
+        "last": 341245952,
+        "max": 351420416
+      },
+      "admission": {
+        "maxQueued": 1,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 293.3,
+        "composePixels": 46.4,
+        "lockAndReadSight": 14.7,
+        "verifyExplorationAndCommit": 297.7,
+        "requestToHeaders": 760.9,
+        "bodyToTexture": 79.2,
+        "coalescingAndScheduling": 70.8,
+        "rendererToNextFrame": 46.1
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    },
+    {
+      "build": "da1c31b",
+      "workload": "movement-two-1",
+      "players": 2,
+      "load": "movement",
+      "intervalMs": 1600,
+      "events": 100,
+      "elapsedMs": 164692,
+      "completedViewerSamples": 200,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 200,
+      "browserAbortedRequests": 0,
+      "serverCancellationCount": 0,
+      "serverStatusCounts": {
+        "200": 200
+      },
+      "httpStatusCounts": {
+        "200": 835,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 32825900,
+      "eventToPixiRenderMs": {
+        "count": 100,
+        "p50": 543.3,
+        "p95": 924.5,
+        "p99": 1548.7,
+        "max": 1709.3
+      },
+      "eventToNextFrameMs": {
+        "count": 100,
+        "p50": 572.2,
+        "p95": 996.1,
+        "p99": 1584.5,
+        "max": 1733.5
+      },
+      "serverRssBytes": {
+        "first": 308895744,
+        "last": 277147648,
+        "max": 331010048
+      },
+      "admission": {
+        "maxQueued": 0,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 291,
+        "composePixels": 27.9,
+        "lockAndReadSight": 16.8,
+        "verifyExplorationAndCommit": 42.3,
+        "requestToHeaders": 599.5,
+        "bodyToTexture": 67.8,
+        "coalescingAndScheduling": 71.2,
+        "rendererToNextFrame": 47.4
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    },
+    {
+      "build": "da1c31b",
+      "workload": "movement-two-2",
+      "players": 2,
+      "load": "movement",
+      "intervalMs": 1600,
+      "events": 100,
+      "elapsedMs": 165564,
+      "completedViewerSamples": 200,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 200,
+      "browserAbortedRequests": 0,
+      "serverCancellationCount": 0,
+      "serverStatusCounts": {
+        "200": 200
+      },
+      "httpStatusCounts": {
+        "200": 835,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 32825900,
+      "eventToPixiRenderMs": {
+        "count": 100,
+        "p50": 576.4,
+        "p95": 1012.9,
+        "p99": 1820.1,
+        "max": 2277.2
+      },
+      "eventToNextFrameMs": {
+        "count": 100,
+        "p50": 606.6,
+        "p95": 1059.2,
+        "p99": 1843.9,
+        "max": 2325.9
+      },
+      "serverRssBytes": {
+        "first": 267706368,
+        "last": 296943616,
+        "max": 310808576
+      },
+      "admission": {
+        "maxQueued": 0,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 297,
+        "composePixels": 22.6,
+        "lockAndReadSight": 22.4,
+        "verifyExplorationAndCommit": 46.9,
+        "requestToHeaders": 660.4,
+        "bodyToTexture": 69,
+        "coalescingAndScheduling": 70.5,
+        "rendererToNextFrame": 47.4
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    },
+    {
+      "build": "da1c31b",
+      "workload": "movement-two-3",
+      "players": 2,
+      "load": "movement",
+      "intervalMs": 1600,
+      "events": 100,
+      "elapsedMs": 169466,
+      "completedViewerSamples": 200,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 200,
+      "browserAbortedRequests": 0,
+      "serverCancellationCount": 0,
+      "serverStatusCounts": {
+        "200": 200
+      },
+      "httpStatusCounts": {
+        "200": 835,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 32825900,
+      "eventToPixiRenderMs": {
+        "count": 100,
+        "p50": 633.3,
+        "p95": 1450.3,
+        "p99": 1653.4,
+        "max": 1792
+      },
+      "eventToNextFrameMs": {
+        "count": 100,
+        "p50": 660.4,
+        "p95": 1477.1,
+        "p99": 1686.7,
+        "max": 1814.8
+      },
+      "serverRssBytes": {
+        "first": 291471360,
+        "last": 285417472,
+        "max": 325328896
+      },
+      "admission": {
+        "maxQueued": 0,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 315.8,
+        "composePixels": 24.3,
+        "lockAndReadSight": 35.3,
+        "verifyExplorationAndCommit": 62.2,
+        "requestToHeaders": 879.3,
+        "bodyToTexture": 71,
+        "coalescingAndScheduling": 68.5,
+        "rendererToNextFrame": 47.6
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    },
+    {
+      "build": "da1c31b",
+      "workload": "sustained-two",
+      "players": 2,
+      "load": "mixed",
+      "intervalMs": 2600,
+      "events": 461,
+      "elapsedMs": 1203791,
+      "completedViewerSamples": 922,
+      "incompleteEvents": 0,
+      "matchedServerResponses": 922,
+      "browserAbortedRequests": 3,
+      "serverCancellationCount": 2,
+      "serverStatusCounts": {
+        "200": 922,
+        "499": 2
+      },
+      "httpStatusCounts": {
+        "200": 4558,
+        "201": 11,
+        "404": 2
+      },
+      "receivedFogBytes": 288497270,
+      "eventToPixiRenderMs": {
+        "count": 461,
+        "p50": 485,
+        "p95": 612.6,
+        "p99": 1157.4,
+        "max": 1964.8
+      },
+      "eventToNextFrameMs": {
+        "count": 461,
+        "p50": 514.3,
+        "p95": 641.5,
+        "p99": 1180,
+        "max": 1997.3
+      },
+      "serverRssBytes": {
+        "first": 285442048,
+        "last": 327213056,
+        "max": 330596352
+      },
+      "admission": {
+        "maxQueued": 0,
+        "maxActive": 2,
+        "lastQueued": 0
+      },
+      "stagesP95Ms": {
+        "queue": 0,
+        "encodeWebp": 235.7,
+        "composePixels": 29.3,
+        "lockAndReadSight": 5.3,
+        "verifyExplorationAndCommit": 20.4,
+        "requestToHeaders": 372.4,
+        "bodyToTexture": 65.9,
+        "coalescingAndScheduling": 70.3,
+        "rendererToNextFrame": 44.9
+      },
+      "rasterReuse": {
+        "cached": 0,
+        "joined": 0
+      }
+    }
+  ]
+}
