@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { cpus, platform, release, totalmem } from 'node:os';
 import type { SceneLighting } from '@nri/contracts/geometry';
 import { waitForMovableToken } from '../e2e/helpers/tabletop';
+import { auditTableTraffic } from './tableTraffic';
 
 type Point = { x: number; y: number };
 type Phase = { phase: string; at: number };
@@ -102,9 +103,9 @@ test('records normal tabletop fog updates through the actual Pixi render', async
   const players = Number(process.env.NRI_FOG_PLAYERS ?? '2');
   const rounds = Number(process.env.NRI_FOG_ROUNDS ?? '100');
   const sustainedMs = Number(process.env.NRI_FOG_MINUTES ?? '0') * 60_000;
-  const intervalMs = Number(process.env.NRI_FOG_INTERVAL_MS ?? (players === 4 ? '3000' : players === 2 ? '1600' : '1100'));
+  const intervalMs = Number(process.env.NRI_FOG_INTERVAL_MS ?? (players >= 4 ? '3000' : players === 2 ? '1600' : '1100'));
   const load = process.env.NRI_FOG_LOAD ?? 'movement';
-  expect([1, 2, 4]).toContain(players);
+  expect([1, 2, 4, 6]).toContain(players);
   expect(Number.isInteger(rounds) && rounds >= 1 && rounds <= 1000).toBe(true);
   expect(Number.isFinite(sustainedMs) && sustainedMs >= 0 && sustainedMs <= 40 * 60_000).toBe(true);
   expect(Number.isInteger(intervalMs) && intervalMs >= 0 && intervalMs <= 10_000).toBe(true);
@@ -143,7 +144,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     });
     const doorFields = { ...barrier, kind: 'DOOR', doorState: 'CLOSED', start: { x: 704, y: 416 }, end: { x: 704, y: 576 } };
     let { obstacle: door } = await request<{ obstacle: { id: string; version: number } }>(manager.request, route + '/geometry', 'POST', 201, doorFields);
-    const rows = [7, 11, 15, 19];
+    const rows = [7, 11, 15, 19, 23, 27];
     const tokens = [];
     for (let index = 0; index < players; index++) {
       const { token } = await request<{ token: { id: string } }>(manager.request, '/api/tokens', 'POST', 201,
@@ -160,6 +161,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
       tint: '#96bfff', intensity: .8, enabled: true });
     await request(manager.request, route + '/lighting', 'PUT', 200, { lighting, expectedRevision: await revision() });
     const table = `/#campaigns/${campaign.id}/table`;
+    const traffic = process.env.NRI_FOG_TRAFFIC === '1' && baseURL ? auditTableTraffic(new URL(baseURL).origin, viewers) : undefined;
     const coldFrames = await Promise.all(viewers.map(async (page, index) => {
       expect((await page.request.get(`/api/assets/${asset.id}`)).status()).toBe(404);
       await page.addInitScript(installProbe);
@@ -210,6 +212,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
         failures: results.filter(result => result.failed || result.missing.length).length,
         abortedRequests: attempts.filter(probe => probe.failed).length,
         byteCount: attempts.reduce((sum, probe) => sum + (probe.bytes ?? 0), 0),
+        ...(traffic && { traffic: traffic.totals }),
         statsMs: Object.fromEntries([...fields].map(field => [field, summarize(samples.flatMap(sample => sample.ms[field] ?? []))])),
         results,
       }, null, 2));
@@ -222,18 +225,22 @@ test('records normal tabletop fog updates through the actual Pixi render', async
         (window as InstrumentedWindow).__fogTrace = { phases: [], probes: [], releasedAt: null };
       })));
       const event = load === 'movement' ? 'movement' : (['movement', 'simultaneous', 'door', 'transition', 'movement'] as const)[round % 5]!;
+      traffic?.start(event);
       let start = Date.now();
       const actors = event === 'simultaneous' ? viewers.map((_, index) => index) : [0];
       let failed = false;
       try {
         if (event === 'door') {
           doorOpen = !doorOpen;
+          traffic?.serverCall('PATCH', route + '/geometry/' + door.id);
           ({ obstacle: door } = await request(manager.request, route + '/geometry/' + door.id, 'PATCH', 200,
             { ...doorFields, doorState: doorOpen ? 'OPEN' : 'CLOSED', expectedVersion: door.version }));
         } else if (event === 'transition') {
+          traffic?.serverCall('GET', route + '/geometry');
           const expectedRevision = await revision();
           day = !day;
           start = Date.now();
+          traffic?.serverCall('PUT', route + '/lighting');
           await request(manager.request, route + '/lighting', 'PUT', 200,
             { lighting: { ...lighting, ambient: day ? 'DAY' : 'NIGHT' }, expectedRevision });
         } else {
@@ -279,6 +286,7 @@ test('records normal tabletop fog updates through the actual Pixi render', async
     expect(results.length).toBeGreaterThanOrEqual(rounds);
     expect(results.every(result => !result.failed && !result.missing.length)).toBe(true);
     if (load === 'mixed') {
+      traffic?.start('reconnect');
       await Promise.all(viewers.map(async (page, index) => {
         const start = Date.now();
         await page.reload();

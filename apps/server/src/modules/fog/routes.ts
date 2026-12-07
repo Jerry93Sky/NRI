@@ -55,10 +55,11 @@ export function registerFogRoutes(app: FastifyInstance, io: Server) {
       profile?.finish(cancelled.signal.aborted ? 499 : status, bytes, accepted && { accepted, released: admission.stats() });
     }
   }
-  app.get(fogPath, { exposeHeadRoute: false }, (request, reply) => sendRaster(request, reply, false));
-  app.get('/api/scenes/:sceneId/player-view/:playerId/fog', { exposeHeadRoute: false }, (request, reply) => sendRaster(request, reply, true));
+  const rasterOptions = { exposeHeadRoute: false, config: { httpQuota: 'fog' as const } };
+  app.get(fogPath, rasterOptions, (request, reply) => sendRaster(request, reply, false));
+  app.get('/api/scenes/:sceneId/player-view/:playerId/fog', rasterOptions, (request, reply) => sendRaster(request, reply, true));
 
-  app.post(`${fogPath}/reset`, async (request, reply) => {
+  app.post(`${fogPath}/reset`, { config: { httpQuota: 'administration' } }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });

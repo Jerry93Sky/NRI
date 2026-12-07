@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import argon2 from 'argon2';
 import { eq } from 'drizzle-orm';
 import { loginSchema, registerSchema } from '@nri/contracts';
@@ -9,16 +8,18 @@ import type { Server } from 'socket.io';
 import { digest, parseBody, userForCookie } from '../../security/access.js';
 import { cookieName, cookieOptions } from '../../config/runtime.js';
 import { disconnectSession } from '../../realtime/session.js';
+import { newSessionToken } from '../../security/sessionQuota.js';
 
 export function registerAuthRoutes(app: FastifyInstance, io: Server) {
   const publicUser = (user: { id: string; email: string; displayName: string }) => ({ id: user.id, email: user.email, displayName: user.displayName });
 
   async function issueSession(userId: string, previousToken?: string) {
     const previousHash = previousToken ? digest(previousToken) : null;
-    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + cookieOptions.maxAge * 1000);
+    const token = newSessionToken(userId, expiresAt);
     await db.transaction(async (tx) => {
       if (previousHash) await tx.delete(sessions).where(eq(sessions.tokenHash, previousHash));
-      await tx.insert(sessions).values({ tokenHash: digest(token), userId, expiresAt: new Date(Date.now() + cookieOptions.maxAge * 1000) });
+      await tx.insert(sessions).values({ tokenHash: digest(token), userId, expiresAt });
     });
     if (previousHash) disconnectSession(io, previousHash);
     return token;

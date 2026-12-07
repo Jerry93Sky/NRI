@@ -1,6 +1,5 @@
 import Fastify, { LogController } from 'fastify';
 import cookie from '@fastify/cookie';
-import rateLimit from '@fastify/rate-limit';
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -30,6 +29,7 @@ import { registerSceneContentRoutes } from './modules/scene-content/routes.js';
 import { registerAssetRoutes } from './modules/assets/routes.js';
 import { registerTokenRoutes } from './modules/tokens/routes.js';
 import { errorCategory, operationalLogOptions } from './security/logging.js';
+import { registerHttpRateLimits } from './security/httpRateLimits.js';
 
 export async function createApp() {
   await mkdir(uploadDirectory, { recursive: true });
@@ -44,7 +44,7 @@ export async function createApp() {
   let failedRequests = 0;
   let shuttingDown = false;
   await app.register(cookie);
-  await app.register(rateLimit, { global: true, max: process.env.NODE_ENV === 'test' ? 500 : 120, timeWindow: '1 minute' });
+  await registerHttpRateLimits(app);
   await app.register(import('@fastify/multipart'), { limits: { files: 12, fileSize: 12 * 1024 * 1024, fields: 0, parts: 12 } });
   if (!isProduction && sessionSecret.length < 24) app.log.warn('Set a unique SESSION_SECRET in .env before local use.');
   app.setErrorHandler((error, request, reply) => {

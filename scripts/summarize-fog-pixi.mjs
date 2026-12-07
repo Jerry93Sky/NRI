@@ -8,7 +8,14 @@ const browser = JSON.parse(await readFile(browserReport, 'utf8'));
 const allowedIds = new Set(browser.results.flatMap(event => [...event.samples, ...(event.incomplete ?? [])]
   .flatMap(sample => sample.probes.map(probe => probe.sample))));
 const profiles = new Map();
+const httpStatusCounts = {};
 for (const line of (await readFile(serverLog, 'utf8')).split(/\r?\n/)) {
+  if (line.startsWith('{') && line.includes('"msg":"Request completed"')) {
+    const request = JSON.parse(line);
+    if (Number.isInteger(request.statusCode)) {
+      httpStatusCounts[request.statusCode] = (httpStatusCounts[request.statusCode] ?? 0) + 1;
+    }
+  }
   if (!line.startsWith('{"kind":"fog-profile"')) continue;
   const profile = JSON.parse(line);
   if (allowedIds.has(profile.sample)) profiles.set(profile.sample, profile);
@@ -51,9 +58,11 @@ const summary = {
   incompleteEvents: browser.failures,
   matchedServerResponses: success.length,
   serverStatusCounts: statuses,
+  httpStatusCounts,
   serverCancellationCount: statuses[499] ?? 0,
   browserAbortedRequests: browser.abortedRequests,
   receivedFogBytes: browser.byteCount,
+  ...(browser.traffic && { traffic: browser.traffic }),
   coldRequestToNextFrameMs: summarize(browser.coldFrames.map(frame => frame.requestToNextFrame)),
   reconnectNavigationToNextFrameMs: summarize((browser.reconnectFrames ?? []).map(frame => frame.navigationToNextFrameMs)),
   eventToPixiRenderMs: summarize(completeEvents.map(event => Math.max(...event.samples.map(sample => sample.ms.toPixiRender)))),

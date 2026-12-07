@@ -60,7 +60,7 @@ function testFault(request: FastifyRequest, stage: string) {
 
 export function registerAssetRoutes(app: FastifyInstance, io: Server) {
   const uploadAdmission = createUploadAdmission();
-  app.post('/api/campaigns/:campaignId/assets', async (request, reply) => {
+  app.post('/api/campaigns/:campaignId/assets', { config: { httpQuota: 'media' } }, async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { campaignId } = request.params as { campaignId: string };

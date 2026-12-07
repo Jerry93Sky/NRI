@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import { retryAfterDelay } from '../../services/retryAfter';
 import { reportFogPhase } from './fogTiming';
 
 export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: string, connected: boolean) {
@@ -13,6 +14,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let invalidationTimer: ReturnType<typeof setTimeout> | undefined;
     let url: string | undefined;
+    let nextAllowedFetch = 0;
     const clearImage = () => {
       if (url) URL.revokeObjectURL(url);
       url = undefined;
@@ -22,16 +24,28 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
       const request = ++version;
       pending?.abort();
       clearTimeout(timer);
+      if (clear) clearImage();
+      const waiting = nextAllowedFetch - Date.now();
+      if (waiting > 0) {
+        timer = setTimeout(() => { void refresh(false, retry); }, waiting);
+        return;
+      }
       const controller = new AbortController();
       pending = controller;
-      if (clear) clearImage();
       try {
         reportFogPhase('fetch-started');
         const response = await fetch(`/api/scenes/${sceneId}/fog`, { cache: 'no-store', signal: controller.signal });
         if (!active || request !== version) return;
-        if ((response.status === 409 || response.status === 503) && retry) {
-          timer = setTimeout(() => { void refresh(false, false); }, 250);
-          return;
+        if (response.status === 409 || response.status === 429 || response.status === 503) {
+          if (response.status === 429) clearImage();
+          const delay = response.status === 409 ? 250 : retryAfterDelay(response.headers, 250);
+          if (delay !== null) {
+            nextAllowedFetch = Date.now() + delay;
+            if (retry) {
+              timer = setTimeout(() => { void refresh(false, false); }, delay);
+              return;
+            }
+          }
         }
         if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/webp') {
           clearImage();

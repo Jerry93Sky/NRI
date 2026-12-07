@@ -26,7 +26,7 @@ function notifyRosterChange(io: Server, campaignId: string) {
 
 export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
   registerLobbyRoutes(app, io);
-  app.post('/api/invitations', async (request, reply) => {
+  app.post('/api/invitations', { config: { httpQuota: 'administration' } }, async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const input = parseBody(inviteSchema, request.body);
@@ -84,7 +84,7 @@ export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
     return { campaignId: result.campaignId };
   });
 
-  app.delete('/api/invitations/:invitationId', async (request, reply) => {
+  app.delete('/api/invitations/:invitationId', { config: { httpQuota: 'administration' } }, async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { invitationId } = request.params as { invitationId: string };
@@ -124,7 +124,7 @@ export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
     return result.rows;
   });
 
-  app.post('/api/campaigns/:campaignId/members/:memberId/role', async (request, reply) => {
+  app.post('/api/campaigns/:campaignId/members/:memberId/role', { config: { httpQuota: 'administration' } }, async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { campaignId, memberId } = request.params as { campaignId: string; memberId: string };
@@ -151,7 +151,7 @@ export function registerMembershipRoutes(app: FastifyInstance, io: Server) {
     return { membership: result.membership };
   });
 
-  app.delete('/api/campaigns/:campaignId/members/:memberId', async (request, reply) => {
+  app.delete('/api/campaigns/:campaignId/members/:memberId', { config: { httpQuota: 'administration' } }, async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { campaignId, memberId } = request.params as { campaignId: string; memberId: string };

@@ -71,9 +71,25 @@ test('private fog keeps explored pixels and applies night lighting only to curre
       await page.getByRole('button', { name: 'Fit scene', exact: true }).click();
     }
     const fogPath = scenePath + '/fog';
+    const fogRequests: number[] = [];
+    await player.addInitScript(() => {
+      (window as Window & { __everdoorFogTiming?: (phase: string) => void }).__everdoorFogTiming = phase => {
+        if (phase === 'pixi-rendered') document.documentElement.dataset.recoveredFog = 'yes';
+      };
+    });
+    await player.route(`**${fogPath}`, route => {
+      fogRequests.push(performance.now());
+      return fogRequests.length === 1
+        ? route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, json: { error: 'RATE_LIMITED' } })
+        : route.continue();
+    });
     const first = player.waitForResponse((response) => new URL(response.url()).pathname === fogPath && response.ok());
     await open(player);
     await (await first).finished();
+    await expect(player.locator('html')).toHaveAttribute('data-recovered-fog', 'yes');
+    expect(fogRequests.length).toBeGreaterThanOrEqual(2);
+    expect(fogRequests[1]! - fogRequests[0]!).toBeGreaterThanOrEqual(1000);
+    await player.unroute(`**${fogPath}`);
     await open(gm);
     const metadata = await json<Array<{ id: string; backgroundAssetId: string | null; fogEnabled: boolean }>>(
       player.request.get(campaignPath + '/scenes'), 200);

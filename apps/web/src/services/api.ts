@@ -1,3 +1,5 @@
+import { retryAfterDelay, waitToRetry } from './retryAfter';
+
 type ApiOptions = RequestInit & { recoverable?: boolean | 'scene' };
 const campaignRequests = new Map<string, string>();
 const sceneRequests = new Map<string, string>();
@@ -30,7 +32,17 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (requestOptions.body !== undefined && !(requestOptions.body instanceof FormData) && !headers.has('content-type')) headers.set('content-type', 'application/json');
   let responseReceived = false;
   try {
-    const response = await fetch(path, { ...requestOptions, credentials: 'include', headers });
+    const request = { ...requestOptions, credentials: 'include' as const, headers };
+    let response = await fetch(path, request);
+    const method = (request.method ?? 'GET').toUpperCase();
+    if (!recoverable && (method === 'GET' || method === 'HEAD') && response.status === 429) {
+      const delay = retryAfterDelay(response.headers);
+      if (delay !== null) {
+        await response.body?.cancel().catch(() => undefined);
+        await waitToRetry(delay, request.signal);
+        response = await fetch(path, request);
+      }
+    }
     responseReceived = true;
     let result: any = null;
     try { result = response.status === 204 ? null : await response.json(); }
