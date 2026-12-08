@@ -29,6 +29,10 @@ jobs:
         env:
           R6_CHECK_ART: '1'
   editable-examples:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [media, multi-floor]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -63,14 +67,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @nri/server build && pnpm db:migrate
       - run: pnpm --filter @nri/web exec playwright install --with-deps chromium
-      - run: pnpm typecheck && pnpm test
+      - if: matrix.suite == 'media'
+        run: pnpm typecheck && pnpm test
       - name: Verify the server media library and historical map revisions
+        if: matrix.suite == 'media'
         run: |
           source scripts/ci-browser-api.sh
           start_api
           NRI_API_URL="$API_PROXY_TARGET" pnpm --filter @nri/server exec node scripts/map-media-store.mjs
           stop_api
       - name: Author maps from scratch and verify the Map Studio regressions
+        if: matrix.suite == 'media'
         run: |
           source scripts/ci-browser-api.sh
           for spec in map-media-from-scratch map-media-management map-starter-examples map-resource map-object-edit; do
@@ -79,10 +86,16 @@ jobs:
             stop_api
           done
       - name: Verify the R6.2 canvas and player isolation
+        if: matrix.suite == 'multi-floor'
         run: |
           source scripts/ci-browser-api.sh
-          for spec in map-environment-r62 map-studio-r62-layout map-playable-building scene-visibility; do
+          for spec in map-environment-r62 map-studio-r62-layout scene-visibility; do
             start_api
             pnpm --filter @nri/web e2e "$spec.spec.ts"
+            stop_api
+          done
+          for projection in DIMETRIC TOP_DOWN; do
+            start_api
+            pnpm --filter @nri/web e2e map-playable-building.spec.ts --grep "$projection"
             stop_api
           done

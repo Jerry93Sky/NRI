@@ -305,7 +305,7 @@ export function App() {
   const mapInput = useRef<HTMLInputElement>(null);
   const assetInput = useRef<HTMLInputElement>(null);
   const socket = useMemo<Socket>(() => io({ autoConnect: false, withCredentials: true, transports: ['websocket', 'polling'] }), []);
-  const { scene, setScene, scenes, setScenes, openScene, reloadSceneContent, tokens, setTokens,
+  const { scene, setScene, scenes, setScenes, openScene, followFloor, reloadSceneContent, tokens, setTokens,
     layers, setLayers, objects, setObjects, activeLayerId, setActiveLayerId, members, messages, setMessages,
     rolls, setRolls, initiative, setInitiative, connected, campaignIdRef, isCurrentScope } = useTabletopSync({
     user, campaign, preferredSceneId: workspace.sceneId, socket, setCampaign, setCampaigns, setError, setUser,
@@ -1649,8 +1649,8 @@ export function App() {
             gm={canManage} connected={connected} ru={language === 'ru'} report={setError}
             onTraverse={(sceneId, tokenId) => {
               setFloorFocus({ sceneId, tokenId }); setBuildingView('auto');
-              const destination = canManage ? scenes.find(item => item.id === sceneId) : undefined;
-              if (destination) { setSelectedTokenIds([tokenId]); void openScene(destination); }
+              if (canManage) setSelectedTokenIds([tokenId]);
+              return followFloor(sceneId).catch(error => setError(error.message));
             }} />}
           {scene && objects.some(item => item.mapAppearance?.roof) && <label className="building-view-mode">
             {language === 'ru' ? 'Показ здания' : 'Building view'} <select value={buildingView} onChange={event => setBuildingView(event.target.value as typeof buildingView)}>

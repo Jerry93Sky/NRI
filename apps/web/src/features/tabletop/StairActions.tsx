@@ -5,7 +5,7 @@ import { api } from '../../services/api';
 
 type Props = {
   sceneId: string; tokens: PublicToken[]; viewerId: string; gm: boolean; ru: boolean; connected: boolean;
-  onTraverse: (sceneId: string, tokenId: string) => void; report: (message: string) => void;
+  onTraverse: (sceneId: string, tokenId: string) => Promise<void>; report: (message: string) => void;
 };
 export function StairActions({ sceneId, tokens, viewerId, gm, ru, connected, onTraverse, report }: Props) {
   const [choices, setChoices] = useState<SceneStairChoice[]>([]);
@@ -17,9 +17,15 @@ export function StairActions({ sceneId, tokens, viewerId, gm, ru, connected, onT
     let current = true;
     setChoices([]);
     if (!versions || !connected) return;
-    const timer = window.setTimeout(() => {
-      void api<SceneStairChoice[]>(endpoint).then(result => { if (current) setChoices(result); }).catch(() => undefined);
-    }, 90);
+    let timer: number;
+    const load = (retries: number) => {
+      void api<SceneStairChoice[]>(endpoint).then(result => {
+        if (current) setChoices(result);
+      }).catch(() => {
+        if (current && retries > 0) timer = window.setTimeout(() => load(retries - 1), 350);
+      });
+    };
+    timer = window.setTimeout(() => load(2), 90);
     return () => { current = false; window.clearTimeout(timer); };
   }, [versions, connected, endpoint]);
   if (!choices.length) return null;
