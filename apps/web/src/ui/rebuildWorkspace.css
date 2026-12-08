@@ -232,14 +232,15 @@
 .building-table-tools {
   position: absolute;
   z-index: 6;
-  inset: auto auto 60px 66px;
-  max-width: min(460px, calc(100% - 130px));
-  display: grid;
+  inset: 9px auto auto 66px;
+  max-width: min(520px, calc(100% - 130px));
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
-  align-items: start;
-  justify-items: start;
+  align-items: center;
   pointer-events: none;
 }
+.rebuild-workspace .table-main:has(.building-table-tools) .player-door-tools { top: 57px; }
 .building-table-tools > * { pointer-events: auto; }
 .building-table-tools .stair-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .building-table-tools .stair-actions button { min-height: 36px; border-color: #b7a16d; }

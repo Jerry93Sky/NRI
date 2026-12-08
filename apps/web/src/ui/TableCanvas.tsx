@@ -545,6 +545,7 @@ export function TableCanvas(props: Props) {
         entry.graphic.destroy({ children: true, context: true });
         decorations.delete(id);
       }
+      let visibleRoofs = 0;
       for (const item of items) {
         const art = item.mapAppearance!;
         const key = JSON.stringify([projection, art.asset, art.finish, art.elevation, art.flipX, art.flipY, art.anchorX, art.anchorY,
@@ -609,7 +610,9 @@ export function TableCanvas(props: Props) {
         const opacity = hideRoof ? 0 : buildingView === 'whole' || buildingView === 'roof-off' ? 1 : decorationOpacity(item, focus, projection, roofs);
         graphic.alpha = opacity * item.opacity * (item.visible ? 1 : .35);
         graphic.visible = graphic.alpha > 0;
+        if (graphic.visible && art.roof) visibleRoofs++;
       }
+      if (host.current) host.current.dataset.visibleRoofs = String(visibleRoofs);
       pieces.sortableChildren = depth || items.length > 0;
     };
     const redrawTokens = () => {

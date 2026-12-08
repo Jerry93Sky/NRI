@@ -1,4 +1,5 @@
 import { sceneGeometryScale, type LinkedSceneSight, type SceneLighting, type ScenePoint, type SceneVision } from '@nri/contracts/geometry';
+import type { MapSceneAppearance } from '@nri/contracts/map-studio';
 import type { VisionBlocker } from '../geometry/lineOfSight.js';
 import { createSceneSight, footprintCorners } from './sight.js';
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
@@ -22,7 +23,7 @@ export type VisionToken = {
 };
 
 export type VisibleToken = Omit<VisionToken, 'visionRadius'>;
-export type VisibleObject = { id: string; visible: boolean; deletedAt: Date | null; x: number; y: number; width: number; height: number; rotation: number };
+export type VisibleObject = { id: string; visible: boolean; deletedAt: Date | null; x: number; y: number; width: number; height: number; rotation: number; mapAppearance?: MapSceneAppearance | null };
 
 export type PlayerSceneProjection = { tokenIds: Set<string>; objectIds: Set<string>; canSeePoint: (point: ScenePoint) => boolean };
 type VisionScene = Pick<typeof scenes.$inferSelect, 'id' | 'width' | 'height' | 'gridSize'>;
@@ -174,6 +175,30 @@ export async function readPlayerSceneProjection(tx: Transaction, scene: VisionSc
   };
 }
 
+// The advertised roof contains only the exterior envelope. Sample the space on
+// the outside of its façade so an opaque exterior wall does not erase the roof.
+function roofExteriorVisible(roof: NonNullable<MapSceneAppearance['roof']>, sight: Sight, grid: number) {
+  const polygon = roof.footprint ?? roof.contour;
+  const signedArea = polygon.reduce((sum, a, i) => {
+    const b = polygon[(i + 1) % polygon.length]!;
+    return sum + a.x * b.y - a.y * b.x;
+  }, 0);
+  const reach = Math.min(20, grid * .42);
+  return polygon.some((a, i) => {
+    const b = polygon[(i + 1) % polygon.length]!;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    if (!length || !signedArea) return false;
+    const steps = Math.max(2, Math.min(16, Math.ceil(length / grid)));
+    const side = Math.sign(signedArea);
+    for (let j = 0; j < steps; j++) {
+      const t = (j + .5) / steps;
+      if (sight.canSeePoint({ x: a.x + dx * t + side * reach * dy / length, y: a.y + dy * t - side * reach * dx / length })) return true;
+    }
+    return false;
+  });
+}
+
 /**
  * Projects a public scene snapshot for one Player. Token positions and vision radii use grid units;
  * obstacles and objects use scene pixels, so token values are scaled by the scene grid size.
@@ -202,8 +227,9 @@ export function projectPlayerScene(input: {
       center: { x: token.x * scale, y: token.y * scale }, width: token.width * scale, height: token.height * scale, rotation: token.rotation,
     }))
   )).map(({ id }) => id));
-  const objectIds = new Set(input.objects.filter((object) => !object.deletedAt && object.visible &&
-    sight.canSeeFootprint(footprintCorners({ ...object, center: { x: object.x + object.width / 2, y: object.y + object.height / 2 } }))
-  ).map(({ id }) => id));
+  const objectIds = new Set(input.objects.filter((object) => !object.deletedAt && object.visible && (
+    sight.canSeeFootprint(footprintCorners({ ...object, center: { x: object.x + object.width / 2, y: object.y + object.height / 2 } })) ||
+    Boolean(object.mapAppearance?.roof && roofExteriorVisible(object.mapAppearance.roof, sight, scale))
+  )).map(({ id }) => id));
   return { tokenIds, objectIds, canSeePoint: sight.canSeePoint };
 }

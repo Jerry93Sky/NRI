@@ -188,6 +188,8 @@ for (const projection of ['DIMETRIC', 'TOP_DOWN'] as const) {
         await page.goto(table); await expect(page.locator('.live-status')).toHaveText('Live'); await expect(tableCanvas(page)).toBeVisible();
       };
       await Promise.all([gm, first, second].map(open));
+      await expect(first.locator('.table-canvas')).toHaveAttribute('data-visible-roofs', '1');
+      await expect(second.locator('.table-canvas')).toHaveAttribute('data-visible-roofs', '1');
       if (evidence) await first.screenshot({path: info.outputPath('player-outside.png')});
       expect(await active(first)).toBe(root.id);
       expect(await active(second)).toBe(root.id);
@@ -233,6 +235,8 @@ for (const projection of ['DIMETRIC', 'TOP_DOWN'] as const) {
       };
       await stateDoor('OPEN');
       await move(first, root, linden.id, 10, 9);
+      await expect(first.locator('.table-canvas')).toHaveAttribute('data-visible-roofs', '0');
+      await expect(second.locator('.table-canvas')).toHaveAttribute('data-visible-roofs', '1');
       if (evidence) await first.screenshot({path: info.outputPath('player-cutaway.png')});
       await button(first, 'Go upstairs · Linden').click();
       await expect.poll(() => active(first)).toBe(upper.id);
