@@ -1,6 +1,8 @@
 import { api } from '../../services/api';
-import { useEffect, useState, type FormEvent } from 'react';
-import { type ImportedMapResource, type MapDocument, mapLimits } from '@nri/contracts/map-studio';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { importedMapResourceSchema, mapMediaCategory, pinMapDocument, type ImportedMapResource, type MapDocument, type MapMediaItem, mapLimits } from '@nri/contracts/map-studio';
+
+import { MediaCatalog, mapMediaPath, mediaName } from './MediaCatalog';
 
 // Chromium may attach its display profile when it serializes a canvas. Store pixel chunks only.
 function pixelWebp(uri: string) {
@@ -69,14 +71,20 @@ function AnchorPreview({ file, label, x, y, set }: { file: File; label: string; 
     }}><img src={url} alt={label}/><i style={{ left: (x * 100) + '%', top: (y * 100) + '%' }}/></span></figure> : null;
 }
 
-export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active }: {
-  doc: MapDocument; projectId: string; ru: boolean; remove: (id: string) => void; add: (value: ImportedMapResource) => void; pick: (value: ImportedMapResource) => void; active?: string | undefined;
+export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, attach, replace, canReplace, active }: {
+  doc: MapDocument; projectId: string; ru: boolean; remove: (id: string) => void; add: (value: ImportedMapResource) => void;
+  pick: (value: ImportedMapResource) => void; attach: (value: ImportedMapResource) => void; replace: (value: ImportedMapResource) => void;
+  canReplace: boolean; active?: string | undefined;
 }) {
   type Row = {projectId:string; projectTitle:string; id:string; name:string; kind:ImportedMapResource['kind']};
   const [library,setLibrary] = useState<Row[]>();
   const [choice,setChoice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [catalogRevision, setCatalogRevision] = useState(0);
+  const [versionTarget, setVersionTarget] = useState<MapMediaItem>();
+  const importDetails = useRef<HTMLDetailsElement>(null);
+  const importRetry = useRef<{ key: string; id: string } | undefined>(undefined);
   const [kind, setKind] = useState<ImportedMapResource['kind']>('PROP');
   const [manualAnchor, setManualAnchor] = useState(false);
   const [anchor, setAnchor] = useState({ x: '0.5', y: '0.5' });
@@ -91,24 +99,42 @@ export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active 
     try {
       const first = values.get('top') as File, second = values.get('dimetric') as File;
       const name = String(values.get('name')).trim();
-      if (!name || (doc.resources?.length ?? 0) >= 24) throw new Error();
+      if (!name) throw new Error();
       const resource: ImportedMapResource = {
-        id: crypto.randomUUID(), name, kind: values.get('kind') === 'PROP' ? 'PROP' : 'MATERIAL',
+        id: crypto.randomUUID(), name, kind,
+        category: mapMediaCategory.parse(values.get('category')),
         rights: values.get('rights') === 'OWNED' ? 'OWNED' : 'AUTHORIZED',
         width: Number(values.get('width')), depth: Number(values.get('depth')), elevation: Number(values.get('rise')),
         ...(kind === 'PROP' && manualAnchor ? { anchorX: Number(anchor.x), anchorY: Number(anchor.y) } : {}),
         tags: [...new Set(String(values.get('tags')).split(',').map(s=>s.trim().slice(0,32)).filter(Boolean))].slice(0,8), top: await raster(first),
         ...(second?.size ? { dimetric: await raster(second) } : {}),
       };
-      if (new Blob([JSON.stringify({ ...doc, resources: [...doc.resources ?? [], resource] })]).size > mapLimits.documentBytes - 512) throw new Error();
-      add(resource); form.reset();
+      const { media: _media, ...upload } = resource;
+      const target = versionTarget ? mapMediaPath + '/' + versionTarget.assetId + '/versions' : mapMediaPath;
+      const key = JSON.stringify([target, versionTarget?.version, { ...upload, id: '' }]);
+      if (importRetry.current?.key === key) upload.id = importRetry.current.id;
+      else importRetry.current = { key, id: upload.id };
+      const result = await api<{ resource: unknown }>(target, { method: 'POST', body: JSON.stringify(versionTarget
+        ? { expectedVersion: versionTarget.version, resource: upload } : upload) });
+      const uploaded = importedMapResourceSchema.parse(result.resource);
+      importRetry.current = undefined;
+      attach(uploaded); form.reset(); setVersionTarget(undefined); setCatalogRevision(value => value + 1);
       setKind('PROP'); setManualAnchor(false); setAnchor({ x: '0.5', y: '0.5' }); setTopFile(undefined); setSideFile(undefined);
-    } catch { setError(tr('Import failed. Check image format, size and free project space.', 'Импорт не удался. Проверьте формат, размер изображения и свободное место в проекте.')); }
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message === 'CONFLICT'
+        ? tr('This resource already has a newer version. Reopen it in the library.', 'У ресурса уже есть новая версия. Откройте его в медиатеке снова.')
+        : tr('Import failed. Check the image format, size and library quota.', 'Импорт не удался. Проверьте формат, размер изображения и лимит медиатеки.'));
+    }
     finally { setBusy(false); }
   };
-  return <section><h2>{tr('Project assets', 'Ресурсы проекта')}</h2>
+  return <section>
+    <MediaCatalog ru={ru} changed={catalogRevision} canReplace={canReplace} select={attach} replace={replace} onError={setError}
+      newVersion={item => { setVersionTarget(item); setKind(item.kind); setManualAnchor(item.anchorX !== undefined || item.anchorY !== undefined);
+        setAnchor({ x: String(item.anchorX ?? .5), y: String(item.anchorY ?? .5) });
+        if (importDetails.current) { importDetails.current.open = true; importDetails.current.scrollIntoView({ block: 'nearest' }); } }} />
+    <h2>{tr('Project assets', 'Ресурсы проекта')}</h2>
     <div className="map-props">{doc.resources?.map(resource => <button key={resource.id} aria-pressed={active === resource.id}
-      onClick={() => pick(resource)}><img alt="" src={resource.top}/><span>{resource.name}</span></button>)}</div>
+      onClick={() => pick(resource)}><img alt="" src={resource.top}/><span>{mediaName(resource, ru)}</span></button>)}</div>
     {active && doc.resources?.some(r=>r.id===active) && <button disabled={doc.elements.some(e=>e.resourceId===active)}
       title={tr('Remove unused asset from this revision','Убрать неиспользуемый ресурс из текущей ревизии')} onClick={()=>remove(active)}>{tr('Remove asset','Убрать ресурс')}</button>}
     <details onToggle={event=>{ if (event.currentTarget.open) void api<{resources:Row[]}>('/api/map-studio/resources')
@@ -123,16 +149,18 @@ export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active 
           try {
             const {resource} = await api<{resource:ImportedMapResource}>('/api/map-studio/projects/'+row.projectId+'/resources/'+row.id);
             const copy={...resource,id:crypto.randomUUID()};
-            if ((doc.resources?.length ?? 0)>=24 || new Blob([JSON.stringify({...doc,resources:[...doc.resources??[],copy]})]).size>mapLimits.documentBytes-512)
+            if ((doc.resources?.length ?? 0)>=48 || new Blob([JSON.stringify(pinMapDocument({...doc,resources:[...doc.resources??[],copy]}))]).size>mapLimits.documentBytes-512)
               throw new Error(tr('Project asset space is full.','В проекте закончилось место для ресурсов.'));
             add(copy);pick(copy);
           } catch(reason){setError((reason as Error).message);}finally{setBusy(false);}
         }}>{tr('Copy into map','Скопировать в карту')}</button></> : <small>{tr('No artwork in other maps.','В других картах пока нет изображений.')}</small>)}
     </details>
-    <details><summary>{tr('Import artwork', 'Импорт изображения')}</summary>
-      <form className="map-import-form" onSubmit={event => void importResource(event)}>
-        <label>{tr('Asset name', 'Название ресурса')}<input name="name" required maxLength={64}/></label>
-        <label>{tr('Resource type', 'Тип ресурса')}<select name="kind" value={kind} onChange={event => setKind(event.target.value as ImportedMapResource['kind'])}><option value="PROP">{tr('Object', 'Объект')}</option><option value="MATERIAL">{tr('Material', 'Материал')}</option></select></label>
+    <details ref={importDetails}><summary>{tr('Import artwork', 'Импорт изображения')}</summary>
+      <form key={versionTarget?.assetId ?? 'new'} className="map-import-form" onSubmit={event => void importResource(event)}>
+        {versionTarget && <div><strong>{tr('New version of ', 'Новая версия · ') + mediaName(versionTarget, ru)}</strong>
+          <button type="button" onClick={() => { setVersionTarget(undefined); setKind('PROP'); setManualAnchor(false); }}>{tr('Cancel version upload', 'Отменить выпуск версии')}</button></div>}
+        <label>{tr('Asset name', 'Название ресурса')}<input name="name" required maxLength={64} defaultValue={versionTarget?.name}/></label>
+        <label>{tr('Resource type', 'Тип ресурса')}<select name="kind" disabled={Boolean(versionTarget)} value={kind} onChange={event => setKind(event.target.value as ImportedMapResource['kind'])}><option value="PROP">{tr('Object', 'Объект')}</option><option value="MATERIAL">{tr('Material', 'Материал')}</option></select></label>
         <label>{tr('Top view', 'Вид сверху')}<input name="top" required type="file" accept="image/png,image/jpeg,image/webp" onChange={e => setTopFile(e.target.files?.[0])}/></label>
         <label>{tr('Dimetric view (optional)', 'Вид под углом (по желанию)')}<input name="dimetric" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => setSideFile(e.target.files?.[0])}/></label>
         {kind === 'PROP' && <label className="map-check"><input type="checkbox" checked={manualAnchor} onChange={e => setManualAnchor(e.target.checked)}/>{tr('Custom image anchor', 'Своя точка привязки')}</label>}
@@ -145,13 +173,18 @@ export function ResourceLibrary({ doc, projectId, ru, add, remove, pick, active 
           {[topFile, sideFile].map((file, i) => file && <AnchorPreview key={i} file={file} label={i ? tr('Dimetric anchor', 'Опора в диметрии') : tr('Top-down anchor', 'Опора на виде сверху')}
             x={Number(anchor.x)} y={Number(anchor.y)} set={(x,y) => setAnchor({ x: String(x), y: String(y) })}/>)}
         </>}
-        <label>{tr('Tags', 'Метки')}<input name="tags" maxLength={260}/></label>
-        <label>{tr('Default width', 'Исходная ширина')}<input name="width" type="number" defaultValue={72} min={1} max={4096} required/></label>
-        <label>{tr('Default depth', 'Исходная глубина')}<input name="depth" type="number" defaultValue={72} min={1} max={4096} required/></label>
-        <label>{tr('Default height', 'Исходная высота')}<input name="rise" type="number" defaultValue={32} min={0} max={512} required/></label>
-        <label>{tr('Image rights', 'Права на изображение')}<select required name="rights" defaultValue=""><option disabled value="">—</option>
+        <label>{tr('Import category', 'Категория импорта')}<select name="category" defaultValue={versionTarget?.category ?? 'OTHER'}>
+          <option value="OTHER">{tr('Other', 'Прочее')}</option><option value="FOREST">{tr('Forest', 'Лес')}</option>
+          <option value="ROADS_WATER">{tr('Roads & water', 'Дороги и водоёмы')}</option><option value="VILLAGE">{tr('Village', 'Деревня')}</option>
+          <option value="INTERIORS">{tr('Interiors', 'Интерьеры')}</option><option value="DUNGEON">{tr('Dungeon', 'Подземелье')}</option>
+        </select></label>
+        <label>{tr('Tags', 'Метки')}<input name="tags" maxLength={260} defaultValue={versionTarget?.tags?.join(', ')}/></label>
+        <label>{tr('Default width', 'Исходная ширина')}<input name="width" type="number" defaultValue={versionTarget?.width ?? 72} min={1} max={4096} required/></label>
+        <label>{tr('Default depth', 'Исходная глубина')}<input name="depth" type="number" defaultValue={versionTarget?.depth ?? 72} min={1} max={4096} required/></label>
+        <label>{tr('Default height', 'Исходная высота')}<input name="rise" type="number" defaultValue={versionTarget?.elevation ?? 32} min={0} max={512} required/></label>
+        <label>{tr('Image rights', 'Права на изображение')}<select required name="rights" defaultValue={versionTarget?.rights ?? ''}><option disabled value="">—</option>
           <option value="OWNED">{tr('My artwork', 'Моя работа')}</option><option value="AUTHORIZED">{tr('Licensed for use and export', 'Разрешено использование и экспорт')}</option></select></label>
-        <button disabled={busy}>{tr('Add asset', 'Добавить ресурс')}</button>
+        <button disabled={busy}>{versionTarget ? tr('Publish version', 'Выпустить версию') : tr('Add asset', 'Добавить ресурс')}</button>
       </form>
     </details>{error && <p role="alert">{error}</p>}</section>;
 }

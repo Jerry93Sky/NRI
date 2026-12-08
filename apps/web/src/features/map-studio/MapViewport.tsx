@@ -1,5 +1,6 @@
 import { canInstanceFigures, DenseMapFigures, terrainOnly } from './DenseMapFigures';
 import { canEditRoomVertex } from './roomVertices';
+import { mapMediaDragType } from './MediaCatalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject, WheelEvent } from 'react';
 import { simpleRoom, fitMapPoint, mapDocumentSchema, mapProjectPoint, mapUnprojectPoint, projectedMapBounds, type MapDocument, type MapElement, type MapPoint } from '@nri/contracts/map-studio';
@@ -10,7 +11,7 @@ import { framePoint, selectionFrame, transformSelection, vertices, type Frame, t
 type Props = {
   doc: MapDocument; tool: MapTool; selected: Set<string>; grid: boolean; roofs: boolean; lights: boolean;
   select: (ids: Set<string>) => void; draw: (points: MapPoint[]) => void; commit: (doc: MapDocument) => void;
-  drop: (asset: string, point: MapPoint) => void; sample: (p: MapPoint) => void; locked: Set<string>;
+  drop: (asset: string, point: MapPoint, isMedia?: boolean) => void; sample: (p: MapPoint) => void; locked: Set<string>;
   focusRef: RefObject<((ids: Set<string>) => void) | null>; fitRef: RefObject<(() => void) | null>; ru: boolean; aspectLocked: boolean;
   report: (message: string) => void; remove: () => void; duplicate: () => void;
 };
@@ -276,12 +277,13 @@ export function MapViewport(props: Props) {
         if (!selected.has(hit)) select(new Set([hit]));
         setMenu({ x: Math.min(event.clientX - parent.left, parent.width - 130), y: Math.min(event.clientY - parent.top, parent.height - 70) });
       }}
-      onDragOver={event => { if (event.dataTransfer.types.includes('application/x-everdoor-map-prop')) event.preventDefault(); }}
+      onDragOver={event => { if (event.dataTransfer.types.some(type => type === 'application/x-everdoor-map-prop' || type === mapMediaDragType)) event.preventDefault(); }}
       onDrop={event => {
         const p = screenPoint(event);
         if (!p || !inMap(logical(p))) return;
-        const asset = event.dataTransfer.getData('application/x-everdoor-map-prop');
-        if (asset) { event.preventDefault(); drop(asset, logical(p)); }
+        const media = event.dataTransfer.getData(mapMediaDragType);
+        const asset = media || event.dataTransfer.getData('application/x-everdoor-map-prop');
+        if (asset) { event.preventDefault(); drop(asset, logical(p), Boolean(media)); }
       }}>
       <image href={art} {...artView} pointerEvents="none" />
       {instanced && <DenseMapFigures doc={doc} items={display.elements} view={artView} roofs={roofs}/>}

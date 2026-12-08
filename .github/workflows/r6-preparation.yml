@@ -63,9 +63,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @nri/server build && pnpm db:migrate
       - run: pnpm --filter @nri/web exec playwright install --with-deps chromium
-      - name: Save and export the three examples from Map Studio
+      - run: pnpm typecheck && pnpm test
+      - name: Verify the server media library and historical map revisions
         run: |
           source scripts/ci-browser-api.sh
           start_api
-          pnpm --filter @nri/web e2e map-starter-examples.spec.ts
+          NRI_API_URL="$API_PROXY_TARGET" pnpm --filter @nri/server exec node scripts/map-media-store.mjs
           stop_api
+      - name: Author maps from scratch and verify the Map Studio regressions
+        run: |
+          source scripts/ci-browser-api.sh
+          for spec in map-media-from-scratch map-media-management map-starter-examples map-resource map-object-edit; do
+            start_api
+            pnpm --filter @nri/web e2e "$spec.spec.ts"
+            stop_api
+          done

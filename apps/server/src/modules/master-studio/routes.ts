@@ -3,6 +3,7 @@ import { and,eq,sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { editableMaterial, materialDocumentSchema } from '@nri/contracts/master-studio';
 import { db } from '../../db/index.js';
+import { hydrateMapDocument } from '../map-studio/media.js';
 import { mapProjects,mapRevisions } from '../../db/schema.js';
 import { mapThumbnail } from '../map-studio/background.js';
 import { cookieName } from '../../config/runtime.js';
@@ -39,7 +40,7 @@ export function registerMasterStudioRoutes(app:FastifyInstance) {
       .where(and(eq(mapProjects.id,id),eq(mapProjects.ownerId,owner),eq(mapRevisions.revision,revision)));
     if(!row)materialError('NOT_FOUND',404);
     rep.type('image/webp');
-    return mapThumbnail(id+':'+revision+':'+projection,{...row.document,projection});
+    return mapThumbnail(id+':'+revision+':'+projection,{...await hydrateMapDocument(tx, owner, row.document),projection});
   }));
   app.get(path,(req,rep)=>personal(req,rep,async(tx,owner)=>{
     const {rows} = await tx.execute(sql`WITH current_materials AS (
@@ -126,7 +127,7 @@ export function registerMasterStudioRoutes(app:FastifyInstance) {
       .where(and(eq(mapProjects.id,pin.id),eq(mapProjects.ownerId,owner),eq(mapRevisions.revision,pin.revision)));
     if (!row) materialError('NOT_FOUND',404);
     rep.type('image/webp');
-    return mapThumbnail(pin.id+':'+pin.revision+':'+pin.projection,{...row.document,projection:pin.projection});
+    return mapThumbnail(pin.id+':'+pin.revision+':'+pin.projection,{...await hydrateMapDocument(tx, owner, row.document),projection:pin.projection});
   }));
   app.post(path,options,(req,rep)=>personal(req,rep,async(tx,owner)=>{
     const input=parseBody(create,req.body);

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { hydrateMapDocument } from './media.js';
 import { renderMapBackground } from './background.js';
 import type { MapDocument, MapSceneAppearance, publishMapSchema } from '@nri/contracts/map-studio';
 import type { z } from 'zod';
@@ -28,7 +29,7 @@ export async function publishMapToScene(tokenHash: string, projectId: string, in
         isNull(mapProjects.archivedAt), eq(mapRevisions.revision, input.revision))).limit(1);
     if (!row) return { error: 'NOT_FOUND' } as const;
     if (row.document.projectionLock && row.document.projectionLock !== input.projection) return { error: 'CONFLICT' } as const;
-    return { document: row.document, ownerId: actor.userId };
+    return { document: await hydrateMapDocument(tx, actor.userId, row.document), ownerId: actor.userId };
   });
   if (source.error) return { error: source.error };
   const imageBytes = mapSceneImageBytes(source.document, input.projection);

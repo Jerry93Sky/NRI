@@ -76,7 +76,7 @@ export function moveElements(doc: MapDocument, ids: Set<string>, dx: number, dy:
   }) };
 }
 
-export function placeProp(asset: MapProp, at: MapPoint, layer: typeof layerKinds[number], scale = 1, rotation = 0): MapElement {
+export function placeProp(asset: MapProp, at: MapPoint, layer: typeof layerKinds[number], scale = 1, rotation = 0): Extract<MapElement, { kind: 'PROP' }> {
   const art = mapPropArt[asset];
   return { id: uid(), kind: 'PROP', asset, at, layer, width: art.width * scale, depth: art.depth * scale, elevation: art.rise * scale, rotation, order: 0 };
 }

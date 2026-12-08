@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
 import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
-import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
+import type { ImportedMapResource, StoredMapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
 import { defaultCampaignDoor, type CampaignDoor } from '@nri/contracts/campaign-doors';
 
 export const users = pgTable('users', {
@@ -71,7 +71,7 @@ export const mapProjects = pgTable('map_projects', {
 export const mapRevisions = pgTable('map_revisions', {
   projectId: uuid('project_id').notNull().references(() => mapProjects.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull(),
-  document: jsonb('document').$type<MapDocument>().notNull(),
+  document: jsonb('document').$type<StoredMapDocument>().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.projectId, t.revision] })]);
 
@@ -91,6 +91,29 @@ export const sceneGeometry = pgTable('scene_geometry', {
   lighting: jsonb('lighting').$type<SceneLighting>().notNull().default(sql`'{"ambient":"DAY","lights":[]}'::jsonb`),
 }, (t) => [check('scene_geometry_revision_check', sql`${t.revision} >= 0`)]);
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+export const mapMediaBlobs = pgTable('map_media_blobs', {
+  sha256: text('sha256').primaryKey(), bytes: bytea('bytes').notNull(),
+});
+export const mapMediaAssets = pgTable('map_media_assets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'cascade' }),
+  currentVersion: integer('current_version').notNull().default(1),
+  legacyKey: text('legacy_key'),
+});
+export type MapMediaMetadata = Omit<ImportedMapResource, 'id' | 'media' | 'top' | 'dimetric'>;
+export const mapMediaVersions = pgTable('map_media_versions', {
+  assetId: uuid('asset_id').notNull().references(() => mapMediaAssets.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(), metadata: jsonb('metadata').$type<MapMediaMetadata>().notNull(),
+  top: text('top').notNull().references(() => mapMediaBlobs.sha256), dimetric: text('dimetric').references(() => mapMediaBlobs.sha256),
+  thumbnail: text('thumbnail').notNull().references(() => mapMediaBlobs.sha256),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.assetId, table.version] })]);
+export const mapMediaActivity = pgTable('map_media_activity', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  assetId: uuid('asset_id').notNull().references(() => mapMediaAssets.id, { onDelete: 'cascade' }),
+  favorite: boolean('favorite').notNull().default(false), usedAt: timestamp('used_at', { withTimezone: true }),
+}, table => [primaryKey({ columns: [table.userId, table.assetId] })]);
 export const campaignDoorImages = pgTable('campaign_door_images', {
   campaignId: uuid('campaign_id').primaryKey().references(() => campaigns.id, { onDelete: 'cascade' }),
   image: bytea('image').notNull(),

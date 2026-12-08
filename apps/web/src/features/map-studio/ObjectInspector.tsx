@@ -169,7 +169,7 @@ export function ObjectInspector({ doc, selected, select, commit, duplicate, remo
           onClick={() => edit(painted, e => ({ ...e, material: m, resourceId: undefined }))} />)}</div>
       </>}
       {resourceKind && resources.length > 0 && choose(tr('Imported artwork', 'Загруженное изображение'),
-        common(items.map(e => ('resourceId' in e && e.resourceId) || '')), [['', tr('Built-in artwork', 'Встроенное оформление')], ...resources.map(r => [r.id, r.name] as const)],
+        common(items.map(e => ('resourceId' in e && e.resourceId) || '')), [['', tr('Built-in artwork', 'Встроенное оформление')], ...resources.map(r => [r.id, tr(r.name, r.nameRu ?? r.name)] as const)],
         v => edit(items, e => ({ ...e, resourceId: v || undefined })))}
       {all && lines.length === count && num(tr('Width', 'Ширина'), lines.map(e => e.width), 1, 4096, v => edit(lines, e => ({ ...e, width: v })))}
       {all && strokes.length === count && <>

@@ -1,4 +1,5 @@
-import { importedMapResourceSchema } from '#map-resources';
+import { importedMapResourceSchema, mapMediaReference } from '#map-resources';
+export { importedMapResourceSchema, mapMediaCategory, mapMediaReference, mapMediaItemSchema, mapMediaCatalogSchema, type MapMediaItem } from '#map-resources';
 export type { ImportedMapResource } from '#map-resources';
 import { z } from 'zod';
 import { createObstacleSchema, staticSceneLightSchema, segmentFitsScene } from '@nri/contracts/geometry';
@@ -62,14 +63,14 @@ const element = z.discriminatedUnion('kind', [
 ]);
 
 export const mapLimits = { documentBytes: 512 * 1024, elements: 1024, projects: 100 } as const;
-export const mapDocumentSchema = z.strictObject({
+const mapDocumentFields = z.strictObject({
   format: z.literal(1),
   library: z.strictObject({
     prefab: z.boolean().optional(),
     folder: z.string().trim().max(64), category: z.string().trim().max(48),
     tags: z.array(z.string().trim().min(1).max(32)).max(12), favorite: z.boolean(),
   }).optional(),
-  resources: z.array(importedMapResourceSchema).max(24).optional(),
+  resources: z.array(importedMapResourceSchema).max(48).optional(),
   title: z.string().trim().min(1).max(80),
   description: z.string().trim().max(500),
   width: z.number().int().min(256).max(4096),
@@ -84,7 +85,13 @@ export const mapDocumentSchema = z.strictObject({
   lighting: z.strictObject({ ambient: z.enum(['DAY', 'NIGHT']), lights: z.array(staticSceneLightSchema).max(16) }),
   collision: z.boolean(),
   fog: z.boolean(),
-}).superRefine((doc, ctx) => {
+});
+
+export const pinnedMapResourceSchema = importedMapResourceSchema.pick({ id: true, kind: true }).extend({ media: mapMediaReference });
+const storedMapFields = mapDocumentFields.extend({
+  resources: z.array(z.union([pinnedMapResourceSchema, importedMapResourceSchema])).max(48).optional(),
+});
+function validateMapDocument(doc: z.infer<typeof storedMapFields>, ctx: z.RefinementCtx) {
   const validPoint = (p: MapPoint) => p.x <= doc.width && p.y <= doc.height;
   const invalid = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
   if (new Set(doc.layers.map(({ id }) => id)).size !== layerKinds.length) invalid(['layers'], 'Layers must occur exactly once');
@@ -116,9 +123,16 @@ export const mapDocumentSchema = z.strictObject({
     ids.add(light.id);
   }
   if (!doc.lighting.lights.every(({ position }) => validPoint(position))) invalid(['lighting'], 'Light outside map');
-});
+}
 
+export const mapDocumentSchema = mapDocumentFields.superRefine(validateMapDocument);
+export const storedMapDocumentSchema = storedMapFields.superRefine(validateMapDocument);
 export type MapDocument = z.infer<typeof mapDocumentSchema>;
+export type StoredMapDocument = z.infer<typeof storedMapDocumentSchema>;
+export function pinMapDocument(document: MapDocument): StoredMapDocument {
+  return { ...document, ...(document.resources && { resources: document.resources.map(resource => resource.media
+    ? { id: resource.id, kind: resource.kind, media: resource.media } : resource) }) };
+}
 export type MapElement = MapDocument['elements'][number];
 export type MapLayer = MapDocument['layers'][number];
 export type MapPoint = z.infer<typeof point>;
@@ -128,7 +142,7 @@ export type MapImageAnchor = { anchorX?: number | undefined; anchorY?: number | 
 export type MapSceneAppearance = MapAppearanceOptions & MapImageAnchor & { sourceElementId?: string; asset: MapProp | 'wall'; elevation: number; image?: string | undefined };
 export type MapProjectRow = { library?: MapDocument['library']; projection?: MapProjection; id: string; title: string; revision: number; archivedAt: string | null; updatedAt: string };
 export type MapProject = MapProjectRow & { document: MapDocument };
-export const saveMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), document: mapDocumentSchema });
+export const saveMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), document: storedMapDocumentSchema });
 export const archiveMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), archived: z.boolean() });
 export const publishMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), campaignId: id, projection: mapProjectionSchema, requestId: id });
 

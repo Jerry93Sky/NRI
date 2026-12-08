@@ -1,4 +1,4 @@
-import { mapDocumentSchema, mapLimits, newMap, type MapDocument, type MapLayer, type MapPoint } from '@nri/contracts/map-studio';
+import { mapDocumentSchema, mapLimits, newMap, pinMapDocument, type MapDocument, type MapLayer, type MapPoint } from '@nri/contracts/map-studio';
 import { moveElements, uid } from './editorModel';
 import { roomSelection } from './openingEditing';
 import { selectionFrame } from './selectionTransform';
@@ -54,7 +54,7 @@ export function pasteSelection(doc: MapDocument, clip: MapClipboard, at?: MapPoi
   const movable = fixedIds.size ? { ...next, elements: next.elements.map(e => fixedIds.has(e.id) ? { ...e, locked: false } : e) } : next;
   const moved = at === 'original' ? movable : moveElements(movable, ids, delta.x, delta.y);
   const displaced = fixedIds.size ? { ...moved, elements: moved.elements.map(e => fixedIds.has(e.id) ? { ...e, locked: true } : e) } : moved;
-  if (new Blob([JSON.stringify(displaced)]).size > mapLimits.documentBytes || !mapDocumentSchema.safeParse(displaced).success) return { error: 'fit' };
+  if (new Blob([JSON.stringify(pinMapDocument(displaced))]).size > mapLimits.documentBytes || !mapDocumentSchema.safeParse(displaced).success) return { error: 'fit' };
   return { document: displaced, ids };
 }
 

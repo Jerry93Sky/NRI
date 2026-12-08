@@ -1,10 +1,11 @@
 import { mapThumbnail } from './background.js';
 import { cosmeticSceneChanges, scenePropAppearance } from '@nri/contracts/map-scene-changes';
-import { verifyMapResources } from './resources.js';
+import { hydrateMapDocument, MapMediaFault, storeMapDocument } from './media.js';
+import { registerMapMediaRoutes } from './mediaRoutes.js';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { archiveMapSchema, mapDocumentSchema, mapLimits, publishMapSchema, saveMapSchema, type MapDocument } from '@nri/contracts/map-studio';
+import { archiveMapSchema, storedMapDocumentSchema, mapLimits, publishMapSchema, saveMapSchema, type MapDocument, type StoredMapDocument } from '@nri/contracts/map-studio';
 import { cookieName } from '../../config/runtime.js';
 import { isDeepStrictEqual } from 'node:util';
 import { db } from '../../db/index.js';
@@ -19,12 +20,12 @@ const pathId = z.strictObject({ id: z.uuid() });
 const pathRevision = pathId.extend({ revision: z.coerce.number().int().min(1).max(2147483646) });
 const projectFields = { id: mapProjects.id, title: mapProjects.title, revision: mapProjects.revision,
   archivedAt: mapProjects.archivedAt, updatedAt: mapProjects.updatedAt };
-const status = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SCENE_ART_LIMIT: 413, PROJECT_LIMIT: 409, RENDER_BUSY: 503 } as const;
+const status = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SCENE_ART_LIMIT: 413, PROJECT_LIMIT: 409, RENDER_BUSY: 503, MEDIA_LIMIT: 409, INVALID_MEDIA: 422 } as const;
 type Failure = { error: keyof typeof status };
 type Authenticated<T> = (tx: Transaction, actorId: string) => Promise<T | Failure>;
 class SessionExpired extends Error {}
 
-async function authenticated<T>(request: FastifyRequest, reply: FastifyReply, action: Authenticated<T>, success = 200) {
+export async function authenticated<T>(request: FastifyRequest, reply: FastifyReply, action: Authenticated<T>, success = 200) {
   const cookie = request.cookies[cookieName];
   if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
   const result = await db.transaction(async tx => {
@@ -38,12 +39,14 @@ async function authenticated<T>(request: FastifyRequest, reply: FastifyReply, ac
     }
     return value;
   }).catch(error => {
+    if (error instanceof MapMediaFault) return { error: error.code };
     if (error instanceof SessionExpired) return { error: 'UNAUTHENTICATED' } as const;
     throw error;
   });
-  if (result && typeof result === 'object' && 'error' in result) return reply.code(status[result.error as keyof typeof status]).send(result);
+  if (result && typeof result === 'object' && 'error' in result)
+    return reply.header('Cache-Control', 'private, no-store').code(status[result.error as keyof typeof status]).send(result);
   if (Buffer.isBuffer(result)) reply.type('image/webp');
-  reply.header('Cache-Control', 'private, no-store');
+  if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'private, no-store');
   return reply.code(success).send(result);
 }
 
@@ -53,33 +56,38 @@ async function getProject(tx: Transaction, actorId: string, id: string, write = 
   return project;
 }
 
-async function getDocument(tx: Transaction, id: string, revision: number) {
+async function getDocument(tx: Transaction, actorId: string, id: string, revision: number) {
   const [snapshot] = await tx.select({ document: mapRevisions.document }).from(mapRevisions)
     .where(and(eq(mapRevisions.projectId, id), eq(mapRevisions.revision, revision))).limit(1);
-  return snapshot?.document;
+  return snapshot && hydrateMapDocument(tx, actorId, snapshot.document);
 }
 
-async function createProject(tx: Transaction, ownerId: string, document: MapDocument) {
+async function createProject(tx: Transaction, ownerId: string, document: StoredMapDocument) {
   // Serialize project allocations per author without locking the author's login row for writes.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('map-library:' || ${ownerId}, 0))`);
   const [{ count } = { count: 0 }] = await tx.select({ count: sql<number>`count(*)::int` }).from(mapProjects).where(eq(mapProjects.ownerId, ownerId));
   if (count >= mapLimits.projects) return { error: 'PROJECT_LIMIT' } as const;
   const [project] = await tx.insert(mapProjects).values({ ownerId, title: document.title }).returning(projectFields);
   if (!project) throw new Error('Map project insert returned no row');
-  await tx.insert(mapRevisions).values({ projectId: project.id, revision: project.revision, document });
-  return { project: { ...project, document } };
+  const { pinned, rendered } = await storeMapDocument(tx, ownerId, document);
+  await tx.insert(mapRevisions).values({ projectId: project.id, revision: project.revision, document: pinned });
+  return { project: { ...project, document: rendered } };
 }
 
-async function writeRevision(tx: Transaction, id: string, current: number, document: MapDocument, archivedAt: Date | null) {
+async function writeRevision(tx: Transaction, ownerId: string, id: string, current: number, document: StoredMapDocument, archivedAt: Date | null) {
   const revision = current + 1;
   const [project] = await tx.update(mapProjects).set({ revision, title: document.title, archivedAt, updatedAt: new Date() })
     .where(eq(mapProjects.id, id)).returning(projectFields);
   if (!project) throw new Error('Map project update returned no row');
-  await tx.insert(mapRevisions).values({ projectId: id, revision, document });
-  return { project: { ...project, document } };
+  const [previous] = await tx.select({ document: mapRevisions.document }).from(mapRevisions)
+    .where(and(eq(mapRevisions.projectId, id), eq(mapRevisions.revision, current)));
+  const { pinned, rendered } = await storeMapDocument(tx, ownerId, document, previous?.document);
+  await tx.insert(mapRevisions).values({ projectId: id, revision, document: pinned });
+  return { project: { ...project, document: rendered } };
 }
 
 export function registerMapStudioRoutes(app: FastifyInstance) {
+  registerMapMediaRoutes(app, authenticated);
   app.get('/api/scenes/:id/map-source', async (request, reply) => {
     const { id } = parseBody(pathId, request.params);
     return authenticated(request, reply, async (tx, actorId) => {
@@ -94,9 +102,11 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
   app.get('/api/map-studio/resources', async (request, reply) => authenticated(request, reply, async (tx, actorId) => {
     const found = await tx.execute(sql`
       select p.id as "projectId", p.title as "projectTitle", r.value->>'id' as id,
-             r.value->>'name' as name, r.value->>'kind' as kind
+             coalesce(r.value->>'name', media.metadata->>'name') as name, r.value->>'kind' as kind
       from map_projects p join map_revisions v on v.project_id = p.id and v.revision = p.revision
       cross join lateral jsonb_array_elements(coalesce(v.document->'resources', '[]'::jsonb)) r(value)
+      left join map_media_versions media on media.asset_id = (r.value->'media'->>'assetId')::uuid
+        and media.version = (r.value->'media'->>'version')::integer
       where p.owner_id = ${actorId} and p.archived_at is null
       order by p.updated_at desc, p.id, r.value->>'name'
     `);
@@ -107,7 +117,7 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
     return authenticated(request, reply, async (tx, actorId) => {
       const row = await getProject(tx, actorId, id);
       if (!row || row.archivedAt) return { error:'NOT_FOUND' };
-      const doc = await getDocument(tx, id, row.revision);
+      const doc = await getDocument(tx, actorId, id, row.revision);
       const resource = doc?.resources?.find(item=>item.id===resourceId);
       return resource ? { resource } : {error:'NOT_FOUND'};
     });
@@ -119,18 +129,15 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
       .where(eq(mapProjects.ownerId, actorId)).orderBy(desc(mapProjects.updatedAt)),
   })));
   app.post(library, docBody, async (request, reply) => {
-    const document = parseBody(mapDocumentSchema, request.body);
-    return authenticated(request, reply, async (tx, actorId) => {
-      await verifyMapResources(document);
-      return createProject(tx, actorId, document);
-    }, 201);
+    const document = parseBody(storedMapDocumentSchema, request.body);
+    return authenticated(request, reply, (tx, actorId) => createProject(tx, actorId, document), 201);
   });
   app.get(library + '/:id', async (request, reply) => {
     const { id } = parseBody(pathId, request.params);
     return authenticated(request, reply, async (tx, actorId) => {
       const project = await getProject(tx, actorId, id);
       if (!project) return { error: 'NOT_FOUND' };
-      const document = await getDocument(tx, id, project.revision);
+      const document = await getDocument(tx, actorId, id, project.revision);
       if (!document) return { error: 'NOT_FOUND' };
       return { project: { ...project, document } };
     });
@@ -140,7 +147,7 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
     return authenticated(request, reply, async (tx, actorId) => {
       const row = await getProject(tx, actorId, id);
       if (!row) return { error:'NOT_FOUND' };
-      const document = await getDocument(tx, id, row.revision);
+      const document = await getDocument(tx, actorId, id, row.revision);
       return document ? mapThumbnail(id + ':' + row.revision, document) : { error:'NOT_FOUND' };
     });
   });
@@ -157,7 +164,7 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
     const { id, revision } = parseBody(pathRevision, request.params);
     return authenticated(request, reply, async (tx, actorId) => {
       if (!await getProject(tx, actorId, id)) return { error: 'NOT_FOUND' };
-      const document = await getDocument(tx, id, revision);
+      const document = await getDocument(tx, actorId, id, revision);
       return document ? { document } : { error: 'NOT_FOUND' };
     });
   });
@@ -168,8 +175,7 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
       const project = await getProject(tx, actorId, id, true);
       if (!project || project.archivedAt) return { error: 'NOT_FOUND' };
       if (project.revision !== revision) return { error: 'CONFLICT' };
-      await verifyMapResources(document);
-      return writeRevision(tx, id, revision, document, null);
+      return writeRevision(tx, actorId, id, revision, document, null);
     });
   });
   app.put(library + '/:id/archive', async (request, reply) => {
@@ -179,10 +185,10 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
       const project = await getProject(tx, actorId, id, true);
       if (!project) return { error: 'NOT_FOUND' };
       if (project.revision !== revision) return { error: 'CONFLICT' };
-      const document = await getDocument(tx, id, revision);
+      const document = await getDocument(tx, actorId, id, revision);
       if (!document) return { error: 'NOT_FOUND' };
       if (Boolean(project.archivedAt) === archived) return { project: { ...project, document } };
-      return writeRevision(tx, id, revision, document, archived ? new Date() : null);
+      return writeRevision(tx, actorId, id, revision, document, archived ? new Date() : null);
     });
   });
   app.post(library + '/:id/copy', async (request, reply) => {
@@ -190,7 +196,7 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
     return authenticated(request, reply, async (tx, actorId) => {
       const project = await getProject(tx, actorId, id);
       if (!project) return { error: 'NOT_FOUND' };
-      const document = await getDocument(tx, id, project.revision);
+      const document = await getDocument(tx, actorId, id, project.revision);
       if (!document) return { error: 'NOT_FOUND' };
       return createProject(tx, actorId, { ...document, title: document.title.slice(0, 73) + ' (copy)' });
     }, 201);
@@ -221,7 +227,7 @@ export function registerMapStudioRoutes(app: FastifyInstance) {
       if (!link) return { error: 'NOT_FOUND' };
       if (link.revision === input.to) return { revision: input.to };
       if (input.to !== project.revision || input.from !== link.revision || input.version !== actor.scene.version || actor.scene.isActive || actor.scene.published) return { error: 'CONFLICT' };
-      const before = await getDocument(tx, id, input.from), after = await getDocument(tx, id, input.to);
+      const before = await getDocument(tx, actorId, id, input.from), after = await getDocument(tx, actorId, id, input.to);
       if (!before || !after || actor.scene.title !== before.title) return { error: 'CONFLICT' };
       const edits = cosmeticSceneChanges(before, after);
       if (!edits) return { error: 'CONFLICT' };

@@ -1,5 +1,10 @@
 # Changelog
 
+## R6 Map Studio · production media library
+
+- Store artwork variants once by SHA-256 and pin their immutable versions from map revisions. Added private uploads, a shared built-in catalog, version history, thumbnails, filters, favorites and recent use.
+- Added 33 original objects and surfaces across five sets. The editor supports preview, drag-and-drop and replacing artwork on selected instances. [End-to-end verification and recordings](docs/releases/R6_PRODUCTION_MEDIA_LIBRARY.md)
+
 ## R6 Map Studio · editable examples
 
 - Added a one-floor road inn assembled from individual rooms, doors, props, and light sources. Forest, tavern, and village examples can be saved and exported as editable maps in either projection. [Verification](docs/releases/R6_MAP_STUDIO_EDITABLE_EXAMPLES.md)

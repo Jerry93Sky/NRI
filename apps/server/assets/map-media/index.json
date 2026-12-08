@@ -1,0 +1,878 @@
+[
+  {
+    "id": "b8b7d313-4956-5546-bac4-80816dff66d9",
+    "version": 1,
+    "name": "Forest loam",
+    "nameRu": "Лесная подстилка",
+    "category": "FOREST",
+    "tags": [
+      "moss",
+      "forest"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "forest-loam.top.webp",
+        "sha256": "cb2811fe3f8099e6563a166ad5ca9e12941db442f17797a016c209faae6990ce"
+      }
+    }
+  },
+  {
+    "id": "fd3d44c5-a8e7-568c-82f6-319b86480a84",
+    "version": 1,
+    "name": "Broad oak",
+    "nameRu": "Кряжистый дуб",
+    "category": "FOREST",
+    "tags": [
+      "oak",
+      "forest"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 100,
+    "depth": 92,
+    "elevation": 116,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "broad-oak.top.webp",
+        "sha256": "3d49a5d15f243b06c36160dc0ad5497dda32362f8f4d08b2ed1b59df662aba50"
+      },
+      "dimetric": {
+        "file": "broad-oak.dimetric.webp",
+        "sha256": "b49425f63a2414ea18a36783e824556987fc0e9ea23a42bd31f66e78e5fc02a6"
+      }
+    }
+  },
+  {
+    "id": "bdd8c1a5-6cee-59d3-9d8a-656b951775f5",
+    "version": 1,
+    "name": "Scots pine",
+    "nameRu": "Сосна",
+    "category": "FOREST",
+    "tags": [
+      "pine",
+      "forest"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 76,
+    "depth": 76,
+    "elevation": 124,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "scots-pine.top.webp",
+        "sha256": "a25b46bdfbcc7ae9321a16db5e203d73bab3284faf6866c9a5b26f72ddce41e6"
+      },
+      "dimetric": {
+        "file": "scots-pine.dimetric.webp",
+        "sha256": "45b4080525dc1507202e3b848daf4f868189234db2f25d8e73c1dee8f40e1438"
+      }
+    }
+  },
+  {
+    "id": "b3a7d6a6-4ef8-5cf8-9d9b-314703fc48ab",
+    "version": 1,
+    "name": "Fern clump",
+    "nameRu": "Куртина папоротника",
+    "category": "FOREST",
+    "tags": [
+      "fern",
+      "forest"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 46,
+    "depth": 44,
+    "elevation": 21,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "fern-clump.top.webp",
+        "sha256": "21f620218300fb1a3b55c0720c830a64400dddb9a8c483176a2ed674e97f05a3"
+      },
+      "dimetric": {
+        "file": "fern-clump.dimetric.webp",
+        "sha256": "88e729b02225e52df9cb6ab195d1d1a4dac869a91b7ccdc38b093e4cb850213d"
+      }
+    }
+  },
+  {
+    "id": "97b0b9ed-0da5-5fea-b1d5-8d76a107637c",
+    "version": 1,
+    "name": "Moss-covered stump",
+    "nameRu": "Замшелый пень",
+    "category": "FOREST",
+    "tags": [
+      "stump",
+      "forest"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 44,
+    "depth": 42,
+    "elevation": 27,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "moss-stump.top.webp",
+        "sha256": "75d22ecab27ac507f937aa9bbacc0fdf2c80f7182ec511e83e66b8b8cf365851"
+      },
+      "dimetric": {
+        "file": "moss-stump.dimetric.webp",
+        "sha256": "b3773a1eda6478daacca0be9a5d04ae96b5074178361f61aa72f79610198e625"
+      }
+    }
+  },
+  {
+    "id": "22ae0915-df05-5643-acc0-c31a097a8b2f",
+    "version": 1,
+    "name": "Woodland boulders",
+    "nameRu": "Лесные валуны",
+    "category": "FOREST",
+    "tags": [
+      "boulders",
+      "forest"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 65,
+    "depth": 53,
+    "elevation": 38,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "woodland-boulders.top.webp",
+        "sha256": "304ff5b631591427fdd9a56ef8962360f2cd411adb271b0f71f7eda22ac0420a"
+      },
+      "dimetric": {
+        "file": "woodland-boulders.dimetric.webp",
+        "sha256": "b597b83b846bde7112770775b5902749cef1b30baae19ddc2908a506b7bb421a"
+      }
+    }
+  },
+  {
+    "id": "658810c1-1e5b-570f-99be-1e3fc6820e35",
+    "version": 1,
+    "name": "Packed cart road",
+    "nameRu": "Укатанная дорога",
+    "category": "ROADS_WATER",
+    "tags": [
+      "earth",
+      "roads water"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "cart-road.top.webp",
+        "sha256": "353c4541209c4cf3439050fdd360fb1fe8262da5e0b8a3cb64887a7bf4924aa7"
+      }
+    }
+  },
+  {
+    "id": "262c7091-0a86-5fc6-af61-43e9d635a770",
+    "version": 1,
+    "name": "Shallow stream",
+    "nameRu": "Неглубокий ручей",
+    "category": "ROADS_WATER",
+    "tags": [
+      "water",
+      "roads water"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "shallow-stream.top.webp",
+        "sha256": "13967532785fb531ea892ad50acfdebbf1e697748114b0736e12dc9ce746589d"
+      }
+    }
+  },
+  {
+    "id": "b5a04e90-7fcb-5a7e-b4db-d8daa79e7694",
+    "version": 1,
+    "name": "River shingle",
+    "nameRu": "Речная галька",
+    "category": "ROADS_WATER",
+    "tags": [
+      "gravel",
+      "roads water"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "river-shingle.top.webp",
+        "sha256": "a1b0de32d4807cbba08cd86193ff1ecabf83f97b3053d2647263fec629b52a2f"
+      }
+    }
+  },
+  {
+    "id": "377d63f1-3843-507f-bba3-5033dccf6e56",
+    "version": 1,
+    "name": "Timber footbridge",
+    "nameRu": "Деревянный мостик",
+    "category": "ROADS_WATER",
+    "tags": [
+      "bridge",
+      "roads water"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 110,
+    "depth": 53,
+    "elevation": 28,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "timber-footbridge.top.webp",
+        "sha256": "0882d06b6e36f830c68b8dbfac2f36a46db2d9ed41eb6be70c36ba31b71c5907"
+      },
+      "dimetric": {
+        "file": "timber-footbridge.dimetric.webp",
+        "sha256": "143c95f3ebd5223024a50787a84ddf8085fc394a84c69677b042a0b31490541e"
+      }
+    }
+  },
+  {
+    "id": "df24b2a9-7c7f-5174-b4da-d4eb3df3983e",
+    "version": 1,
+    "name": "Riverbank reeds",
+    "nameRu": "Прибрежный камыш",
+    "category": "ROADS_WATER",
+    "tags": [
+      "reeds",
+      "roads water"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 40,
+    "depth": 35,
+    "elevation": 40,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "river-reeds.top.webp",
+        "sha256": "ef6b6d8d226a13ed408842d46a3d3dc68c3f8c596fd4ce28fab44d9fea19853c"
+      },
+      "dimetric": {
+        "file": "river-reeds.dimetric.webp",
+        "sha256": "14dc3cfc9d7de334dbdd6258d071c4f2632f44b3d4710145267533b6c2cedcc9"
+      }
+    }
+  },
+  {
+    "id": "16773387-6bf4-5dbe-90c7-45c444342f08",
+    "version": 1,
+    "name": "Road milestone",
+    "nameRu": "Дорожный столб",
+    "category": "ROADS_WATER",
+    "tags": [
+      "marker",
+      "roads water"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 30,
+    "depth": 25,
+    "elevation": 50,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "road-milestone.top.webp",
+        "sha256": "833ebea87bb7b3de2c89d6db32d1adc9d2816d71989c8f1583c403c6e232b29c"
+      },
+      "dimetric": {
+        "file": "road-milestone.dimetric.webp",
+        "sha256": "8e5a9d38d789923b7a85665038ac51be39014ee3226fca0be3681982aa062813"
+      }
+    }
+  },
+  {
+    "id": "a844c8ff-59ad-5e1c-a5c3-c267f738d5ce",
+    "version": 1,
+    "name": "Village cobbles",
+    "nameRu": "Деревенская брусчатка",
+    "category": "VILLAGE",
+    "tags": [
+      "cobbles",
+      "village"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "village-cobbles.top.webp",
+        "sha256": "a650e95c3f14a8c80b9c08ef68abe2d56d370fe39554a94e70c9c37a990a2fdd"
+      }
+    }
+  },
+  {
+    "id": "d6a876c1-7219-50d3-8a7f-9ebb54dd98dc",
+    "version": 1,
+    "name": "Limewashed cottage",
+    "nameRu": "Беленый дом",
+    "category": "VILLAGE",
+    "tags": [
+      "house",
+      "village"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 128,
+    "depth": 104,
+    "elevation": 120,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "limewashed-cottage.top.webp",
+        "sha256": "dc7adf657f6d50b6e3b1126b564122d0f231b89437f12f902efe0d756ee594c2"
+      },
+      "dimetric": {
+        "file": "limewashed-cottage.dimetric.webp",
+        "sha256": "990c6d3546f5bd625ffb289477196ee34a2db7f7d6aef2e6371a7cd44a2b85b9"
+      }
+    }
+  },
+  {
+    "id": "5159736b-b3f7-5c1c-a062-2295cd4396dc",
+    "version": 1,
+    "name": "Red-tiled cottage",
+    "nameRu": "Дом с красной черепицей",
+    "category": "VILLAGE",
+    "tags": [
+      "house",
+      "village"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 132,
+    "depth": 112,
+    "elevation": 121,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "red-tiled-cottage.top.webp",
+        "sha256": "2cadd5a30ef8bcd74e9d23b174963bde02c2af83729f1f0c12c0adb242dc7f86"
+      },
+      "dimetric": {
+        "file": "red-tiled-cottage.dimetric.webp",
+        "sha256": "4533d29b82c588c38a7c4c18b7c7dc2cb0267604f81ee9ac1407fd6f014284c8"
+      }
+    }
+  },
+  {
+    "id": "2b748a5f-4b10-57d8-804b-470becb41e89",
+    "version": 1,
+    "name": "Slate gable roof",
+    "nameRu": "Двускатная сланцевая крыша",
+    "category": "VILLAGE",
+    "tags": [
+      "roof",
+      "village"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 132,
+    "depth": 115,
+    "elevation": 39,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "slate-gable.top.webp",
+        "sha256": "c722e6cbb6ef448d0a4908c46572d11c1d23a4d5b0da6d27ba0650a72390a097"
+      },
+      "dimetric": {
+        "file": "slate-gable.dimetric.webp",
+        "sha256": "e6b309403c750270a347dd5e4c98bf40c580ea55e56b4a57a0285e70c88c72ce"
+      }
+    }
+  },
+  {
+    "id": "73603fc0-ce94-5266-bf62-2521cbb82bef",
+    "version": 1,
+    "name": "Split oak fence",
+    "nameRu": "Дубовая ограда",
+    "category": "VILLAGE",
+    "tags": [
+      "fence",
+      "village"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 92,
+    "depth": 22,
+    "elevation": 38,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "oak-fence.top.webp",
+        "sha256": "da7f29a0376c61fa89a718e3d0c3faa04fdbcae76e14c9178e67c8acd79aa995"
+      },
+      "dimetric": {
+        "file": "oak-fence.dimetric.webp",
+        "sha256": "6f614832d990c216a9ab2bc0208b577f5acf0b665661864e0cd997c30a883052"
+      }
+    }
+  },
+  {
+    "id": "cb2c9b74-9dca-5e9f-b25c-01def619986f",
+    "version": 1,
+    "name": "Stone well",
+    "nameRu": "Каменный колодец",
+    "category": "VILLAGE",
+    "tags": [
+      "well",
+      "village"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 61,
+    "depth": 58,
+    "elevation": 60,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "stone-well.top.webp",
+        "sha256": "4abe99bc324668737b3460b6efe65685f71aad8a767571011f3fb122b14613b6"
+      },
+      "dimetric": {
+        "file": "stone-well.dimetric.webp",
+        "sha256": "77108862bc1f68489c71ab0e1ecc0e752955f980fb2cd7ec47ac99a5d00df1bc"
+      }
+    }
+  },
+  {
+    "id": "46014006-1144-5434-8ef2-3d3f29164f64",
+    "version": 1,
+    "name": "Weathered floorboards",
+    "nameRu": "Потёртые половицы",
+    "category": "INTERIORS",
+    "tags": [
+      "planks",
+      "interiors"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "tavern-floorboards.top.webp",
+        "sha256": "5b891c57de6bbda1e71643b36b9e818070fa3cb775c761b038647924d19ce297"
+      }
+    }
+  },
+  {
+    "id": "99077dc1-e76a-5505-8fb1-56cc7f240177",
+    "version": 1,
+    "name": "Woven runner",
+    "nameRu": "Тканая дорожка",
+    "category": "INTERIORS",
+    "tags": [
+      "cloth",
+      "interiors"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "woven-runner.top.webp",
+        "sha256": "e0978acfe3e60e42f452b51345a2f796250371d562c1f10d8519ba1251b70a40"
+      }
+    }
+  },
+  {
+    "id": "68dbac26-e589-5baf-bd00-561eb33d4bec",
+    "version": 1,
+    "name": "Tavern table",
+    "nameRu": "Стол таверны",
+    "category": "INTERIORS",
+    "tags": [
+      "table",
+      "interiors"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 73,
+    "depth": 43,
+    "elevation": 42,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "tavern-table.top.webp",
+        "sha256": "d90a914947355480d37fdbbf6fb957045a5414695ebb2eac180a74af158865e6"
+      },
+      "dimetric": {
+        "file": "tavern-table.dimetric.webp",
+        "sha256": "d9eddfeb298e190a3659c1041b5f312be0ccdd0d80f15b1553df4d616e0114ab"
+      }
+    }
+  },
+  {
+    "id": "68e4ac01-e204-58ce-8722-5d8a4046fd8f",
+    "version": 1,
+    "name": "Oak bench",
+    "nameRu": "Дубовая скамья",
+    "category": "INTERIORS",
+    "tags": [
+      "bench",
+      "interiors"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 63,
+    "depth": 24,
+    "elevation": 27,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "oak-bench.top.webp",
+        "sha256": "ea9288ddb123560f06f1e6271b31d6f36c9d46ebf6fd7aff73eb2996b5e9f29f"
+      },
+      "dimetric": {
+        "file": "oak-bench.dimetric.webp",
+        "sha256": "d7bcd04c0962a1f25a9f51b1e548673ec7d900e22ff8f9d6111d783ff70ba868"
+      }
+    }
+  },
+  {
+    "id": "9bb0d2e1-a98b-5774-a49d-b85a45fe3bc4",
+    "version": 1,
+    "name": "Ale casks",
+    "nameRu": "Бочки с элем",
+    "category": "INTERIORS",
+    "tags": [
+      "casks",
+      "interiors"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 51,
+    "depth": 43,
+    "elevation": 46,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "cask-stack.top.webp",
+        "sha256": "80b545fa6b662a83b67b4a81b56b26ed5079116fb70d1bace4056577fa498d1e"
+      },
+      "dimetric": {
+        "file": "cask-stack.dimetric.webp",
+        "sha256": "bcbe9ee383eaa3a9cfdb0cadd9a992ee1fee1d10e6cf9deece55e622b8b6b085"
+      }
+    }
+  },
+  {
+    "id": "16cf1e89-7579-5d4b-b34b-33a64ce8f91e",
+    "version": 1,
+    "name": "Linen bed",
+    "nameRu": "Кровать с льняным покрывалом",
+    "category": "INTERIORS",
+    "tags": [
+      "bed",
+      "interiors"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 70,
+    "depth": 43,
+    "elevation": 37,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "linen-bed.top.webp",
+        "sha256": "da1c909d76e1f8f30e13c3c7148e6395e92881fc43a47e1e1af031a43b41b016"
+      },
+      "dimetric": {
+        "file": "linen-bed.dimetric.webp",
+        "sha256": "7ccf4b46e92c00a8767060d1e83e3f7585e22fde4f819b50521b6c7a2d045968"
+      }
+    }
+  },
+  {
+    "id": "5f3887a3-2a1e-55b2-b6e7-27560bd50446",
+    "version": 1,
+    "name": "Stone hearth",
+    "nameRu": "Каменный очаг",
+    "category": "INTERIORS",
+    "tags": [
+      "hearth",
+      "interiors"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 60,
+    "depth": 42,
+    "elevation": 52,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "stone-hearth.top.webp",
+        "sha256": "a026499b92446bc5917cc3446b1664b78bf912eda2f370e6d663efc4dd0d108e"
+      },
+      "dimetric": {
+        "file": "stone-hearth.dimetric.webp",
+        "sha256": "f479b7bd043b9809399a5a860a27adc3ba358fb37d9559ba52dda2759aa48671"
+      }
+    }
+  },
+  {
+    "id": "a9110571-aea0-5965-9d8d-aca6675d6bdc",
+    "version": 1,
+    "name": "Brass lantern",
+    "nameRu": "Латунный фонарь",
+    "category": "INTERIORS",
+    "tags": [
+      "lantern",
+      "interiors"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 23,
+    "depth": 23,
+    "elevation": 34,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "brass-lantern.top.webp",
+        "sha256": "5aba5c766dd42385cbceb784fd9fd1ddb3448af94b955e783b18b652ca9d6644"
+      },
+      "dimetric": {
+        "file": "brass-lantern.dimetric.webp",
+        "sha256": "f5f480a9ba8688aca83542fc21ddbb7e6c8b8879351298c71292af7e7cd29f91"
+      }
+    }
+  },
+  {
+    "id": "dd445783-9ba2-5587-abc5-aac61f43ae00",
+    "version": 1,
+    "name": "Basalt flagstones",
+    "nameRu": "Базальтовые плиты",
+    "category": "DUNGEON",
+    "tags": [
+      "flags",
+      "dungeon"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 120,
+    "depth": 120,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "basalt-flags.top.webp",
+        "sha256": "00209be960c3642816baeaf5a0b4e5ddc0213ee31867a0287ba63f81cb558158"
+      }
+    }
+  },
+  {
+    "id": "0dd0bd72-39e9-59b0-b825-6903934047bc",
+    "version": 1,
+    "name": "Dungeon masonry",
+    "nameRu": "Каменная кладка",
+    "category": "DUNGEON",
+    "tags": [
+      "wall",
+      "dungeon"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 91,
+    "depth": 24,
+    "elevation": 62,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "dungeon-wall.top.webp",
+        "sha256": "85f314946f8162ac2376b2ac5f33dfced72611fe89882c977ece02c5a03b60a6"
+      },
+      "dimetric": {
+        "file": "dungeon-wall.dimetric.webp",
+        "sha256": "bbb809aaa5ee863786c78a9a1427223ed02e38d8e6813e9de084571572ed7e4c"
+      }
+    }
+  },
+  {
+    "id": "2736982f-9646-5a02-a0b8-d0fa315b7f9c",
+    "version": 1,
+    "name": "Iron-banded oak door",
+    "nameRu": "Дубовая дверь с оковкой",
+    "category": "DUNGEON",
+    "tags": [
+      "door",
+      "dungeon"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 50,
+    "depth": 16,
+    "elevation": 68,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "iron-oak-door.top.webp",
+        "sha256": "4846779a2cda5085011dd88e577a8752bf1c0c67c675a9ff1fc142bc6756e1e0"
+      },
+      "dimetric": {
+        "file": "iron-oak-door.dimetric.webp",
+        "sha256": "b12cc1f5ef656477b027a86ed9c6a52746cbf4a6c22b2e22e4ff2855a3616080"
+      }
+    }
+  },
+  {
+    "id": "e7702bdd-849c-52a3-a54e-fb845e2a006a",
+    "version": 1,
+    "name": "Dungeon steps",
+    "nameRu": "Ступени подземелья",
+    "category": "DUNGEON",
+    "tags": [
+      "steps",
+      "dungeon"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 63,
+    "depth": 55,
+    "elevation": 39,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "dungeon-steps.top.webp",
+        "sha256": "3671275cd5e7551ed9853637770b07413f574a863149dc4128a1a1bab71e293c"
+      },
+      "dimetric": {
+        "file": "dungeon-steps.dimetric.webp",
+        "sha256": "92e48e8dfb0f77058873f636bf12c77db56ca620ba74db9a0995559e191f9bd9"
+      }
+    }
+  },
+  {
+    "id": "b49bbcc8-3330-5bb2-a4f6-629434dc0d2e",
+    "version": 1,
+    "name": "Iron-bound chest",
+    "nameRu": "Окованный сундук",
+    "category": "DUNGEON",
+    "tags": [
+      "chest",
+      "dungeon"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 44,
+    "depth": 32,
+    "elevation": 32,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "iron-chest.top.webp",
+        "sha256": "d1a18579fedf3044f76020bd6c59c19ece09c04305d83d95de421f575c3881d0"
+      },
+      "dimetric": {
+        "file": "iron-chest.dimetric.webp",
+        "sha256": "96d373a83931ec37db7f8df0a4cfc958644f02d7b47eb23a9a75d2f545a437f6"
+      }
+    }
+  },
+  {
+    "id": "9ccb0c2c-6240-5909-a03e-f07a42988405",
+    "version": 1,
+    "name": "Barred stone window",
+    "nameRu": "Каменное окно с решёткой",
+    "category": "DUNGEON",
+    "tags": [
+      "window",
+      "dungeon"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 55,
+    "depth": 18,
+    "elevation": 54,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "barred-window.top.webp",
+        "sha256": "4e42a18b255881e48af5fac2d1272d7e7bee3663cf0c10c92f116ac2f8b1dac8"
+      },
+      "dimetric": {
+        "file": "barred-window.dimetric.webp",
+        "sha256": "5d155d188af870ad04d9683b13ce86cc17fed91eb152e47d991ee0dac9435841"
+      }
+    }
+  },
+  {
+    "id": "9818564c-93e3-5587-8951-3e7aa4f0e748",
+    "version": 1,
+    "name": "Chain lantern",
+    "nameRu": "Фонарь на цепи",
+    "category": "DUNGEON",
+    "tags": [
+      "lantern",
+      "dungeon"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 25,
+    "depth": 25,
+    "elevation": 53,
+    "anchorX": 0.5,
+    "anchorY": 0.63,
+    "files": {
+      "top": {
+        "file": "chain-lantern.top.webp",
+        "sha256": "debd4371bf1b271d0720d458ffd23e2d17c70b0acb9f1caf8f6baa2332a6d1dd"
+      },
+      "dimetric": {
+        "file": "chain-lantern.dimetric.webp",
+        "sha256": "253877bcf4eab1ea3978ddc4a5ed2630adeb45f4551c80198dd5f353f5262b82"
+      }
+    }
+  }
+]

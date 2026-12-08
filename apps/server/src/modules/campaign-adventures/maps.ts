@@ -6,6 +6,7 @@ import type { AdventureDocument } from '@nri/contracts/adventures';
 import type { Material } from '@nri/contracts/master-studio';
 import type { MapDocument } from '@nri/contracts/map-studio';
 import { renderMapBackground } from '../map-studio/background.js';
+import { hydrateMapDocument } from '../map-studio/media.js';
 import { insertMapScene, mapSceneImageBytes } from '../map-studio/publication.js';
 import { uploadDirectory } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
@@ -67,12 +68,13 @@ export async function createAdventureScenes(tx:Transaction,campaignId:string,own
         .innerJoin(mapProjects,eq(mapRevisions.projectId,mapProjects.id))
         .where(and(eq(mapProjects.ownerId,ownerId),eq(mapRevisions.projectId,pin.id),eq(mapRevisions.revision,pin.revision))).limit(1);
       if(!source || (source.doc.projectionLock && source.doc.projectionLock!==pin.projection))fault('MAP_UNAVAILABLE',422);
-      if(mapSceneImageBytes(source.doc,pin.projection)>384*1024)fault('SCENE_ART_LIMIT',422);
-      const bytes=await renderMapBackground(source.doc);
+      const doc = await hydrateMapDocument(tx, ownerId, source.doc);
+      if(mapSceneImageBytes(doc,pin.projection)>384*1024)fault('SCENE_ART_LIMIT',422);
+      const bytes=await renderMapBackground(doc);
       total+=bytes.length;
       if(total>32*1024*1024)fault('ADVENTURE_MAP_LIMIT',422);
       const key=await storeMedia(bytes,files);
-      prepared={doc:source.doc,key,bytes};pending.set(identity,prepared);
+      prepared={doc,key,bytes};pending.set(identity,prepared);
     }
     const scene=await insertMapScene(tx,{campaignId,ownerId,title,projection:pin.projection},
       prepared.doc,prepared.bytes,prepared.key,prepared.assetId);

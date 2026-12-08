@@ -3,10 +3,12 @@ import { captureSelection, pasteSelection, type MapClipboard } from './mapClipbo
 import { buildingKits, placeBuilding, type BuildingKit } from './buildingKits';
 import { PublicationComparison } from './PublicationComparison';
 import { ResourceLibrary } from './ResourceLibrary';
+import { fetchMediaResource, readMediaDrag, recordMediaUse } from './MediaCatalog';
+import { includeMedia, mediaLayer } from './editorMedia';
 import { encodeMapProject, decodeMapProject } from './projectFile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { mapDocumentSchema, mapLimits, materialIds, newMap, propIds, type MapDocument, type MapPoint, type MapLayer, type MapMaterial, type MapProject, type MapProjectRow, type MapProp } from '@nri/contracts/map-studio';
+import { mapDocumentSchema, mapLimits, materialIds, newMap, pinMapDocument, propIds, type ImportedMapResource, type MapDocument, type MapPoint, type MapLayer, type MapMaterial, type MapProject, type MapProjectRow, type MapProp } from '@nri/contracts/map-studio';
 import { mapPropArt, mapPropThumbnail, materialArt, renderMapSvg } from '@nri/contracts/map-art';
 import { api } from '../../services/api';
 import type { Campaign } from '../tabletop/models';
@@ -154,7 +156,7 @@ export function MapStudio(props: Props) {
   async function createProject(doc: MapDocument) {
     setBusy(true); setError('');
     try {
-      const { project: next } = await api<{ project: MapProject }>(mapLibraryPath, { method: 'POST', body: JSON.stringify(doc) });
+      const { project: next } = await api<{ project: MapProject }>(mapLibraryPath, { method: 'POST', body: JSON.stringify(pinMapDocument(doc)) });
       setCreate(false); onOpen(next.id);
     } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); }
   }
@@ -295,6 +297,65 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
     if (next === 'water') setMaterial('shallows');
     if (next === 'room' || next === 'polygonRoom') setMaterial('wood');
   };
+  const mediaCapacity = tr('This map has reached its artwork limit.', 'Достигнут лимит ресурсов карты.');
+  const pickMedia = (resource: ImportedMapResource) => {
+    chooseTool(resource.kind === 'PROP' ? 'object' : 'brush');
+    setResourceId(resource.id);
+    setLayer(mediaLayer(resource));
+  };
+  const attachMedia = (resource: ImportedMapResource) => {
+    const linked = includeMedia(doc, resource);
+    if (!linked) { setError(mediaCapacity); return; }
+    if (linked.document !== doc) commit(current => includeMedia(current, linked.resource)?.document ?? current);
+    pickMedia(linked.resource);
+  };
+  const canReplaceMedia = doc.elements.some(element => selected.has(element.id) && !element.locked &&
+    !locked.has(element.layer) && element.kind !== 'BARRIER');
+  const replaceMedia = (resource: ImportedMapResource) => {
+    const eligible = (element: MapDocument['elements'][number]) => selected.has(element.id) && !element.locked &&
+      !locked.has(element.layer) && element.kind !== 'BARRIER' && (element.kind === 'PROP') === (resource.kind === 'PROP');
+    if (!doc.elements.some(eligible)) {
+      setError(tr('Select an unlocked object or surface of the same kind.', 'Выделите незаблокированный объект или покрытие подходящего вида.'));
+      return;
+    }
+    const linked = includeMedia(doc, resource);
+    if (!linked) { setError(mediaCapacity); return; }
+    setError('');
+    commit(current => {
+      const resolved = includeMedia(current, linked.resource);
+      return resolved ? { ...resolved.document, elements: current.elements.map(element =>
+        eligible(element) ? { ...element, resourceId: resolved.resource.id } : element) } : current;
+    });
+  };
+  const dropMedia = async (value: string, point: MapPoint) => {
+    const pin = readMediaDrag(value);
+    if (!pin) return;
+    try {
+      const resource = await fetchMediaResource(pin);
+      const targetLayer = mediaLayer(resource);
+      const hit = [...doc.elements].reverse().find(item => (item.kind === 'STROKE' || item.kind === 'PATH' || item.kind === 'AREA') &&
+        !locked.has(item.layer) && !item.locked && hitElement(item, point, 0));
+      if (resource.kind === 'MATERIAL' && !hit) {
+        setError(tr('Drop the material on an editable surface.', 'Перетащите материал на редактируемую поверхность.')); return;
+      }
+      if (resource.kind === 'PROP' && (locked.has(targetLayer) || doc.elements.length >= mapLimits.elements)) {
+        setError(tr('Unlock the target layer or free space for the object.', 'Разблокируйте слой или освободите место для объекта.')); return;
+      }
+      if (!includeMedia(doc, resource)) { setError(mediaCapacity); return; }
+      setError('');
+      commit(current => {
+        const linked = includeMedia(current, resource);
+        if (!linked) return current;
+        if (resource.kind === 'MATERIAL') return { ...linked.document, elements: current.elements.map(item =>
+          item.id === hit?.id ? { ...item, resourceId: linked.resource.id } : item) };
+        if (current.elements.length >= mapLimits.elements || current.layers.find(item => item.id === targetLayer)?.locked) return current;
+        const placed = placeProp('crate', point, targetLayer);
+        return { ...linked.document, elements: [...current.elements, { ...placed, resourceId: linked.resource.id,
+          width: resource.width, depth: resource.depth, elevation: resource.elevation }] };
+      });
+      void recordMediaUse(pin).catch(() => undefined);
+    } catch { setError(tr('Could not load this artwork. Try again.', 'Не удалось загрузить изображение. Повторите попытку.')); }
+  };
   const draw = (points: { x: number; y: number }[]) => {
     if (tool === 'prefab' && prefab && points[0]) { paste(prefab, points[0]); return; }
     if (kit && tool === 'room' && points[0]) {
@@ -433,7 +494,10 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
         <ResourceLibrary projectId={project.id} remove={id => { commit(current => current.elements.some(e => e.resourceId===id) ? current :
             { ...current, resources:current.resources?.filter(r=>r.id!==id) }); setResourceId(undefined); }} doc={doc} ru={ru} active={resourceId}
           add={resource => commit(current => ({ ...current, resources: [...current.resources ?? [], resource] }))}
-          pick={resource => { setResourceId(resource.id); chooseTool(resource.kind === 'PROP' ? 'object' : 'brush'); }} />
+          pick={pickMedia} attach={attachMedia} replace={replaceMedia} canReplace={canReplaceMedia} />
+        {doc.resources?.some(resource => !resource.media) && <button type="button" onClick={() => commit(current => ({ ...current }))}>
+          {tr('Move old artwork to the library', 'Перенести старые изображения в медиатеку')}
+        </button>}
         <h2>{tr('Object library', 'Библиотека объектов')}</h2>
         <input type="search" aria-label={tr('Find objects', 'Найти объекты')} placeholder={tr('Find objects', 'Найти объекты')} value={search} onChange={event => setSearch(event.target.value)} />
         <select aria-label={tr('Object category', 'Категория объектов')} value={category} onChange={event => setCategory(event.target.value)}>
@@ -450,7 +514,8 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
       </aside>}
       <MapViewport key={doc.projection + doc.width + '/' + doc.height} doc={doc} tool={tool} selected={selected} grid={grid} roofs={roofs} lights={lights} locked={locked} fitRef={fit} focusRef={focusSelection} ru={ru}
         select={setSelected} draw={draw} commit={commit} report={setError} aspectLocked={aspectLocked} remove={remove} duplicate={() => { copy(); paste(); }}
-        drop={(id, point) => {
+        drop={(id, point, isMedia) => {
+          if (isMedia) { void dropMedia(id, point); return; }
           const prop = propIds.find(value => value === id);
           if (!prop || doc.elements.length >= mapLimits.elements || locked.has(defaultPropLayer(prop))) return;
           commit({ ...doc, elements: [...doc.elements, placeProp(prop, point, defaultPropLayer(prop))] });
