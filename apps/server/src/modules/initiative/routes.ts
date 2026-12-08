@@ -5,6 +5,7 @@ import type { Server } from 'socket.io';
 import { cookieName } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
 import { scenes } from '../../db/schema.js';
+import { isPlayerScene } from '../../domain/sceneLevels.js';
 import { publishInitiative } from '../../realtime/initiativeEvents.js';
 import { digest, parseBody } from '../../security/access.js';
 import { commandSessionIsActive, lockCampaignActor } from '../../security/commandAccess.js';
@@ -26,6 +27,7 @@ export function registerInitiativeRoutes(app: FastifyInstance, io: Server) {
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
       let visibleTokenIds: Set<string> | undefined;
       if (actor.role === 'PLAYER' && snapshot?.tracker?.sceneId) {
+        if (!await isPlayerScene(tx, { id: snapshot.tracker.sceneId, campaignId }, actor.userId)) return { view: { tracker: null, entries: [] } } as const;
         const [scene] = await tx.select({ id: scenes.id, width: scenes.width, height: scenes.height, gridSize: scenes.gridSize })
           .from(scenes).where(eq(scenes.id, snapshot.tracker.sceneId)).for('share').limit(1);
         if (scene) {

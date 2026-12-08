@@ -874,5 +874,451 @@
         "sha256": "253877bcf4eab1ea3978ddc4a5ed2630adeb45f4551c80198dd5f353f5262b82"
       }
     }
+  },
+  {
+    "id": "986919d1-5456-4c7a-94d2-0f4f24f43539",
+    "version": 1,
+    "name": "Oak alehouse counter",
+    "nameRu": "Дубовая стойка таверны",
+    "category": "INTERIORS",
+    "tags": [
+      "bar",
+      "tavern",
+      "oak"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 124,
+    "depth": 48,
+    "elevation": 66,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "alehouse-counter.top.webp",
+        "sha256": "30c257a838d214afb02c100453af5b7fbace08d57a886d5d9ecc1ed60484c400"
+      },
+      "dimetric": {
+        "file": "alehouse-counter.dimetric.webp",
+        "sha256": "fd981eb96fb4eaac4bcad3dfcc2c79fab4fb916d167098ca7ecb58b12837c107"
+      }
+    }
+  },
+  {
+    "id": "8eeae2cc-9d6b-471f-ac89-b358236de536",
+    "version": 1,
+    "name": "Mossy river boulders",
+    "nameRu": "Замшелые речные валуны",
+    "category": "ROADS_WATER",
+    "tags": [
+      "rocks",
+      "bank",
+      "river"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 98,
+    "depth": 80,
+    "elevation": 74,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "mossy-river-boulders.top.webp",
+        "sha256": "088f8cd1843c09c6326c76b29406202ffa7b8ddfe7feab03bb3f84166dc2cd82"
+      },
+      "dimetric": {
+        "file": "mossy-river-boulders.dimetric.webp",
+        "sha256": "f1e6b6dca40d71ec5a2b2472cd741bd0380a5e15ed4052fed0687f4cd0253d5d"
+      }
+    }
+  },
+  {
+    "id": "2719638f-1639-47c0-b9a3-4eb4416391f4",
+    "version": 1,
+    "name": "Slate canopy well",
+    "nameRu": "Колодец под сланцевым навесом",
+    "category": "VILLAGE",
+    "tags": [
+      "well",
+      "village",
+      "slate"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 94,
+    "depth": 84,
+    "elevation": 108,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "village-well.top.webp",
+        "sha256": "f675787ae35514fdf2080a27539391e02398b491564058329f99bdf322f31704"
+      },
+      "dimetric": {
+        "file": "village-well.dimetric.webp",
+        "sha256": "3f2b375272fd01603a3546a10683cdeb6c2ba2cd7e749d2ebe2968e176ddfe09"
+      }
+    }
+  },
+  {
+    "id": "bbd0331a-f2ff-4c94-a0bb-00cbe1189687",
+    "version": 1,
+    "name": "Weeping willow",
+    "nameRu": "Плакучая ива",
+    "category": "FOREST",
+    "tags": [
+      "willow",
+      "tree",
+      "river"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 152,
+    "depth": 146,
+    "elevation": 153,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "willow-canopy.top.webp",
+        "sha256": "65e5590efd2456a46d06f94109a7b3e7ae0f455c0e27af229ce60c7a6fae2801"
+      },
+      "dimetric": {
+        "file": "willow-canopy.dimetric.webp",
+        "sha256": "200382ea34d92724b675cbe986d3297d1c97bc9a095365491d6b875cdddf8c64"
+      }
+    }
+  },
+  {
+    "id": "7b28a315-3a8c-4313-a540-c182b25d44fb",
+    "version": 1,
+    "name": "Blackthorn thicket",
+    "nameRu": "Заросли тёрна",
+    "category": "FOREST",
+    "tags": [
+      "shrub",
+      "forest",
+      "thorn"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 104,
+    "depth": 82,
+    "elevation": 57,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "blackthorn-brake.top.webp",
+        "sha256": "cdf9450ef2aed610177d5f5dd51cd452af216bf510b5ddf0bf5737a7e9fd8986"
+      },
+      "dimetric": {
+        "file": "blackthorn-brake.dimetric.webp",
+        "sha256": "2c0bb49c9229067f3aeb1b9644760d68d0d6acc22687dbbfb421c31136f8373c"
+      }
+    }
+  },
+  {
+    "id": "7da7bd1b-bccf-4084-bf94-752a97817f2c",
+    "version": 1,
+    "name": "Smoke-blackened hearth",
+    "nameRu": "Закопчённый каменный очаг",
+    "category": "INTERIORS",
+    "tags": [
+      "hearth",
+      "fireplace",
+      "stone"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 114,
+    "depth": 45,
+    "elevation": 91,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "smoke-blackened-hearth.top.webp",
+        "sha256": "972ab5e9ce2a71c0258c580355af924906588a416f18ec1bf781829df510a691"
+      },
+      "dimetric": {
+        "file": "smoke-blackened-hearth.dimetric.webp",
+        "sha256": "9af64501094921f6cc6e1238cbcba80e502e85d3677a4f153aef4cb9013e6a3d"
+      }
+    }
+  },
+  {
+    "id": "3001e9da-ffeb-4474-9085-9e62fe0cc348",
+    "version": 1,
+    "name": "Woven hazel fence",
+    "nameRu": "Плетёное ограждение из лещины",
+    "category": "VILLAGE",
+    "tags": [
+      "fence",
+      "wattle",
+      "village"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 132,
+    "depth": 32,
+    "elevation": 55,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "oak-stockade-bay.top.webp",
+        "sha256": "2b00de66714d1f5d77961ae024acb0a8602e0929acaed53d142f402a74a6bf68"
+      },
+      "dimetric": {
+        "file": "oak-stockade-bay.dimetric.webp",
+        "sha256": "07657f98d7c0a544b0bdf64e7f3fd971d0ae863a734995acd1c688c14eecac66"
+      }
+    }
+  },
+  {
+    "id": "2654d17f-ce9f-4b0f-afe6-52ba7c4a385d",
+    "version": 1,
+    "name": "River shingle",
+    "nameRu": "Речная галька",
+    "category": "ROADS_WATER",
+    "tags": [
+      "shingle",
+      "bank",
+      "river"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-river-shingle.top.webp",
+        "sha256": "05acdfb292fa5b611093107326963bcb27303cc966d84e4ab5bbd96fefdd36a1"
+      }
+    }
+  },
+  {
+    "id": "63c0c554-208d-4d86-9c49-ed86b59bbdb3",
+    "version": 1,
+    "name": "Packed earth with wheel ruts",
+    "nameRu": "Укатанная земля с колеями",
+    "category": "ROADS_WATER",
+    "tags": [
+      "road",
+      "dirt",
+      "earth"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-packed-earth.top.webp",
+        "sha256": "7bd638b73c70a7d3bab6d790748d2001355207fd95a9e862ee3f2933ec0ee23a"
+      }
+    }
+  },
+  {
+    "id": "9a651d14-199a-410a-80de-35c418e0258a",
+    "version": 1,
+    "name": "Meadow turf",
+    "nameRu": "Луговая дернина",
+    "category": "FOREST",
+    "tags": [
+      "grass",
+      "meadow",
+      "terrain"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-meadow-grass.top.webp",
+        "sha256": "fce686081fc6c0781689a6dea1cc362beee37d0a9d1a9ab7fd579902f7b02b97"
+      }
+    }
+  },
+  {
+    "id": "ac85d925-ff08-4635-a5ab-78dcbc1ec62b",
+    "version": 1,
+    "name": "Weathered limestone pavers",
+    "nameRu": "Выветренная известняковая плитка",
+    "category": "DUNGEON",
+    "tags": [
+      "limestone",
+      "floor",
+      "dungeon"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-limestone-paving.top.webp",
+        "sha256": "6bcf6b5874667b9ac88e23029ca98db39049f1850b6b450ae8e3c5ea22da69ba"
+      }
+    }
+  },
+  {
+    "id": "fcc0eff7-b4be-4042-8714-1e63678c18ee",
+    "version": 1,
+    "name": "Weathered roof slate",
+    "nameRu": "Выветренный кровельный сланец",
+    "category": "VILLAGE",
+    "tags": [
+      "roof",
+      "slate",
+      "architecture"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-weathered-slate.top.webp",
+        "sha256": "14728411b9bc28b129ee3ce295326faf28d0de00ec8d9d8889e6a5b2da04cdd9"
+      }
+    }
+  },
+  {
+    "id": "915aa8c9-9ecb-4a4d-9c3f-5c978c9ab4fa",
+    "version": 1,
+    "name": "Clay roofing tiles",
+    "nameRu": "Глиняная кровельная черепица",
+    "category": "VILLAGE",
+    "tags": [
+      "roof",
+      "clay",
+      "tiles"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-clay-roof.top.webp",
+        "sha256": "2c9570c9acb02ecd90c6f8a6bab555dc77b6f1603f0ede3944b08a9f0c4bd3b6"
+      }
+    }
+  },
+  {
+    "id": "87a6238b-548d-4bc3-aa58-71cde7572fd5",
+    "version": 1,
+    "name": "Terracotta interior tiles",
+    "nameRu": "Терракотовая напольная плитка",
+    "category": "INTERIORS",
+    "tags": [
+      "floor",
+      "tiles",
+      "terracotta"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-terracotta-tiles.top.webp",
+        "sha256": "c6949a095479e2d8ab883a0752b692ff524f47b8a8c4ce14a06aaf6ecb257fbf"
+      }
+    }
+  },
+  {
+    "id": "99c4c516-f040-43b3-80b8-7f535c214e30",
+    "version": 1,
+    "name": "Waxed oak planks",
+    "nameRu": "Вощёные дубовые доски",
+    "category": "INTERIORS",
+    "tags": [
+      "floor",
+      "wood",
+      "oak"
+    ],
+    "kind": "MATERIAL",
+    "rights": "OWNED",
+    "width": 192,
+    "depth": 192,
+    "elevation": 0,
+    "files": {
+      "top": {
+        "file": "r62-oak-planks.top.webp",
+        "sha256": "a8d0ccb5439a7c1096a032a2f1afc42583de308b98def67ccc1819c9f01cb94f"
+      }
+    }
+  },
+  {
+    "id": "15a89b13-6221-400e-b4dd-53fd33b10dc4",
+    "version": 1,
+    "name": "Blackstone chamber arch",
+    "nameRu": "Каменная арка свода",
+    "category": "DUNGEON",
+    "tags": [
+      "arch",
+      "doorway",
+      "dungeon"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 124,
+    "depth": 44,
+    "elevation": 124,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "blackstone-arch.top.webp",
+        "sha256": "cfaac98467a90f95b4977c1409b1798311ee3d57d4726cbf2f8ef57cdcf4ce1c"
+      },
+      "dimetric": {
+        "file": "blackstone-arch.dimetric.webp",
+        "sha256": "d12a1d77f7cc5d625f7038f48fffd45efea1e4bfc195f450caac1b61aa91f08e"
+      }
+    }
+  },
+  {
+    "id": "ca7a6352-0315-4a4a-931a-e646024f9e14",
+    "version": 1,
+    "name": "Shuttered limewash facade",
+    "nameRu": "Белёный фасад со ставнями",
+    "category": "VILLAGE",
+    "tags": [
+      "facade",
+      "wall",
+      "window",
+      "architecture"
+    ],
+    "kind": "PROP",
+    "rights": "OWNED",
+    "width": 124,
+    "depth": 40,
+    "elevation": 90,
+    "anchorX": 0.5,
+    "anchorY": 0.66,
+    "files": {
+      "top": {
+        "file": "shuttered-limewash-facade.top.webp",
+        "sha256": "12d742ce01634642cdd13c0dcdbe869d26d6b2b74f4cafc2a786b25af7836821"
+      },
+      "dimetric": {
+        "file": "shuttered-limewash-facade.dimetric.webp",
+        "sha256": "64710b563f56563724e4d8d598e0567a5991ce3bde98ee9cff36e9d17e7401e1"
+      }
+    }
   }
 ]

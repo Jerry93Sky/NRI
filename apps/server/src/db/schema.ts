@@ -190,6 +190,27 @@ export const tokens = pgTable('tokens', {
 }, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId),
   index('tokens_character_idx').on(t.characterId).where(sql`${t.characterId} IS NOT NULL`),
   check('tokens_dimensions_check', sql`${t.width} BETWEEN 0.25 AND 100 AND ${t.height} BETWEEN 0.25 AND 100 AND ${t.opacity} BETWEEN 0 AND 1 AND ${t.rotation} BETWEEN -360000 AND 360000`), check('tokens_vision_radius_check', sql`${t.visionRadius} BETWEEN 0 AND 64`), check('tokens_resources_check', sql`jsonb_typeof(${t.resources}) = 'array' AND jsonb_array_length(${t.resources}) = 2 AND (${t.resources}->0->>'current')::integer BETWEEN 0 AND (${t.resources}->0->>'maximum')::integer AND (${t.resources}->1->>'current')::integer BETWEEN 0 AND (${t.resources}->1->>'maximum')::integer`)]);
+export const sceneBuildingLevels = pgTable('scene_building_levels', {
+  sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
+  rootSceneId: uuid('root_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  buildingLevelId: uuid('building_level_id').notNull(),
+}, (t) => [uniqueIndex('scene_building_levels_root_scene_id_building_level_id_key').on(t.rootSceneId, t.buildingLevelId)]);
+export const sceneStairConnections = pgTable('scene_stair_connections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  rootSceneId: uuid('root_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  fromSceneId: uuid('from_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  toSceneId: uuid('to_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  fromX: doublePrecision('from_x').notNull(), fromY: doublePrecision('from_y').notNull(),
+  toX: doublePrecision('to_x').notNull(), toY: doublePrecision('to_y').notNull(),
+  radius: doublePrecision('radius').notNull(), direction: varchar('direction', { length: 4 }).$type<'BOTH' | 'UP' | 'DOWN'>().notNull(),
+  open: boolean('open').notNull(),
+}, (t) => [index('scene_stair_from_idx').on(t.fromSceneId), index('scene_stair_to_idx').on(t.toSceneId)]);
+export const sceneLevelViewers = pgTable('scene_level_viewers', {
+  campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sceneId: uuid('scene_id').notNull().references(() => sceneBuildingLevels.sceneId, { onDelete: 'cascade' }),
+  tokenId: uuid('token_id').notNull().references(() => tokens.id, { onDelete: 'cascade' }),
+}, (t) => [primaryKey({ columns: [t.campaignId, t.userId] })]);
 export const messages = pgTable('chat_messages', {
   id: uuid('id').defaultRandom().primaryKey(), campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
   senderId: uuid('sender_id').notNull().references(() => users.id), recipientId: uuid('recipient_id').references(() => users.id), body: varchar('body', { length: 2000 }).notNull(),

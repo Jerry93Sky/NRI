@@ -1,12 +1,12 @@
 import { simpleRoom } from '@nri/contracts/map-studio';
 import { eraseStroke } from './eraseStroke';
-import { fitMapPoint, layerKinds, mapLimits, newMap, splitMapBarrier, type MapBarrier, type MapDocument, type MapElement, type MapMaterial, type MapPoint, type MapProp } from '@nri/contracts/map-studio';
+import { fitMapPoint, layerKinds, mapRouteSamples, mapRouteWidths, mapLimits, newMap, splitMapBarrier, type MapBarrier, type MapDocument, type MapElement, type MapMaterial, type MapPoint, type MapProp } from '@nri/contracts/map-studio';
 import { mapNoise, mapPropArt } from '@nri/contracts/map-art';
 
 import { moveAttachedOpening, roomSelection } from './openingEditing';
 
 export const tools = ['select', 'pan', 'brush', 'erase', 'fill', 'sample', 'road', 'water', 'wall', 'room', 'polygonRoom', 'door', 'window', 'object', 'scatter', 'light'] as const;
-export type MapTool = typeof tools[number] | 'prefab';
+export type MapTool = typeof tools[number] | 'prefab' | 'building' | 'stairs';
 export const uid = () => crypto.randomUUID();
 export const preferredLayer: Partial<Record<MapTool, typeof layerKinds[number]>> = {
   brush: 'TERRAIN', erase: 'TERRAIN', fill: 'TERRAIN', sample: 'TERRAIN', road: 'ROADS', water: 'WATER',
@@ -43,6 +43,16 @@ export function hitElement(item: MapElement, p: MapPoint, tolerance: number) {
   }
   if (item.kind === 'BARRIER') return nearestDistance(p, item.obstacle.start, item.obstacle.end) <= tolerance + item.thickness / 2;
   if (item.kind === 'AREA') return contains(item.points, p);
+  if (item.kind === 'PATH' && item.edge) {
+    const samples = mapRouteSamples(item.points, item.smooth);
+    const widths = mapRouteWidths(samples, item.width, item.edge.widthEnd);
+    return samples.some((a, i) => {
+      const b = samples[i + 1] ?? a;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((p.x-a.x)*dx + (p.y-a.y)*dy) / (dx*dx + dy*dy || 1)));
+      return nearestDistance(p, a, b) <= (widths[i]! + ((widths[i+1] ?? widths[i]!) - widths[i]!) * t) / 2 + tolerance;
+    });
+  }
   return item.points.some((a, i) => nearestDistance(p, a, item.points[i + 1] ?? a) <= item.width / 2 + tolerance);
 }
 
@@ -101,7 +111,10 @@ function roomFromPoints(points: MapPoint[], floor: MapMaterial, layer: typeof la
     ...points.map((p, i) => ({ ...wall(p, points[(i + 1) % points.length]!), roomId }))];
 }
 
-type Settings = { tool: MapTool; layer: typeof layerKinds[number]; material: MapMaterial; asset: MapProp; width: number; opacity: number; soft: boolean; square: boolean; smooth: boolean; density: number; lightTint: string; lightIntensity: number };
+type Settings = {
+  route?: { widthEnd: number; feather: number; shoulder: MapMaterial } | undefined;
+  scatter?: { choices: MapProp[]; spacing: number; scale: number; rotate: boolean; allowed?: (p: MapPoint) => boolean } | undefined;
+  tool: MapTool; layer: typeof layerKinds[number]; material: MapMaterial; asset: MapProp; width: number; opacity: number; soft: boolean; square: boolean; smooth: boolean; density: number; lightTint: string; lightIntensity: number };
 export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Settings): MapDocument {
   const [first] = points;
   const last = points.at(-1);
@@ -134,7 +147,7 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
     case 'road':
     case 'water':
       return points.length > 1 && dist(first, last) >= 1 ? add([{ id: uid(), kind: 'PATH', layer, points: points.slice(0, 128),
-        material: tool === 'water' && material !== 'deepWater' ? 'shallows' : material, width, smooth }]) : doc;
+        material: tool === 'water' && material !== 'deepWater' ? 'shallows' : material, width, smooth, ...(settings.route && {edge: settings.route}) }]) : doc;
     case 'wall': {
       const snapped = points.map(p => fitMapPoint(p, doc));
       const vertices = doc.grid.snap ? [snapped[0]!, snapped.at(-1)!] : snapped;
@@ -162,13 +175,22 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
     case 'object': return add([placeProp(asset, fitMapPoint(last, doc), layer)]);
     case 'scatter': {
       const random = mapNoise(doc.seed + Math.round(first.x * 23 + first.y * 41) + doc.elements.length);
+      const options = settings.scatter;
+      const choices = options?.choices.length ? options.choices : [asset];
+      const prior = doc.elements.filter(item => item.kind === 'PROP' && item.layer === layer).map(item => position(item));
+      const spacing = options?.spacing ?? Math.max(8, mapPropArt[asset].width * .42);
       const spots: MapPoint[] = [];
-      for (let i = 0; i < Math.min(150, density * 5) && spots.length < density; i++) {
+      for (let i = 0; i < Math.min(600, density * 15) && spots.length < density; i++) {
         const angle = random() * Math.PI * 2, radius = Math.sqrt(random()) * width / 2;
-        const point = fitMapPoint(offset(last, Math.cos(angle) * radius, Math.sin(angle) * radius), doc, false);
-        if (spots.every(p => dist(p, point) >= Math.max(8, mapPropArt[asset].width * .42))) spots.push(point);
+        const point = offset(last, Math.cos(angle) * radius, Math.sin(angle) * radius);
+        if (point.x < 0 || point.x > doc.width || point.y < 0 || point.y > doc.height || options?.allowed && !options.allowed(point)) continue;
+        if (spots.every(p => dist(p, point) >= spacing) && prior.every(p => dist(p, point) >= spacing)) spots.push(point);
       }
-      return add(spots.map(p => placeProp(asset, p, layer, .72 + random() * .55, Math.round(random() * 360))));
+      return add(spots.map(p => {
+        const kind = choices[Math.floor(random() * choices.length)]!;
+        const scale = 1 + (random() * 2 - 1) * (options?.scale ?? .28);
+        return placeProp(kind, p, layer, scale, options?.rotate === false ? 0 : Math.round(random() * 360));
+      }));
     }
     case 'light':
       return doc.lighting.lights.length >= 16 ? doc : { ...doc, lighting: { ...doc.lighting,

@@ -1,10 +1,12 @@
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
 import { dndEditionForPackage, dndExpandedLevelOneVersion } from '@nri/contracts/dnd';
 import { db } from '../../db/index.js';
 import { assets, auditEvents, campaignRulesLocks, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
+import { playerSceneIds } from '../../domain/sceneLevels.js';
+import { sceneBuildingLevels, sceneStairConnections } from '../../db/schema.js';
 import { canListScene } from '../../domain/sceneAccess.js';
 import { sceneMapSize } from '../../domain/sceneMapSize.js';
 import type { FastifyInstance } from 'fastify';
@@ -30,16 +32,26 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       const actor = await lockCampaignActor(tx, digest(cookie), campaignId);
       if ('error' in actor) return actor;
       if (archived && actor.role !== 'OWNER' && actor.role !== 'GM') return { error: 'FORBIDDEN' } as const;
+      const viewedScene = actor.role === 'PLAYER' ? (await playerSceneIds(tx, campaignId, [actor.userId])).get(actor.userId) : undefined;
+      if (actor.role === 'PLAYER' && !viewedScene) return { scenes: [] } as const;
       const sceneQuery = tx.select().from(scenes).where(and(eq(scenes.campaignId, campaignId),
-        ...(actor.role === 'PLAYER' ? [eq(scenes.isActive, true), isNull(scenes.archivedAt)] : []),
+        ...(viewedScene ? [eq(scenes.id, viewedScene), isNull(scenes.archivedAt)] : []),
       )).orderBy(asc(scenes.sortOrder), asc(scenes.id));
       const rows = actor.role === 'PLAYER' ? await sceneQuery.for('share') : await sceneQuery;
       if (!await commandSessionIsActive(tx, digest(cookie))) return { error: 'UNAUTHENTICATED' } as const;
-      const visibleScenes = rows.filter((scene) => canListScene(actor.role, scene.isActive, scene.archivedAt !== null, archived));
+      const visibleScenes = rows.map(scene => viewedScene ? { ...scene, isActive: true } : scene).filter((scene) => canListScene(actor.role, scene.isActive, scene.archivedAt !== null, archived));
       const projectedScenes = actor.role === 'PLAYER'
         ? await Promise.all(visibleScenes.map(async (scene) => playerSceneVisibility(scene, await readGeometrySettings(tx, scene.id))))
         : visibleScenes;
-      return { scenes: projectedScenes } as const;
+      const ids = visibleScenes.map(scene => scene.id);
+      if (!ids.length) return { scenes: projectedScenes } as const;
+      const links = await tx.select({ from: sceneStairConnections.fromSceneId, to: sceneStairConnections.toSceneId }).from(sceneStairConnections)
+        .where(or(inArray(sceneStairConnections.fromSceneId, ids), inArray(sceneStairConnections.toSceneId, ids)));
+      const connected = new Set(links.flatMap(link => [link.from, link.to]));
+      const children = actor.role === 'PLAYER' ? [] : await tx.select({ id: sceneBuildingLevels.sceneId }).from(sceneBuildingLevels).where(inArray(sceneBuildingLevels.sceneId, ids));
+      const childIds = new Set(children.map(row => row.id));
+      return { scenes: projectedScenes.map(scene => ({ ...scene, ...(connected.has(scene.id) && { stairsEnabled: true }),
+        ...(childIds.has(scene.id) && { interiorFloor: true }) })) } as const;
     });
     if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'FORBIDDEN' ? 403 : 404).send({ error: result.error });
     return result.scenes;
@@ -132,7 +144,7 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
         if (!updated) return { error: 'CONFLICT' } as const;
         let activated: typeof scene | null = null;
         if (scene.isActive) {
-          const [fallback] = await tx.select().from(scenes).where(and(eq(scenes.campaignId, scene.campaignId), isNull(scenes.archivedAt), eq(scenes.published, true), sql`${scenes.id} <> ${sceneId}`)).orderBy(desc(scenes.sortOrder), desc(scenes.id)).for('update').limit(1);
+          const [fallback] = await tx.select().from(scenes).where(and(eq(scenes.campaignId, scene.campaignId), isNull(scenes.archivedAt), eq(scenes.published, true), sql`${scenes.id} <> ${sceneId} AND NOT EXISTS (SELECT 1 FROM ${sceneBuildingLevels} WHERE ${sceneBuildingLevels.sceneId} = ${scenes.id})`)).orderBy(desc(scenes.sortOrder), desc(scenes.id)).for('update').limit(1);
           if (fallback) { const [next] = await tx.update(scenes).set({ isActive: true, version: fallback.version + 1 }).where(and(eq(scenes.id, fallback.id), eq(scenes.version, fallback.version))).returning(); if (!next) throw new Error('Scene archive fallback lost its locked version'); activated = next; }
         }
         await tx.insert(auditEvents).values({ campaignId: scene.campaignId, actorId: context.userId, action: 'scene.archived', targetId: sceneId });
@@ -199,6 +211,8 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       if (context.role !== 'OWNER' && context.role !== 'GM') return { error: 'FORBIDDEN' } as const;
       const scene = context.scene;
       if (scene.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
+      const [childLevel] = await tx.select({ sceneId: sceneBuildingLevels.sceneId }).from(sceneBuildingLevels).where(eq(sceneBuildingLevels.sceneId, sceneId));
+      if (childLevel) return { error: 'FLOOR_ACTIVATION' } as const;
       if (scene.isActive) return { activated: scene, deactivated: null, campaignId: scene.campaignId, changed: false, initiativeVersion: undefined } as const;
       const [deactivated] = await tx.update(scenes).set({ isActive: false, version: sql`${scenes.version} + 1` })
         .where(and(eq(scenes.campaignId, scene.campaignId), eq(scenes.isActive, true)))
@@ -210,7 +224,7 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       const initiativeVersion = await invalidateSceneInitiative(tx, scene.campaignId, sceneId, 'activate');
       return { activated: updated, deactivated: deactivated ?? null, campaignId: scene.campaignId, changed: true, initiativeVersion } as const;
     });
-    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' ? 409 : 403).send({ error: result.error });
+    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : (result.error === 'CONFLICT' || result.error === 'FLOOR_ACTIVATION') ? 409 : 403).send({ error: result.error });
     if (result.changed) void publishSceneActivation(io, result.campaignId).catch(() => request.log.error('Scene activation could not be published'));
     if (result.initiativeVersion !== undefined) void publishInitiative(io, result.campaignId, result.initiativeVersion).catch(() => request.log.error('Scene initiative could not be published'));
     return { scene: result.activated, deactivated: result.deactivated };

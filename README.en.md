@@ -1,6 +1,6 @@
 # NRI Platform
 
-Map Studio uses a server media library with 33 original assets across five sets. Maps pin the versions of their objects and surfaces. The release report includes three complete recordings from a blank canvas and the exported projects. [Media library and verification](docs/releases/R6_PRODUCTION_MEDIA_LIBRARY.md)
+**Map Studio · R6.2.** Build multi-floor buildings in the live editor and publish them to a campaign. Tokens keep their state when using stairs. The media library contains 50 original materials and objects with pinned versions. [Buildings and environment](docs/releases/R62_BUILDING_AND_ENVIRONMENT.md) · [Original R6 library](docs/releases/R6_PRODUCTION_MEDIA_LIBRARY.md)
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)
 

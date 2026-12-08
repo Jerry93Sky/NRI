@@ -1,5 +1,11 @@
 # Changelog
 
+## R6.2 Map Studio · playable buildings and environment
+
+- Add revisioned building outlines, floors, stairs and roofs to Map Studio. Publish separate fog, geometry and lighting scopes and move an existing token between levels using a server-validated stair command.
+- Introduce the green Map Studio workspace, vertical tools, floor and layer controls, and fullscreen editing. Add tapered paths with editable shoulders and controlled vegetation scattering.
+- Add 17 original media resources while preserving all 33 R6 entries and their immutable versions. Record the browser authoring and play scenarios under the R6.2 release.
+
 ## R6 Map Studio · production media library
 
 - Store artwork variants once by SHA-256 and pin their immutable versions from map revisions. Added private uploads, a shared built-in catalog, version history, thumbnails, filters, favorites and recent use.

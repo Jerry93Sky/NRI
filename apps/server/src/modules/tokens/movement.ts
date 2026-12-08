@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { db } from '../../db/index.js';
 import { auditEvents, scenes, tokens } from '../../db/schema.js';
 import { publicToken } from '../../domain/projections.js';
+import { isPlayerScene } from '../../domain/sceneLevels.js';
 import { canReadSceneTokens } from '../../domain/sceneAccess.js';
 import { movementBlockers, movementIsBlocked } from '../../domain/movementCollision.js';
 import { commandSessionIsActive, lockCampaign, lockCampaignRoles, lockCommandSession } from '../../security/commandAccess.js';
@@ -78,7 +79,8 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
     const [scene] = await tx.select({ isActive: scenes.isActive, archivedAt: scenes.archivedAt, width: scenes.width,
       height: scenes.height, gridSize: scenes.gridSize }).from(scenes)
       .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, campaignId))).for('share').limit(1);
-    if (!scene || !canReadSceneTokens(role, scene.isActive, scene.archivedAt !== null)) {
+    const viewing = role === 'PLAYER' && scene ? await isPlayerScene(tx, { id: sceneId, campaignId }, session.userId) : scene?.isActive ?? false;
+    if (!scene || !canReadSceneTokens(role, viewing, scene.archivedAt !== null)) {
       return { error: inaccessible };
     }
     if (role === 'PLAYER' && (preview || movement.kind === 'group' || movement.expectedGeometryRevision !== undefined)) return { error: 'FORBIDDEN' };
@@ -141,7 +143,7 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
     await tx.insert(auditEvents).values(updated.map(({ token }) => ({
       campaignId, actorId: session.userId, action: movement.kind === 'single' ? 'token.moved' : 'token.group_updated', targetId: token.id,
     })));
-    return { kind: movement.kind, campaignId, sceneId, isActive: scene.isActive,
+    return { kind: movement.kind, campaignId, sceneId, isActive: viewing,
       changes: updated.map(({ previous, token }) => ({ tokenId: token.id, wasHidden: previous.hidden, hidden: token.hidden })),
       projections: updated.map(({ token }) => publicToken(token, role !== 'PLAYER')) };
   }, { isolationLevel: 'read committed' });

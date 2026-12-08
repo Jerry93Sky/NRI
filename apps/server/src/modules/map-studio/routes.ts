@@ -20,7 +20,7 @@ const pathId = z.strictObject({ id: z.uuid() });
 const pathRevision = pathId.extend({ revision: z.coerce.number().int().min(1).max(2147483646) });
 const projectFields = { id: mapProjects.id, title: mapProjects.title, revision: mapProjects.revision,
   archivedAt: mapProjects.archivedAt, updatedAt: mapProjects.updatedAt };
-const status = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SCENE_ART_LIMIT: 413, PROJECT_LIMIT: 409, RENDER_BUSY: 503, MEDIA_LIMIT: 409, INVALID_MEDIA: 422 } as const;
+const status = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SCENE_ART_LIMIT: 413, INVALID_BUILDING_LEVELS: 422, PROJECT_LIMIT: 409, RENDER_BUSY: 503, MEDIA_LIMIT: 409, INVALID_MEDIA: 422 } as const;
 type Failure = { error: keyof typeof status };
 type Authenticated<T> = (tx: Transaction, actorId: string) => Promise<T | Failure>;
 class SessionExpired extends Error {}

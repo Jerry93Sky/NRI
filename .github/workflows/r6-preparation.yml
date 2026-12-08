@@ -1,4 +1,4 @@
-name: R6 prototype
+name: R6 Map Studio
 
 on:
   push:
@@ -74,6 +74,14 @@ jobs:
         run: |
           source scripts/ci-browser-api.sh
           for spec in map-media-from-scratch map-media-management map-starter-examples map-resource map-object-edit; do
+            start_api
+            pnpm --filter @nri/web e2e "$spec.spec.ts"
+            stop_api
+          done
+      - name: Verify the R6.2 canvas and player isolation
+        run: |
+          source scripts/ci-browser-api.sh
+          for spec in map-environment-r62 map-studio-r62-layout map-playable-building scene-visibility; do
             start_api
             pnpm --filter @nri/web e2e "$spec.spec.ts"
             stop_api

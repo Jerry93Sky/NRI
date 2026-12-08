@@ -59,7 +59,12 @@ export function ObjectInspector({ doc, selected, select, commit, duplicate, remo
   const one = all && items.length === 1 ? items[0] : undefined;
   const mixed = tr('Mixed values', 'Разные значения');
   const displayName = (e: MapElement) => {
-    if (e.kind === 'PROP') return doc.resources?.find(r => r.id === e.resourceId)?.name ?? name(e.asset);
+    if (e.title) return e.title;
+    if (e.kind === 'PROP') {
+      const resource = doc.resources?.find(r => r.id === e.resourceId);
+      return resource ? tr(resource.name, resource.nameRu ?? resource.name) : name(e.asset);
+    }
+    if (e.kind === 'AREA' && e.roomId === e.id) return tr('Room', 'Комната');
     const [en, ru] = kindNames[e.kind === 'BARRIER' ? e.obstacle.kind : e.kind];
     return tr(en, ru);
   };
@@ -114,12 +119,19 @@ export function ObjectInspector({ doc, selected, select, commit, duplicate, remo
           { ...(one.finish && { finish: one.finish }), flipX: !!one.flipX, flipY: !!one.flipY }))} />}
       {one?.kind === 'PROP' && doc.projection === 'DIMETRIC' && (image || one.finish === 'painted' || isPaintedTravelProp(one.asset)) &&
         <small>{tr('The illustration has a fixed viewing angle. Rotation changes the footprint.', 'У рисунка фиксированный ракурс. Поворот меняет ориентацию основания.')}</small>}
-      {count === 1 && <small className="map-instance-id" title={one?.id ?? lights[0]?.id}>ID · {one?.id ?? lights[0]?.id}</small>}
       {all && tick(tr('Lock instance','Заблокировать экземпляр'),items.map(e=>!!e.locked),v=>edit(items,e=>({...e,locked:v})))}
       {items.some(e=>e.locked) && <small>{tr('Unlock selected instances to edit them.','Разблокируйте выбранные экземпляры для редактирования.')}</small>}
       <fieldset className="map-edit-fields" disabled={items.some(e=>e.locked)}>
+      {one && <label>{one.kind === 'AREA' && one.roomId === one.id ? tr('Room name', 'Название комнаты') : tr('Object name', 'Название объекта')}
+        <input key={one.id + (one.title ?? '')} maxLength={64} defaultValue={one.title ?? ''} placeholder={displayName(one)} onBlur={event => {
+          const title = event.target.value.trim() || undefined;
+          if (title !== one.title) edit([one], item => ({ ...item, title }));
+        }} />
+      </label>}
+      {all && tick(tr('Hide on map','Скрыть на карте'),items.map(e=>!!e.hidden),v=>edit(items,e=>({...e,hidden:v})))}
       {all && tick(tr('GM only instance','Экземпляр только для ведущего'),items.map(e=>!!e.gmOnly),v=>edit(items,e=>({...e,gmOnly:v})))}
       {one && <details><summary>{tr('Custom properties','Дополнительные свойства')}</summary>
+        <small className="map-instance-id">ID · {one.id}</small>
         <label>{tr('One key=value per line','Одна пара ключ=значение на строку')}<textarea key={one.id+JSON.stringify(one.properties)}
           defaultValue={one.properties?.map(r=>r.key+'='+r.value).join('\n') ?? ''} maxLength={3860}
           onBlur={event=>{
@@ -187,6 +199,15 @@ export function ObjectInspector({ doc, selected, select, commit, duplicate, remo
         [['round',tr('Round','Круглые')],['square',tr('Square','Квадратные')],['butt',tr('Flat','Плоские')]],
         v=>edit(paths,e=>({...e,cap:v as 'round'|'square'|'butt'})))}
       {all && paths.length === count && tick(tr('Smooth path', 'Плавная линия'), paths.map(e => e.smooth), v => edit(paths, e => ({ ...e, smooth: v })))}
+      {all && paths.length === count && <>
+        {num(tr('End width', 'Ширина в конце'), paths.map(e => e.edge?.widthEnd ?? e.width), 1, 4096,
+          v => edit(paths, e => ({ ...e, edge: { feather: e.edge?.feather ?? 16, shoulder: e.edge?.shoulder ?? (e.layer === 'WATER' ? 'sand' : 'dryGrass'), widthEnd: v } })))}
+        {num(tr('Edge blend', 'Переход по краям'), paths.map(e => e.edge?.feather ?? 0), 0, 64,
+          v => edit(paths, e => ({ ...e, edge: { widthEnd: e.edge?.widthEnd ?? e.width, shoulder: e.edge?.shoulder ?? (e.layer === 'WATER' ? 'sand' : 'dryGrass'), feather: v } })))}
+        {choose(tr('Edge material', 'Покрытие края'), common(paths.map(e => e.edge?.shoulder ?? (e.layer === 'WATER' ? 'sand' : 'dryGrass'))),
+          materialIds.map(value => [value, name(value)] as const), v => edit(paths, e => ({ ...e,
+            edge: { widthEnd: e.edge?.widthEnd ?? e.width, feather: e.edge?.feather ?? 16, shoulder: v as MapMaterial } })))}
+      </>}
       {all && walls.length === count && <>
         <BarrierCommands key={walls.map(w => w.id + w.obstacle.kind).join()} doc={doc} walls={walls} save={save} select={select} tr={tr} />
         <div className="map-coordinate-pair">
@@ -251,12 +272,17 @@ export function ObjectInspector({ doc, selected, select, commit, duplicate, remo
       <select aria-label={tr('Map objects', 'Объекты карты')} multiple size={4} value={[...selected]}
         onChange={event => select(new Set(Array.from(event.target.selectedOptions, o => o.value)))}>
         {doc.layers.map(l => {
-          const elements = doc.elements.filter(e => e.layer === l.id);
+          const elements = doc.elements.filter(e => e.layer === l.id).map(item => ({ item, label: displayName(item) }));
+          const counts = new Map<string, number>();
+          for (const { label } of elements) counts.set(label, (counts.get(label) ?? 0) + 1);
           const lightRows = l.id === 'LIGHTING' ? doc.lighting.lights : [];
           if (!elements.length && !lightRows.length) return null;
           return <optgroup key={l.id} label={layerName(l.id) + (l.locked ? ' 🔒' : '')} disabled={l.locked}>
-            {elements.map(e => <option key={e.id} value={e.id}>{displayName(e)} · {e.id.slice(0, 6)}</option>)}
-            {lightRows.map(l => <option key={l.id} value={l.id}>{tr('Light', 'Свет')} · {l.id.slice(0, 6)}</option>)}
+            {elements.map(({ item: e, label }, i) => <option key={e.id} value={e.id}>
+              {label}{(counts.get(label) ?? 0) > 1 ? ' · ' + (i + 1) : ''}
+              {e.hidden ? ' · ' + tr('Hidden', 'Скрыт') : ''}
+            </option>)}
+            {lightRows.map((light, i) => <option key={light.id} value={light.id}>{tr('Light', 'Свет')} · {i + 1}</option>)}
           </optgroup>;
         })}
       </select>

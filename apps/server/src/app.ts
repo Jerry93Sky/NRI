@@ -14,6 +14,7 @@ import { registerCharacterRoutes } from './modules/characters/routes.js';
 import { registerMembershipRoutes } from './modules/memberships/routes.js';
 import { registerChatRoutes } from './modules/chat/routes.js';
 import { registerInitiativeRoutes } from './modules/initiative/routes.js';
+import { registerStairRoutes } from './modules/scenes/stairs.js';
 import { registerSceneRoutes } from './modules/scenes/routes.js';
 import { registerItemStudioRoutes } from './modules/item-studio/routes.js';
 import { registerInventoryRoutes } from './modules/inventory/routes.js';
@@ -102,6 +103,7 @@ export async function createApp() {
   registerChatRoutes(app);
   registerInitiativeRoutes(app, io);
   registerSceneRoutes(app, io);
+  registerStairRoutes(app, io);
   registerMapStudioRoutes(app);
   await app.register(async scope => { registerItemStudioRoutes(scope); });
   await app.register(async scope => { registerInventoryRoutes(scope, io); });

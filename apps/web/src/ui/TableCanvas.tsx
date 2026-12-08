@@ -10,7 +10,7 @@ import { isGeometryArtwork, type PublicSceneObject, type PublicToken } from '@nr
 import { isDegenerateSegment, normalizeScenePoint, planWallGroupMove, pointAlongSegment, projectOntoSegment, reshapeConnectedOpening, sameScenePoint, segmentFitsScene,
   type MovedWallSegment, type SceneLight, type SceneObstacle, type ScenePoint, type SceneSegment } from '@nri/contracts/geometry';
 import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/contracts/map-studio';
-import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
+import { mapDecorationImage, mapImageFrame, mapPropArtwork, mapRoofArtwork } from '@nri/contracts/map-art';
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
 import type { GeometryCanvasControls, LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
 import { reportFogPhase } from '../features/tabletop/fogTiming';
@@ -22,6 +22,8 @@ type Props = {
   rememberView?: boolean;
   cameraTools?: boolean;
   cameraTokenId?: string | undefined;
+  focusFloorToken?: string | undefined;
+  buildingView?: 'auto' | 'interior' | 'whole' | 'roof-off';
   tokenControls?: (token: PublicToken, pickTarget: (select: (id: string) => void) => void)=>ReactNode;
   selectedObjectIds?: string[];
   onSelectObjects?: (ids:string[])=>void;
@@ -75,6 +77,7 @@ export function TableCanvas(props: Props) {
   const placeByDrop=useRef<(data:string,x:number,y:number)=>void>(()=>{});
   const projection=useRef<BoardProjection|null>(null);
   const latest = useRef(props);
+  const focusedFloor = useRef('');
   latest.current = props;
 
   useEffect(() => {
@@ -530,12 +533,12 @@ export function TableCanvas(props: Props) {
       } catch { /* A missing or revoked asset leaves the neutral canvas visible. */ releaseUnusedAssetTextures(); }
     };
     const redrawDecoration = () => {
-      const { projection = 'TOP_DOWN', viewAsUserId, canManage, selectedTokenIds, tokens, gridSize, objects } = latest.current;
+      const { projection = 'TOP_DOWN', buildingView = 'auto', viewAsUserId, canManage, selectedTokenIds, tokens, gridSize, objects } = latest.current;
       const depth = projection === 'DIMETRIC';
       const focus = tokens.filter(token => canManage ? selectedTokenIds.includes(token.id) : token.ownerUserId === viewAsUserId)
         .map(token => ({ x: token.x * gridSize, y: token.y * gridSize }));
       const items = objects.filter(item => item.mapAppearance && (item.visible || canManage));
-      const roofs = occupiedRoofs(items, focus);
+      const roofs = buildingView === 'whole' ? [] : occupiedRoofs(items, focus);
       const ids = new Set(items.map(item => item.id));
       for (const [id, entry] of decorations) {
         if (ids.has(id)) continue;
@@ -545,8 +548,8 @@ export function TableCanvas(props: Props) {
       for (const item of items) {
         const art = item.mapAppearance!;
         const key = JSON.stringify([projection, art.asset, art.finish, art.elevation, art.flipX, art.flipY, art.anchorX, art.anchorY,
-          item.width, item.height, item.rotation, item.version, canManage, latest.current.canEditObject(item), latest.current.selectedObjectIds?.includes(item.id)]);
-        const image = art.image ?? mapDecorationImage(art.asset, art.finish, projection);
+          item.width, item.height, item.rotation, item.version, art.roof, canManage, latest.current.canEditObject(item), latest.current.selectedObjectIds?.includes(item.id)]);
+        const image = art.roof ? undefined : art.image ?? mapDecorationImage(art.asset, art.finish, projection);
         let entry = decorations.get(item.id);
         if (entry && gesture?.kind === 'object' && gesture.capturedIds?.has(item.id)) continue;
         if (entry?.key !== key || entry.image !== image) {
@@ -557,7 +560,13 @@ export function TableCanvas(props: Props) {
           const hitSpace = new Container();
           hitSpace.rotation = item.rotation * Math.PI / 180;
           graphic.addChild(artwork, hitSpace);
-          if (image) {
+          if (art.roof) {
+            const cx = item.x + item.width / 2, cy = item.y + item.height / 2;
+            const shift = (p: ScenePoint) => ({ x: p.x - cx, y: p.y - cy });
+            const shifted = { ...art.roof, contour: art.roof.contour.map(shift),
+              ...(art.roof.walls && { walls: art.roof.walls.map(wall => ({ ...wall, contour: wall.contour.map(shift) })) }) };
+            artwork.addChild(new Graphics().svg('<svg xmlns="http://www.w3.org/2000/svg">' + mapRoofArtwork(shifted, projection) + '</svg>'));
+          } else if (image) {
             const frame = mapImageFrame(projection, item.width, item.height, art.elevation, item.rotation, art);
             void loadTexture(image).then((texture: Texture) => {
               if (cancelled || graphic.destroyed || decorations.get(item.id)?.graphic !== graphic) return;
@@ -596,7 +605,8 @@ export function TableCanvas(props: Props) {
         const graphic = entry.graphic;
         graphic.position.set(centerX, centerY);
         graphic.zIndex = depth ? centerX + centerY + item.zIndex : -5000 + item.zIndex;
-        const opacity = decorationOpacity(item, focus, projection, roofs);
+        const hideRoof = (buildingView === 'interior' || buildingView === 'roof-off') && art.asset === 'roof';
+        const opacity = hideRoof ? 0 : buildingView === 'whole' || buildingView === 'roof-off' ? 1 : decorationOpacity(item, focus, projection, roofs);
         graphic.alpha = opacity * item.opacity * (item.visible ? 1 : .35);
         graphic.visible = graphic.alpha > 0;
       }
@@ -800,7 +810,12 @@ export function TableCanvas(props: Props) {
       if (projectionChanged) world.setFromMatrix(props.projection === 'DIMETRIC' ? new Matrix(1, .5, -1, .5, 0, 0) : Matrix.IDENTITY);
       if (projectionChanged || props.objects !== prior?.objects || props.tokens !== prior?.tokens || props.gridSize !== prior?.gridSize ||
         props.selectedObjectIds !== prior?.selectedObjectIds || props.canEditObject !== prior?.canEditObject ||
-        props.selectedTokenIds !== prior?.selectedTokenIds || props.viewAsUserId !== prior?.viewAsUserId || props.canManage !== prior?.canManage) redrawDecoration();
+        props.selectedTokenIds !== prior?.selectedTokenIds || props.viewAsUserId !== prior?.viewAsUserId || props.canManage !== prior?.canManage || props.buildingView !== prior?.buildingView) redrawDecoration();
+      const floorKey = props.sceneId + ':' + props.focusFloorToken;
+      if (props.focusFloorToken && floorKey !== focusedFloor.current && props.tokens.some(token => token.id === props.focusFloorToken)) {
+        focusedFloor.current = floorKey;
+        runCameraAction.current('token');
+      }
       const cameraChanged = projectionChanged || props.cameraX !== prior?.cameraX || props.cameraY !== prior?.cameraY || props.cameraZoom !== prior?.cameraZoom;
       const scopeChanged = props.interactionScope !== prior?.interactionScope;
       if ((scopeChanged || cameraChanged) && !(scopeChanged && recalledCamera())) restoreCamera();
@@ -1372,7 +1387,7 @@ export function TableCanvas(props: Props) {
   useEffect(() => {
     const canvas = host.current?.querySelector('canvas');
     if (canvas) canvas.dispatchEvent(new Event('nri-refresh'));
-  }, [tokens, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.lighting, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
+  }, [tokens, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.buildingView, props.focusFloorToken, props.lighting, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
 
   const contextual = props.connected && !props.previewOnly && !props.onPlaceAt;
   const ru = i18n.language.startsWith('ru');

@@ -6,7 +6,7 @@ import { newMap } from '@nri/contracts/map-studio';
 const database = new URL(process.env.DATABASE_URL);
 const api = new URL(process.env.NRI_API_URL);
 assert.equal(process.env.NODE_ENV, 'test');
-assert.ok(['/r6_media_final', '/nri_map_examples_test', '/r6_media_restored'].includes(database.pathname));
+assert.ok(['/r6_media_final', '/nri_map_examples_test', '/r6_media_restored', '/r62_building_test'].includes(database.pathname));
 for (const url of [database, api]) assert.equal(url.hostname, '127.0.0.1');
 const pool = new pg.Pool({ connectionString: database.href });
 const media = '/api/map-studio/media';
@@ -43,7 +43,9 @@ async function stored(id, revision) {
 try {
   const owner = await register();
   const outsider = await register();
-  const { items } = await json(owner, media, 200);
+  const firstPage = await json(owner, media, 200);
+  const items = [...firstPage.items];
+  if (firstPage.nextOffset !== null) items.push(...(await json(owner, media + '?offset=' + firstPage.nextOffset, 200)).items);
   const a = items.find(row => row.name === 'Broad oak');
   const b = items.find(row => row.name === 'Scots pine');
   const { resource: publicOak } = await json(owner, pathOf(a), 200);
@@ -59,7 +61,7 @@ try {
     width: 80, depth: 80, elevation: 70, rotation: 0, order: 0, resourceId: source.id };
 
   await check('five authenticated sets, filtered tags and valid separate view bytes', async () => {
-    assert.equal(items.length, 33);
+    assert.equal(items.length, 50);
     assert.deepEqual([...new Set(items.map(item => item.category))].sort(), ['DUNGEON', 'FOREST', 'INTERIORS', 'ROADS_WATER', 'VILLAGE']);
     assert.ok(items.filter(item => item.kind === 'PROP').every(item => item.paired));
     assert.deepEqual((await json(owner, media + '?q=Кряжистый&category=FOREST&kind=PROP', 200)).items.map(item => item.assetId), [a.assetId]);

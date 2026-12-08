@@ -2,6 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { sceneGeometry, scenes } from '../db/schema.js';
+import { playerSceneIds } from '../domain/sceneLevels.js';
 import { lockCampaign, lockCampaignRoles, lockCommandSessions, type Transaction } from '../security/commandAccess.js';
 import type { SocketSession } from './session.js';
 
@@ -59,6 +60,9 @@ export async function withSceneAudience<T>(io: Server, campaignId: string, scene
     if (!scene) return;
     const [settings] = await tx.select({ enabled: sceneGeometry.tacticalVisibilityEnabled }).from(sceneGeometry)
       .where(eq(sceneGeometry.sceneId, sceneId)).limit(1);
-    return deliver(tx, { ...scope, ...scene, tacticalVisibilityEnabled: settings?.enabled ?? false });
+    const views = await playerSceneIds(tx, campaignId, scope.recipients.filter(recipient => recipient.role === 'PLAYER').map(recipient => recipient.userId));
+    const recipients = scope.recipients.filter(recipient => recipient.role !== 'PLAYER' || views.get(recipient.userId) === sceneId);
+    return deliver(tx, { ...scope, ...scene, recipients, isActive: scene.isActive || recipients.some(recipient => recipient.role === 'PLAYER'),
+      tacticalVisibilityEnabled: settings?.enabled ?? false });
   });
 }

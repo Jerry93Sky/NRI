@@ -16,6 +16,7 @@ import type { Server } from 'socket.io';
 import { cookieName, uploadDirectory } from '../../config/runtime.js';
 import { digest, parseBody } from '../../security/access.js';
 import { commandSessionIsActive, lockCampaign, lockCampaignActor, lockCampaignRoles, lockCampaignSceneActor, lockCommandSession } from '../../security/commandAccess.js';
+import { playerSceneIds } from '../../domain/sceneLevels.js';
 import { publishSceneUpdate } from '../../realtime/sceneEvents.js';
 import { childOperationRequestId, lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { errorCategory } from '../../security/logging.js';
@@ -376,9 +377,12 @@ export function registerAssetRoutes(app: FastifyInstance, io: Server) {
       if (!await lockCampaign(tx, location.campaignId)) return { error: 'NOT_FOUND' } as const;
       role = (await lockCampaignRoles(tx, location.campaignId, [session.userId])).get(session.userId);
       if (!role) return { error: 'NOT_FOUND' } as const;
-      if (!requireManager(role)) activeScenes = await tx.select().from(scenes)
-        .where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt)))
-        .orderBy(asc(scenes.id)).for('share');
+      if (!requireManager(role)) {
+        const viewedId = (await playerSceneIds(tx, location.campaignId, [viewerUserId])).get(viewerUserId);
+        if (!viewedId) return { error: 'NOT_FOUND' } as const;
+        activeScenes = await tx.select().from(scenes)
+          .where(and(eq(scenes.campaignId, location.campaignId), eq(scenes.id, viewedId), isNull(scenes.archivedAt))).for('share');
+      }
     }
     let permitted = false;
     for (const scene of activeScenes) {

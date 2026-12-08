@@ -229,6 +229,28 @@
   max-height: calc(100% - 96px);
 }
 .rebuild-workspace[data-layout="compact"] .player-door-tools > button { min-height: 32px; }
+.building-table-tools {
+  position: absolute;
+  z-index: 6;
+  inset: auto auto 60px 66px;
+  max-width: min(460px, calc(100% - 130px));
+  display: grid;
+  gap: 5px;
+  align-items: start;
+  justify-items: start;
+  pointer-events: none;
+}
+.building-table-tools > * { pointer-events: auto; }
+.building-table-tools .stair-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.building-table-tools .stair-actions button { min-height: 36px; border-color: #b7a16d; }
+.building-table-tools .building-view-mode {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
 .preview-vision-warning { color: var(--muted); margin: 6px 0; font-size: 13px; }
 .rebuild-workspace .table-content { position: relative; }
 .rebuild-workspace[data-layout="immersion"][data-panel-pinned="false"] .table-content,

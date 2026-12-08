@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { transferTokenSchema,adjustTokenResourceSchema, createTokenSchema, duplicateTokenSchema, duplicateTokensSchema, idSchema, sceneTokenLifecycleSchema, updateTokenSchema } from '@nri/contracts';
 import { db } from '../../db/index.js';
 import { assets, auditEvents, scenes, tokens,initiatives,initiativeEntries } from '../../db/schema.js';
+import { isPlayerScene } from '../../domain/sceneLevels.js';
 import { canReadSceneTokens, type CampaignSceneRole } from '../../domain/sceneAccess.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
@@ -42,7 +43,8 @@ async function lockTokenCommand(tx: Transaction, tokenHash: string, tokenId: str
   const [token] = await tx.select().from(tokens).where(and(eq(tokens.id, tokenId), eq(tokens.sceneId, scene.id))).for('no key update').limit(1);
   if (!token) return { error: 'NOT_FOUND' } as const;
   if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
-  return { token, scene, role, roles, userId: session.userId };
+  const viewing = role === 'PLAYER' ? await isPlayerScene(tx, scene, session.userId) : scene.isActive;
+  return { token, scene: viewing === scene.isActive ? scene : { ...scene, isActive: viewing }, role, roles, userId: session.userId };
 }
 
 type TokenDuplicateError = { error: 'UNAUTHENTICATED' | 'NOT_FOUND' | 'FORBIDDEN' };
@@ -137,7 +139,8 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       const role = (await lockCampaignRoles(tx, location.campaignId, [session.userId])).get(session.userId);
       const [scene] = await tx.select({ isActive: scenes.isActive, width: scenes.width, height: scenes.height, gridSize: scenes.gridSize }).from(scenes)
         .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, location.campaignId), isNull(scenes.archivedAt))).for('share').limit(1);
-      if (!role || !scene || !canReadSceneTokens(role, scene.isActive, false)) return { error: 'NOT_FOUND' } as const;
+      const viewing = role === 'PLAYER' && scene ? await isPlayerScene(tx, { id: sceneId, campaignId: location.campaignId }, session.userId) : scene?.isActive ?? false;
+      if (!role || !scene || !canReadSceneTokens(role, viewing, false)) return { error: 'NOT_FOUND' } as const;
       const visibility = role === 'PLAYER' ? await readPlayerSceneProjection(tx, { id: sceneId, ...scene }, session.userId) : null;
       const rows = visibility?.tokens ?? await tx.select().from(tokens).where(and(eq(tokens.sceneId, sceneId), isNull(tokens.deletedAt)));
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
