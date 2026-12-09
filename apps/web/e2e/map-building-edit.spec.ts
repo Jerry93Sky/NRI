@@ -13,13 +13,18 @@ test('Map advanced personal prefabs preserve isolated identities and private lig
     return ((await (await page.request.get('/api/map-studio/projects/' + id)).json()).project as MapProject).document;
   }
   const canvas = page.getByTestId('map-studio-canvas');
+  async function makeLightingPrivate() {
+    await page.getByLabel('Active layer').selectOption('LIGHTING');
+    const privacy = page.getByRole('checkbox', { name: 'GM only', exact: true });
+    if (!await privacy.isVisible()) await page.getByText('Layer properties', { exact: true }).click();
+    await privacy.check();
+  }
   await page.goto('/#maps');
   await action('Use example: The Forgotten Clearing');
   const original = await snapshot();
   const tree = original.elements.find(e => e.kind === 'PROP' && e.asset === 'oak')!;
   const lamp = original.lighting.lights[0]!;
-  await page.getByLabel('Active layer').selectOption('LIGHTING');
-  await page.getByLabel('GM only', { exact: true }).check();
+  await makeLightingPrivate();
   await page.getByLabel('Map objects', { exact: true }).selectOption([tree.id, lamp.id]);
   await page.getByText('Personal prefabs', { exact: true }).click();
   await page.getByLabel('Prefab name').fill('Hidden beacon');
@@ -42,8 +47,7 @@ test('Map advanced personal prefabs preserve isolated identities and private lig
   await expect(page.getByText('Click the map to place a copy.', { exact: true })).toBeVisible();
   await canvas.click({ position: { x: 310, y: 240 } });
   await expect(page.getByRole('alert')).toContainText('privacy and visibility');
-  await page.getByLabel('Active layer').selectOption('LIGHTING');
-  await page.getByLabel('GM only', { exact: true }).check();
+  await makeLightingPrivate();
   await canvas.click({ position: { x: 340, y: 260 } });
   const inserted = await snapshot();
   expect(inserted.elements).toHaveLength(1);

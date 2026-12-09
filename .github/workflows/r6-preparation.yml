@@ -86,6 +86,13 @@ jobs:
             pnpm --filter @nri/web e2e "$spec.spec.ts"
             stop_api
           done
+      - name: Play a fresh Alpha campaign through the tabletop
+        if: matrix.suite == 'multi-floor' && github.ref_name == 'codex/alpha-consolidation'
+        run: |
+          source scripts/ci-browser-api.sh
+          start_api
+          pnpm --filter @nri/web e2e first-table-session.spec.ts
+          stop_api
       - name: Verify the R6.2 canvas and player isolation
         if: matrix.suite == 'multi-floor'
         run: |
