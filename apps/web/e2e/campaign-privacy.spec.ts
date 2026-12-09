@@ -847,8 +847,15 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await useAdvancedTable(playerPage);
     await expect(playerPage.locator('.canvas-toolbar').getByText('Next active scene', { exact: true })).toBeVisible();
-    await afterPaint();
-    const nextCanvas = await canvas.screenshot();
+    await playerPage.getByRole('button', { name: 'Fit scene', exact: true }).click();
+    let nextCanvas = await canvas.screenshot();
+    await expect.poll(async () => {
+      await afterPaint();
+      const current = await canvas.screenshot();
+      const stable = current.equals(nextCanvas);
+      nextCanvas = current;
+      return stable;
+    }).toBe(true);
     let staleReads = 0;
     playerPage.on('request', (request) => { if (request.url().endsWith(objectsPath)) staleReads++; });
     playerWire!.send(oldFrame);
