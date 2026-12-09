@@ -2,7 +2,10 @@
 services:
   migrate:
     image: everdoor-alpha-consolidation-api:local
+    pull_policy: never
   api:
     image: everdoor-alpha-consolidation-api:local
+    pull_policy: never
   proxy:
     image: everdoor-alpha-consolidation-proxy:local
+    pull_policy: never

@@ -124,7 +124,12 @@ async function assertMap(page: Page, title: string, color: Color) {
 type BoardSize = { width: number; height: number; gridSize: number };
 
 test('Alpha GM and two players play an illustrated encounter and a published tavern floor', async ({ browser, baseURL }, info) => {
-  test.setTimeout(180_000);
+  const sharedProxy = process.env.NRI_FIRST_SESSION_SHARED_PROXY === '1';
+  test.setTimeout(sharedProxy ? 360_000 : 180_000);
+  const nextProxyWindow = async () => {
+    // The local production review sees all three browser contexts as one IP.
+    if (sharedProxy) await new Promise(resolve => setTimeout(resolve, 61_000));
+  };
   const contexts = await Promise.all(['guide', 'first', 'second'].map(() => browser.newContext({
     baseURL: baseURL!, locale: 'en-US', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 },
   })));
@@ -148,6 +153,8 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
     await simpleTab('Tokens').click();
   };
   const giveControl = async (token: string, player: string) => {
+    const objects = gm.getByRole('navigation', { name: 'Panel tabs' }).getByRole('button', { name: 'Objects', exact: true });
+    if (await objects.isVisible()) await objects.click();
     await gm.locator('.token-owners summary').getByText(token, { exact: true }).click();
     const updated = gm.waitForResponse(item => item.url().endsWith('/owner') && item.ok());
     await gm.getByRole('combobox', { name: 'Owner ' + token, exact: true }).selectOption({ label: player });
@@ -241,6 +248,7 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
     });
 
     await test.step('Share a story illustration and switch to the next uploaded scene', async () => {
+      await nextProxyWindow();
       const image = await upload(gm, 'Copper Cup', art('copper-cup'), 'webp', false, true);
       expect(await status(first, '/api/assets/' + image)).toBe(404);
       const imageReceived = first.waitForResponse(item => new URL(item.url()).pathname === '/api/assets/' + image && item.ok());
@@ -252,6 +260,7 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
     });
 
     await test.step('Import and publish an editable tavern in Map Studio, then play both levels', async () => {
+      await nextProxyWindow();
       await gm.getByRole('link', { name: 'Campaigns', exact: true }).click();
       await select(gm, 'Map Studio').click();
       const chooser = gm.waitForEvent('filechooser');
@@ -268,13 +277,14 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await select(gm, 'Save').click();
       await expect(gm.locator('.map-editor-footer [role=status]')).toContainText('Saved');
       await select(gm, 'Publish scene').click();
-      await gm.getByRole('combobox', { name: 'Campaign', exact: true }).selectOption({ label: campaign });
+      const [campaignId] = await gm.getByRole('combobox', { name: 'Campaign', exact: true }).selectOption({ label: campaign });
       const receipt = gm.waitForResponse(item => item.url().endsWith('/publish') && item.request().method() === 'POST');
       await select(gm, 'Create scene').click();
       const response = await receipt;
       expect(response.status(), await response.text()).toBe(201);
-      const { sceneId, campaignId } = await response.json() as { sceneId: string; campaignId: string };
+      const { sceneId } = await response.json() as { sceneId: string };
       const stored = await gm.request.get('/api/campaigns/' + campaignId + '/scenes');
+      expect(stored.ok()).toBe(true);
       const scenes = await stored.json() as Array<BoardSize & { id: string; interiorFloor?: unknown; title: string }>;
       const tavern = scenes.find(scene => scene.id === sceneId)!;
       const upper = scenes.find(scene => scene.interiorFloor)!;
@@ -294,6 +304,7 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await expect(tableTitle(second)).toHaveText(tavern.title);
       await first.screenshot({ path: info.outputPath('player-upstairs.png') });
       await second.screenshot({ path: info.outputPath('player-ground-floor.png') });
+      await nextProxyWindow();
       await first.reload();
       await expect(first.locator('.live-status')).toHaveText('Live');
       await expect(tableTitle(first)).toHaveText(upper.title);
