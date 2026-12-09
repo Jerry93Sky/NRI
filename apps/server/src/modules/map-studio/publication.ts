@@ -3,12 +3,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { levelDecoration, playableMapLevels } from './publishedFloors.js';
+import { hydrateMapDocument } from './media.js';
 import { renderMapBackground } from './background.js';
-import type { MapDocument, MapSceneAppearance, publishMapSchema } from '@nri/contracts/map-studio';
+import { floorRootId, type MapDocument, type MapSceneAppearance, type publishMapSchema } from '@nri/contracts/map-studio';
 import type { z } from 'zod';
 import { uploadDirectory } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
-import { assets, auditEvents, mapProjects, mapPublications, mapRevisions, sceneGeometry, sceneLayers, sceneObjects, sceneObstacles, scenes } from '../../db/schema.js';
+import { assets, auditEvents, mapProjects, mapPublications, mapRevisions, sceneGeometry, sceneLayers, sceneObjects, sceneObstacles, sceneBuildingLevels, sceneStairConnections, scenes } from '../../db/schema.js';
 import { defaultLayerRows } from '../../domain/defaultLayers.js';
 import { obstacleValues } from '../geometry/service.js';
 import { lockCampaignActor, type Transaction } from '../../security/commandAccess.js';
@@ -28,24 +30,29 @@ export async function publishMapToScene(tokenHash: string, projectId: string, in
         isNull(mapProjects.archivedAt), eq(mapRevisions.revision, input.revision))).limit(1);
     if (!row) return { error: 'NOT_FOUND' } as const;
     if (row.document.projectionLock && row.document.projectionLock !== input.projection) return { error: 'CONFLICT' } as const;
-    return { document: row.document, ownerId: actor.userId };
+    return { document: await hydrateMapDocument(tx, actor.userId, row.document), ownerId: actor.userId };
   });
   if (source.error) return { error: source.error };
-  const imageBytes = mapSceneImageBytes(source.document, input.projection);
-  if (imageBytes > 384 * 1024) return { error: 'SCENE_ART_LIMIT' } as const;
+  const levels = playableMapLevels(source.document);
+  if (!levels) return { error: 'INVALID_BUILDING_LEVELS' } as const;
+  if (levels.some(level => mapSceneImageBytes(level.document, input.projection) > 384 * 1024)) return { error: 'SCENE_ART_LIMIT' } as const;
   if (activeRenders >= 2) return { error: 'RENDER_BUSY' } as const;
   activeRenders++;
   try {
-    return await createScene(source.document, source.ownerId, tokenHash, projectId, input, onCleanupFailure);
+    return await createScene(source.document, levels, source.ownerId, tokenHash, projectId, input, onCleanupFailure);
   } finally { activeRenders--; }
 }
 
-async function createScene(document: MapDocument, ownerId: string, tokenHash: string, projectId: string, input: PublishInput, onCleanupFailure: () => void) {
-  // The fog compositor consumes logical X/Y pixels. Projection applies after audience filtering.
-  const bytes = await renderMapBackground(document);
-  const storageKey = randomBytes(24).toString('hex') + '.webp';
-  const filename = resolve(uploadDirectory, storageKey);
-  let createdFile = false;
+async function createScene(document: MapDocument, levels: NonNullable<ReturnType<typeof playableMapLevels>>, ownerId: string,
+  tokenHash: string, projectId: string, input: PublishInput, onCleanupFailure: () => void) {
+  // Keep the protected maps in logical X/Y space for the fog compositor.
+  const images: Array<(typeof levels)[number] & { bytes: Buffer; storageKey: string; filename: string }> = [];
+  for (const level of levels) {
+    const bytes = await renderMapBackground(level.document);
+    const storageKey = randomBytes(24).toString('hex') + '.webp';
+    images.push({ ...level, bytes, storageKey, filename: resolve(uploadDirectory, storageKey) });
+  }
+  const createdFiles: typeof images = [];
   try {
     return await db.transaction(async tx => {
       const actor = await lockCampaignActor(tx, tokenHash, input.campaignId, { strength: 'no key update' });
@@ -61,22 +68,36 @@ async function createScene(document: MapDocument, ownerId: string, tokenHash: st
         return scene ? { sceneId: scene.id, replayed: true } as const : { error: 'CONFLICT' } as const;
       }
       if (receipt.kind !== 'new') return { error: 'CONFLICT' } as const;
-      const scene = await insertMapScene(tx, {campaignId: input.campaignId, ownerId, title:document.title, projection:input.projection}, document, bytes, storageKey);
-      await tx.insert(mapPublications).values({ sceneId: scene.id, projectId, revision: input.revision });
-      await tx.insert(auditEvents).values({ campaignId: input.campaignId, actorId: actor.userId, action: 'scene.map_published', targetId: scene.id });
-      await saveOperationReceipt(tx, receipt, [scene.id]);
-      try {
-        await writeFile(filename, bytes, { flag: 'wx' });
-        createdFile = true;
-      } catch (error) {
-        // An exclusive open that failed with EEXIST did not create this path.
-        createdFile = (error as NodeJS.ErrnoException).code !== 'EEXIST';
-        throw error;
+      const sceneIds = new Map<string | undefined, string>();
+      const buildings = document.buildings ?? [];
+      for (const level of images) {
+        const scene = await insertMapScene(tx, { campaignId: input.campaignId, ownerId, title: level.title, projection: input.projection },
+          level.document, level.bytes, level.storageKey, undefined, levelDecoration(buildings, level.floorId), !!buildings.length);
+        sceneIds.set(level.floorId, scene.id);
+        await tx.insert(mapPublications).values({ sceneId: scene.id, projectId, revision: input.revision });
+        if (level.floorId) await tx.insert(sceneBuildingLevels).values({ sceneId: scene.id,
+          rootSceneId: sceneIds.get(undefined)!, buildingLevelId: level.floorId });
+        try {
+          await writeFile(level.filename, level.bytes, { flag: 'wx' });
+          createdFiles.push(level);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'EEXIST') createdFiles.push(level);
+          throw error;
+        }
       }
-      return { sceneId: scene.id, replayed: false } as const;
+      const rootSceneId = sceneIds.get(undefined)!;
+      const links = buildings.flatMap(building => building.stairs.map(link => ({
+        rootSceneId, fromSceneId: sceneIds.get(floorRootId(building, link.fromLevelId))!,
+        toSceneId: sceneIds.get(link.toLevelId)!, fromX: link.from.x, fromY: link.from.y, toX: link.to.x, toY: link.to.y,
+        radius: link.radius, direction: link.direction, open: link.open,
+      })));
+      if (links.length) await tx.insert(sceneStairConnections).values(links);
+      await tx.insert(auditEvents).values({ campaignId: input.campaignId, actorId: actor.userId, action: 'scene.map_published', targetId: rootSceneId });
+      await saveOperationReceipt(tx, receipt, [...sceneIds.values()]);
+      return { sceneId: rootSceneId, replayed: false } as const;
     });
   } catch (error) {
-    if (createdFile) {
+    for (const { storageKey, filename } of createdFiles) {
       try {
         // A lost COMMIT response can still mean the database committed successfully.
         const [asset] = await db.select({ id: assets.id }).from(assets).where(eq(assets.storageKey, storageKey)).limit(1);
@@ -102,7 +123,8 @@ export function mapSceneImageBytes(document: MapDocument, projection: MapDocumen
 
 export async function insertMapScene(tx: Transaction,
   {campaignId, ownerId, title, projection}: {campaignId:string;ownerId:string;title:string;projection: MapDocument['projection']},
-  document: MapDocument, bytes: Buffer, storageKey:string, existingAssetId?:string) {
+  document: MapDocument, bytes: Buffer, storageKey:string, existingAssetId?:string,
+  decoration: ReturnType<typeof levelDecoration> = [], dynamicVision = false) {
   const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes)
     .where(eq(scenes.campaignId, campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
   const [asset] = existingAssetId ? [{id:existingAssetId}] : await tx.insert(assets).values({ campaignId: campaignId, name: title + '.webp',
@@ -118,7 +140,7 @@ export async function insertMapScene(tx: Transaction,
     if (item.kind !== 'PROP' && item.kind !== 'BARRIER') return [];
     const layer = document.layers.find(layer => layer.id === item.layer);
     const layerId = layers.find(value => value.kind === (layer?.private || item.gmOnly ? 'GM' : 'OBJECTS'))?.id;
-    if (!layer?.visible || !layerId) return [];
+    if (!layer?.visible || !layerId || item.hidden) return [];
     const common = { sceneId: scene.id, layerId, createdBy: ownerId, kind: 'RECTANGLE', locked: true, opacity: layer.opacity };
     if (item.kind === 'BARRIER') {
       if (projection !== 'DIMETRIC' || item.obstacle.kind !== 'WALL' || item.obstacle.visibility === 'SECRET') return [];
@@ -133,11 +155,14 @@ export async function insertMapScene(tx: Transaction,
       x: item.at.x - item.width / 2, y: item.at.y - item.depth / 2, width: item.width, height: item.depth,
       rotation: item.rotation, zIndex: item.order, mapAppearance }];
   });
-  if (props.length) await tx.insert(sceneObjects).values(props);
+  const decorationLayer = layers.find(layer => layer.kind === 'OBJECTS')!;
+  const figures = [...props, ...decoration.map(item => ({ ...item, sceneId: scene.id, layerId: decorationLayer.id,
+    createdBy: ownerId, kind: 'RECTANGLE' as const, locked: true }))];
+  if (figures.length) await tx.insert(sceneObjects).values(figures);
   const publicLights = document.layers.some(layer => layer.id === 'LIGHTING' && !layer.private && layer.visible);
   await tx.insert(sceneGeometry).values({ sceneId: scene.id, revision: 1, obstacleMovementEnabled: document.collision,
     tacticalVisibilityEnabled: document.fog, backgroundMapPublic: false,
-    lighting: {ambient:document.lighting.ambient, lights:publicLights ? document.lighting.lights.filter(l=>l.enabled !== false).map(({enabled: _enabled,...light}) => light) : []} });
+    lighting: {ambient:document.lighting.ambient, ...(dynamicVision && { vision: { enabled: true } }), lights:publicLights ? document.lighting.lights.filter(l=>l.enabled !== false).map(({enabled: _enabled,...light}) => light) : []} });
   const barriers = document.elements.flatMap(item => {
     if (item.kind !== 'BARRIER') return [];
     const layer = document.layers.find(layer => layer.id === item.layer);

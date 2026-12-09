@@ -1,16 +1,17 @@
 import { canInstanceFigures, DenseMapFigures, terrainOnly } from './DenseMapFigures';
 import { canEditRoomVertex } from './roomVertices';
+import { mapMediaDragType } from './MediaCatalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject, WheelEvent } from 'react';
 import { simpleRoom, fitMapPoint, mapDocumentSchema, mapProjectPoint, mapUnprojectPoint, projectedMapBounds, type MapDocument, type MapElement, type MapPoint } from '@nri/contracts/map-studio';
-import { mapImageFrame, renderMapSvg } from '@nri/contracts/map-art';
+import { mapArtworkPadding, mapImageFrame, renderMapSvg, type BuildingPreview } from '@nri/contracts/map-art';
 import { dist, hitElement, itemPosition, moveElements, type MapTool } from './editorModel';
 import { framePoint, selectionFrame, transformSelection, vertices, type Frame, type Handle } from './selectionTransform';
 
 type Props = {
-  doc: MapDocument; tool: MapTool; selected: Set<string>; grid: boolean; roofs: boolean; lights: boolean;
+  structure: BuildingPreview & { instruction?: string | undefined }; doc: MapDocument; tool: MapTool; selected: Set<string>; grid: boolean; roofs: boolean; lights: boolean;
   select: (ids: Set<string>) => void; draw: (points: MapPoint[]) => void; commit: (doc: MapDocument) => void;
-  drop: (asset: string, point: MapPoint) => void; sample: (p: MapPoint) => void; locked: Set<string>;
+  drop: (asset: string, point: MapPoint, isMedia?: boolean) => void; sample: (p: MapPoint) => void; locked: Set<string>;
   focusRef: RefObject<((ids: Set<string>) => void) | null>; fitRef: RefObject<(() => void) | null>; ru: boolean; aspectLocked: boolean;
   report: (message: string) => void; remove: () => void; duplicate: () => void;
 };
@@ -24,7 +25,8 @@ const imageUrl = (markup: string) => 'data:image/svg+xml;charset=utf-8,' + encod
 export { imageUrl as mapImageUrl };
 
 export function MapViewport(props: Props) {
-  const { doc, tool, selected, grid, roofs, lights, select, draw, commit, drop, sample, locked, fitRef, ru, aspectLocked } = props;
+  const { structure, doc, tool, selected, grid, roofs, lights, select, draw, commit, drop, sample, locked, fitRef, ru, aspectLocked } = props;
+  const drawingContour = tool === 'polygonRoom' || tool === 'building';
   const svg = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [camera, setCamera] = useState<View | null>(null);
@@ -49,7 +51,7 @@ export function MapViewport(props: Props) {
   }, []);
   const display = preview ?? doc;
   const bounds = projectedMapBounds(doc.width, doc.height, doc.projection);
-  const pad = doc.projection === 'DIMETRIC' ? 120 : 0;
+  const pad = mapArtworkPadding(doc.projection, structure);
   const artView = useMemo(() => ({ x: bounds.x - pad, y: bounds.y - pad, width: bounds.width + 2 * pad, height: bounds.height + 2 * pad }), [bounds.x,bounds.y,bounds.width,bounds.height,pad]);
   const home = { x: artView.x - 26, y: artView.y - 26, width: artView.width + 52, height: artView.height + 52 };
   const view = camera ?? home;
@@ -59,14 +61,14 @@ export function MapViewport(props: Props) {
   // on a translucent overlay until pointer-up restores the authoritative layer order.
   const changedItems = preview?.elements.filter((item, index) => item !== doc.elements[index]) ?? [];
   const changedLights = preview?.lighting.lights.filter((light, index) => light !== doc.lighting.lights[index]) ?? [];
-  const instanced=useMemo(()=>canInstanceFigures(doc,lights),[doc,lights]);
+  const instanced=useMemo(()=>!structure.buildings.length && canInstanceFigures(doc,lights),[doc,lights,structure.buildings.length]);
   const moving = instanced && changedItems.every(item=>item.kind==='PROP'||item.kind==='BARRIER') && !changedLights.length ? '' : [...changedItems, ...changedLights].map(item => item.id).join(',');
   const art = useMemo(() => {
     const ids = new Set(moving.split(','));
     const background = moving ? { ...doc, elements: doc.elements.filter(item => !ids.has(item.id)),
       lighting: { ...doc.lighting, lights: doc.lighting.lights.filter(item => !ids.has(item.id)) } } : doc;
-    return imageUrl(renderMapSvg(instanced ? terrainOnly(background) : background, { projection: doc.projection, studio: true, roofs, lighting: lights, grid, standalone: true }));
-  }, [doc, roofs, lights, grid, moving, instanced]);
+    return imageUrl(renderMapSvg(instanced ? terrainOnly(background) : background, { projection: doc.projection, studio: true, roofs, lighting: lights, grid, standalone: true, structure }));
+  }, [doc, roofs, lights, grid, moving, instanced, structure]);
   const overlay = useMemo(() => {
     if (!preview || !moving) return null;
     const ids = new Set(moving.split(','));
@@ -81,7 +83,7 @@ export function MapViewport(props: Props) {
   const clipped = (p: MapPoint) => ({ x: Math.max(0, Math.min(doc.width, p.x)), y: Math.max(0, Math.min(doc.height, p.y)) });
   const inMap = (p: MapPoint) => p.x >= 0 && p.y >= 0 && p.x <= doc.width && p.y <= doc.height;
   const layers = new Set(doc.layers.filter(layer => layer.visible && !layer.locked).map(layer => layer.id));
-  const visible = (item: MapElement) => !item.locked && layers.has(item.layer) && (roofs || item.kind !== 'PROP' || item.asset !== 'roof');
+  const visible = (item: MapElement) => !item.hidden && !item.locked && layers.has(item.layer) && (roofs || item.kind !== 'PROP' || item.asset !== 'roof');
   const showLights = lights && layers.has('LIGHTING');
   const selectedItems = display.elements.filter(item => selected.has(item.id) && visible(item));
   const selectedLights = showLights ? display.lighting.lights.filter(light => selected.has(light.id)) : [];
@@ -138,7 +140,7 @@ export function MapViewport(props: Props) {
     const pan = tool === 'pan' || event.button === 1;
     const hits = tool === 'select' && !pan && !handle ? candidates(point) : [];
     if (!pan && !inMap(point) && !handle && !hits.length) return;
-    if (!pan && tool === 'polygonRoom') {
+    if (!pan && drawingContour) {
       event.preventDefault(); event.currentTarget.focus();
       const p = fitMapPoint(point, doc);
       if (polygon.length >= 3 && dist(project(p), project(polygon[0]!)) <= pixel * 10) finishPolygon();
@@ -257,7 +259,7 @@ export function MapViewport(props: Props) {
       viewBox={[view.x, view.y, view.width, view.height].join(' ')} onPointerDown={down} onPointerMove={motion} onPointerUp={up}
       onPointerCancel={cancel} onLostPointerCapture={cancel} onPointerLeave={() => setCursor(null)} onWheel={wheel}
       onKeyDown={event => {
-        if (tool === 'polygonRoom' && event.key === 'Enter') { event.preventDefault(); finishPolygon(); return; }
+        if (drawingContour && event.key === 'Enter') { event.preventDefault(); finishPolygon(); return; }
         if (event.key === 'Escape') { cancel(); setMenu(null); setPolygon([]); }
         const keys: Record<string, MapPoint> = { ArrowRight: { x: 1, y: 0 }, ArrowLeft: { x: -1, y: 0 }, ArrowDown: { x: 0, y: 1 }, ArrowUp: { x: 0, y: -1 } };
         const delta = keys[event.key];
@@ -276,12 +278,13 @@ export function MapViewport(props: Props) {
         if (!selected.has(hit)) select(new Set([hit]));
         setMenu({ x: Math.min(event.clientX - parent.left, parent.width - 130), y: Math.min(event.clientY - parent.top, parent.height - 70) });
       }}
-      onDragOver={event => { if (event.dataTransfer.types.includes('application/x-everdoor-map-prop')) event.preventDefault(); }}
+      onDragOver={event => { if (event.dataTransfer.types.some(type => type === 'application/x-everdoor-map-prop' || type === mapMediaDragType)) event.preventDefault(); }}
       onDrop={event => {
         const p = screenPoint(event);
         if (!p || !inMap(logical(p))) return;
-        const asset = event.dataTransfer.getData('application/x-everdoor-map-prop');
-        if (asset) { event.preventDefault(); drop(asset, logical(p)); }
+        const media = event.dataTransfer.getData(mapMediaDragType);
+        const asset = media || event.dataTransfer.getData('application/x-everdoor-map-prop');
+        if (asset) { event.preventDefault(); drop(asset, logical(p), Boolean(media)); }
       }}>
       <image href={art} {...artView} pointerEvents="none" />
       {instanced && <DenseMapFigures doc={doc} items={display.elements} view={artView} roofs={roofs}/>}
@@ -303,7 +306,7 @@ export function MapViewport(props: Props) {
         {pointEditing && vertices(single!).map((p, index) => single?.kind === 'AREA' && single.roomId && !canEditRoomVertex(doc, single, index)
           ? null : handleAt(`point-${index}`, project(p), (ru ? 'Точка ' : 'Point ') + (index + 1), '#9cdccf'))}
       </>}
-      {tool === 'polygonRoom' && polygon.length > 0 && <g pointerEvents="none">
+      {drawingContour && polygon.length > 0 && <g pointerEvents="none">
         <polygon points={coords(polygon)} fill="#d2a25d33" stroke="#ffe0a2" strokeWidth={pixel * 2} />
         {cursor && <polyline points={coords([polygon.at(-1)!, cursor])} fill="none" stroke="#ffe0a2" strokeDasharray="4 4" strokeWidth={pixel} />}
         {polygon.map((p, i) => <circle key={i} cx={project(p).x} cy={project(p).y} r={pixel * 4} fill={i ? '#ffd486' : '#9cdccf'} />)}
@@ -314,11 +317,12 @@ export function MapViewport(props: Props) {
         stroke="#ffe0a2" strokeWidth={pixel} fill="#ffe0a222" pointerEvents="none" /> :
         <polyline points={coords(trail)} stroke="#ffe0a2" strokeWidth={2 * pixel} strokeDasharray="5 4" fill="none" pointerEvents="none" />)}
     </svg>
-    {tool === 'polygonRoom' && <div className="map-polygon-options">
+    {drawingContour && <div className="map-polygon-options">
       <small>{ru ? 'Отметьте углы по порядку' : 'Click the corners in order'}</small>
-      <button disabled={polygon.length < 3} onClick={finishPolygon}>{ru ? 'Замкнуть комнату' : 'Finish room'}</button>
+      <button disabled={polygon.length < 3} onClick={finishPolygon}>{tool === 'building' ? (ru ? 'Замкнуть контур' : 'Finish contour') : (ru ? 'Замкнуть комнату' : 'Finish room')}</button>
       {polygon.length > 0 && <button onClick={() => setPolygon(polygon.slice(0,-1))}>{ru ? 'Убрать точку' : 'Remove last point'}</button>}
     </div>}
+    {structure.instruction && <div className="map-polygon-options" role="status">{structure.instruction}</div>}
     {menu && <div role="group" style={{ position: 'absolute', top: menu.y, left: menu.x, display: 'grid', background: 'var(--surface, #282824)', zIndex: 2 }}>
       <button onClick={() => { props.duplicate(); setMenu(null); }}>{ru ? 'Дублировать' : 'Duplicate'}</button>
       <button onClick={() => { props.remove(); setMenu(null); }}>{ru ? 'Удалить' : 'Delete'}</button>

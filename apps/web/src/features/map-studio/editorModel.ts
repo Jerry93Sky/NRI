@@ -1,12 +1,12 @@
 import { simpleRoom } from '@nri/contracts/map-studio';
 import { eraseStroke } from './eraseStroke';
-import { fitMapPoint, layerKinds, mapLimits, newMap, splitMapBarrier, type MapBarrier, type MapDocument, type MapElement, type MapMaterial, type MapPoint, type MapProp } from '@nri/contracts/map-studio';
+import { fitMapPoint, layerKinds, mapRouteSamples, mapRouteWidths, mapLimits, newMap, splitMapBarrier, type MapBarrier, type MapDocument, type MapElement, type MapMaterial, type MapPoint, type MapProp } from '@nri/contracts/map-studio';
 import { mapNoise, mapPropArt } from '@nri/contracts/map-art';
 
 import { moveAttachedOpening, roomSelection } from './openingEditing';
 
 export const tools = ['select', 'pan', 'brush', 'erase', 'fill', 'sample', 'road', 'water', 'wall', 'room', 'polygonRoom', 'door', 'window', 'object', 'scatter', 'light'] as const;
-export type MapTool = typeof tools[number] | 'prefab';
+export type MapTool = typeof tools[number] | 'prefab' | 'building' | 'stairs';
 export const uid = () => crypto.randomUUID();
 export const preferredLayer: Partial<Record<MapTool, typeof layerKinds[number]>> = {
   brush: 'TERRAIN', erase: 'TERRAIN', fill: 'TERRAIN', sample: 'TERRAIN', road: 'ROADS', water: 'WATER',
@@ -43,6 +43,16 @@ export function hitElement(item: MapElement, p: MapPoint, tolerance: number) {
   }
   if (item.kind === 'BARRIER') return nearestDistance(p, item.obstacle.start, item.obstacle.end) <= tolerance + item.thickness / 2;
   if (item.kind === 'AREA') return contains(item.points, p);
+  if (item.kind === 'PATH' && item.edge) {
+    const samples = mapRouteSamples(item.points, item.smooth);
+    const widths = mapRouteWidths(samples, item.width, item.edge.widthEnd);
+    return samples.some((a, i) => {
+      const b = samples[i + 1] ?? a;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((p.x-a.x)*dx + (p.y-a.y)*dy) / (dx*dx + dy*dy || 1)));
+      return nearestDistance(p, a, b) <= (widths[i]! + ((widths[i+1] ?? widths[i]!) - widths[i]!) * t) / 2 + tolerance;
+    });
+  }
   return item.points.some((a, i) => nearestDistance(p, a, item.points[i + 1] ?? a) <= item.width / 2 + tolerance);
 }
 
@@ -76,7 +86,7 @@ export function moveElements(doc: MapDocument, ids: Set<string>, dx: number, dy:
   }) };
 }
 
-export function placeProp(asset: MapProp, at: MapPoint, layer: typeof layerKinds[number], scale = 1, rotation = 0): MapElement {
+export function placeProp(asset: MapProp, at: MapPoint, layer: typeof layerKinds[number], scale = 1, rotation = 0): Extract<MapElement, { kind: 'PROP' }> {
   const art = mapPropArt[asset];
   return { id: uid(), kind: 'PROP', asset, at, layer, width: art.width * scale, depth: art.depth * scale, elevation: art.rise * scale, rotation, order: 0 };
 }
@@ -101,7 +111,10 @@ function roomFromPoints(points: MapPoint[], floor: MapMaterial, layer: typeof la
     ...points.map((p, i) => ({ ...wall(p, points[(i + 1) % points.length]!), roomId }))];
 }
 
-type Settings = { tool: MapTool; layer: typeof layerKinds[number]; material: MapMaterial; asset: MapProp; width: number; opacity: number; soft: boolean; square: boolean; smooth: boolean; density: number; lightTint: string; lightIntensity: number };
+type Settings = {
+  route?: { widthEnd: number; feather: number; shoulder: MapMaterial } | undefined;
+  scatter?: { choices: MapProp[]; spacing: number; scale: number; rotate: boolean; allowed?: (p: MapPoint) => boolean } | undefined;
+  tool: MapTool; layer: typeof layerKinds[number]; material: MapMaterial; asset: MapProp; width: number; opacity: number; soft: boolean; square: boolean; smooth: boolean; density: number; lightTint: string; lightIntensity: number };
 export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Settings): MapDocument {
   const [first] = points;
   const last = points.at(-1);
@@ -134,7 +147,7 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
     case 'road':
     case 'water':
       return points.length > 1 && dist(first, last) >= 1 ? add([{ id: uid(), kind: 'PATH', layer, points: points.slice(0, 128),
-        material: tool === 'water' && material !== 'deepWater' ? 'shallows' : material, width, smooth }]) : doc;
+        material: tool === 'water' && material !== 'deepWater' ? 'shallows' : material, width, smooth, ...(settings.route && {edge: settings.route}) }]) : doc;
     case 'wall': {
       const snapped = points.map(p => fitMapPoint(p, doc));
       const vertices = doc.grid.snap ? [snapped[0]!, snapped.at(-1)!] : snapped;
@@ -162,13 +175,22 @@ export function applyMapTool(doc: MapDocument, points: MapPoint[], settings: Set
     case 'object': return add([placeProp(asset, fitMapPoint(last, doc), layer)]);
     case 'scatter': {
       const random = mapNoise(doc.seed + Math.round(first.x * 23 + first.y * 41) + doc.elements.length);
+      const options = settings.scatter;
+      const choices = options?.choices.length ? options.choices : [asset];
+      const prior = doc.elements.filter(item => item.kind === 'PROP' && item.layer === layer).map(item => position(item));
+      const spacing = options?.spacing ?? Math.max(8, mapPropArt[asset].width * .42);
       const spots: MapPoint[] = [];
-      for (let i = 0; i < Math.min(150, density * 5) && spots.length < density; i++) {
+      for (let i = 0; i < Math.min(600, density * 15) && spots.length < density; i++) {
         const angle = random() * Math.PI * 2, radius = Math.sqrt(random()) * width / 2;
-        const point = fitMapPoint(offset(last, Math.cos(angle) * radius, Math.sin(angle) * radius), doc, false);
-        if (spots.every(p => dist(p, point) >= Math.max(8, mapPropArt[asset].width * .42))) spots.push(point);
+        const point = offset(last, Math.cos(angle) * radius, Math.sin(angle) * radius);
+        if (point.x < 0 || point.x > doc.width || point.y < 0 || point.y > doc.height || options?.allowed && !options.allowed(point)) continue;
+        if (spots.every(p => dist(p, point) >= spacing) && prior.every(p => dist(p, point) >= spacing)) spots.push(point);
       }
-      return add(spots.map(p => placeProp(asset, p, layer, .72 + random() * .55, Math.round(random() * 360))));
+      return add(spots.map(p => {
+        const kind = choices[Math.floor(random() * choices.length)]!;
+        const scale = 1 + (random() * 2 - 1) * (options?.scale ?? .28);
+        return placeProp(kind, p, layer, scale, options?.rotate === false ? 0 : Math.round(random() * 360));
+      }));
     }
     case 'light':
       return doc.lighting.lights.length >= 16 ? doc : { ...doc, lighting: { ...doc.lighting,
@@ -182,6 +204,7 @@ export const starterMaps = [
   { title: 'The Forgotten Clearing', ru: 'Забытая поляна', description: 'A trail, stone ruins and a fire at dusk.' },
   { title: 'The Hollow Vault', ru: 'Подземелье Пустого Свода', description: 'Connected rooms, lanterns and doors with different states.' },
   { title: 'Brookhaven Village', ru: 'Деревня Брукхейвен', description: 'Six buildings around a well and riverside square.' },
+  { title: 'The Lantern and Trough', ru: 'Таверна «Фонарь и поилка»', description: 'A road inn with a common room, kitchen, storeroom and stable yard.' },
 ] as const;
 
 export function starterMap(index: number, ru = false): MapDocument {
@@ -241,7 +264,7 @@ export function starterMap(index: number, ru = false): MapDocument {
     use('brokenPillar', 353, 578, 'STRUCTURES'); use('ironGrate', 493, 414, 'STRUCTURES');
     use('brazier', 773, 565, 'FURNITURE');
     for (const [x, y] of [[508,220],[502,508],[738,271],[740,722]]) { use('lantern', x!, y!, 'DECORATIONS'); light(x!, y!, 216); }
-  } else {
+  } else if (index === 3) {
     doc.ground = 'dryGrass';
     trail('shallows', 90, [[1050,0],[1010,294],[1070,533],[1010,698],[1046,900]], 'WATER');
     trail('gravel', 80, [[0,400],[440,407],[790,400],[1200,408]]);
@@ -259,6 +282,44 @@ export function starterMap(index: number, ru = false): MapDocument {
       use('fence', x! + w! / 2, y! - 25, 'STRUCTURES');
     }
     for (const [x, y] of [[70,100],[64,750],[225,788],[842,795],[922,146],[920,658]]) use('oak', x!, y!, 'NATURE');
+  } else {
+    doc.ground = 'earth';
+    doc.lighting.ambient = 'NIGHT';
+    trail('gravel', 88, [[0,728],[416,691],[742,704],[1200,631]]);
+    trail('stone', 48, [[490,627],[490,700]], 'FLOORS');
+    const mainRoom = room(190, 166, 600, 461, 'wood', 'CLOSED', true);
+    room(820, 166, 229, 202, 'tile', 'CLOSED');
+    room(820, 404, 229, 223, 'stone', 'CLOSED');
+    const east = doc.elements.find((item): item is MapBarrier => item.kind === 'BARRIER' &&
+      item.roomId === mainRoom && item.obstacle.start.x === 790 && item.obstacle.end.x === 790);
+    if (east) {
+      const door = splitMapBarrier(east, { x: 790, y: 536 }, 'DOOR', 38, uid)!;
+      doc.elements.splice(doc.elements.indexOf(east), 1, ...door);
+    }
+    use('bakingOven', 971, 220, 'FURNITURE', 1.15);
+    use('cookpot', 912, 230, 'FURNITURE');
+    use('firewoodStack', 975, 330, 'FURNITURE');
+    use('scribeDesk', 254, 226, 'FURNITURE', 1.12);
+    use('campBench', 499, 226, 'FURNITURE', 1.35);
+    const tables = [[340,345],[569,335],[380,487],[640,488]] as const;
+    for (const [i, [x, y]] of tables.entries()) {
+      use('table', x, y, 'FURNITURE', 1.25, i % 2 ? 90 : 0);
+      use('chair', x - 47, y, 'FURNITURE', 1, 90);
+      use('chair', x + 47, y, 'FURNITURE', 1, -90);
+      use('lantern', x, y - 70, 'DECORATIONS', .75);
+      light(x, y - 40, 190);
+    }
+    use('rainBarrel', 964, 442, 'FURNITURE');
+    use('supplyCrate', 947, 533, 'FURNITURE');
+    use('grainSacks', 850, 496, 'FURNITURE');
+    use('waterTrough', 956, 712, 'STRUCTURES', 1.2);
+    use('fence', 1084, 755, 'STRUCTURES', 1.4, 90);
+    use('handcart', 1121, 657, 'DECORATIONS', .95, -25);
+    use('rockCairn', 165, 661, 'NATURE');
+    use('crankWell', 110, 737, 'STRUCTURES');
+    use('oak', 95, 235, 'NATURE', 1.25);
+    use('berryBush', 1069, 534, 'NATURE');
+    light(947, 254, 158); light(917, 507, 130); light(486, 655, 168);
   }
   return doc;
 }

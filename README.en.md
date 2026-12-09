@@ -1,14 +1,20 @@
 # NRI Platform
 
+**EVERDOOR Alpha Consolidation.** The gameplay branch and Map Studio R6.2 run in one build. The simple tabletop keeps tools alongside the board, reports map delivery for each player, and explains when fog hides the scene. [Review scenario, deployment and feedback](docs/releases/ALPHA_CONSOLIDATION.md)
+
 New campaigns start with a simple tabletop. The GM adds a map from the board and shares it with “Show to players”. Dynamic vision is a separate choice, and the GM can check map loading and rendering at each player’s table. [First-session report](docs/releases/TABLETOP_FIRST_SESSION_RECOVERY.md)
 
 Hearth includes a level 1–20 reference for all 12 classes in D&D 2014 and 2024. In package `0.6.0`, players can save a Fighter advancement plan and the GM can apply levels through level 5. Campaign owners can preview and follow the migration path within the same edition from lobby settings. [Coverage and verification](docs/releases/REBUILD_R52_PROGRESSION_EXECUTION.md)
+
+**Map Studio · R6.2.** Build multi-floor buildings in the live editor and publish them to a campaign. Tokens keep their state when using stairs. The media library contains 50 original materials and objects with pinned versions. [Buildings and environment](docs/releases/R62_BUILDING_AND_ENVIRONMENT.md) · [Original R6 library](docs/releases/R6_PRODUCTION_MEDIA_LIBRARY.md)
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)
 
 The D&D play sheet has three layouts, a separate editor, and favorite actions. In both `0.3.0` packages, players roll damage from a recorded hit, manage Concentration, and spend Inspiration according to the edition. The GM can revise proposed damage before applying it. The 350 ms target for private fog through PixiJS remains open. [R4 / R5.1 gameplay verification](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md) · [Separate fog lab and Map Studio branches](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)
 
 **EVERDOOR Rebuild · R5.2.** Roll checks and open weapon and spell cards from the playable sheet. Supported attacks target a token in the current scene. In a D&D `0.5.0` campaign, a GM can advance a Fighter to level three by milestone or 900 XP and select Champion. The sheet preserves advancement and correction history. [Action cards and access checks](docs/releases/REBUILD_R52_ACTION_CARDS.md) · [Advancement workflow](docs/releases/REBUILD_R52_FIGHTER_CHAMPION.md)
+
+**Map Studio · R6 preparation.** Apply six original materials to the map, floor, room, and roof in the 2D and 2.5D building prototype. A gallery presents art references for five types of terrain and buildings. [Run the prototype](prototypes/map-studio-rebuild/README.md) · [Preparation results](docs/releases/R6_MAP_STUDIO_PREPARATION_REPORT.md)
 
 **EVERDOOR Rebuild · R2.** The live tabletop has three GM layouts and two player layouts. Workspace preferences follow the campaign and role, and the library and visibility controls are available on the table. Hearth offers two separate D&D foundations. The new Character Studio is available as an independent design prototype. [R2 tabletop](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 foundation](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 design](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
 

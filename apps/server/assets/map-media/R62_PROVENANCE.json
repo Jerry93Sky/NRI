@@ -1,0 +1,307 @@
+{
+  "986919d1-5456-4c7a-94d2-0f4f24f43539": {
+    "stem": "alehouse-counter",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Original EVERDOOR game asset. Hand-painted realistic medieval battlemap sprite, weathered material detail, fine readable brushwork, neutral desaturated greens, warm timber, gray limestone, muted brass accents and soft illumination from the north-west. Transparent background, no floors or grounds, no labels, no grid, no surrounding vignette. Two views of the exact same object on a wide 3:2 transparent image. The left half is true orthographic view exactly straight down, with north at top. The right half is orthographic dimetric looking from the south with two axes equally slanted; floor contact visible and centered in each half. Both tightly framed but leave padding, separated by a wide transparent channel; no overlaps at center. Transparent beyond silhouettes. No extraneous decorative props. Subject is one freestanding medieval tavern bar counter. Rectangular compact oak serving counter with visible oak boards, two metal corner strips, a plain small ceramic cup and a tidy beer tap built into the countertop. Long axis runs west–east. Single standalone prop.",
+    "sourceSha256": "3b1ec13b80f6119e17dd429b36cea3ee4effd1186fde76923d645640c3dfef14",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.64
+    },
+    "files": {
+      "top": {
+        "file": "alehouse-counter.top.webp",
+        "sha256": "30c257a838d214afb02c100453af5b7fbace08d57a886d5d9ecc1ed60484c400"
+      },
+      "dimetric": {
+        "file": "alehouse-counter.dimetric.webp",
+        "sha256": "fd981eb96fb4eaac4bcad3dfcc2c79fab4fb916d167098ca7ecb58b12837c107"
+      }
+    }
+  },
+  "8eeae2cc-9d6b-471f-ac89-b358236de536": {
+    "stem": "mossy-river-boulders",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Original EVERDOOR game asset. Hand-painted realistic medieval battlemap sprite, weathered material detail, fine readable brushwork, neutral desaturated greens, warm timber, gray limestone, muted brass accents and soft illumination from the north-west. Transparent background, no floors or grounds, no labels, no grid, no surrounding vignette. Two views of the exact same object on a wide 3:2 transparent image. The left half is true orthographic view exactly straight down, with north at top. The right half is orthographic dimetric looking from the south with two axes equally slanted; floor contact visible and centered in each half. Both tightly framed but leave padding, separated by a wide transparent channel; no overlaps at center. Transparent beyond silhouettes. No extraneous decorative props. Subject is one group of three interlocking smooth gray river rocks, middle one tall, small wet sheen and ancient moss tucked into crevices. Dark greens and weathered slate, never neon. Rocks are an isolated grouped prop with no soil or turf underneath.",
+    "sourceSha256": "56f4ede624801d898bfd6d7e5fe0be81dc0be0f203a3aeb89623fc726d0d96ed",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.75
+    },
+    "files": {
+      "top": {
+        "file": "mossy-river-boulders.top.webp",
+        "sha256": "088f8cd1843c09c6326c76b29406202ffa7b8ddfe7feab03bb3f84166dc2cd82"
+      },
+      "dimetric": {
+        "file": "mossy-river-boulders.dimetric.webp",
+        "sha256": "f1e6b6dca40d71ec5a2b2472cd741bd0380a5e15ed4052fed0687f4cd0253d5d"
+      }
+    }
+  },
+  "2719638f-1639-47c0-b9a3-4eb4416391f4": {
+    "stem": "village-well",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Original EVERDOOR game asset. Hand-painted realistic medieval battlemap sprite, weathered material detail, fine readable brushwork, neutral desaturated greens, warm timber, gray limestone, muted brass accents and soft illumination from the north-west. Transparent background, no floors or grounds, no labels, no grid, no surrounding vignette. Two views of the exact same object on a wide 3:2 transparent image. The left half is true orthographic view exactly straight down, with north at top. The right half is orthographic dimetric looking from the south with two axes equally slanted; floor contact visible and centered in each half. Both tightly framed but leave padding, separated by a wide transparent channel; no overlaps at center. Transparent beyond silhouettes. No extraneous decorative props. Subject is one isolated medieval village well with a circular old gray limestone rim, dark interior, waist-high oak posts and a small rustic dark blue-gray slate canopy with wooden winding axle. Authentic painted terrain detail. One copy per view.",
+    "sourceSha256": "fe133c87fa268bf17d38d0ddd43abb409a4118d4e36c93c223e5a4337118b1ca",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.79
+    },
+    "files": {
+      "top": {
+        "file": "village-well.top.webp",
+        "sha256": "f675787ae35514fdf2080a27539391e02398b491564058329f99bdf322f31704"
+      },
+      "dimetric": {
+        "file": "village-well.dimetric.webp",
+        "sha256": "3f2b375272fd01603a3546a10683cdeb6c2ba2cd7e749d2ebe2968e176ddfe09"
+      }
+    }
+  },
+  "bbd0331a-f2ff-4c94-a0bb-00cbe1189687": {
+    "stem": "willow-canopy",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Standalone original painted sprite for the EVERDOOR medieval battlemaps. Fine weathered textures and shaded forms, understated colors, northwest illumination, transparent background and no cast shadow beyond contour. Wide sheet with two separated views of the exact same object: left half true orthographic exactly top-down, right half dimetric orthographic looking from south. Exactly one central object in each half, at consistent scale, with 15% transparent margins, a transparent central channel. No text, no floors, no grid, no decoration outside the object. Isolated tall weeping willow, gently asymmetrical and layered overhanging gray-green leaves, winding taupe bark and visible trunk base in side view. Leaf detail in clustered masses and open canopy gaps.",
+    "sourceSha256": "d8964a923647ea1f3e1c44aab4a9b2408877c389968aaefa56e5b0eabc172370",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.91
+    },
+    "files": {
+      "top": {
+        "file": "willow-canopy.top.webp",
+        "sha256": "65e5590efd2456a46d06f94109a7b3e7ae0f455c0e27af229ce60c7a6fae2801"
+      },
+      "dimetric": {
+        "file": "willow-canopy.dimetric.webp",
+        "sha256": "200382ea34d92724b675cbe986d3297d1c97bc9a095365491d6b875cdddf8c64"
+      }
+    }
+  },
+  "7b28a315-3a8c-4313-a540-c182b25d44fb": {
+    "stem": "blackthorn-brake",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Standalone original painted sprite for the EVERDOOR medieval battlemaps. Fine weathered textures and shaded forms, understated colors, northwest illumination, transparent background and no cast shadow beyond contour. Wide sheet with two separated views of the exact same object: left half true orthographic exactly top-down, right half dimetric orthographic looking from south. Exactly one central object in each half, at consistent scale, with 15% transparent margins, a transparent central channel. No text, no floors, no grid, no decoration outside the object. Isolated low three-stemmed blackthorn thicket with thin dark twigs, small blue-black sloe berries and muted deep-green leaves, irregular edges and no turf under it.",
+    "sourceSha256": "1c968c191abd48b1df4c3ad5a5f96142ad4ec3ae2708a68dda29eff67056ddb3",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.82
+    },
+    "files": {
+      "top": {
+        "file": "blackthorn-brake.top.webp",
+        "sha256": "cdf9450ef2aed610177d5f5dd51cd452af216bf510b5ddf0bf5737a7e9fd8986"
+      },
+      "dimetric": {
+        "file": "blackthorn-brake.dimetric.webp",
+        "sha256": "2c0bb49c9229067f3aeb1b9644760d68d0d6acc22687dbbfb421c31136f8373c"
+      }
+    }
+  },
+  "7da7bd1b-bccf-4084-bf94-752a97817f2c": {
+    "stem": "smoke-blackened-hearth",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Standalone original painted sprite for the EVERDOOR medieval battlemaps. Fine weathered textures and shaded forms, understated colors, northwest illumination, transparent background and no cast shadow beyond contour. Wide sheet with two separated views of the exact same object: left half true orthographic exactly top-down, right half dimetric orthographic looking from south. Exactly one central object in each half, at consistent scale, with 15% transparent margins, a transparent central channel. No text, no floors, no grid, no decoration outside the object. Medieval fireplace prop built of rough small limestone courses, blackened soot around an arched firebox and a trace of banked warm embers. A rough timber lintel, no fire spilling beyond its silhouette. West-to-east back wall.",
+    "sourceSha256": "55f074856ecc384b2d3a349aec49faf104dd0c7f8ba87a903f9215a733395011",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.83
+    },
+    "files": {
+      "top": {
+        "file": "smoke-blackened-hearth.top.webp",
+        "sha256": "972ab5e9ce2a71c0258c580355af924906588a416f18ec1bf781829df510a691"
+      },
+      "dimetric": {
+        "file": "smoke-blackened-hearth.dimetric.webp",
+        "sha256": "9af64501094921f6cc6e1238cbcba80e502e85d3677a4f153aef4cb9013e6a3d"
+      }
+    }
+  },
+  "3001e9da-ffeb-4474-9085-9e62fe0cc348": {
+    "stem": "oak-stockade-bay",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Standalone original painted sprite for the EVERDOOR medieval battlemaps. Fine weathered textures and shaded forms, understated colors, northwest illumination, transparent background and no cast shadow beyond contour. Wide sheet with two separated views of the exact same object: left half true orthographic exactly top-down, right half dimetric orthographic looking from south. Exactly one central object in each half, at consistent scale, with 15% transparent margins, a transparent central channel. No text, no floors, no grid, no decoration outside the object. Standalone straight west-to-east medieval rough-hewn fence section, two gray-brown posts and wattle woven with age darkened hazel. Timber checks and restrained moss, no plants or base.",
+    "sourceSha256": "50c1ae47e44712cc8030a5d10853c29012a2a5d129b0f22b76779159a9a685e0",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.84
+    },
+    "files": {
+      "top": {
+        "file": "oak-stockade-bay.top.webp",
+        "sha256": "2b00de66714d1f5d77961ae024acb0a8602e0929acaed53d142f402a74a6bf68"
+      },
+      "dimetric": {
+        "file": "oak-stockade-bay.dimetric.webp",
+        "sha256": "07657f98d7c0a544b0bdf64e7f3fd971d0ae863a734995acd1c688c14eecac66"
+      }
+    }
+  },
+  "2654d17f-ce9f-4b0f-afe6-52ba7c4a385d": {
+    "stem": "r62-river-shingle",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/river-shingle.v1.webp",
+    "sourceSha256": "f36bb714b80c76d50bb0261cdab51b7097c0f25fa6b8368f0998ebe38b19f1c4",
+    "files": {
+      "top": {
+        "file": "r62-river-shingle.top.webp",
+        "sha256": "05acdfb292fa5b611093107326963bcb27303cc966d84e4ab5bbd96fefdd36a1"
+      }
+    }
+  },
+  "63c0c554-208d-4d86-9c49-ed86b59bbdb3": {
+    "stem": "r62-packed-earth",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/packed-earth.v1.webp",
+    "sourceSha256": "c2c904d7fdfd1b7c67230487c97083a108c3a83c77a5237aa69846d2bb8552d3",
+    "files": {
+      "top": {
+        "file": "r62-packed-earth.top.webp",
+        "sha256": "7bd638b73c70a7d3bab6d790748d2001355207fd95a9e862ee3f2933ec0ee23a"
+      }
+    }
+  },
+  "9a651d14-199a-410a-80de-35c418e0258a": {
+    "stem": "r62-meadow-grass",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/meadow-grass.v1.webp",
+    "sourceSha256": "5a8d623b7d5e2683e361abfa3acf2e5c092bfb25dd1eefd4fb6e31c7ec9d795a",
+    "files": {
+      "top": {
+        "file": "r62-meadow-grass.top.webp",
+        "sha256": "fce686081fc6c0781689a6dea1cc362beee37d0a9d1a9ab7fd579902f7b02b97"
+      }
+    }
+  },
+  "ac85d925-ff08-4635-a5ab-78dcbc1ec62b": {
+    "stem": "r62-limestone-paving",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/limestone-paving.v1.webp",
+    "sourceSha256": "eb4ac7bf9b443c944c38ec3de9ac45d4cb865c2f4474ce08c3896f275cec6487",
+    "files": {
+      "top": {
+        "file": "r62-limestone-paving.top.webp",
+        "sha256": "6bcf6b5874667b9ac88e23029ca98db39049f1850b6b450ae8e3c5ea22da69ba"
+      }
+    }
+  },
+  "fcc0eff7-b4be-4042-8714-1e63678c18ee": {
+    "stem": "r62-weathered-slate",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/weathered-slate.v1.webp",
+    "sourceSha256": "e93a2142c200c4774dbd77b1e0321b496b43e2b67c6bb578cd548cc9fc18002f",
+    "files": {
+      "top": {
+        "file": "r62-weathered-slate.top.webp",
+        "sha256": "14728411b9bc28b129ee3ce295326faf28d0de00ec8d9d8889e6a5b2da04cdd9"
+      }
+    }
+  },
+  "915aa8c9-9ecb-4a4d-9c3f-5c978c9ab4fa": {
+    "stem": "r62-clay-roof",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/clay-roof.v1.webp",
+    "sourceSha256": "517372cbd41f6da17a7e09995734be4af80037daaddc4cf2bfafc71422796c43",
+    "files": {
+      "top": {
+        "file": "r62-clay-roof.top.webp",
+        "sha256": "2c9570c9acb02ecd90c6f8a6bab555dc77b6f1603f0ede3944b08a9f0c4bd3b6"
+      }
+    }
+  },
+  "87a6238b-548d-4bc3-aa58-71cde7572fd5": {
+    "stem": "r62-terracotta-tiles",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/terracotta-tiles.v1.webp",
+    "sourceSha256": "76807bf79ad9569133115c257efb6e3febaa2934e68276b5cac5fd6e40688355",
+    "files": {
+      "top": {
+        "file": "r62-terracotta-tiles.top.webp",
+        "sha256": "c6949a095479e2d8ab883a0752b692ff524f47b8a8c4ce14a06aaf6ecb257fbf"
+      }
+    }
+  },
+  "99c4c516-f040-43b3-80b8-7f535c214e30": {
+    "stem": "r62-oak-planks",
+    "generator": "OpenAI ImageGen",
+    "source": "prototypes/map-studio-rebuild/art/materials/oak-planks.v1.webp",
+    "sourceSha256": "69f0cbdae3123bf7648d0b22ee8a899e4453cbea57866f5524c78e4e00015329",
+    "files": {
+      "top": {
+        "file": "r62-oak-planks.top.webp",
+        "sha256": "a8d0ccb5439a7c1096a032a2f1afc42583de308b98def67ccc1819c9f01cb94f"
+      }
+    }
+  },
+  "15a89b13-6221-400e-b4dd-53fd33b10dc4": {
+    "stem": "blackstone-arch",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Original EVERDOOR game asset. Hand-painted realistic medieval battlemap sprite, weathered material detail, fine readable brushwork, neutral desaturated greens, warm timber, gray limestone, muted brass accents and soft illumination from the north-west. Transparent background, no floors or grounds, no labels, no grid, no surrounding vignette. Two views of the exact same object on a wide 3:2 transparent image. The left half is true orthographic view exactly straight down, with north at top. The right half is orthographic dimetric looking from the south with two axes equally slanted; floor contact visible and centered in each half. Both tightly framed but leave padding, separated by a wide transparent channel; no overlaps at center. Transparent beyond silhouettes. No extraneous decorative props. Subject is one isolated medieval abbey stone archway gate, from a dungeon kit. Gothic rounded limestone voussoirs, shaped footings, soot and lichen, dark iron hinge hooks and empty arch opening. It faces south. Transparent through its unobstructed opening; no door or floor.",
+    "sourceSha256": "c4f2ce4df7b0befbae10a8889802a91aec9b666f62037b34771783ffabf598f2",
+    "topPrompt": "One original EVERDOOR game sprite, isolated dark limestone gothic archway, seen from EXACTLY directly above, straight-down camera with no horizon and no facade visible. You can only see the narrow top ridge of the arch, the broad rectangular stone feet at either end, and a subtle vertical wood-free opening below its curved top. Long axis left-right across the frame. The silhouette is a single narrow and horizontally long shape. Weathered old limestone, dark olive lichen, soft north-west lighting. Transparent background, no ground, no wall connected to it, no labels. The object fills the middle half and all large margins remain transparent.",
+    "topSourceSha256": "cb49e95efa02dc436757fbba41cadaad79a3b3fd6291a43b55860c8b6a9b3004",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.89
+    },
+    "files": {
+      "top": {
+        "file": "blackstone-arch.top.webp",
+        "sha256": "cfaac98467a90f95b4977c1409b1798311ee3d57d4726cbf2f8ef57cdcf4ce1c"
+      },
+      "dimetric": {
+        "file": "blackstone-arch.dimetric.webp",
+        "sha256": "d12a1d77f7cc5d625f7038f48fffd45efea1e4bfc195f450caac1b61aa91f08e"
+      }
+    }
+  },
+  "ca7a6352-0315-4a4a-931a-e646024f9e14": {
+    "stem": "shuttered-limewash-facade",
+    "generator": "OpenAI ImageGen",
+    "prompt": "An original small medieval timber-frame limewash wall module as one transparent paired battlemap sprite. Left shows exact orthographic straight overhead of a west to east wall bay, right shows orthographic dimetric looking south side at the exact same wall bay. Off-white chalk limewash with oak frame, one central closed oak shutter, weathered gray limestone plinth. The narrow view and the dimensional view are independent silhouettes in two halves separated by wide transparent channel and true alpha. Both float without any backdrop, base, soil, decorative effects, roof, wall planes beyond the prop, text or watermark. Large transparent margins and no gray background at all.",
+    "sourceSha256": "5f7f1d8eaf26df8258dfc44fee7f9f7d3ba3d987e30e18a5dfc40b523d89fab6",
+    "fit": {
+      "baseAnchor": [
+        0.5,
+        0.66
+      ],
+      "dimetricFootContactInCrop": 0.91
+    },
+    "files": {
+      "top": {
+        "file": "shuttered-limewash-facade.top.webp",
+        "sha256": "12d742ce01634642cdd13c0dcdbe869d26d6b2b74f4cafc2a786b25af7836821"
+      },
+      "dimetric": {
+        "file": "shuttered-limewash-facade.dimetric.webp",
+        "sha256": "64710b563f56563724e4d8d598e0567a5991ce3bde98ee9cff36e9d17e7401e1"
+      }
+    }
+  }
+}

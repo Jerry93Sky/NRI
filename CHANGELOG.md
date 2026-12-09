@@ -1,5 +1,11 @@
 # Changelog
 
+## EVERDOOR Alpha Consolidation
+
+- Merged the gameplay and Map Studio R6.2 histories, including playable floors, campaign media, Character Studio and both D&D editions.
+- Moved Simple Mode tools beside the board, kept map sharing in the header, and added per-player delivery and floor status for the GM.
+- Reconciled the PostgreSQL migration journals by timestamp and checksum. Both historical `0048` and `0054` migrations retain their original contents and receipts. [Release verification](docs/releases/ALPHA_CONSOLIDATION.md)
+
 ## EVERDOOR Rebuild · First multiplayer session
 
 - Added the simple tabletop, explicit map sharing, an image launcher, and separate player map delivery and visibility states.
@@ -33,6 +39,32 @@
 - Linked supported damage rolls to a stored board hit. GMs can edit, apply, or dismiss the proposal. Repeat requests cannot reapply the same damage.
 - Added persistent Concentration, separate Inspiration behavior for each edition, and a starting Spellbook for new Wizard kit approvals in both `0.3.0` packages. [Gameplay scope and checks](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md)
 - Published the protected fog experiment and the standalone 2D and 2.5D Map Studio prototype on independent branches. [Publication manifest](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)
+
+## R6.2 Map Studio · playable buildings and environment
+
+- Add revisioned building outlines, floors, stairs and roofs to Map Studio. Publish separate fog, geometry and lighting scopes and move an existing token between levels using a server-validated stair command.
+- Introduce the green Map Studio workspace, vertical tools, floor and layer controls, and fullscreen editing. Add tapered paths with editable shoulders and controlled vegetation scattering.
+- Add 17 original media resources while preserving all 33 R6 entries and their immutable versions. Record the browser authoring and play scenarios under the R6.2 release.
+
+## R6 Map Studio · production media library
+
+- Store artwork variants once by SHA-256 and pin their immutable versions from map revisions. Added private uploads, a shared built-in catalog, version history, thumbnails, filters, favorites and recent use.
+- Added 33 original objects and surfaces across five sets. The editor supports preview, drag-and-drop and replacing artwork on selected instances. [End-to-end verification and recordings](docs/releases/R6_PRODUCTION_MEDIA_LIBRARY.md)
+
+## R6 Map Studio · editable examples
+
+- Added a one-floor road inn assembled from individual rooms, doors, props, and light sources. Forest, tavern, and village examples can be saved and exported as editable maps in either projection. [Verification](docs/releases/R6_MAP_STUDIO_EDITABLE_EXAMPLES.md)
+
+## R6 Map Studio · expanded prototype palette
+
+- Added river shingle, terracotta floor tiles, and clay roof shingles. Chromium verified placement, both projections, and reopening the saved drawing. [Evidence](docs/releases/R6_MAP_STUDIO_EXPANDED_PALETTE_REPORT.md)
+
+## EVERDOOR Rebuild · R6 Map Studio preparation
+
+- Added a material library with six original repeatable surfaces. The prototype applies them to the map, floor, room, or roof in both projections, preserves versioned references in local drawings, and supports retrying failed loads.
+- Specified compatible reading, authorization, deduplication, and recovery for a future server media library. [Media design](docs/architecture/R6_MAP_MEDIA_LIBRARY.md)
+- Built a standalone browser prototype for multi-floor plans with wall openings, linked stairs, footprint-bound roofs, materials, both map projections, undo, local persistence, and independent copies.
+- Documented the proposed building and media models and added art references for five environments. [Prototype and verification](docs/releases/R6_MAP_STUDIO_PREPARATION_REPORT.md)
 
 ## EVERDOOR Rebuild · R3 / R4 / R5.1 verification
 

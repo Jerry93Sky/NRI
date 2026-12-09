@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-08",
+  "baseline": "a80413fec766e1b3db41997a3d5197b9e9865a39",
+  "migration": "0048",
+  "fixture": "synthetic map and accounts",
+  "preMigration": {
+    "restoredLegacyDocumentMatches": true,
+    "legacyRevisionRemainsReadable": true,
+    "newRevisionStoresOnlyMediaReferences": true
+  },
+  "postMigration": {
+    "tablesMatched": 56,
+    "mediaBlobsVerified": 91,
+    "publishedFilesMatched": 1,
+    "archiveSha256": "1633da8bbaa8000ed9e861c24a23d337adfa9fd6f95d37c6d5a67fdb97fdfbcc",
+    "ownerImageChecksumMatches": true,
+    "ownerPublishedSceneReadable": true,
+    "outsiderStatus": 404
+  }
+}

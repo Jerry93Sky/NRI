@@ -1,4 +1,8 @@
-import { importedMapResourceSchema } from '#map-resources';
+export { mapRouteSamples, mapRouteWidths, mapRouteRibbon } from '#map-routes';
+import { buildingContains, buildingContainsGeometry, buildingWallsCross, mapBuildingSchema, rectangularRoof } from '#map-buildings';
+export { buildingContains, buildingContainsGeometry, buildingWallsCross, floorRootId, rectangularRoof, roofProfiles, unlinkedFloors, type BuildingFloor, type BuildingRoof, type MapBuilding, type StairConnection } from '#map-buildings';
+import { importedMapResourceSchema, mapMediaReference } from '#map-resources';
+export { importedMapResourceSchema, mapMediaCategory, mapMediaReference, mapMediaItemSchema, mapMediaCatalogSchema, type MapMediaItem } from '#map-resources';
 export type { ImportedMapResource } from '#map-resources';
 import { z } from 'zod';
 import { createObstacleSchema, staticSceneLightSchema, segmentFitsScene } from '@nri/contracts/geometry';
@@ -27,7 +31,7 @@ const point = z.strictObject({ x: coord, y: coord });
 const id = z.uuid();
 const opacity = z.number().min(0).max(1);
 const layer = z.strictObject({ id: layerKind, visible: z.boolean(), locked: z.boolean(), private: z.boolean(), opacity });
-const item = { id, locked: z.boolean().optional(), gmOnly: z.boolean().optional(),
+const item = { id, title: z.string().trim().min(1).max(64).optional(), floorId: id.optional(), hidden: z.boolean().optional(), locked: z.boolean().optional(), gmOnly: z.boolean().optional(),
   properties: z.array(z.strictObject({ key:z.string().trim().min(1).max(40), value:z.string().max(200) })).max(16)
     .refine(rows=>new Set(rows.map(r=>r.key)).size===rows.length).optional(), groupId: id.optional(), roomId: id.optional(), resourceId: id.optional(), layer: layerKind };
 const size = z.number().min(1).max(4096);
@@ -55,21 +59,21 @@ export function mapFinishesFor(asset: MapProp | BarrierFinishAsset): readonly Ma
 const surfaceStyle = { textureScale: z.number().min(.125).max(8).optional(), textureRotation: angle.optional() };
 const element = z.discriminatedUnion('kind', [
   z.strictObject({ ...item, ...surfaceStyle, kind: z.literal('STROKE'), points: z.array(point).min(1).max(256), material, width: size, opacity, soft: z.boolean(), square: z.boolean() }),
-  z.strictObject({ ...item, ...surfaceStyle, kind: z.literal('PATH'), cap: z.enum(['round','square','butt']).optional(), points: z.array(point).min(2).max(128), material, width: size, smooth: z.boolean() }),
+  z.strictObject({ ...item, ...surfaceStyle, kind: z.literal('PATH'), edge: z.strictObject({ widthEnd: size, feather: z.number().min(0).max(64), shoulder: material }).optional(), cap: z.enum(['round','square','butt']).optional(), points: z.array(point).min(2).max(128), material, width: size, smooth: z.boolean() }),
   z.strictObject({ ...item, ...surfaceStyle, kind: z.literal('AREA'), points: z.array(point).min(3).max(32), material }),
   z.strictObject({ ...item, kind: z.literal('PROP'), at: point, asset: z.enum(propIds), width: size, depth: size, elevation: z.number().min(0).max(512), rotation: angle, order: z.number().int().min(-4096).max(4096), finish: finish.optional(), flipX: z.boolean().optional(), flipY: z.boolean().optional(), opacity: opacity.optional() }),
   z.strictObject({ ...item, kind: z.literal('BARRIER'), partition: z.literal(true).optional(), wallRunId: id.optional(), obstacle: createObstacleSchema, elevation: z.number().min(1).max(512), thickness: z.number().min(1).max(48), finish: finish.optional() }),
 ]);
 
 export const mapLimits = { documentBytes: 512 * 1024, elements: 1024, projects: 100 } as const;
-export const mapDocumentSchema = z.strictObject({
+const mapDocumentFields = z.strictObject({
   format: z.literal(1),
   library: z.strictObject({
     prefab: z.boolean().optional(),
     folder: z.string().trim().max(64), category: z.string().trim().max(48),
     tags: z.array(z.string().trim().min(1).max(32)).max(12), favorite: z.boolean(),
   }).optional(),
-  resources: z.array(importedMapResourceSchema).max(24).optional(),
+  resources: z.array(importedMapResourceSchema).max(48).optional(),
   title: z.string().trim().min(1).max(80),
   description: z.string().trim().max(500),
   width: z.number().int().min(256).max(4096),
@@ -81,10 +85,17 @@ export const mapDocumentSchema = z.strictObject({
   seed: z.number().int().min(0).max(2147483647),
   layers: z.array(layer).length(layerKinds.length),
   elements: z.array(element).max(mapLimits.elements),
-  lighting: z.strictObject({ ambient: z.enum(['DAY', 'NIGHT']), lights: z.array(staticSceneLightSchema).max(16) }),
+  buildings: z.array(mapBuildingSchema).max(12).optional(),
+  lighting: z.strictObject({ ambient: z.enum(['DAY', 'NIGHT']), lights: z.array(staticSceneLightSchema.extend({ floorId: id.optional() })).max(96) }),
   collision: z.boolean(),
   fog: z.boolean(),
-}).superRefine((doc, ctx) => {
+});
+
+export const pinnedMapResourceSchema = importedMapResourceSchema.pick({ id: true, kind: true }).extend({ media: mapMediaReference });
+const storedMapFields = mapDocumentFields.extend({
+  resources: z.array(z.union([pinnedMapResourceSchema, importedMapResourceSchema])).max(48).optional(),
+});
+function validateMapDocument(doc: z.infer<typeof storedMapFields>, ctx: z.RefinementCtx) {
   const validPoint = (p: MapPoint) => p.x <= doc.width && p.y <= doc.height;
   const invalid = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
   if (new Set(doc.layers.map(({ id }) => id)).size !== layerKinds.length) invalid(['layers'], 'Layers must occur exactly once');
@@ -94,8 +105,47 @@ export const mapDocumentSchema = z.strictObject({
   const resources = new Map(doc.resources?.map(resource => [resource.id, resource]));
   if (resources.size !== (doc.resources?.length ?? 0)) invalid(['resources'], 'Duplicate resource ID');
   const segments = new Set<string>();
+  const floors = new Map<string, { contour: MapPoint[]; surfaceId: string }>();
+  const byElement = new Map(doc.elements.map(value => [value.id, value]));
+  const structureIds = new Set<string>();
+  const floorSurfaces = new Set<string>();
+  const uniqueStructure = (id: string) => {
+    if (structureIds.has(id)) invalid(['buildings'], 'Duplicate building geometry ID');
+    structureIds.add(id);
+  };
+  for (const [i, building] of (doc.buildings ?? []).entries()) {
+    uniqueStructure(building.id);
+    for (const [index, floor] of building.floors.entries()) {
+      uniqueStructure(floor.id);
+      uniqueStructure(floor.surfaceId);
+      floorSurfaces.add(floor.surfaceId);
+      if (!simpleRoom(floor.contour) || !floor.contour.every(validPoint)) invalid(['buildings', i, 'floors', index], 'Invalid floor contour');
+      if (index) floors.set(floor.id, floor);
+      const surface = byElement.get(floor.surfaceId);
+      if (surface?.kind !== 'AREA' || surface.floorId !== (index ? floor.id : undefined) ||
+        surface.points.length !== floor.contour.length || !surface.points.every((p, i) => p.x === floor.contour[i]!.x && p.y === floor.contour[i]!.y)) {
+        invalid(['buildings', i, 'floors', index, 'surfaceId'], 'The floor requires its original surface and contour');
+      }
+    }
+    if (building.roof) {
+      uniqueStructure(building.roof.id);
+      if (building.roof.profile !== 'FLAT' && !rectangularRoof(building.floors.at(-1)!.contour)) invalid(['buildings', i, 'roof'], 'Sloped roofs require a rectangular contour');
+    }
+    for (const link of building.stairs) {
+      uniqueStructure(link.id);
+      const from = building.floors.findIndex(floor => floor.id === link.fromLevelId);
+      const to = building.floors.findIndex(floor => floor.id === link.toLevelId);
+      if (from < 0 || to !== from + 1 || !buildingContains(building.floors[from]!.contour, link.from) || !buildingContains(building.floors[to]!.contour, link.to)) {
+        invalid(['buildings', i, 'stairs'], 'Stairs must connect valid points on neighboring floors');
+      }
+    }
+  }
   doc.elements.forEach((value, i) => {
     if (value.kind === 'AREA' && value.roomId === value.id && !simpleRoom(value.points)) invalid(['elements', i], 'Room perimeter must be simple');
+    const floor = value.floorId && floors.get(value.floorId);
+    if (value.floorId && !floor) invalid(['elements', i, 'floorId'], 'Unknown floor');
+    if (floor && !buildingContainsGeometry(floor.contour, value.kind === 'PROP' ? [value.at] :
+      value.kind === 'BARRIER' ? [value.obstacle.start, value.obstacle.end] : value.points)) invalid(['elements', i], 'Element outside floor');
     if (ids.has(value.id)) invalid(['elements', i, 'id'], 'Duplicate element ID');
     ids.add(value.id);
     if (value.resourceId && resources.get(value.resourceId)?.kind !== (value.kind === 'PROP' ? 'PROP' : 'MATERIAL')) invalid(['elements', i, 'resourceId'], 'Incompatible resource');
@@ -106,29 +156,56 @@ export const mapDocumentSchema = z.strictObject({
     if (value.kind === 'BARRIER') {
       const { start, end } = value.obstacle;
       if (!segmentFitsScene(value.obstacle, doc.width, doc.height)) invalid(['elements', i], 'Barrier outside map');
-      const key = [start.x + ':' + start.y, end.x + ':' + end.y].sort().join('/');
+      const key = (value.floorId ?? '') + '/' + [start.x + ':' + start.y, end.x + ':' + end.y].sort().join('/');
       if (segments.has(key)) invalid(['elements', i], 'Duplicate barrier');
       segments.add(key);
     } else if (!(value.kind === 'PROP' ? [value.at] : value.points).every(validPoint)) invalid(['elements', i], 'Element outside map');
   });
+  if (floorSurfaces.size) {
+    const barriers = doc.elements.filter(item => item.kind === 'BARRIER');
+    for (const [i, item] of barriers.entries()) {
+      if (!item.floorId && (!item.roomId || !floorSurfaces.has(item.roomId))) continue;
+      if (barriers.some((other, j) => i !== j && item.floorId === other.floorId && buildingWallsCross(item.obstacle, other.obstacle))) {
+        invalid(['elements'], 'Building walls intersect');
+        break;
+      }
+    }
+  }
+  const lightCounts = new Map<string, number>();
   for (const light of doc.lighting.lights) {
+    const key = light.floorId ?? '';
+    const count = (lightCounts.get(key) ?? 0) + 1;
+    lightCounts.set(key, count);
+    if (count > 16) invalid(['lighting', 'lights'], 'Too many lights on one floor');
+    const floor = light.floorId && floors.get(light.floorId);
+    if (light.floorId && (!floor || !buildingContains(floor.contour, light.position))) invalid(['lighting', 'lights'], 'Light outside floor');
     if (ids.has(light.id)) invalid(['lighting','lights'], 'Duplicate map element ID');
     ids.add(light.id);
   }
   if (!doc.lighting.lights.every(({ position }) => validPoint(position))) invalid(['lighting'], 'Light outside map');
-});
+}
 
+export const mapDocumentSchema = mapDocumentFields.superRefine(validateMapDocument);
+export const storedMapDocumentSchema = storedMapFields.superRefine(validateMapDocument);
 export type MapDocument = z.infer<typeof mapDocumentSchema>;
+export type StoredMapDocument = z.infer<typeof storedMapDocumentSchema>;
+export function pinMapDocument(document: MapDocument): StoredMapDocument {
+  return { ...document, ...(document.resources && { resources: document.resources.map(resource => resource.media
+    ? { id: resource.id, kind: resource.kind, media: resource.media } : resource) }) };
+}
 export type MapElement = MapDocument['elements'][number];
 export type MapLayer = MapDocument['layers'][number];
 export type MapPoint = z.infer<typeof point>;
 export type MapMaterial = z.infer<typeof material>;
 export type MapProp = typeof propIds[number];
 export type MapImageAnchor = { anchorX?: number | undefined; anchorY?: number | undefined };
-export type MapSceneAppearance = MapAppearanceOptions & MapImageAnchor & { sourceElementId?: string; asset: MapProp | 'wall'; elevation: number; image?: string | undefined };
+export type MapSceneAppearance = MapAppearanceOptions & MapImageAnchor & { roof?: MapRoofAppearance; sourceElementId?: string; asset: MapProp | 'wall'; elevation: number; image?: string | undefined };
+export type MapRoofAppearance = { contour: MapPoint[]; footprint?: MapPoint[]; walls?: Array<{ contour: MapPoint[]; base: number; height: number }>; height: number; style: import('#map-buildings').BuildingRoof };
+export const useSceneStairSchema = z.strictObject({ stairId: id, tokenId: id, expectedVersion: z.number().int().positive() });
+export type SceneStairChoice = { stairId: string; tokenId: string; direction: 'UP' | 'DOWN' };
 export type MapProjectRow = { library?: MapDocument['library']; projection?: MapProjection; id: string; title: string; revision: number; archivedAt: string | null; updatedAt: string };
 export type MapProject = MapProjectRow & { document: MapDocument };
-export const saveMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), document: mapDocumentSchema });
+export const saveMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), document: storedMapDocumentSchema });
 export const archiveMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), archived: z.boolean() });
 export const publishMapSchema = z.strictObject({ revision: z.number().int().min(1).max(2147483646), campaignId: id, projection: mapProjectionSchema, requestId: id });
 

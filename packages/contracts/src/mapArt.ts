@@ -5,7 +5,7 @@ import { paintedVillage } from '#map-art/Village';
 import { paintedCrypt } from '#map-art/Crypt';
 import { paintedCamp } from '#map-art/Camp';
 import { paintedInteriors } from '#map-art/Interiors';
-import { isPaintedTravelProp, mapProjectPoint, projectedMapBounds, type MapAppearanceOptions, type MapDocument, type MapElement, type MapFinish, type MapImageAnchor, type MapMaterial, type MapPoint, type MapProjection, type MapProp, type MapSceneAppearance } from '@nri/contracts/map-studio';
+import { isPaintedTravelProp, mapProjectPoint, mapRouteSamples, mapRouteWidths, mapRouteRibbon, rectangularRoof, type MapBuilding, projectedMapBounds, type MapAppearanceOptions, type MapDocument, type MapElement, type MapFinish, type MapImageAnchor, type MapMaterial, type MapPoint, type MapRoofAppearance, type MapProjection, type MapProp, type MapSceneAppearance } from '@nri/contracts/map-studio';
 
 // Shadow, body and highlight for each authored surface treatment.
 export const finishArt: Record<MapFinish, [string, string, string]> = {
@@ -90,7 +90,8 @@ export const mapPropArt: Record<MapProp, PropsArt> = {
   waterTrough: { category: 'construction', width: 81, depth: 34, rise: 27, palette: ['#504940','#8e8170','#ccbc96'] },
 };
 
-type RenderOptions = { projection: MapProjection; studio?: boolean; grid?: boolean; roofs?: boolean; lighting?: boolean; standalone?: boolean; props?: boolean; overlay?: boolean };
+export type BuildingPreview = { buildings: MapBuilding[]; levelId?: string | undefined; cutaway: boolean };
+type RenderOptions = { structure?: BuildingPreview; projection: MapProjection; studio?: boolean; grid?: boolean; roofs?: boolean; lighting?: boolean; standalone?: boolean; props?: boolean; overlay?: boolean };
 type Transform = (p: MapPoint, z?: number) => MapPoint;
 const rect = (width: number, height: number) => [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }];
 const coord = (p: MapPoint) => p.x.toFixed(2) + ',' + p.y.toFixed(2);
@@ -264,10 +265,107 @@ export function orderedMapFigures(items: MapElement[], layers: MapDocument['laye
     || (ranks.get(a.layer) ?? 0) - (ranks.get(b.layer) ?? 0));
 }
 
+const roofPalette = {
+  slate: ['#656d70', '#454e50', '#292e30'],
+  terracotta: ['#985844', '#674032', '#4b3029'],
+  shingle: ['#827457', '#5a4b35', '#3e3326'],
+} as const;
+
+export function buildingRoofArt(building: MapBuilding, projection: MapProjection) {
+  const roof = building.roof;
+  if (!roof?.visible) return '';
+  return mapRoofArtwork(buildingRoofAppearance(building, roof), projection);
+}
+
+export function buildingRoofAppearance(building: MapBuilding, style: MapRoofAppearance['style']): MapRoofAppearance {
+  let height = 0;
+  const walls = building.floors.flatMap((floor, index) => {
+    const base = height;
+    height += floor.height;
+    return index ? [{ contour: floor.contour, base, height: floor.height }] : [];
+  });
+  return { contour: building.floors.at(-1)!.contour, footprint: building.floors[0]!.contour, walls, height, style };
+}
+
+export function mapRoofArtwork({ contour, height, walls = [], style: roof }:  MapRoofAppearance, projection: MapProjection) {
+  const corners = rectangularRoof(contour);
+  const [light, shade, border] = roofPalette[roof.material];
+  type SurfacePoint = MapPoint & { z: number };
+  const screen = (p: SurfacePoint) => mapProjectPoint(p, projection, p.z);
+  const between = (a: SurfacePoint, b: SurfacePoint, t: number) => ({
+    x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t,
+  });
+  const face = (points: SurfacePoint[], color: string) =>
+    polygon(points.map(screen), color, 'stroke="' + border + '" stroke-width="2"');
+  const tiledFace = (points: SurfacePoint[], color: string) => {
+    const [a, b, d, c = d] = points as [SurfacePoint, SurfacePoint, SurfacePoint, SurfacePoint?];
+    const rows = Math.max(2, Math.min(20, Math.round(Math.hypot(d.x - b.x, d.y - b.y, d.z - b.z) / 17)));
+    const columns = Math.max(2, Math.min(28, Math.round(Math.hypot(a.x - b.x, a.y - b.y) / 27)));
+    let detail = '';
+    for (let i = 1; i < rows; i++) {
+      const t = i / rows;
+      const left = between(a, c, t), right = between(b, d, t);
+      const nextLeft = between(a, c, (i + 1) / rows), nextRight = between(b, d, (i + 1) / rows);
+      detail += line(screen(left), screen(right), border, 1.15);
+      for (let j = 0; j < columns; j++) {
+        const shift = (j + (i % 2 ? .72 : .25)) / columns;
+        detail += line(screen(between(left, right, shift)), screen(between(nextLeft, nextRight, shift)), border, .85);
+      }
+    }
+    return face(points, color) + '<g opacity=".54">' + detail + '</g>';
+  };
+  const facade = projection === 'TOP_DOWN' ? '' : walls.flatMap(wall =>
+    wall.contour.map((start, i) => ({ start, end: wall.contour[(i + 1) % wall.contour.length]! }))
+      .sort((a,b) => a.start.x + a.start.y + a.end.x + a.end.y - b.start.x - b.start.y - b.end.x - b.end.y)
+      .map(({ start, end }, i) => {
+        const lo = wall.base, hi = wall.base + wall.height;
+        const span = (ratio: number) => [start, end].map(p => mapProjectPoint(p, projection, lo + ratio * wall.height));
+        const boards = [.15, .55, .91].map(ratio => {
+          const [a,b] = span(ratio);
+          return line(a!, b!, '#42382b', ratio === .91 ? 7 : 4);
+        }).join('');
+        return face([{ ...start, z: lo }, { ...end, z: lo }, { ...end, z: hi }, { ...start, z: hi }],
+          i % 2 ? '#a99977' : '#c1ad88') + boards;
+      })).join('');
+  if (!corners) return facade + face(contour.map(p => ({ ...p, z: height })), light);
+  const left = corners.left - roof.overhang, right = corners.right + roof.overhang;
+  const top = corners.top - roof.overhang, bottom = corners.bottom + roof.overhang;
+  const u = { x: left, y: top, z: height }, v = { x: right, y: top, z: height };
+  const w = { x: right, y: bottom, z: height }, k = { x: left, y: bottom, z: height };
+  if (roof.profile === 'FLAT') return facade + tiledFace([u,v,w,k], light);
+  if (roof.profile === 'SHED') return facade + tiledFace([{ ...u, z: height + roof.rise }, { ...v, z: height + roof.rise }, w, k], shade);
+  const ridgeY = (top + bottom) / 2;
+  const inset = roof.profile === 'HIP' ? Math.min((right - left) * .32, (bottom - top) / 2) : 0;
+  const a = { x: left + inset, y: ridgeY, z: height + roof.rise };
+  const b = { x: right - inset, y: ridgeY, z: height + roof.rise };
+  return facade + tiledFace([u, v, b, a], light) + face([v, w, b], shade) + tiledFace([w, k, a, b], shade) + face([k, u, a], light);
+}
+
+function buildingOverlay(structure: BuildingPreview, projection: MapProjection, roofs: boolean) {
+  const roofMarkup = roofs && (!structure.levelId || !structure.cutaway) ?
+    structure.buildings.map(building => buildingRoofArt(building, projection)).join('') : '';
+  if (roofMarkup) return roofMarkup;
+  return structure.buildings.flatMap(building => building.stairs.flatMap(link => {
+    const point = [link.fromLevelId, link.toLevelId].includes(structure.levelId ?? building.floors[0]!.id)
+      ? (structure.levelId === link.toLevelId ? link.to : link.from) : undefined;
+    if (!point) return [];
+    const p = mapProjectPoint(point, projection);
+    const color = link.open ? '#dec683' : '#97958b';
+    return '<g><circle cx="' + p.x + '" cy="' + p.y + '" r="12" fill="#263128" stroke="' + color +
+      '"/><path d="M' + (p.x-6) + ' ' + (p.y+4) + 'h4v-4h4v-4h4" fill="none" stroke="' + color + '" stroke-width="2"/></g>';
+  })).join('');
+}
+
+export function mapArtworkPadding(projection: MapProjection, structure?: BuildingPreview) {
+  if (projection !== 'DIMETRIC') return 0;
+  return Math.max(120, ...(structure?.buildings ?? []).map(building =>
+    building.floors.reduce((sum, floor) => sum + floor.height, 0) + (building.roof?.rise ?? 0) + 32));
+}
+
 export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
   const { projection, studio = false, lighting = false, grid = false, roofs = true, standalone = false, props = true } = options;
   const bounds = projectedMapBounds(doc.width, doc.height, projection);
-  const pad = projection === 'DIMETRIC' ? 120 : 0;
+  const pad = mapArtworkPadding(projection, options.structure);
   const layers = new Map(doc.layers.map((item, index) => [item.id, { ...item, index }]));
   const resources = new Map(doc.resources?.map(resource => [resource.id, resource]));
   const definitions = new Map<string, string>();
@@ -291,6 +389,23 @@ export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
     if (item.kind === 'AREA') return flat + polygon(item.points, surfacePaint(item)) + '</g>';
     if (item.kind !== 'PATH' && item.kind !== 'STROKE') return '';
     const { points, material, width } = item;
+    if (item.kind === 'PATH' && item.edge) {
+      const { shoulder, widthEnd, feather } = item.edge;
+      const samples = mapRouteSamples(points, item.smooth);
+      const widths = mapRouteWidths(samples, width, widthEnd);
+      const painted = (addition: number, fill: string, alpha: number) => {
+        const ribbon = polygon(mapRouteRibbon(samples, widths, addition), fill);
+        const caps = (item.cap ?? 'round') === 'round'
+          ? [0, samples.length - 1].map(i => {
+            const p = samples[i]!, radius = widths[i]! / 2 + addition;
+            return ellipse(p, radius, radius, fill);
+          }).join('') : '';
+        return '<g opacity="' + alpha + '">' + ribbon + caps + '</g>';
+      };
+      return flat + (feather ? painted(feather, fillMaterial(shoulder), .26) +
+        painted(feather * .72, fillMaterial(shoulder), .45) + painted(feather * .44, fillMaterial(shoulder), .75) : '') +
+        painted(Math.min(5, feather * .25), materialArt[material][2], .67) + painted(0, surfacePaint(item), 1) + '</g>';
+    }
     const soft = item.kind === 'STROKE' && item.soft;
     const shape = item.kind === 'PATH' ? item.cap ?? 'round' : item.square ? 'square' : 'round';
     const alpha = item.kind === 'STROKE' ? item.opacity : 1;
@@ -300,6 +415,7 @@ export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
       (item.kind === 'PATH' ? stroke(materialArt[material][2], width + 5, .61) : '') + stroke(surfacePaint(item), soft ? width * .86 : width, alpha) + '</g>';
   };
   const eligible = doc.elements.filter(item => {
+    if (item.floorId || item.hidden) return false;
     const layer = layers.get(item.layer);
     return layer?.visible && (studio || (!layer.private && !item.gmOnly)) && (item.kind !== 'PROP' || props && (roofs || item.asset !== 'roof'));
   });
@@ -311,14 +427,17 @@ export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
   const clip = '<clipPath id="map-frame">' + polygon(rect(doc.width, doc.height).map(p => mapProjectPoint(p, projection)), '#fff') + '</clipPath>';
   const grids = grid ? flat + '<rect width="' + doc.width + '" height="' + doc.height + '" fill="url(#map-grid)"/></g>' : '';
   const night = !options.overlay && studio && lighting && doc.lighting.ambient === 'NIGHT' ? flat + '<rect width="' + doc.width + '" height="' + doc.height + '" fill="#182042" opacity=".53"/></g>' : '';
-  const lights = studio && lighting && layers.get('LIGHTING')?.visible ? doc.lighting.lights.filter(light=>light.enabled !== false).map(({ position, radius, tint, intensity }, i) => {
+  const lights = studio && lighting && layers.get('LIGHTING')?.visible ? doc.lighting.lights.filter(light=>!light.floorId && light.enabled !== false).map(({ position, radius, tint, intensity }, i) => {
     const p = mapProjectPoint(position, projection);
     return '<radialGradient id="light-' + i + '"><stop stop-color="' + tint + '" stop-opacity="' + intensity * .7 + '"/><stop offset="1" stop-color="' + tint + '" stop-opacity="0"/></radialGradient>' +
       ellipse(p, radius, radius * (projection === 'DIMETRIC' ? .52 : 1), 'url(#light-' + i + ')');
   }).join('') : '';
   const terrain = sorted(eligible.filter(item => !drawable(item)));
   const patternIds = new Set<string>(options.overlay ? [] : [doc.ground]);
-  for (const item of terrain) if ('material' in item && !item.resourceId) patternIds.add(item.material);
+  for (const item of terrain) {
+    if ('material' in item && !item.resourceId) patternIds.add(item.material);
+    if (item.kind === 'PATH' && item.edge) patternIds.add(item.edge.shoulder);
+  }
   const surfaces = terrain.map(item => paint(item, surface(item))).join('');
   const figures = vertical.map(item => {
     if (item.kind === 'BARRIER') return paint(item, barrier(item, projection, studio, texture(item)));
@@ -335,7 +454,8 @@ export function renderMapSvg(doc: MapDocument, options: RenderOptions): string {
     patterns(doc.seed, patternIds) + [...definitions.values()].join('') + clip + '<pattern id="map-grid" width="' + doc.grid.size + '" height="' + doc.grid.size +
     '" patternUnits="userSpaceOnUse"><path d="M' + doc.grid.size + ' 0H0V' + doc.grid.size + '" stroke="#e9ddc7" stroke-opacity=".35" fill="none"/></pattern></defs>' +
     '<g clip-path="url(#map-frame)">' + floor + surfaces + grids +
-    (projection === 'TOP_DOWN' || !standalone ? figures + night + lights + '</g>' : night + lights + '</g>' + figures) + '</svg>';
+    (projection === 'TOP_DOWN' || !standalone ? figures + night + lights + '</g>' : night + lights + '</g>' + figures) +
+    (!options.overlay && options.structure ? buildingOverlay(options.structure, projection, roofs) : '') + '</svg>';
 }
 
 export function mapPropThumbnail(asset: MapProp, projection: MapProjection, options: MapAppearanceOptions = {}) {

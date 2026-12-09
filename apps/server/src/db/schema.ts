@@ -4,7 +4,7 @@ import type { CharacterPackagePin, CharacterState } from '@nri/contracts/charact
 import type { DndAdvancementRecord } from '@nri/contracts/dnd-progression';
 import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
-import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
+import type { ImportedMapResource, StoredMapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
 import { defaultCampaignDoor, type CampaignDoor } from '@nri/contracts/campaign-doors';
 import type { TabletopMode } from '@nri/contracts';
 
@@ -75,7 +75,7 @@ export const mapProjects = pgTable('map_projects', {
 export const mapRevisions = pgTable('map_revisions', {
   projectId: uuid('project_id').notNull().references(() => mapProjects.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull(),
-  document: jsonb('document').$type<MapDocument>().notNull(),
+  document: jsonb('document').$type<StoredMapDocument>().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.projectId, t.revision] })]);
 
@@ -95,6 +95,29 @@ export const sceneGeometry = pgTable('scene_geometry', {
   lighting: jsonb('lighting').$type<SceneLighting>().notNull().default(sql`'{"ambient":"DAY","lights":[]}'::jsonb`),
 }, (t) => [check('scene_geometry_revision_check', sql`${t.revision} >= 0`)]);
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+export const mapMediaBlobs = pgTable('map_media_blobs', {
+  sha256: text('sha256').primaryKey(), bytes: bytea('bytes').notNull(),
+});
+export const mapMediaAssets = pgTable('map_media_assets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'cascade' }),
+  currentVersion: integer('current_version').notNull().default(1),
+  legacyKey: text('legacy_key'),
+});
+export type MapMediaMetadata = Omit<ImportedMapResource, 'id' | 'media' | 'top' | 'dimetric'>;
+export const mapMediaVersions = pgTable('map_media_versions', {
+  assetId: uuid('asset_id').notNull().references(() => mapMediaAssets.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(), metadata: jsonb('metadata').$type<MapMediaMetadata>().notNull(),
+  top: text('top').notNull().references(() => mapMediaBlobs.sha256), dimetric: text('dimetric').references(() => mapMediaBlobs.sha256),
+  thumbnail: text('thumbnail').notNull().references(() => mapMediaBlobs.sha256),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.assetId, table.version] })]);
+export const mapMediaActivity = pgTable('map_media_activity', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  assetId: uuid('asset_id').notNull().references(() => mapMediaAssets.id, { onDelete: 'cascade' }),
+  favorite: boolean('favorite').notNull().default(false), usedAt: timestamp('used_at', { withTimezone: true }),
+}, table => [primaryKey({ columns: [table.userId, table.assetId] })]);
 export const campaignDoorImages = pgTable('campaign_door_images', {
   campaignId: uuid('campaign_id').primaryKey().references(() => campaigns.id, { onDelete: 'cascade' }),
   image: bytea('image').notNull(),
@@ -171,6 +194,27 @@ export const tokens = pgTable('tokens', {
 }, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId),
   index('tokens_character_idx').on(t.characterId).where(sql`${t.characterId} IS NOT NULL`),
   check('tokens_dimensions_check', sql`${t.width} BETWEEN 0.25 AND 100 AND ${t.height} BETWEEN 0.25 AND 100 AND ${t.opacity} BETWEEN 0 AND 1 AND ${t.rotation} BETWEEN -360000 AND 360000`), check('tokens_vision_radius_check', sql`${t.visionRadius} BETWEEN 0 AND 64`), check('tokens_resources_check', sql`jsonb_typeof(${t.resources}) = 'array' AND jsonb_array_length(${t.resources}) = 2 AND (${t.resources}->0->>'current')::integer BETWEEN 0 AND (${t.resources}->0->>'maximum')::integer AND (${t.resources}->1->>'current')::integer BETWEEN 0 AND (${t.resources}->1->>'maximum')::integer`)]);
+export const sceneBuildingLevels = pgTable('scene_building_levels', {
+  sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
+  rootSceneId: uuid('root_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  buildingLevelId: uuid('building_level_id').notNull(),
+}, (t) => [uniqueIndex('scene_building_levels_root_scene_id_building_level_id_key').on(t.rootSceneId, t.buildingLevelId)]);
+export const sceneStairConnections = pgTable('scene_stair_connections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  rootSceneId: uuid('root_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  fromSceneId: uuid('from_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  toSceneId: uuid('to_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
+  fromX: doublePrecision('from_x').notNull(), fromY: doublePrecision('from_y').notNull(),
+  toX: doublePrecision('to_x').notNull(), toY: doublePrecision('to_y').notNull(),
+  radius: doublePrecision('radius').notNull(), direction: varchar('direction', { length: 4 }).$type<'BOTH' | 'UP' | 'DOWN'>().notNull(),
+  open: boolean('open').notNull(),
+}, (t) => [index('scene_stair_from_idx').on(t.fromSceneId), index('scene_stair_to_idx').on(t.toSceneId)]);
+export const sceneLevelViewers = pgTable('scene_level_viewers', {
+  campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sceneId: uuid('scene_id').notNull().references(() => sceneBuildingLevels.sceneId, { onDelete: 'cascade' }),
+  tokenId: uuid('token_id').notNull().references(() => tokens.id, { onDelete: 'cascade' }),
+}, (t) => [primaryKey({ columns: [t.campaignId, t.userId] })]);
 export const messages = pgTable('chat_messages', {
   id: uuid('id').defaultRandom().primaryKey(), campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
   senderId: uuid('sender_id').notNull().references(() => users.id), recipientId: uuid('recipient_id').references(() => users.id), body: varchar('body', { length: 2000 }).notNull(),

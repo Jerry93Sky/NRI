@@ -1,24 +1,96 @@
-.first-table-header, .first-table-tools, .first-table-status {
+.first-session-table { --first-tools-width: clamp(94px, 11vw, 140px); }
+.first-table-header, .first-table-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .45rem .75rem;
-  padding: .5rem .75rem;
-  background: var(--panel);
+  gap: .35rem .7rem;
 }
-
+.first-table-header {
+  position: relative;
+  z-index: 8;
+  padding: .45rem .7rem;
+  margin-bottom: .35rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+}
+.first-table-id { flex: 1 1 11rem; }
+.first-table-id > span { display: block; color: var(--muted); font-size: .73rem; }
 .first-table-header h2 { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; }
-.first-table-header .button:first-of-type { margin-inline-start: auto; }
-.first-table-status { font-size: .9rem; }
+.first-table-back { margin: 0; width: auto; }
+.first-table-status {
+  margin-inline-start: auto;
+  font-size: .75rem;
+  color: var(--muted);
+}
 .first-table-status span { overflow-wrap: anywhere; }
+.first-table-status .first-delivery-popover {
+  position: absolute;
+  z-index: 11;
+  inset-inline-end: 0;
+  min-width: max-content;
+  max-width: 70vw;
+  margin: 0;
+  padding: .5rem .65rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  color: var(--cream);
+}
+.first-delivery-popover ul { margin: 0 0 .35rem; padding-inline-start: 1.05rem; }
+.first-delivery-popover ul:last-child { margin-bottom: 0; }
+.first-session-table .table-content { position: relative; padding-inline-start: var(--first-tools-width); }
+.first-table-tools {
+  position: absolute;
+  z-index: 8;
+  inset: 0 auto 0 0;
+  width: calc(var(--first-tools-width) - .35rem);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .24rem;
+  padding: .38rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+}
+.first-table-tools > :is(button, details > summary), .first-table-tools > details > summary {
+  min-height: 28px;
+  padding: .25rem .4rem;
+  font-size: .78rem;
+  line-height: 1.2;
+  text-align: start;
+}
+.first-table-tools .first-add-map { display: flex; align-items: center; gap: .4rem; }
+.first-add-map svg { width: .9rem; height: .9rem; flex: none; }
+.first-board-notice {
+  position: absolute;
+  z-index: 3;
+  inset: 35% 12px auto;
+  width: min(390px, calc(100% - 24px));
+  margin: auto;
+  padding: .65rem .85rem;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  pointer-events: none;
+}
+@media (max-width: 1050px) {
+  .first-table-status { flex-basis: 100%; margin-inline-start: 0; }
+}
+@media (max-height: 660px) {
+  .first-table-tools { gap: .08rem; padding: .22rem; }
+  .first-table-tools > button, .first-table-tools > details > summary { min-height: 25px; padding-block: .13rem; }
+}
 .first-table-tools details, .first-table-status details { position: relative; }
 .first-table-tools summary, .first-table-status summary, .first-table-header summary { cursor: pointer; }
 .first-table-popover {
   position: absolute;
   z-index: 9;
-  top: 100%;
-  inset-inline-start: 0;
-  width: min(390px, calc(100vw - 2rem));
+  top: 0;
+  inset-inline-start: calc(100% + .35rem);
+  width: min(390px, calc(100vw - var(--first-tools-width) - 2rem));
   max-height: 55vh;
   overflow: auto;
   background: var(--panel2);
@@ -32,7 +104,7 @@
 .first-table-scenes .scene-thumbnail { width: 4.5rem; height: 3rem; background-size: cover; }
 .first-table-scenes strong, .first-table-scenes small { display: block; overflow-wrap: anywhere; }
 .first-table-scenes article button { margin: .15rem; }
-.first-session-table .table-actions[hidden], .first-session-table .table-scene-bar[hidden],
+.first-session-table .table-heading[hidden], .first-session-table .table-actions[hidden], .first-session-table .table-scene-bar[hidden],
 .first-session-table .right-rail[hidden], .first-session-table .canvas-toolbar[hidden] { display: none; }
 .app-shell .first-session-table .table-content.first-table-no-rail { grid-template-columns: minmax(0, 1fr); }
 .first-session-table .right-rail .rail-width-control, .first-session-table .right-rail .role-badge { display: none; }

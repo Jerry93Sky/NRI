@@ -94,45 +94,61 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
     }
   }, [clearScene]);
 
+  const reloadSceneTokens = useCallback(async (sceneId: string) => {
+    if (sceneIdRef.current !== sceneId) return;
+    const currentScope = scopeRef.current;
+    const snapshot: TokenSnapshot = { sceneId, changes: [] };
+    tokenSnapshot.current = snapshot;
+    const active = () => scopeRef.current === currentScope && sceneIdRef.current === sceneId && tokenSnapshot.current === snapshot;
+    try {
+      const list = await api<PublicToken[]>(`/api/scenes/${sceneId}/tokens`);
+      if (active()) setTokens(snapshot.changes.reduce((items, apply) => apply(items), list));
+    } catch (error) {
+      if (active()) setError((error as Error).message);
+    } finally {
+      if (active()) tokenSnapshot.current = null;
+    }
+  }, [setError]);
+
   const reloadSceneContent = useCallback(async (sceneId: string, refreshTokens = false) => {
     if (sceneIdRef.current !== sceneId) return;
-    if (refreshTokens) tokenSnapshot.current = null;
+    const tokenLoad = refreshTokens ? reloadSceneTokens(sceneId) : undefined;
     const request = ++contentRequest.current;
     const currentScope = scopeRef.current;
     const active = () => scopeRef.current === currentScope && sceneIdRef.current === sceneId && contentRequest.current === request;
     try {
-      const [nextLayers, nextObjects, nextTokens] = await Promise.all([
+      const [nextLayers, nextObjects] = await Promise.all([
         api<PublicSceneLayer[]>(`/api/scenes/${sceneId}/layers`),
         api<PublicSceneObject[]>(`/api/scenes/${sceneId}/objects`),
-        refreshTokens ? api<PublicToken[]>(`/api/scenes/${sceneId}/tokens`) : Promise.resolve(null),
       ]);
       if (!active()) return;
       const readableLayers = new Set(nextLayers.map(({ id }) => id));
       setLayers(nextLayers);
       setObjects(nextObjects.filter(({ layerId }) => readableLayers.has(layerId)));
-      if (nextTokens) setTokens(nextTokens);
       setActiveLayerId((current) => nextLayers.some((layer) => layer.id === current) ? current : nextLayers.find((layer) => layer.kind === 'OBJECTS')?.id ?? nextLayers[0]?.id ?? '');
     } catch (error) { if (active()) setError((error as Error).message); }
-  }, [setError]);
+    finally { await tokenLoad; }
+  }, [reloadSceneTokens, setError]);
 
   const openScene = useCallback(async (next: Scene) => {
     if (next.campaignId !== campaignIdRef.current) return;
     if (sceneIdRef.current !== next.id) clearScene();
     sceneIdRef.current = next.id;
     updateScene((current) => current?.id === next.id && current.version > next.version ? current : next);
-    const currentScope = scopeRef.current;
-    const snapshot: TokenSnapshot = { sceneId: next.id, changes: [] };
-    tokenSnapshot.current = snapshot;
-    const active = () => scopeRef.current === currentScope && tokenSnapshot.current === snapshot;
-    await Promise.all([
-      api<PublicToken[]>(`/api/scenes/${next.id}/tokens`).then((list) => {
-        if (active()) setTokens(snapshot.changes.reduce((items, apply) => apply(items), list));
-      }).catch((error) => { if (active()) setError((error as Error).message); }).finally(() => {
-        if (active()) tokenSnapshot.current = null;
-      }),
-      reloadSceneContent(next.id),
-    ]);
-  }, [clearScene, reloadSceneContent, setError]);
+    await reloadSceneContent(next.id, true);
+  }, [clearScene, reloadSceneContent]);
+
+  const followFloor = useCallback(async (destination: string) => {
+    const id = campaignIdRef.current;
+    if (!id) return;
+    const request = ++sceneRequest.current;
+    const list = await api<Scene[]>(`/api/campaigns/${id}/scenes`);
+    if (!isCurrentScope() || sceneRequest.current !== request || campaignIdRef.current !== id) return;
+    const next = list.find(item => item.id === destination);
+    if (!next) return;
+    setScenes(list);
+    await openScene(next);
+  }, [isCurrentScope, openScene]);
 
   useLayoutEffect(() => {
     clearScene();
@@ -393,5 +409,5 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
 
   return { scenes, setScenes, scene, setScene, tokens, setTokens, layers, setLayers, objects, setObjects, activeLayerId, setActiveLayerId,
     members, messages, setMessages, rolls, setRolls, initiative, setInitiative, connected, sceneLoad,
-    retryScene: () => retryScene.current(), campaignIdRef, isCurrentScope, openScene, reloadSceneContent };
+    retryScene: () => retryScene.current(), campaignIdRef, isCurrentScope, openScene, followFloor, reloadSceneContent };
 }

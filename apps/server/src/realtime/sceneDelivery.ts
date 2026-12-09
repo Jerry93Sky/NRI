@@ -1,7 +1,8 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Server, Socket } from 'socket.io';
 import { z } from 'zod';
 import { scenes } from '../db/schema.js';
+import { playerSceneIds } from '../domain/sceneLevels.js';
 import { withCampaignAudience } from './campaignAudience.js';
 
 const uuid = z.uuid().transform(id => id.toLowerCase());
@@ -34,12 +35,19 @@ export function registerSceneDelivery(io: Server, socket: Socket) {
         if (!manager || !audience.canSend(manager)) return;
         const [scene] = await tx.select({ id: scenes.id, version: scenes.version }).from(scenes)
           .where(and(eq(scenes.campaignId, campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
-        const displays = audience.recipients.filter(recipient => recipient.role === 'PLAYER' && audience.canSend(recipient))
-          .map(({ userId, socket: playerSocket }) => {
-            const report = playerSocket.data.sceneDelivery as Delivery | undefined;
-            const current = scene && report?.campaignId === campaignId && scene.id === report.sceneId && scene.version === report.version;
-            return { userId, state: current ? report.state : 'waiting' as const };
-          });
+        const players = audience.recipients.filter(recipient => recipient.role === 'PLAYER' && audience.canSend(recipient));
+        const activeViews = await playerSceneIds(tx, campaignId, players.map(player => player.userId));
+        const ids = [...new Set(activeViews.values())];
+        const assigned = ids.length ? await tx.select({ id: scenes.id, version: scenes.version, title: scenes.title }).from(scenes)
+          .where(and(eq(scenes.campaignId, campaignId), inArray(scenes.id, ids), isNull(scenes.archivedAt))) : [];
+        const byId = new Map(assigned.map(view => [view.id, view]));
+        const displays = players.map(({ userId, socket: playerSocket }) => {
+          const report = playerSocket.data.sceneDelivery as Delivery | undefined;
+          const destination = byId.get(activeViews.get(userId) ?? '');
+          const current = destination && report?.campaignId === campaignId && destination.id === report.sceneId && destination.version === report.version;
+          return { userId, state: current ? report.state : 'waiting' as const,
+            ...(destination && { sceneId: destination.id, ...(destination.id !== scene?.id && { sceneTitle: destination.title }) }) };
+        });
         if (audience.canSend(manager)) ack({ scene, displays });
       });
     } catch { /* The next snapshot can retry after a transient failure. */ }

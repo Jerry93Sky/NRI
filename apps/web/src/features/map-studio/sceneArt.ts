@@ -1,4 +1,4 @@
-import { mapProjectPoint, type MapPoint, type MapProjection } from '@nri/contracts/map-studio';
+import { buildingContains, mapProjectPoint, type MapPoint, type MapProjection } from '@nri/contracts/map-studio';
 import type { PublicSceneObject } from '@nri/contracts';
 
 type Footprint = Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'rotation'>;
@@ -11,6 +11,8 @@ function localPoint(item: Footprint, point: MapPoint) {
 
 export function occupiedRoofs(visibleObjects: PublicSceneObject[], focus: MapPoint[]) {
   return visibleObjects.filter(item => item.mapAppearance?.asset === 'roof' && focus.some(token => {
+    const footprint = item.mapAppearance?.roof?.footprint;
+    if (footprint) return buildingContains(footprint, token);
     const p = localPoint(item, token);
     return Math.abs(p.x) < item.width / 2 && Math.abs(p.y) < item.height / 2;
   }));

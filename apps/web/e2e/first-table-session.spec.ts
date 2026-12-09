@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { waitForMovableToken } from './helpers/tabletop';
 
@@ -68,10 +69,12 @@ async function fileFor(page: Page, name: string, color: Color, type: 'png' | 'jp
   return { name: name + '.' + type, mimeType, buffer: Buffer.from(encoded, 'base64') };
 }
 
-async function upload(page: Page, name: string, color: Color, type: 'png' | 'jpeg' | 'webp', show = false, picture = false) {
+async function upload(page: Page, name: string, source: Color | URL, type: 'png' | 'jpeg' | 'webp', show = false, picture = false) {
   await select(page, 'Add image').click();
   const form = page.getByRole('dialog', { name: 'Add image' });
-  const file = await fileFor(page, name, color, type);
+  const file = source instanceof URL
+    ? { name: name + '.' + type, mimeType: 'image/' + type, buffer: await readFile(source) }
+    : await fileFor(page, name, source, type);
   if (picture) {
     await form.locator('.first-image-drop').evaluate((element, payload) => {
       const transfer = new DataTransfer();
@@ -116,6 +119,209 @@ async function assertMap(page: Page, title: string, color: Color) {
   await expect(canvas(page)).toBeVisible();
   await select(page, 'Fit scene').click();
   await expect.poll(() => visiblePixels(page, color)).toBeGreaterThan(2500);
+}
+
+type BoardSize = { width: number; height: number; gridSize: number };
+
+test('Alpha GM and two players play an illustrated encounter and a published tavern floor', async ({ browser, baseURL }, info) => {
+  test.setTimeout(180_000);
+  const contexts = await Promise.all(['guide', 'first', 'second'].map(() => browser.newContext({
+    baseURL: baseURL!, locale: 'en-US', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 },
+  })));
+  const [gm, first, second] = await Promise.all(contexts.map(context => context.newPage())) as [Page, Page, Page];
+  for (const page of [gm, first, second]) page.setDefaultTimeout(15_000);
+  const campaign = 'Alder Ford ' + crypto.randomUUID().slice(0, 7);
+  const art = (name: string) => new URL('../../server/assets/caravan/' + name + '.webp', import.meta.url);
+  const tableTitle = (page: Page) => page.locator('.first-table-header h2');
+  const simpleTab = (name: string) => gm.getByRole('navigation', { name: 'Tabletop tools' }).getByText(name, { exact: true });
+  const switchToAdvanced = async () => {
+    await gm.locator('.first-table-header summary').getByText('Settings', { exact: true }).click();
+    await select(gm, 'Advanced tabletop').click();
+    const expand = select(gm, 'Expand panel');
+    if (await expand.isVisible()) await expand.click();
+  };
+  const makeToken = async () => {
+    const created = gm.waitForResponse(item => new URL(item.url()).pathname === '/api/tokens' && item.status() === 201);
+    await simpleTab('Tokens').click();
+    await select(gm, 'Add token').click();
+    await created;
+    await simpleTab('Tokens').click();
+  };
+  const giveControl = async (token: string, player: string) => {
+    await gm.locator('.token-owners summary').getByText(token, { exact: true }).click();
+    const updated = gm.waitForResponse(item => item.url().endsWith('/owner') && item.ok());
+    await gm.getByRole('combobox', { name: 'Owner ' + token, exact: true }).selectOption({ label: player });
+    await updated;
+  };
+  const expectPlayerMap = async (page: Page, title: string) => {
+    await expect(tableTitle(page)).toHaveText(title);
+    await expect(page.getByText('Map rendered', { exact: true })).toBeVisible();
+  };
+  const share = () => select(gm, 'Show to players').click();
+
+  try {
+    await test.step('Create a fresh campaign and share the uploaded ford with two invited players', async () => {
+      await signup(gm, 'Alpha Guide');
+      await createCampaign(gm, campaign);
+      await useExpandedDnd(gm);
+      await enter(gm);
+      const scene = gm.waitForResponse(item => item.url().endsWith('/api/scenes') && item.status() === 201);
+      await upload(gm, 'Alder Ford', art('alder-ford'), 'webp');
+      await expect(tableTitle(gm)).toHaveText('Alder Ford');
+      const { scene: board } = await (await scene).json() as { scene: BoardSize & { id: string } };
+
+      await gm.locator('.first-table-back').click();
+      const join = await invite(gm);
+      await Promise.all([signup(first, 'Player One', join), signup(second, 'Player Two', join)]);
+      await Promise.all([gm, first, second].map(enter));
+      await share();
+      await Promise.all([first, second].map(page => expectPlayerMap(page, 'Alder Ford')));
+      await gm.getByText(/^Player displays/).click();
+      await expect(gm.getByText('Player One · Map rendered')).toBeVisible();
+      await expect(gm.getByText('Player Two · Map rendered')).toBeVisible();
+      await gm.getByText(/^Player displays/).click();
+      await makeToken();
+      await makeToken();
+      await switchToAdvanced();
+      await giveControl('Token 1', 'Player One');
+      await giveControl('Token 2', 'Player Two');
+      await select(gm, 'Live Library').click();
+      const library = gm.getByRole('complementary', { name: 'Live session library' });
+      await library.getByRole('button', { name: 'Create here', exact: true }).click();
+      await library.getByRole('combobox', { name: 'New session entry' }).selectOption('sheet');
+      for (const name of ['Token 1', 'Token 2']) {
+        await library.getByRole('combobox', { name: 'Existing scene token' }).selectOption({ label: name });
+        const attached = gm.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/place-live') && item.ok());
+        await library.getByRole('button', { name: 'Attach manual sheet', exact: true }).click();
+        await attached;
+        await expect(library.getByText(/Manual sheet attached/)).toBeVisible();
+      }
+      await select(gm, 'Live Library').click();
+      await select(gm, 'Simple tabletop').click();
+      await dragOnBoard(first, board, [3, 3], [3, 5]);
+      await expect.poll(async () => {
+        const response = await gm.request.get('/api/scenes/' + board.id + '/tokens');
+        const tokens = await response.json() as { name: string; x: number; y: number }[];
+        return tokens.find(token => token.name === 'Token 1')?.y;
+      }).toBe(5);
+    });
+
+    await test.step('Use the compact tabletop and run an encounter with live dice and turns', async () => {
+      for (const page of [gm, first]) await page.setViewportSize({ width: 1024, height: 576 });
+      await select(first, 'Dice').click();
+      await expect(first.locator('.roll-button')).toBeInViewport();
+      await first.locator('.roll-button').click();
+      await expect(first.locator('.roll-row').first()).toContainText('Player One');
+      await select(first, 'Table chat').click();
+      await expect(first.locator('.chat-compose input')).toBeInViewport();
+      await first.locator('.chat-compose input').fill('Scouts at the ford.');
+      await select(first, 'Send').click();
+      await simpleTab('Scenes').click();
+      await expect(select(gm, 'Open · Alder Ford')).toBeInViewport();
+      await simpleTab('Scenes').click();
+      await gm.screenshot({ path: info.outputPath('guide-1280-at-125-percent.png') });
+      await first.screenshot({ path: info.outputPath('player-1280-at-125-percent.png') });
+      for (const page of [gm, first]) await page.setViewportSize({ width: 1366, height: 768 });
+
+      await simpleTab('Initiative').click();
+      const initiative = gm.locator('.initiative-section');
+      await initiative.getByLabel('Token 1', { exact: true }).fill('15');
+      await initiative.getByLabel('Token 2', { exact: true }).fill('9');
+      await select(gm, 'Start initiative').click();
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Token 1');
+      await gm.getByRole('button', { name: /Next turn/ }).click();
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Token 2');
+      await select(second, 'Dice').click();
+      await second.locator('.roll-button').click();
+      await expect(second.locator('.roll-row').first()).toContainText('Player Two');
+      await gm.getByRole('button', { name: /Next turn/ }).click();
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Token 1');
+      await gm.screenshot({ path: info.outputPath('encounter.png') });
+      await initiative.getByRole('button', { name: 'Stop', exact: true }).click();
+    });
+
+    await test.step('Share a story illustration and switch to the next uploaded scene', async () => {
+      const image = await upload(gm, 'Copper Cup', art('copper-cup'), 'webp', false, true);
+      expect(await status(first, '/api/assets/' + image)).toBe(404);
+      const imageReceived = first.waitForResponse(item => new URL(item.url()).pathname === '/api/assets/' + image && item.ok());
+      await select(gm, 'Show illustration').click();
+      await imageReceived;
+      await first.screenshot({ path: info.outputPath('story-illustration.png') });
+      await upload(gm, 'Salt Vault', art('salt-vault'), 'webp', true);
+      await Promise.all([first, second].map(page => expectPlayerMap(page, 'Salt Vault')));
+    });
+
+    await test.step('Import and publish an editable tavern in Map Studio, then play both levels', async () => {
+      await gm.getByRole('link', { name: 'Campaigns', exact: true }).click();
+      await select(gm, 'Map Studio').click();
+      const chooser = gm.waitForEvent('filechooser');
+      await select(gm, 'Import map').click();
+      await (await chooser).setFiles({
+        name: 'alder-lantern.map.json',
+        mimeType: 'application/json',
+        buffer: await readFile(new URL('../../../docs/releases/r62-building-evidence/alder-lantern.map.json', import.meta.url)),
+      });
+      await expect(gm.getByRole('heading', { name: 'The Alder Lantern', exact: true })).toBeVisible();
+      await select(gm, '2D').click();
+      await gm.getByText('Map settings', { exact: true }).click();
+      await gm.getByRole('checkbox', { name: 'Scene collisions' }).uncheck();
+      await select(gm, 'Save').click();
+      await expect(gm.locator('.map-editor-footer [role=status]')).toContainText('Saved');
+      await select(gm, 'Publish scene').click();
+      await gm.getByRole('combobox', { name: 'Campaign', exact: true }).selectOption({ label: campaign });
+      const receipt = gm.waitForResponse(item => item.url().endsWith('/publish') && item.request().method() === 'POST');
+      await select(gm, 'Create scene').click();
+      const response = await receipt;
+      expect(response.status(), await response.text()).toBe(201);
+      const { sceneId, campaignId } = await response.json() as { sceneId: string; campaignId: string };
+      const stored = await gm.request.get('/api/campaigns/' + campaignId + '/scenes');
+      const scenes = await stored.json() as Array<BoardSize & { id: string; interiorFloor?: unknown; title: string }>;
+      const tavern = scenes.find(scene => scene.id === sceneId)!;
+      const upper = scenes.find(scene => scene.interiorFloor)!;
+      await select(gm, 'Open GM scene').click();
+      await expect(tableTitle(gm)).toHaveText(tavern.title);
+      await share();
+      await expect(tableTitle(first)).toHaveText(tavern.title);
+      await expect(tableTitle(second)).toHaveText(tavern.title);
+      expect(await status(second, '/api/scenes/' + upper.id + '/objects')).toBe(404);
+      await makeToken();
+      await switchToAdvanced();
+      await giveControl('Token 1', 'Player One');
+      await select(gm, 'Simple tabletop').click();
+      await dragOnBoard(first, tavern, [3, 3], [480 / tavern.gridSize, 432 / tavern.gridSize]);
+      await select(first, 'Go upstairs · Token 1').click();
+      await expect(tableTitle(first)).toHaveText(upper.title);
+      await expect(tableTitle(second)).toHaveText(tavern.title);
+      await first.screenshot({ path: info.outputPath('player-upstairs.png') });
+      await second.screenshot({ path: info.outputPath('player-ground-floor.png') });
+      await first.reload();
+      await expect(first.locator('.live-status')).toHaveText('Live');
+      await expect(tableTitle(first)).toHaveText(upper.title);
+      await select(first, 'Go downstairs · Token 1').click();
+      await expect(tableTitle(first)).toHaveText(tavern.title);
+      await select(second, 'Table chat').click();
+      await expect(second.getByText('Scouts at the ford.')).toBeVisible();
+    });
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+async function dragOnBoard(page: Page, board: BoardSize, from: [number, number], to: [number, number]) {
+  await select(page, 'Fit scene').click();
+  const bounds = (await canvas(page).boundingBox())!;
+  const scale = Math.min(bounds.width / board.width, bounds.height / board.height) * 0.9;
+  const point = ([x, y]: [number, number]) => ({
+    x: bounds.x + (bounds.width - board.width * scale) / 2 + x * board.gridSize * scale,
+    y: bounds.y + (bounds.height - board.height * scale) / 2 + y * board.gridSize * scale,
+  });
+  const a = point(from);
+  const b = point(to);
+  await waitForMovableToken(page, a);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
 }
 
 async function checkViewports(gm: Page, player: Page, info: TestInfo) {
@@ -198,15 +404,7 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await select(gm, 'Add token').click();
     await gm.getByText('Tokens', { exact: true }).click();
     await select(gm, 'Fit scene').click();
-    const bounds = (await canvas(gm).boundingBox())!;
-    const scale = Math.min(bounds.width / map.width, bounds.height / map.height) * 0.9;
-    const x = bounds.x + (bounds.width - map.width * scale) / 2 + 3 * map.gridSize * scale;
-    const y = bounds.y + (bounds.height - map.height * scale) / 2 + 3 * map.gridSize * scale;
-    await waitForMovableToken(gm, { x, y });
-    await gm.mouse.move(x, y);
-    await gm.mouse.down();
-    await gm.mouse.move(x + 2 * map.gridSize * scale, y, { steps: 6 });
-    await gm.mouse.up();
+    await dragOnBoard(gm, map, [3, 3], [5, 3]);
     for (const stream of frames) await expect.poll(() => stream.some(frame => frame.includes('token:moved'))).toBe(true);
 
     const image = await upload(gm, 'Signal', illustration, 'webp', false, true);

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { sceneLayers, sceneObjects, scenes } from '../../db/schema.js';
+import { isPlayerScene } from '../../domain/sceneLevels.js';
 import type { CampaignSceneRole } from '../../domain/sceneAccess.js';
 import { lockCampaign, lockCampaignRoles, type Transaction } from '../../security/commandAccess.js';
 
@@ -17,7 +18,8 @@ export async function lockObjectScene(tx: Transaction, sceneId: string, userId: 
     .from(scenes).where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, location.campaignId))).for('share').limit(1);
   if (!scene || scene.archivedAt) return { error: 'NOT_FOUND' } as const;
   if (!role) return { error: 'FORBIDDEN' } as const;
-  return { scene, role };
+  const viewing = role === 'PLAYER' ? await isPlayerScene(tx, scene, userId) : scene.isActive;
+  return { scene: viewing === scene.isActive ? scene : { ...scene, isActive: viewing }, role };
 }
 
 export async function lockObjectLayers(tx: Transaction, sceneId: string, layerIds: string[]) {

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Строительство · EVERDOOR</title>
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="studio.mjs"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><a href="#editor" aria-label="EVERDOOR, строительный редактор"><span class="brand-mark" aria-hidden="true"></span> EVERDOOR</a><span>Map Studio</span></div>
+    <nav aria-label="Разделы прототипа" class="navigation">
+      <button type="button" data-tab="editor" aria-pressed="true" aria-controls="editor">Строительство</button>
+      <button type="button" data-tab="materials" aria-pressed="false" aria-controls="materials">Материалы</button>
+      <button type="button" data-tab="gallery" aria-pressed="false" aria-controls="gallery">Художественные эталоны</button>
+    </nav>
+    <span class="scope">Локальный прототип R6</span>
+  </header>
+
+  <main>
+    <section id="editor" aria-label="Строительный редактор">
+      <div class="project">
+        <div>
+          <label for="saved" class="project-library-label">Чертежи</label>
+          <select id="saved" aria-label="Сохранённые чертежи"></select>
+          <h1 id="project-title"></h1>
+        </div>
+        <div class="project-actions">
+          <button type="button" id="new">Новый чертёж</button>
+          <button type="button" id="copy">Создать копию</button>
+          <button type="button" id="save" class="primary">Сохранить</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <aside class="tools" aria-label="Инструменты строительства">
+          <h2>Постройка</h2>
+          <div class="tool-list">
+            <button type="button" data-tool="select" aria-pressed="true"><span aria-hidden="true">◇</span>Выбор</button>
+            <button type="button" data-tool="contour" aria-pressed="false"><span aria-hidden="true">□</span>Контур</button>
+            <button type="button" data-tool="room" aria-pressed="false"><span aria-hidden="true">▤</span>Комната</button>
+            <button type="button" data-tool="door" aria-pressed="false"><span aria-hidden="true">◫</span>Дверь</button>
+            <button type="button" data-tool="window" aria-pressed="false"><span aria-hidden="true">⊞</span>Окно</button>
+            <button type="button" data-tool="stairs" aria-pressed="false"><span aria-hidden="true">↗</span>Лестница</button>
+            <button type="button" data-tool="roof" aria-pressed="false"><span aria-hidden="true">⌂</span>Крыша</button>
+          </div>
+          <div class="history" aria-label="История правок">
+            <button type="button" id="undo" title="Отменить (Ctrl+Z)" aria-label="Отменить">↶</button>
+            <button type="button" id="redo" title="Повторить (Ctrl+Y)" aria-label="Повторить">↷</button>
+          </div>
+        </aside>
+
+        <section class="board" aria-label="Чертёж здания">
+          <header class="board-bar">
+            <div class="floors" id="floor-list" aria-label="Этажи"></div>
+            <button type="button" id="add-floor" class="add-floor" aria-label="Добавить этаж">＋ Этаж</button>
+            <div class="views" aria-label="Проекция">
+              <button type="button" data-view="top" aria-pressed="true">2D</button>
+              <button type="button" data-view="dimetric" aria-pressed="false">2.5D</button>
+            </div>
+          </header>
+          <div class="viewport">
+            <canvas id="map" tabindex="0" aria-label="Чертёж на сетке. Стрелки перемещают указатель, Enter размещает точку"></canvas>
+            <div class="canvas-compass" aria-hidden="true"><span>↑</span><small>С</small></div>
+            <div class="canvas-controls">
+              <p id="tool-tip"></p>
+              <button type="button" id="close-contour" class="primary" hidden>Замкнуть контур</button>
+            </div>
+          </div>
+          <div class="board-footer"><span id="map-description"></span><span id="cursor-position" aria-hidden="true"></span></div>
+        </section>
+
+        <aside class="inspector" aria-label="Свойства чертежа">
+          <h2>Свойства</h2>
+          <div id="properties"></div>
+          <div id="entities" class="entities"></div>
+        </aside>
+      </div>
+      <p class="notification" id="status" role="status" aria-live="polite"></p>
+      <button type="button" id="retry-media" hidden>Повторить загрузку материалов</button>
+    </section>
+
+    <section id="materials" aria-label="Библиотека материалов" hidden>
+      <div class="gallery-heading"><h1>Материалы</h1></div>
+      <div class="material-grid" id="material-catalog"></div>
+    </section>
+
+    <section id="gallery" aria-label="Художественные эталоны" hidden>
+      <div class="gallery-heading"><h1>Художественные эталоны</h1><p>В каждой паре вид сверху показан слева, диметрия справа.</p></div>
+      <div class="gallery-grid" id="artwork"></div>
+    </section>
+  </main>
+</body>
+</html>

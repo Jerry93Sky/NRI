@@ -1,0 +1,19 @@
+{
+  "source": "synthetic browser session",
+  "afterApiRestart": {
+    "tokenVersion": 6,
+    "matchingFloors": 2,
+    "restoredArtworkVersion": 1,
+    "preservedUneditedRevision": true,
+    "unauthorizedOtherFloorStatus": 404,
+    "fogSHA256": "4f12d310d3e75bcd86a086211209ce7fe00fa0426454bcf024e5cfe8c651d1a6"
+  },
+  "afterDatabaseAndFilesRestore": {
+    "tokenVersion": 6,
+    "matchingFloors": 2,
+    "restoredArtworkVersion": 1,
+    "preservedUneditedRevision": true,
+    "unauthorizedOtherFloorStatus": 404,
+    "fogSHA256": "4f12d310d3e75bcd86a086211209ce7fe00fa0426454bcf024e5cfe8c651d1a6"
+  }
+}

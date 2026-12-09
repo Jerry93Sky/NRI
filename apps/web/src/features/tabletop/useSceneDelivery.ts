@@ -4,7 +4,7 @@ import type { Scene } from './models';
 
 type PlayerDisplay = 'loading' | 'rendered' | 'no-sight' | 'error' | 'no-map';
 export type SceneDisplay = PlayerDisplay | 'waiting';
-type Snapshot = { scene?: { id: string; version: number }; displays: { userId: string; state: SceneDisplay }[] };
+type Snapshot = { scene?: { id: string; version: number }; displays: { userId: string; state: SceneDisplay; sceneId?: string; sceneTitle?: string }[] };
 
 export function useSceneDelivery(socket: Socket, connected: boolean, campaignId: string | undefined, manage: boolean,
   scene: Scene | null, display: PlayerDisplay) {

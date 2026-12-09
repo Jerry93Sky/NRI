@@ -1,0 +1,102 @@
+name: R6 Map Studio
+
+on:
+  push:
+    branches:
+      - codex/map-studio-rebuild
+      - codex/alpha-consolidation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  building:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare pnpm@12.23.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-tracked-secrets.mjs
+      - run: pnpm --filter @nri/web exec playwright install --with-deps chromium
+      - run: node --test prototypes/map-studio-rebuild/building.test.mjs
+      - run: node prototypes/map-studio-rebuild/verify-art.mjs
+      - run: node prototypes/map-studio-rebuild/browser-check.mjs
+        env:
+          R6_CHECK_ART: '1'
+  editable-examples:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [media, multi-floor]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://nri:ci-only-password@127.0.0.1:5432/nri_map_examples_test
+      SESSION_SECRET: ci-map-example-secret-is-not-for-deployment
+      HOST: 127.0.0.1
+      PORT: 3000
+      WEB_ORIGIN: http://127.0.0.1:4175
+      API_PROXY_TARGET: http://127.0.0.1:3000
+      UPLOAD_DIR: /tmp/nri-map-example-media
+    services:
+      postgres:
+        image: postgres@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+        env:
+          POSTGRES_USER: nri
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: nri_map_examples_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U nri -d nri_map_examples_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare pnpm@12.23.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nri/server build && pnpm db:migrate
+      - run: pnpm --filter @nri/web exec playwright install --with-deps chromium
+      - if: matrix.suite == 'media'
+        run: pnpm typecheck && pnpm test
+      - name: Verify the server media library and historical map revisions
+        if: matrix.suite == 'media'
+        run: |
+          source scripts/ci-browser-api.sh
+          start_api
+          NRI_API_URL="$API_PROXY_TARGET" pnpm --filter @nri/server exec node scripts/map-media-store.mjs
+          stop_api
+      - name: Author maps from scratch and verify the Map Studio regressions
+        if: matrix.suite == 'media'
+        run: |
+          source scripts/ci-browser-api.sh
+          for spec in map-media-from-scratch map-media-management map-starter-examples map-resource map-object-edit; do
+            start_api
+            pnpm --filter @nri/web e2e "$spec.spec.ts"
+            stop_api
+          done
+      - name: Verify the R6.2 canvas and player isolation
+        if: matrix.suite == 'multi-floor'
+        run: |
+          source scripts/ci-browser-api.sh
+          for spec in map-environment-r62 map-studio-r62-layout scene-visibility; do
+            start_api
+            pnpm --filter @nri/web e2e "$spec.spec.ts"
+            stop_api
+          done
+          for projection in DIMETRIC TOP_DOWN; do
+            start_api
+            pnpm --filter @nri/web e2e map-playable-building.spec.ts --grep "$projection"
+            stop_api
+          done

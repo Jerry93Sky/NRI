@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mapDocumentSchema, type MapDocument, type MapProject } from '@nri/contracts/map-studio';
+import { mapDocumentSchema, pinMapDocument, type MapDocument, type MapProject } from '@nri/contracts/map-studio';
 import { api } from '../../services/api';
 
 export const mapLibraryPath = '/api/map-studio/projects';
@@ -62,10 +62,11 @@ export function useMapDraft(ownerId: string, project: MapProject) {
     setState('saving');
     try {
       const { project: updated } = await api<{ project: MapProject }>(mapLibraryPath + '/' + project.id, {
-        method: 'PUT', body: JSON.stringify({ revision, document }),
+        method: 'PUT', body: JSON.stringify({ revision, document: pinMapDocument(document) }),
       });
       setRevision(updated.revision);
-      setSaved(document);
+      setSaved(updated.document);
+      setHistory(current => current.document === document ? { ...current, document: updated.document } : current);
       setState('saved');
       return updated.revision;
     } catch (error) {

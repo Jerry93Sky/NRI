@@ -1,0 +1,58 @@
+{
+  "cases": {
+    "game": {
+      "ref": "d88957a",
+      "migrationsBefore": 55,
+      "migrationsAfter": 57,
+      "newlyApplied": 2,
+      "tablesMatched": 57,
+      "backupSHA256": "89b35e72f967ab8eb6cdf02366d44c14caa6e602bfc8a7903a60f8b5454af91e",
+      "unchangedReceipts": 55,
+      "archivedBlobsVerified": 0,
+      "fileArchiveAvailable": false,
+      "archivedFilesVerified": 0,
+      "rerunApplied": 0,
+      "rollbackMatched": true
+    },
+    "map": {
+      "ref": "cc5222d",
+      "migrationsBefore": 50,
+      "migrationsAfter": 57,
+      "newlyApplied": 7,
+      "tablesMatched": 58,
+      "backupSHA256": "c068c70ef6f727e5ac44dad17de586c5e5f64268b7f3fef7df1ccebf8fbb22b2",
+      "unchangedReceipts": 50,
+      "archivedBlobsVerified": 134,
+      "fileArchiveAvailable": true,
+      "archivedFilesVerified": 10,
+      "rerunApplied": 0,
+      "rollbackMatched": true
+    }
+  },
+  "identities": [
+    {
+      "tag": "0048_dnd_concentration",
+      "timestamp": 1796564400048,
+      "ledgerSHA256": "fa380a37af022a93a3a50b58c1fcf2b839056db0c297a9049da167b56bb1ce75",
+      "sourceLF_SHA256": "f69b62804fe1fa3db2d30586416a1d4627973cdae48ea068ff603aa406763b47"
+    },
+    {
+      "tag": "0054_campaign_tabletop_mode",
+      "timestamp": 1796564400054,
+      "ledgerSHA256": "39a95fae4ee03e4a9fc5a0551f5d4338298023486a0e67a1a3dfef79c57d22c4",
+      "sourceLF_SHA256": "39a95fae4ee03e4a9fc5a0551f5d4338298023486a0e67a1a3dfef79c57d22c4"
+    },
+    {
+      "tag": "0048_map_media_library",
+      "timestamp": 1796734800048,
+      "ledgerSHA256": "6a24fbaa406519c921d22c87a39c0e79237552dfa066a7c698123b36159f9a0e",
+      "sourceLF_SHA256": "6a24fbaa406519c921d22c87a39c0e79237552dfa066a7c698123b36159f9a0e"
+    },
+    {
+      "tag": "0054_r62_playable_floors",
+      "timestamp": 1796767200054,
+      "ledgerSHA256": "c98ce34ef9fbcb73eb3acad245238bed6b4b2d95df2c32cd42b1aaeacb16109f",
+      "sourceLF_SHA256": "c98ce34ef9fbcb73eb3acad245238bed6b4b2d95df2c32cd42b1aaeacb16109f"
+    }
+  ]
+}

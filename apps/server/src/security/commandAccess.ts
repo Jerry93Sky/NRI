@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { campaigns, memberships, scenes, sessions } from '../db/schema.js';
+import { isPlayerScene } from '../domain/sceneLevels.js';
 import type { CampaignSceneRole } from '../domain/sceneAccess.js';
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -74,5 +75,6 @@ export async function lockCampaignSceneActor(tx: Transaction, tokenHash: string,
     .for(options.sceneStrength ?? 'share').limit(1);
   if (!scene) return { error: 'NOT_FOUND' } as const;
   if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
-  return { userId: session.userId, role, roles, scene } as const;
+  const viewing = role === 'PLAYER' ? await isPlayerScene(tx, scene, session.userId) : scene.isActive;
+  return { userId: session.userId, role, roles, scene: viewing === scene.isActive ? scene : { ...scene, isActive: viewing } } as const;
 }

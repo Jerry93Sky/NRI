@@ -386,6 +386,20 @@
       "when": 1796564400054,
       "tag": "0054_campaign_tabletop_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796734800048,
+      "tag": "0048_map_media_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796767200054,
+      "tag": "0054_r62_playable_floors",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,8 @@
+# Use with the production Compose file and a dedicated project name.
+services:
+  migrate:
+    image: everdoor-alpha-consolidation-api:local
+  api:
+    image: everdoor-alpha-consolidation-api:local
+  proxy:
+    image: everdoor-alpha-consolidation-proxy:local
