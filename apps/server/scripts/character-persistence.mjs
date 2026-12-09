@@ -163,7 +163,7 @@ try {
   const legacyDoorIndex = legacyDoorHash % doorIllustrations.length;
   const legacyDoorColors = ['#ffc87e', '#ca98f8', '#f9d99d', '#a7edf2', '#fa9ac6', '#ffd794'];
   assert.deepEqual((await pool.query('select * from campaigns where id=$1', [legacy.id])).rows[0],
-    { ...legacy, lobby_version: 1, lobby_playing: false, lobby_scene_first: true, door_version: 1,
+    { ...legacy, lobby_version: 1, lobby_playing: false, lobby_scene_first: true, door_version: 1, tabletop_mode: null,
       door_settings: { mode: 'illustrated', genre: null, illustration: doorIllustrations[legacyDoorIndex],
         lightColor: legacyDoorColors[legacyDoorIndex], lightIntensity: 100 } });
   assert.deepEqual((await pool.query('select * from campaign_memberships where campaign_id=$1 and user_id=$2', [legacy.id, legacyOwner.id])).rows[0],
