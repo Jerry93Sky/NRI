@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function useAdvancedTable(page: Page) {
-  const menu = page.locator('.first-table-header summary');
+  const menu = page.locator('.first-table-header > details > summary');
   if (!await menu.isVisible()) return;
   await menu.click();
   await page.getByRole('button', { name: 'Advanced tabletop', exact: true }).click();
