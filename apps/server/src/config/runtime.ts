@@ -6,6 +6,10 @@ config({ path: '../../.env' });
 export const port = Number(process.env.PORT ?? 3000);
 export const isProduction = process.env.NODE_ENV === 'production';
 export const sessionSecret = process.env.SESSION_SECRET ?? '';
+export const httpRequestsPerMinute = Number(process.env.NRI_HTTP_REQUESTS_PER_MINUTE ?? (process.env.NODE_ENV === 'test' ? 500 : 120));
+if (!Number.isInteger(httpRequestsPerMinute) || httpRequestsPerMinute < 1 || httpRequestsPerMinute > 500) {
+  throw new Error('NRI_HTTP_REQUESTS_PER_MINUTE must be an integer between 1 and 500');
+}
 if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('PORT must be between 1 and 65535');
 if (isProduction && sessionSecret.length < 32) throw new Error('SESSION_SECRET must contain at least 32 characters in production');
 export const cookieName = 'nri_session';

@@ -6,6 +6,8 @@ services:
   api:
     image: everdoor-alpha-consolidation-api:local
     pull_policy: never
+    environment:
+      NRI_HTTP_REQUESTS_PER_MINUTE: ${NRI_REVIEW_HTTP_REQUESTS_PER_MINUTE:-360}
   proxy:
     image: everdoor-alpha-consolidation-proxy:local
     pull_policy: never

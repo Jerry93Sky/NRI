@@ -5,7 +5,7 @@ import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { Duplex } from 'node:stream';
-import { isProduction, sessionSecret, trustProxy, uploadDirectory, webOrigins } from './config/runtime.js';
+import { httpRequestsPerMinute, isProduction, sessionSecret, trustProxy, uploadDirectory, webOrigins } from './config/runtime.js';
 import { pool } from './db/index.js';
 import { registerRealtime } from './realtime/register.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
@@ -45,7 +45,7 @@ export async function createApp() {
   let failedRequests = 0;
   let shuttingDown = false;
   await app.register(cookie);
-  await app.register(rateLimit, { global: true, max: process.env.NODE_ENV === 'test' ? 500 : 120, timeWindow: '1 minute' });
+  await app.register(rateLimit, { global: true, max: httpRequestsPerMinute, timeWindow: '1 minute' });
   await app.register(import('@fastify/multipart'), { limits: { files: 12, fileSize: 12 * 1024 * 1024, fields: 0, parts: 12 } });
   if (!isProduction && sessionSecret.length < 24) app.log.warn('Set a unique SESSION_SECRET in .env before local use.');
   app.setErrorHandler((error, request, reply) => {
