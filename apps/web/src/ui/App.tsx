@@ -1570,7 +1570,7 @@ export function App() {
       rendered: ru ? 'Карта отрисована' : 'Map rendered',
       error: ru ? 'Ошибка загрузки карты' : 'Map failed to load',
       'no-map': ru ? 'У сцены пока нет карты' : 'This scene has no map yet',
-      'no-sight': !canManage && fog.image?.hasSightSource === false
+      'no-sight': !canManage && !compactHero && fog.image?.hasSightSource === false
         ? (ru ? 'Игроку не назначен персонаж или источник зрения' : 'No character or sight source is assigned to you')
         : (ru ? 'Карта загружена · нет видимой области' : 'Map loaded · no visible area'),
     };

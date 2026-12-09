@@ -295,21 +295,31 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await expect(tableTitle(second)).toHaveText(tavern.title);
       expect(await status(second, '/api/scenes/' + upper.id + '/objects')).toBe(404);
       await makeToken();
-      await switchToAdvanced();
-      await giveControl('Token 1', 'Player One');
-      await select(gm, 'Simple tabletop').click();
+      await makeToken();
+      const setup = gm.locator('form').filter({ has: gm.getByRole('heading', { name: 'Assign a sight source' }) });
+      for (const [player, token] of [['Player One', 'Token 1'], ['Player Two', 'Token 2']]) {
+        await simpleTab('Board tools').click();
+        await select(gm, 'Assign a sight source').click();
+        await setup.getByRole('combobox', { name: 'Player', exact: true }).selectOption({ label: player });
+        await setup.getByRole('combobox', { name: 'Token', exact: true }).selectOption({ label: token });
+        await setup.getByRole('button', { name: 'Assign', exact: true }).click();
+        await expect(setup).toBeHidden();
+      }
+      await dragOnBoard(second, tavern, [4, 3], [2, 6]);
+      await Promise.all([first, second].map(page => expectPlayerMap(page, tavern.title)));
       await dragOnBoard(first, tavern, [3, 3], [480 / tavern.gridSize, 432 / tavern.gridSize]);
       await select(first, 'Go upstairs · Token 1').click();
-      await expect(tableTitle(first)).toHaveText(upper.title);
-      await expect(tableTitle(second)).toHaveText(tavern.title);
+      await expectPlayerMap(first, upper.title);
+      await expectPlayerMap(second, tavern.title);
+      await expect(select(first, 'Go downstairs · Token 1')).toBeVisible();
       await first.screenshot({ path: info.outputPath('player-upstairs.png') });
       await second.screenshot({ path: info.outputPath('player-ground-floor.png') });
       await nextProxyWindow();
       await first.reload();
       await expect(first.locator('.live-status')).toHaveText('Live');
-      await expect(tableTitle(first)).toHaveText(upper.title);
+      await expectPlayerMap(first, upper.title);
       await select(first, 'Go downstairs · Token 1').click();
-      await expect(tableTitle(first)).toHaveText(tavern.title);
+      await expectPlayerMap(first, tavern.title);
       await select(second, 'Table chat').click();
       await expect(second.getByText('Scouts at the ford.')).toBeVisible();
     });
