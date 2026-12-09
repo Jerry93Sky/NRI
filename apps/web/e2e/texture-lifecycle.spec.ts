@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { useAdvancedTable } from './helpers/tabletop';
 
 async function register(page: import('@playwright/test').Page, name: string, email: string) {
   await page.goto('/');
@@ -31,6 +32,7 @@ test('scene changes release textures and the visible table survives WebGL contex
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: campaignTitle })).toBeVisible();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
+  await useAdvancedTable(page);
 
   await page.getByRole('button', { name: /Add scene/ }).first().click();
   await page.getByLabel('Scene name').fill(`Asset scene ${suffix}`);

@@ -109,6 +109,7 @@ function playerSight(scene: Pick<VisionScene, 'width' | 'height' | 'gridSize'>, 
   const canSee = (points: ScenePoint[]) => sources.length > 0 && !hiddenAreas.some((area) => fogAreaIntersects(area, points)) &&
     anySight(points, illuminate(points));
   return {
+    hasSightSource: sources.some(source => source.sight.hasSightSource),
     canSeePoint: (point) => canSee([point]), canSeeFootprint: canSee,
     appearance: (point) => {
       const points = [point];

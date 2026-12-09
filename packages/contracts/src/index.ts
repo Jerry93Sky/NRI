@@ -6,14 +6,18 @@ import { campaignDoorDraftSchema } from '@nri/contracts/campaign-doors';
 export const idSchema = z.string().uuid();
 export const registerSchema = z.object({ email: z.email().max(254), password: z.string().min(12).max(128), displayName: z.string().trim().min(1).max(48) });
 export const loginSchema = z.object({ email: z.email().max(254), password: z.string().min(1).max(128) });
+export const tabletopModeSchema = z.enum(['SIMPLE', 'DYNAMIC']);
+export type TabletopMode = z.infer<typeof tabletopModeSchema>;
 export const createCampaignSchema = z.object({
   title: z.string().trim().min(1).max(80), description: z.string().trim().max(500).default(''),
   rulesPin: characterPackagePinSchema.optional(),
+  tabletopMode: tabletopModeSchema.optional(),
   door: campaignDoorDraftSchema.refine(draft => draft.appearance.mode !== 'image' || draft.image !== undefined).optional(),
 });
 export const campaignDrawingPermissionSchema = z.object({ enabled: z.boolean() });
 export const createSceneSchema = z.object({ campaignId: idSchema, title: z.string().trim().min(1).max(80), gridSize: z.number().int().min(16).max(128).default(48),
   backgroundAssetId: idSchema.optional(),
+  draft: z.boolean().optional(),
 });
 export const duplicateTokenSchema = z.object({ sceneId: idSchema, expectedVersion: z.number().int().positive(), x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000) });
 export const transferTokenSchema=z.strictObject({sourceSceneId:idSchema,destinationSceneId:idSchema,expectedVersion:z.number().int().positive(),

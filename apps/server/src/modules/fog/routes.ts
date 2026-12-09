@@ -48,7 +48,9 @@ export function registerFogRoutes(app: FastifyInstance, io: Server) {
       }
       status = 200;
       bytes = result.image.byteLength;
-      return reply.type('image/webp').header('X-Content-Type-Options', 'nosniff').header('Accept-Ranges', 'none').send(result.image);
+      return reply.type('image/webp').header('X-Content-Type-Options', 'nosniff').header('Accept-Ranges', 'none')
+        .header('X-Everdoor-Visible-Area', result.hasVisibleArea ? 'yes' : 'no')
+        .header('X-Everdoor-Sight-Source', result.hasSightSource ? 'yes' : 'no').send(result.image);
     } finally {
       reply.raw.removeListener('close', cancel);
       release?.();

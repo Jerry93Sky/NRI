@@ -1,6 +1,11 @@
 type ApiOptions = RequestInit & { recoverable?: boolean | 'scene' };
 const campaignRequests = new Map<string, string>();
 const sceneRequests = new Map<string, string>();
+export class RequestRateLimited extends Error {
+  constructor(readonly retryAfterMs: number, message?: string) {
+    super(message ?? 'RATE_LIMITED');
+  }
+}
 
 export function clearRecoverableRequests(scope?: 'scene') {
   sceneRequests.clear();
@@ -38,6 +43,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     if (!response.ok) {
       if (fingerprint && response.status >= 500) throw new Error('OUTCOME_UNKNOWN');
       if (fingerprint && pendingRequestIds.get(fingerprint) === headers.get('idempotency-key')) pendingRequestIds.delete(fingerprint);
+      if (response.status === 429) {
+        const delay = Number(response.headers.get('retry-after'));
+        throw new RequestRateLimited(delay > 0 && delay <= 300 ? delay * 1000 : 60_000, result?.error);
+      }
       throw new Error(result?.error ?? 'REQUEST_FAILED', { cause: result?.diagnostics });
     }
     // A 207 upload has committed some files. Keep the batch key for an explicit retry.

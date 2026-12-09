@@ -4,6 +4,8 @@ const commandsPerMinute = new Map([
   ['campaign:join', 60],
   ['campaign:leave', 60],
   ['scene:pointer', 1200],
+  ['scene:delivery:report', 240],
+  ['scene:delivery:snapshot', 30],
   ['token:move', 180],
   ['chat:send', 120],
   ['dice:roll', 120],

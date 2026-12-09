@@ -3,7 +3,8 @@ import type { Socket } from 'socket.io-client';
 import { reportFogPhase } from './fogTiming';
 
 export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: string, connected: boolean) {
-  const [image, setImage] = useState<{ scope: string; url: string } | null>(null);
+  const [image, setImage] = useState<{ scope: string; url?: string; hasVisibleArea?: boolean; hasSightSource?: boolean; failed?: boolean } | null>(null);
+  const [attempt, retry] = useState(0);
 
   useEffect(() => {
     if (!sceneId || !scope || !connected) return;
@@ -18,7 +19,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
       url = undefined;
       setImage((current) => current?.scope === scope ? null : current);
     };
-    async function refresh(clear: boolean, retry = true) {
+    async function refresh(clear: boolean, retries = 2) {
       const request = ++version;
       pending?.abort();
       clearTimeout(timer);
@@ -29,12 +30,14 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
         reportFogPhase('fetch-started');
         const response = await fetch(`/api/scenes/${sceneId}/fog`, { cache: 'no-store', signal: controller.signal });
         if (!active || request !== version) return;
-        if ((response.status === 409 || response.status === 503) && retry) {
-          timer = setTimeout(() => { void refresh(false, false); }, 250);
+        if ([409, 429, 503].includes(response.status) && retries > 0) {
+          const delay = response.status === 429 ? 1200 : 250;
+          timer = setTimeout(() => { void refresh(false, retries - 1); }, delay);
           return;
         }
         if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/webp') {
           clearImage();
+          setImage({ scope, failed: true });
           return;
         }
         reportFogPhase('response-received');
@@ -43,9 +46,13 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
         reportFogPhase('image-received');
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(blob);
-        setImage({ scope, url });
+        setImage({ scope, url, hasVisibleArea: response.headers.get('X-Everdoor-Visible-Area') !== 'no',
+          hasSightSource: response.headers.get('X-Everdoor-Sight-Source') !== 'no' });
       } catch {
-        if (active && request === version) clearImage();
+        if (active && request === version) {
+          clearImage();
+          setImage({ scope, failed: true });
+        }
       }
     }
     function invalidate(event: { sceneId: string; refreshSceneMetadata?: boolean; clearFog?: boolean }) {
@@ -71,7 +78,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
       clearImage();
       socket.off('scene:visibility:invalidated', invalidate);
     };
-  }, [socket, sceneId, scope, connected]);
+  }, [socket, sceneId, scope, connected, attempt]);
 
-  return connected && sceneId && image?.scope === scope ? image.url : undefined;
+  return { image: connected && sceneId && image?.scope === scope ? image : undefined, retry: () => retry(value => value + 1) };
 }

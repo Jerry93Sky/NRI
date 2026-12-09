@@ -1,5 +1,7 @@
 # NRI Platform
 
+New campaigns start with a simple tabletop. The GM adds a map from the board and shares it with “Show to players”. Dynamic vision is a separate choice, and the GM can check map loading and rendering at each player’s table. [First-session report](docs/releases/TABLETOP_FIRST_SESSION_RECOVERY.md)
+
 Hearth includes a level 1–20 reference for all 12 classes in D&D 2014 and 2024. In package `0.6.0`, players can save a Fighter advancement plan and the GM can apply levels through level 5. Campaign owners can preview and follow the migration path within the same edition from lobby settings. [Coverage and verification](docs/releases/REBUILD_R52_PROGRESSION_EXECUTION.md)
 
 **EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)

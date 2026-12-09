@@ -122,7 +122,7 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
       await tx.insert(sceneExploration).values({ sceneId, userId: viewerId, campaignId: actor.scene.campaignId, layoutKey, explored: merged })
         .onConflictDoUpdate({ target: [sceneExploration.sceneId, sceneExploration.userId], set: { layoutKey, explored: merged } });
     }
-    return { image };
+    return { image, hasVisibleArea: visible.some(Boolean), hasSightSource: sight.hasSightSource };
   });
   profile?.mark('verifyExplorationAndCommit');
   if (cacheable && !cached && 'image' in result && result.image) rememberPlayerFog(audience, state, result.image);

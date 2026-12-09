@@ -437,15 +437,20 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const tokenHash = digest(cookie);
     const tokenId = parseBody(idSchema, (request.params as { tokenId: string }).tokenId);
-    const input = parseBody(z.object({ ownerUserId: z.uuid().transform((id) => id.toLowerCase()).nullable() }), request.body);
+    const input = parseBody(z.object({
+      ownerUserId: z.uuid().transform((id) => id.toLowerCase()).nullable(),
+      expectedVersion: z.number().int().positive().optional(),
+      visionRadius: z.number().finite().min(0).max(64).optional(),
+    }), request.body);
     const result = await db.transaction(async (tx) => {
       const context = await lockTokenCommand(tx, tokenHash, tokenId, input.ownerUserId);
       if ('error' in context) return context;
       const { token, scene, role, roles, userId } = context;
       if (token.deletedAt) return { error: 'NOT_FOUND' } as const;
       if (role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
+      if (input.expectedVersion !== undefined && token.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
       if (input.ownerUserId && !roles.has(input.ownerUserId)) return { error: 'INVALID_OWNER' } as const;
-      const [updated] = await tx.update(tokens).set({ ownerUserId: input.ownerUserId, version: token.version + 1 })
+      const [updated] = await tx.update(tokens).set({ ownerUserId: input.ownerUserId, visionRadius: input.visionRadius, version: token.version + 1 })
         .where(and(eq(tokens.id, tokenId), eq(tokens.version, token.version))).returning();
       if (!updated) throw new Error('Locked token changed before ownership was applied');
       await tx.insert(auditEvents).values({ campaignId: scene.campaignId, actorId: userId, action: 'token.owner_changed', targetId: tokenId });

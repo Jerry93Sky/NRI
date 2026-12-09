@@ -1,5 +1,7 @@
 # Current execution state
 
+**Первый мультиплеерный сеанс · MANUAL_ACCEPTANCE_PENDING.** Воспроизведено отсутствие карты у двух игроков без источника зрения. Простой стол и защищённая видимость прошли браузерный сценарий. Расширение D&D, Map Studio и экспериментальной сетевой архитектуры ожидает повторной проверки реальными пользователями. [Аудит](../audits/FIRST_EXTERNAL_USER_FEEDBACK.md) · [Результаты](../releases/TABLETOP_FIRST_SESSION_RECOVERY.md)
+
 **Rebuild · IN_PROGRESS.** Проверены каталог и матрица прогрессии для двух редакций и перенос кампаний с точных встроенных версий 0.4.0 → 0.5.0. Отдельная сетевая ветка хранит последний подтверждённый профиль. Графическая ветка и владелец продолжают отдельную проверку Map Studio. [Сводка направлений](../releases/REBUILD_DATA_DRIVEN_TRACKS.md)
 
 **EVERDOOR Rebuild R5.2 · IN_PROGRESS.** D&D sheets have weapon and spell cards with server-side resolution for supported map attacks. Both editions have separately pinned `0.5.0` packages for Fighter advancement through level three with Champion. The network branch measures the private fog frame against the 350 ms P95 release gate. The R6 material palette is awaiting owner review. [Action cards](../releases/REBUILD_R52_ACTION_CARDS.md) · [Fighter advancement](../releases/REBUILD_R52_FIGHTER_CHAMPION.md) · [Publications](../releases/GITHUB_PUBLICATION_MANIFEST.md)

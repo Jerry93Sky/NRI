@@ -81,6 +81,7 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
       if (input.door?.image && !image) return { error: 'INVALID_IMAGE' } as const;
       const [campaign] = await tx.insert(campaigns).values({
         title: input.title, description: input.description, ownerId: session.userId,
+        tabletopMode: input.tabletopMode,
         ...(input.door && { doorSettings: input.door.appearance }),
       }).returning();
       if (!campaign) throw new Error('Campaign creation failed');
@@ -164,6 +165,7 @@ export function registerCampaignRoutes(app: FastifyInstance, io: Server) {
           title: `Copy of ${source.title}`.slice(0, 80),
           description: source.description,
           playersCanDraw: source.playersCanDraw,
+          tabletopMode: source.tabletopMode,
           doorSettings: source.doorSettings,
         }).returning();
         if (!campaign) throw new Error('Campaign copy creation failed.');

@@ -38,7 +38,9 @@ type Props = {
   onObjectMenu?: (id:string)=>void;
   previewOnly?: boolean;
   assetBase?: string;
-  backgroundUrl?: string | undefined; sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
+  backgroundUrl?: string | undefined;
+  onBackgroundStatus?: (url: string, state: 'rendered' | 'error') => void;
+  sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
   onMove: (token: PublicToken, x: number, y: number, via?:ScenePoint[]) => unknown; onMoveGroup: (tokenIds: string[], deltaX: number, deltaY: number) => void; selectedTokenIds: string[]; canEdit: (token: PublicToken) => boolean; onDropTokenAsset: (assetId: string, x: number, y: number) => void; fitLabel: string; rulerActive: boolean; rulerLabel: string; selectionMode: boolean; selectionLabel: string; onSelectTokens: (ids: string[]) => void; pointerActive: boolean; pointerLabel: string; onSharePointer: (x: number, y: number) => void; drawMode: boolean; onCreateDrawing: (points: Array<{ x: number; y: number }>) => void;
   calibrationActive: boolean; gridPreviewSize: number | null; gridPreviewOffsetX: number | null; gridPreviewOffsetY: number | null; onCalibrationComplete: (start: { x: number; y: number }, end: { x: number; y: number }) => void;
   onRendererError: () => void;
@@ -125,6 +127,7 @@ export function TableCanvas(props: Props) {
     let refresh = () => {};
     let update = () => {};
     let pendingFrame = 0;
+    let pendingMap: { revision: number; url: string } | undefined;
     let captionZoom = 0;
     function sizeTokenCaption(captions: Container, fontSize: number) {
       captions.scale.set(Math.max(1, Math.min(3, 10 / (fontSize * camera.scale.x))));
@@ -139,6 +142,10 @@ export function TableCanvas(props: Props) {
           for (const { captions, captionSize } of tokenNodes.values()) sizeTokenCaption(captions, captionSize);
         }
         app.render();
+        if (pendingMap && pendingMap.revision === backgroundRevision) {
+          latest.current.onBackgroundStatus?.(pendingMap.url, 'rendered');
+          pendingMap = undefined;
+        }
         if (fogReadyForFrame !== undefined && fogReadyForFrame === backgroundRevision) {
           const renderedRevision = fogReadyForFrame;
           fogReadyForFrame = undefined;
@@ -514,6 +521,7 @@ export function TableCanvas(props: Props) {
     };
     const redrawMap = async () => {
       const revision = ++backgroundRevision;
+      pendingMap = undefined;
       mapLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
       const sourceUrl = latest.current.backgroundUrl;
       if (!sourceUrl) return;
@@ -522,12 +530,16 @@ export function TableCanvas(props: Props) {
         if (cancelled || revision !== backgroundRevision) { releaseUnusedAssetTextures(); return; }
         const image = new Sprite(texture); image.width = latest.current.sceneWidth; image.height = latest.current.sceneHeight;
         mapLayer.addChild(image);
+        pendingMap = { revision, url: sourceUrl };
         if (sourceUrl.startsWith('blob:') && window.__everdoorFogTiming) {
           fogReadyForFrame = revision;
           reportFogPhase('texture-ready');
         }
         requestFrame();
-      } catch { /* A missing or revoked asset leaves the neutral canvas visible. */ releaseUnusedAssetTextures(); }
+      } catch {
+        if (!cancelled && revision === backgroundRevision) latest.current.onBackgroundStatus?.(sourceUrl, 'error');
+        releaseUnusedAssetTextures();
+      }
     };
     const redrawDecoration = () => {
       const { projection = 'TOP_DOWN', viewAsUserId, canManage, selectedTokenIds, tokens, gridSize, objects } = latest.current;

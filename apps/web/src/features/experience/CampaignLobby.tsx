@@ -19,9 +19,10 @@ const ru: typeof en = {
   layout: 'Поменять материалы местами', applications: 'Заявки', layoutConflict: 'Состояние стола изменилось. Проверьте его и повторите действие.',
 };
 
-export function CampaignLobby({ campaign, userId, socket, members, scene, connected, busy, onBack, onEnter, onCharacters, onApplications, onInvite, chat, adventure }: {
+export function CampaignLobby({ campaign, userId, socket, members, scene, connected, busy, onBack, onEnter, onAddMap, onCharacters, onApplications, onInvite, chat, adventure }: {
   campaign: Campaign; userId: string; socket: Socket; members: Member[]; scene: Scene | null; connected: boolean; busy: boolean;
   onBack: () => void; onEnter: () => void; onCharacters: () => void; onApplications: () => void; onInvite: () => void; chat: ReactNode; adventure?: ReactNode;
+  onAddMap?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const isRussian = i18n.resolvedLanguage?.startsWith('ru');
@@ -97,6 +98,11 @@ export function CampaignLobby({ campaign, userId, socket, members, scene, connec
           <h1 ref={heading} tabIndex={-1}>{campaign.campaign.title}</h1>
           {campaign.campaign.description && <p className="meeting-description">{campaign.campaign.description}</p>}
         </header>
+        {canManage && onAddMap && !scene && <div className="first-session-lobby">
+          <p>{isRussian ? 'Добавьте карту, пригласите друзей и покажите им готовую сцену за столом.'
+            : 'Add a map, invite friends, then share the scene from the tabletop.'}</p>
+          <button type="button" className="button primary" onClick={onAddMap}>{isRussian ? 'Добавить карту' : 'Add a map'}</button>
+        </div>}
         <div className="briefing-materials">{state?.sceneFirst === false ? [partyNote, sceneNote] : [sceneNote, partyNote]}</div>
         {adventure}
         {canManage && <div className="meeting-manage">

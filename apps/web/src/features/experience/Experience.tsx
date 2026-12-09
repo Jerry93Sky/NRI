@@ -199,6 +199,11 @@ export function CampaignDoors({ initialPin, onCancelCreation, campaigns, archive
         {initialPin && <p className="muted">{initialPin.packageId} · {initialPin.version}</p>}
         <label>{t('title')}<input name="title" autoFocus maxLength={80} required /></label>
         <label>{t('description')}<textarea name="description" maxLength={500} rows={3} /></label>
+        <label>{ru ? 'Режим игры' : 'Game mode'}<select name="tabletopMode" defaultValue="SIMPLE">
+          <option value="SIMPLE">{ru ? 'Простая игра' : 'Simple game'}</option>
+          <option value="DYNAMIC">{ru ? 'Динамическая видимость' : 'Dynamic vision'}</option>
+        </select></label>
+        <small>{ru ? 'В простой игре вся показанная карта видна игрокам. Для динамической видимости каждому игроку нужно назначить источник зрения.' : 'In a simple game, players see the whole shared map. Dynamic vision requires a sight source for each player.'}</small>
         <details className="door-studio-disclosure">
           <summary>{ru ? 'Жанр и оформление двери' : 'Genre and door appearance'}</summary>
           <DoorStudio draft={draft} onChange={setDraft} onPending={setPendingImage} />

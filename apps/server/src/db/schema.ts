@@ -6,6 +6,7 @@ import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
 import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
 import { defaultCampaignDoor, type CampaignDoor } from '@nri/contracts/campaign-doors';
+import type { TabletopMode } from '@nri/contracts';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(), email: varchar('email', { length: 254 }).notNull().unique(),
@@ -20,13 +21,15 @@ export const campaigns = pgTable('campaigns', {
   id: uuid('id').defaultRandom().primaryKey(), ownerId: uuid('owner_id').notNull().references(() => users.id),
   title: varchar('title', { length: 80 }).notNull(), description: varchar('description', { length: 500 }).notNull().default(''),
   playersCanDraw: boolean('players_can_draw').notNull().default(false),
+  tabletopMode: varchar('tabletop_mode', { length: 8 }).$type<TabletopMode>(),
   lobbyVersion: integer('lobby_version').notNull().default(1),
   lobbyPlaying: boolean('lobby_playing').notNull().default(false),
   lobbySceneFirst: boolean('lobby_scene_first').notNull().default(true),
   doorSettings: jsonb('door_settings').$type<CampaignDoor>().notNull().default(defaultCampaignDoor),
   doorVersion: integer('door_version').notNull().default(1),
   archivedAt: timestamp('archived_at', { withTimezone: true }), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('campaigns_owner_idx').on(t.ownerId)]);
+}, (t) => [index('campaigns_owner_idx').on(t.ownerId),
+  check('campaigns_tabletop_mode_check', sql`${t.tabletopMode} IN ('SIMPLE', 'DYNAMIC')`)]);
 export const memberships = pgTable('campaign_memberships', {
   campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }), userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   role: varchar('role', { length: 16 }).notNull(), joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),

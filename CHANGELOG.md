@@ -1,5 +1,10 @@
 # Changelog
 
+## EVERDOOR Rebuild · First multiplayer session
+
+- Added the simple tabletop, explicit map sharing, an image launcher, and separate player map delivery and visibility states.
+- Campaign creation separates the initial vision policy from the rules package. Migration `0054` records the new campaign setting and leaves historical campaigns on their existing visibility policy. [First-session report](docs/releases/TABLETOP_FIRST_SESSION_RECOVERY.md)
+
 ## EVERDOOR Rebuild · Fighter progression execution
 
 - D&D 2014 and 2024 `0.6.0` packages support Fighter advancement through level 5, with a saved player plan, server-side preview, GM confirmation, ability increases and correction history.

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
 import { dndEditionForPackage, hasExpandedDndRules } from '@nri/contracts/dnd';
 import { db } from '../../db/index.js';
-import { assets, auditEvents, campaignRulesLocks, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assets, auditEvents, campaigns, campaignRulesLocks, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
 import { canListScene } from '../../domain/sceneAccess.js';
 import { sceneMapSize } from '../../domain/sceneMapSize.js';
@@ -168,13 +168,22 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
         backgroundSize = await sceneMapSize(asset.storageKey);
       }
       const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes).where(eq(scenes.campaignId, input.campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
-      const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
-      const [rules] = await tx.select({ version: campaignRulesLocks.version, packageId: campaignRulesLocks.packageId })
-        .from(campaignRulesLocks).where(eq(campaignRulesLocks.campaignId, input.campaignId)).limit(1);
-      const dynamicVision = Boolean(rules && hasExpandedDndRules(rules.version) && dndEditionForPackage(rules));
+      const [campaign] = await tx.select({ tabletopMode: campaigns.tabletopMode }).from(campaigns)
+        .where(eq(campaigns.id, input.campaignId)).limit(1);
+      let dynamicVision = campaign?.tabletopMode === 'DYNAMIC';
+      let activateFirst = false;
+      if (!input.draft) {
+        const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
+        activateFirst = !active;
+      }
+      if (!campaign?.tabletopMode) {
+        const [rules] = await tx.select({ version: campaignRulesLocks.version, packageId: campaignRulesLocks.packageId })
+          .from(campaignRulesLocks).where(eq(campaignRulesLocks.campaignId, input.campaignId)).limit(1);
+        dynamicVision = Boolean(rules && hasExpandedDndRules(rules.version) && dndEditionForPackage(rules));
+      }
       const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize,
         backgroundAssetId: input.backgroundAssetId ?? null, ...backgroundSize,
-        sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();
+        sortOrder: (last?.sortOrder ?? -1) + 1, isActive: activateFirst, published: activateFirst }).returning();
       if (!created) throw new Error('Scene creation failed');
       await tx.insert(sceneLayers).values(defaultLayerRows.map((layer) => ({ ...layer, sceneId: created.id })));
       if (dynamicVision) await tx.insert(sceneGeometry).values({ sceneId: created.id, tacticalVisibilityEnabled: true,
@@ -192,13 +201,14 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { sceneId } = request.params as { sceneId: string };
-    const input = parseBody(z.object({ expectedVersion: z.number().int().positive() }), request.body);
+    const input = parseBody(z.object({ expectedVersion: z.number().int().positive(), requireMap: z.boolean().optional() }), request.body);
     const result = await db.transaction(async (tx) => {
       const context = await lockCampaignSceneActor(tx, digest(cookie), sceneId, { campaignStrength: 'no key update', sceneStrength: 'update' });
       if ('error' in context) return context;
       if (context.role !== 'OWNER' && context.role !== 'GM') return { error: 'FORBIDDEN' } as const;
       const scene = context.scene;
       if (scene.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
+      if (input.requireMap && !scene.backgroundAssetId) return { error: 'SCENE_MAP_REQUIRED' } as const;
       if (scene.isActive) return { activated: scene, deactivated: null, campaignId: scene.campaignId, changed: false, initiativeVersion: undefined } as const;
       const [deactivated] = await tx.update(scenes).set({ isActive: false, version: sql`${scenes.version} + 1` })
         .where(and(eq(scenes.campaignId, scene.campaignId), eq(scenes.isActive, true)))
@@ -210,7 +220,7 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       const initiativeVersion = await invalidateSceneInitiative(tx, scene.campaignId, sceneId, 'activate');
       return { activated: updated, deactivated: deactivated ?? null, campaignId: scene.campaignId, changed: true, initiativeVersion } as const;
     });
-    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' ? 409 : 403).send({ error: result.error });
+    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' ? 409 : result.error === 'SCENE_MAP_REQUIRED' ? 422 : 403).send({ error: result.error });
     if (result.changed) void publishSceneActivation(io, result.campaignId).catch(() => request.log.error('Scene activation could not be published'));
     if (result.initiativeVersion !== undefined) void publishInitiative(io, result.campaignId, result.initiativeVersion).catch(() => request.log.error('Scene initiative could not be published'));
     return { scene: result.activated, deactivated: result.deactivated };

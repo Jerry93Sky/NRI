@@ -50,6 +50,7 @@ export function createSceneSight(scene: { width: number; height: number }, sourc
   };
 
   return {
+    hasSightSource: visibleSources.length > 0,
     canSeePoint(point: ScenePoint) {
       return visibleSources.some((source) => inRange(point, source) && !blocked({ start: source.origin, end: point }));
     },

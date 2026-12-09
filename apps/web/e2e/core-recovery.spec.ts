@@ -1,4 +1,4 @@
-import { revealTableControls } from './helpers/tabletop';
+import { revealTableControls, useAdvancedTable } from './helpers/tabletop';
 import {test,expect,type Page,type TestInfo} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -71,6 +71,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
       await exact(gm,'Station after sunset').click();
     }
     await gm.getByRole('button',{name:/Open table/}).click();
+    await useAdvancedTable(gm);
     await scene(gm,'Arrival platform');
     await expect(gm.locator('.table-canvas canvas')).toBeVisible();
     const png=await gm.evaluate(()=>{
@@ -89,7 +90,7 @@ test('GM and two guests start an unprepared campaign and improvise from the tabl
     await gm.locator('.settings-dialog button.primary').click();await expect(gm.locator('.settings-dialog')).toHaveCount(0);
     await exact(gm,'Add token').click();
     await capture(gm,info,'gm');
-    await Promise.all(guests.map(async p=>{await p.getByRole('button',{name:/Open table/}).click();await expect(p.locator('.live-status')).toHaveText('Live');}));
+    await Promise.all(guests.map(async p=>{await p.getByRole('button',{name:/Open table/}).click();await useAdvancedTable(p);await expect(p.locator('.live-status')).toHaveText('Live');}));
     const [rowan,ari]=guests as [Page,Page];
     const firstToken = gm.locator('.token-property-card').filter({ hasText: 'Token 1' });
     await firstToken.locator('summary').click();

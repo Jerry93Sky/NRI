@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
-import { revealTableControls } from './helpers/tabletop';
+import { revealTableControls, useAdvancedTable } from './helpers/tabletop';
 
 test.use({ actionTimeout: 10_000 });
 
@@ -48,7 +48,10 @@ test('R2 layouts preserve the live workspace and keep GM visibility and initiati
       if (await manual.isVisible()) await manual.getByRole('button', { name: 'Cancel' }).click();
     }
 
-    const table = (page: Page) => page.getByRole('button', { name: /Open table/ }).click();
+    const table = async (page: Page) => {
+      await page.getByRole('button', { name: /Open table/ }).click();
+      await useAdvancedTable(page);
+    };
     await table(gm);
     await gm.getByRole('button', { name: /Add scene/ }).first().click();
     await gm.getByLabel('Scene name').fill('Customs courtyard');

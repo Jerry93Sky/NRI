@@ -17,6 +17,7 @@ type Settings = {
   panelPinned: boolean;
   heroCollapsed: boolean;
   sceneId: string;
+  simple?: boolean;
 };
 
 function defaults(manage: boolean): Settings {
@@ -44,6 +45,7 @@ function read(key: string, manage: boolean): Settings {
       liveLibraryOpen: manage && saved.liveLibraryOpen === true,
       panelPinned: saved.panelPinned === true, heroCollapsed: saved.heroCollapsed === true,
       sceneId: typeof saved.sceneId === 'string' ? saved.sceneId : '',
+      ...(typeof saved.simple === 'boolean' && { simple: saved.simple }),
     };
   } catch {
     return initial;
