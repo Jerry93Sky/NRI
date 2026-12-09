@@ -37,6 +37,9 @@ const dimension=Number(process.env.NRI_FOG_SIZE??scene.width);
 assert.ok([2048,4096].includes(dimension));
 const throttle=Number(process.env.NRI_FOG_CPU_RATE??1);
 assert.ok([1,4].includes(throttle));
+const dynamic = process.env.NRI_FOG_DYNAMIC === '1';
+const sampleRounds = Number(process.env.NRI_FOG_ROUNDS ?? 8);
+assert.ok(Number.isInteger(sampleRounds) && sampleRounds >= 8 && sampleRounds <= 24);
 if(dimension!==scene.width)({scene}=await json(gm,scenePath,'PATCH',{width:dimension,height:dimension,expectedVersion:scene.version}));
 const map = await sharp(Buffer.from(drawAlphaMap(alphaScenes[2]))).png().toBuffer();
 const form = new FormData();
@@ -56,6 +59,13 @@ for (const [index, player] of players.entries()) {
   tokens.push((await json(gm, '/api/tokens/' + token.id + '/owner', 'POST', { ownerUserId: player.id })).token);
   await request(player, '/api/assets/' + asset.id, 'GET', undefined, 404);
   await request(player, '/api/assets/' + asset.id + '?variant=thumbnail', 'GET', undefined, 404);
+}
+if (dynamic) {
+  const lighting = { ...alphaScenes[2].lighting, vision: { enabled: true, profiles: tokens.map(({ id }, index) => ({
+    tokenId: id, profile: { edition: index === 0 ? '2014' : '2024', blinded: false,
+      capabilities: [{ sense: 'normal' }, { sense: 'darkvision', rangeFt: 60 }] },
+  })) } };
+  await json(gm, scenePath + '/lighting', 'PUT', { lighting, expectedRevision: await getRevision() });
 }
 
 const browser = await chromium.launch();
@@ -99,7 +109,7 @@ try {
   assert.ok(warmup.every(s => s.status === 200));
   assert.notEqual(warmup[0].digest, warmup[1].digest);
   const rounds = [],movementMs=[],doorMs=[];
-  for (let round = 0; round < 8; round++) {
+  for (let round = 0; round < sampleRounds; round++) {
     // Alternate changed and stationary projections. Both Player requests in a batch start together.
     if (round % 2 === 0) {
       const start=performance.now();
@@ -123,7 +133,8 @@ try {
     const values = ok.map(s => s[field]);
     return [field, { p50: quantile(values, .5), p95: quantile(values, .95) }];
   }));
-  await writeFile(output, JSON.stringify({ scenario: 'private-fog-two-player-night-v1', node: process.version, browser: browser.version(),
+  await writeFile(output, JSON.stringify({ scenario: dynamic ? 'dynamic-fog-two-player-night-r3' : 'private-fog-two-player-night-v1',
+    node: process.version, browser: browser.version(),
     browserCpuRate:throttle,movementMs,doorMs,sceneSize: [scene.width, scene.height], successes: ok.length, requests: all.length, summary, warmup, rounds }, null, 2));
   console.log(JSON.stringify({ successes: ok.length, requests: all.length, summary }));
   assert.equal(ok.length, all.length, 'Busy or failed fog requests');

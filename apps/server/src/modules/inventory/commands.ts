@@ -1,11 +1,12 @@
 import {randomUUID} from 'node:crypto';
 import {and,desc,eq,sql} from 'drizzle-orm';
 import {inventoryLimits,type InventoryCommand,type InventoryItem,type InventoryJournalEntry,type InventoryView} from '@nri/contracts/inventory';
-import type {ItemAction} from '@nri/contracts/item-studio';
+import { validateItemPolicy, type ItemAction } from '@nri/contracts/item-studio';
 import {evaluateRuleFields,type RulesetDefinition,type RuleValues} from '@nri/contracts/rules';
 import {auditEvents,characters,ruleCharacterStates} from '../../db/schema.js';
 import {getCharacter,mutate,type CampaignContext} from '../characters/persistence.js';
 import {publishedPackage,ruleForm,visibleValues} from '../rulesets/packages.js';
+import { compatibleItemPins, equalRulesPins } from '../rulesets/dndVersionCompatibility.js';
 import {applyModifiers} from './effective.js';
 import {checkInventory,compatible,pileAllowed,reject} from './graph.js';
 import {ancestorIds,changedContents,characterHolder,grantHeld,heldItem,insertItem,listHeld,recordItem,removeItem,setQuantity,setSlot} from './service.js';
@@ -21,17 +22,19 @@ async function read(ctx:CampaignContext,id:string):Promise<Data> {
   return {character,items,rules,states:record?.states??[]};
 }
 
-function sameRules(item:InventoryItem,character:Character) {
-  return item.spec.rulesPin?.digest===character.digest && item.spec.rulesPin.packageId===character.packageId
-    && item.spec.rulesPin.version===character.version;
+function sameRules(item: InventoryItem, { character, rules }: Data) {
+  const pin = item.spec.rulesPin;
+  if (!pin) return false;
+  return equalRulesPins(character, pin) ||
+    (compatibleItemPins(character).some(candidate => equalRulesPins(candidate, pin)) && validateItemPolicy(item.spec, rules));
 }
 
 function equippedStates(d:Data) {
-  return new Set([...d.states,...d.items.filter(i=>i.equippedSlot&&sameRules(i,d.character)).flatMap(i=>i.spec.equippedStates??[])]);
+  return new Set([...d.states,...d.items.filter(i=>i.equippedSlot&&sameRules(i,d)).flatMap(i=>i.spec.equippedStates??[])]);
 }
 
 function allowedAction(d:Data,item:InventoryItem,a:ItemAction,states:Set<string>) {
-  if(!sameRules(item,d.character)||!d.rules||d.character.archivedAt||a.requiresEquipped&&!item.equippedSlot
+  if(!sameRules(item,d)||!d.rules||d.character.archivedAt||a.requiresEquipped&&!item.equippedSlot
     ||a.chargeCost>(item.charges??0)||a.consume>item.quantity||a.requiredState&&!states.has(a.requiredState)
     ||a.consume===item.quantity&&d.items.some(i=>i.parentId===item.id)) return false;
   if(!a.resourceId) return true;
@@ -51,7 +54,7 @@ async function view(ctx:CampaignContext,d:Data):Promise<InventoryView> {
   let effectiveValues:Record<string,number>={},effectiveLabels:Record<string,string>={};
   if(d.rules) {
     const form=ruleForm(d.rules,d.character.formId);
-    const modifiers=d.items.filter(i=>i.equippedSlot&&sameRules(i,d.character)).flatMap(i=>i.spec.modifiers);
+    const modifiers=d.items.filter(i=>i.equippedSlot&&sameRules(i,d)).flatMap(i=>i.spec.modifiers);
     const values=applyModifiers(d.character.values,form,modifiers);
     const derived=evaluateRuleFields(d.rules,form.id,values);
     if(!derived.ok) reject('INVALID_CHARACTER_STATE',422);
@@ -154,7 +157,7 @@ export async function inventoryCommand(ctx:CampaignContext,id:string,key:string,
         }
         case 'equip': {
           const form=d.rules&&ruleForm(d.rules,d.character.formId);
-          if(!sameRules(item,d.character)||!form||!d.rules?.itemPolicy?.slots.some(s=>s.id===input.slot)
+          if(!sameRules(item,d)||!form||!d.rules?.itemPolicy?.slots.some(s=>s.id===input.slot)
             ||!item.spec.slots.includes(input.slot)||item.parentId||item.quantity!==1
             ||item.spec.modifiers.some(m=>!form.fields.some(f=>f.id===m.fieldId&&f.read!=='manager'&&f.kind!=='derived'&&'min' in f))) reject('INCOMPATIBLE_SLOT',422);
           const prior=d.items.find(i=>i.equippedSlot===input.slot);
@@ -170,7 +173,7 @@ export async function inventoryCommand(ctx:CampaignContext,id:string,key:string,
           await setSlot(ctx,item.id,null);await advance(ctx,d.character);break;
         case 'adjust': {
           if(Object.entries(input.properties??{}).some(([key,value])=>!d.rules?.itemPolicy?.properties.some(f=>f.id===key&&value>=f.min&&value<=f.max)
-            || !Object.hasOwn(item.spec.properties,key)) || !sameRules(item,d.character)&&input.properties) reject('INVALID_ITEM_PROPERTIES',422);
+            || !Object.hasOwn(item.spec.properties,key)) || !sameRules(item,d)&&input.properties) reject('INVALID_ITEM_PROPERTIES',422);
           if(input.durability!==undefined&&(item.spec.maxDurability===null||input.durability>item.spec.maxDurability)) reject('INVALID_DURABILITY',422);
           if(input.charges!==undefined&&(item.spec.maxCharges===null||input.charges>item.spec.maxCharges)) reject('INVALID_CHARGES',422);
           await ctx.tx.execute(sql`UPDATE item_instances SET properties=${JSON.stringify({...item.properties,...input.properties})}::jsonb,

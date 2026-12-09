@@ -1,0 +1,578 @@
+{
+  "format": 1,
+  "title": "The Lantern Observatory",
+  "description": "Three rooms off a long corridor, with a large enclosed outdoor garden to the east.",
+  "width": 896,
+  "height": 672,
+  "grid": {
+    "size": 32,
+    "snap": true,
+    "units": 5,
+    "label": "ft"
+  },
+  "projection": "TOP_DOWN",
+  "projectionLock": null,
+  "ground": "grass",
+  "seed": 183,
+  "layers": [
+    {
+      "id": "BACKGROUND",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "TERRAIN",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "WATER",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "ROADS",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "FLOORS",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "NATURE",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "STRUCTURES",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "WALLS",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "OPENINGS",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "DECORATIONS",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "FURNITURE",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "ROOFS",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "LIGHTING",
+      "visible": true,
+      "locked": false,
+      "private": false,
+      "opacity": 1
+    },
+    {
+      "id": "GM_GEOMETRY",
+      "visible": true,
+      "locked": false,
+      "private": true,
+      "opacity": 1
+    },
+    {
+      "id": "HIDDEN",
+      "visible": true,
+      "locked": false,
+      "private": true,
+      "opacity": 1
+    }
+  ],
+  "elements": [
+    {
+      "id": "1aeb9ac8-cb55-4a22-a1ba-45689ab18f44",
+      "layer": "FLOORS",
+      "kind": "AREA",
+      "points": [
+        {
+          "x": 64,
+          "y": 64
+        },
+        {
+          "x": 416,
+          "y": 64
+        },
+        {
+          "x": 416,
+          "y": 288
+        },
+        {
+          "x": 64,
+          "y": 288
+        }
+      ],
+      "material": "wood"
+    },
+    {
+      "id": "7c92c564-95e6-4e25-9dce-0deab96b250e",
+      "layer": "FLOORS",
+      "kind": "AREA",
+      "points": [
+        {
+          "x": 416,
+          "y": 64
+        },
+        {
+          "x": 704,
+          "y": 64
+        },
+        {
+          "x": 704,
+          "y": 288
+        },
+        {
+          "x": 416,
+          "y": 288
+        }
+      ],
+      "material": "stone"
+    },
+    {
+      "id": "e6cd19b6-6967-4bb2-992f-f779aa09dfde",
+      "layer": "FLOORS",
+      "kind": "AREA",
+      "points": [
+        {
+          "x": 64,
+          "y": 288
+        },
+        {
+          "x": 704,
+          "y": 288
+        },
+        {
+          "x": 704,
+          "y": 384
+        },
+        {
+          "x": 64,
+          "y": 384
+        }
+      ],
+      "material": "stone"
+    },
+    {
+      "id": "64924162-52fa-4de4-8925-61689e790326",
+      "layer": "FLOORS",
+      "kind": "AREA",
+      "points": [
+        {
+          "x": 64,
+          "y": 384
+        },
+        {
+          "x": 704,
+          "y": 384
+        },
+        {
+          "x": 704,
+          "y": 608
+        },
+        {
+          "x": 64,
+          "y": 608
+        }
+      ],
+      "material": "wood"
+    },
+    {
+      "id": "23b2182b-8801-4210-abfd-d50ab34b8f65",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 64,
+          "y": 64
+        },
+        "end": {
+          "x": 704,
+          "y": 64
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "1e219ccc-c59d-4a53-bde7-a282faa4bebf",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 64,
+          "y": 64
+        },
+        "end": {
+          "x": 64,
+          "y": 608
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "838bce6e-48e1-490b-ab95-e1ee9f70bd37",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 704,
+          "y": 64
+        },
+        "end": {
+          "x": 704,
+          "y": 288
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "64a22254-1e7b-4202-9d8e-2deff1e479be",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 416,
+          "y": 64
+        },
+        "end": {
+          "x": 416,
+          "y": 128
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "997b0fa6-cb0b-4f97-9ae4-7523401101db",
+      "layer": "OPENINGS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 416,
+          "y": 128
+        },
+        "end": {
+          "x": 416,
+          "y": 224
+        },
+        "kind": "DOOR",
+        "doorState": "CLOSED",
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "3ca47143-f7a5-4f46-bbb2-a671debfa019",
+      "layer": "OPENINGS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 416,
+          "y": 224
+        },
+        "end": {
+          "x": 416,
+          "y": 288
+        },
+        "kind": "WINDOW",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": false
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "f2ad7510-7c0b-405a-a1bf-5f214521370c",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 64,
+          "y": 288
+        },
+        "end": {
+          "x": 176,
+          "y": 288
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "13f3ff4d-c944-4b3f-98d2-5aa902b39788",
+      "layer": "OPENINGS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 176,
+          "y": 288
+        },
+        "end": {
+          "x": 272,
+          "y": 288
+        },
+        "kind": "DOOR",
+        "doorState": "CLOSED",
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "de7af6f8-4be7-4ba5-b161-f3a631e20b3a",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 272,
+          "y": 288
+        },
+        "end": {
+          "x": 704,
+          "y": 288
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "e7b92495-671d-4ffc-9731-5b2dd0dc4115",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 64,
+          "y": 384
+        },
+        "end": {
+          "x": 480,
+          "y": 384
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "099e881b-c726-45f6-a40b-da7bd5cbe1ca",
+      "layer": "OPENINGS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 480,
+          "y": 384
+        },
+        "end": {
+          "x": 576,
+          "y": 384
+        },
+        "kind": "DOOR",
+        "doorState": "CLOSED",
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "e944dfe5-6669-4d69-b906-9d68ccbe2e10",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 576,
+          "y": 384
+        },
+        "end": {
+          "x": 704,
+          "y": 384
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "c75b6750-c04c-4abb-8100-ef40109179e2",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 704,
+          "y": 384
+        },
+        "end": {
+          "x": 704,
+          "y": 608
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "0636bb2c-d8f4-4055-9f27-361b3e09b4e3",
+      "layer": "WALLS",
+      "kind": "BARRIER",
+      "obstacle": {
+        "start": {
+          "x": 64,
+          "y": 608
+        },
+        "end": {
+          "x": 704,
+          "y": 608
+        },
+        "kind": "WALL",
+        "doorState": null,
+        "visibility": "STANDARD",
+        "blocksMovement": true,
+        "blocksVision": true
+      },
+      "elevation": 70,
+      "thickness": 16
+    },
+    {
+      "id": "6b89f4f9-d660-4f37-a7cc-3f3b50e5d1ea",
+      "layer": "NATURE",
+      "kind": "PROP",
+      "at": {
+        "x": 796,
+        "y": 432
+      },
+      "asset": "oak",
+      "width": 76,
+      "depth": 65,
+      "elevation": 90,
+      "rotation": 0,
+      "order": 0
+    },
+    {
+      "id": "f68074c8-77e5-4e31-bcbc-9f125f348d82",
+      "layer": "HIDDEN",
+      "kind": "PROP",
+      "gmOnly": true,
+      "at": {
+        "x": 304,
+        "y": 152
+      },
+      "asset": "crate",
+      "width": 32,
+      "depth": 32,
+      "elevation": 32,
+      "rotation": 0,
+      "order": 0
+    }
+  ],
+  "lighting": {
+    "ambient": "DAY",
+    "lights": [
+      {
+        "id": "1e9ab838-ce97-4997-8926-65bb622e13a1",
+        "position": {
+          "x": 552,
+          "y": 516
+        },
+        "radius": 96,
+        "tint": "#dca66a",
+        "intensity": 0.8
+      }
+    ]
+  },
+  "collision": true,
+  "fog": true
+}

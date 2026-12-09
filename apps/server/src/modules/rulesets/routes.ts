@@ -15,6 +15,13 @@ import {
 } from '@nri/contracts/character-persistence';
 import {
   confirmRuleSchema,
+  decideHitDamageSchema,
+  dndConcentrationCommandSchema,
+  dndConcentrationResponseSchema,
+  dndInspirationGrantResponseSchema,
+  heroicRerollSchema,
+  pendingHitDamageSchema,
+  ruleActionsQuerySchema,
   ruleActionsResponseSchema,
   ruleCommandSchema,
   rulePolicyCommandSchema,
@@ -57,12 +64,16 @@ import {
   publishProject,
   updateProject,
 } from './library.js';
-import { availableActions, confirm, execute, readPolicy, updatePolicy, replay } from './actions.js';
+import { availableActions, confirm, decideHitDamage, execute, pendingHitDamage, proposeHitDamage, readPolicy, rerollWithHeroicInspiration,
+  updatePolicy, replay } from './actions.js';
 import { officialVersions } from './packages.js';
+import { changeConcentration, readConcentration } from './dndConcentration.js';
+import { grantInspiration } from './dndInspiration.js';
 
 const library = '/api/rulesets';
 const campaign = '/api/campaigns/:campaignId';
 const actions = campaign + '/characters/:id/rule-actions';
+const concentration = campaign + '/characters/:id/concentration';
 const body = { bodyLimit: ruleLimits.bytes + 4096 };
 const revision = z.number().int().min(1).max(2147483647);
 const packageBody = z.strictObject({ definition: z.unknown() });
@@ -169,11 +180,12 @@ export function registerRulesRoutes(app: FastifyInstance, io: Server) {
     );
     return reply.code(result.status).send(rulePolicyResponseSchema.parse(result.data));
   });
-  app.get(actions, async (r) =>
-    ruleActionsResponseSchema.parse(
-      await campaignScope(actor(r), param(r, 'campaignId'), false, (ctx) => availableActions(ctx, param(r, 'id'))),
-    ),
-  );
+  app.get(actions, async (r) => {
+    const { sceneId } = parse(ruleActionsQuerySchema, r.query);
+    return ruleActionsResponseSchema.parse(
+      await campaignScope(actor(r), param(r, 'campaignId'), false, (ctx) => availableActions(ctx, param(r, 'id'), sceneId)),
+    );
+  });
   app.get(actions + '/:runId/replay', async (r) =>
     ruleReplayResponseSchema.parse(
       await campaignScope(actor(r), param(r, 'campaignId'), false, (ctx) =>
@@ -216,5 +228,54 @@ export function registerRulesRoutes(app: FastifyInstance, io: Server) {
         r.log.error('Committed rule action could not be published'),
       );
     return reply.code(result.status).send(ruleRunResponseSchema.parse(result.data));
+  });
+  app.get(campaign + '/hit-damage', async r => pendingHitDamageSchema.parse(
+    await campaignScope(actor(r), param(r, 'campaignId'), false, pendingHitDamage),
+  ));
+  app.get(concentration, async r => dndConcentrationResponseSchema.parse(await campaignScope(actor(r), param(r, 'campaignId'), false,
+    ctx => readConcentration(ctx, param(r, 'id')))));
+  app.post(concentration, async (r, reply) => {
+    const campaignId = param(r, 'campaignId');
+    const id = param(r, 'id');
+    const input = parse(dndConcentrationCommandSchema, r.body);
+    const result = await campaignScope(actor(r), campaignId, true, ctx => changeConcentration(ctx, command(r), id, input));
+    if (result.id) void publishCharacterChanged(io, campaignId, id).catch(() => r.log.error('Committed concentration decision could not be published'));
+    return reply.code(result.status).send(dndConcentrationResponseSchema.parse(result.data));
+  });
+  app.post(campaign + '/characters/:id/inspiration', async (r, reply) => {
+    parse(z.strictObject({}), r.body);
+    const campaignId = param(r, 'campaignId');
+    const id = param(r, 'id');
+    const result = await campaignScope(actor(r), campaignId, true, ctx => grantInspiration(ctx, command(r), id));
+    if (result.id) void publishCharacterChanged(io, campaignId, id).catch(() => r.log.error('Inspiration award could not be published'));
+    return reply.code(result.status).send(dndInspirationGrantResponseSchema.parse(result.data));
+  });
+  app.post(actions + '/:runId/heroic-reroll', async (r, reply) => {
+    const campaignId = param(r, 'campaignId');
+    const id = param(r, 'id');
+    const input = parse(heroicRerollSchema, r.body);
+    const result = await campaignScope(actor(r), campaignId, true, ctx => rerollWithHeroicInspiration(ctx, command(r), id, param(r, 'runId'), input));
+    if (result.id) void publishCharacterChanged(io, campaignId, id, undefined, result.id).catch(() => r.log.error('Heroic reroll could not be published'));
+    return reply.code(result.status).send(ruleRunResponseSchema.parse(result.data));
+  });
+  app.post(actions + '/:runId/hit-damage', async (r, reply) => {
+    parse(z.strictObject({}), r.body);
+    const campaignId = param(r, 'campaignId');
+    const id = param(r, 'id');
+    const result = await campaignScope(actor(r), campaignId, true, ctx => proposeHitDamage(ctx, command(r), id, param(r, 'runId')));
+    if (result.id) void publishCharacterChanged(io, campaignId, id, undefined, result.id).catch(() =>
+      r.log.error('Committed damage proposal could not be published'));
+    return reply.code(result.status).send(ruleRunResponseSchema.parse(result.data));
+  });
+  app.post(actions + '/:runId/hit-damage/decision', async (r, reply) => {
+    const campaignId = param(r, 'campaignId');
+    const id = param(r, 'id');
+    const decision = parse(decideHitDamageSchema, r.body);
+    const result = await campaignScope(actor(r), campaignId, true, ctx => decideHitDamage(ctx, command(r), id, param(r, 'runId'), decision));
+    if (result.id) void Promise.all([
+      publishCharacterChanged(io, campaignId, id, undefined, result.id),
+      ...(result.data.targetForRefresh ? [publishCharacterChanged(io, campaignId, result.data.targetForRefresh)] : []),
+    ]).catch(() => r.log.error('Committed damage decision could not be published'));
+    return reply.code(result.status).send(ruleRunResponseSchema.parse({ run: result.data.run }));
   });
 }

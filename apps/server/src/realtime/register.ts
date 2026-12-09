@@ -13,12 +13,14 @@ import { publishChat, publishRoll } from './chatDiceEvents.js';
 import { withSceneAudience } from './campaignAudience.js';
 import { lockCampaignActor } from '../security/commandAccess.js';
 import { readSceneSightForPlayers } from '../modules/visibility/projection.js';
+import { registerSceneDelivery } from './sceneDelivery.js';
 
 export function registerRealtime(server: FastifyInstance['server'], logger: FastifyInstance['log']) {
   const io = new Server(server, { serveClient: false, maxHttpBufferSize: 64 * 1024, cors: { origin: webOrigins, credentials: true }, allowRequest: (request, callback) => { const origin = request.headers.origin; callback(null, !origin || webOrigins.includes(origin)); } });
   authenticateRealtime(io);
   io.on('connection', (socket) => {
     guardCommands(socket);
+    registerSceneDelivery(io, socket);
     const user = socket.data.user as { id: string; displayName: string };
     let lastPointerAt = 0;
     const joins = new Map<string, symbol>();
@@ -72,7 +74,7 @@ export function registerRealtime(server: FastifyInstance['server'], logger: Fast
           if (input.x > audience.width || input.y > audience.height) return 'INVALID' as const;
           const playerIds = audience.recipients.filter((recipient) => recipient.role === 'PLAYER' && audience.canSend(recipient)).map(({ userId }) => userId);
           const playerVisibility = audience.tacticalVisibilityEnabled && audience.isActive && playerIds.length
-            ? await readSceneSightForPlayers(tx, { id: input.sceneId, ...audience }, playerIds) : null;
+            ? (await readSceneSightForPlayers(tx, { id: input.sceneId, ...audience }, playerIds)).byViewer : null;
           if (actor.role === 'PLAYER' && playerVisibility && !playerVisibility.get(actor.userId)?.canSeePoint(input)) return false;
           const payload = { sceneId: input.sceneId, pointerId: socket.id, userId: user.id, displayName: user.displayName, x: input.x, y: input.y };
           for (const recipient of audience.recipients) {

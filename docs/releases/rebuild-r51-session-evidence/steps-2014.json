@@ -1,0 +1,133 @@
+{
+  "edition": "2014",
+  "steps": [
+    {
+      "number": 1,
+      "label": "Campaign created through the catalog"
+    },
+    {
+      "number": 2,
+      "label": "D&D 2014 0.3.0 pinned through Campaign rules"
+    },
+    {
+      "number": 3,
+      "label": "Closed door cut into an existing wall with the mouse"
+    },
+    {
+      "number": 4,
+      "label": "Two independent accounts accepted the invitation"
+    },
+    {
+      "number": 5,
+      "label": "Two independent character drafts started"
+    },
+    {
+      "number": 6,
+      "label": "Both players uploaded and applied the original review portrait"
+    },
+    {
+      "number": 7,
+      "label": "Both characters finished through the builder"
+    },
+    {
+      "number": 8,
+      "label": "Both players submitted their own templates"
+    },
+    {
+      "number": 9,
+      "label": "GM approved both saved characters"
+    },
+    {
+      "number": 10,
+      "label": "GM placed and linked two player-owned tokens through the map"
+    },
+    {
+      "number": 11,
+      "label": "Linked elf inherits 60 feet of darkvision in the UI"
+    },
+    {
+      "number": 12,
+      "label": "A, B and C presentations switched on the approved sheet"
+    },
+    {
+      "number": 13,
+      "label": "Arcana skill check resolved by the server"
+    },
+    {
+      "number": 14,
+      "label": "Wisdom save resolved by the server"
+    },
+    {
+      "number": 15,
+      "label": "Inspiration granted advantage and was spent"
+    },
+    {
+      "number": 16,
+      "label": "Player picked the opposing token on the map"
+    },
+    {
+      "number": 17,
+      "label": "Server resolved a Fire Bolt attack without disclosing the target AC"
+    },
+    {
+      "number": 18,
+      "label": "GM corrected and applied linked fire damage from the recorded hit"
+    },
+    {
+      "number": 19,
+      "label": "Player cast Magic Missile and spent a level-one slot"
+    },
+    {
+      "number": 20,
+      "label": "Arcane Recovery spent its use and restored the slot"
+    },
+    {
+      "number": 21,
+      "label": "Unconscious state shown on the second player’s sheet"
+    },
+    {
+      "number": 22,
+      "label": "Player changed equipment through the character sheet"
+    },
+    {
+      "number": 23,
+      "label": "GM switched the board between night and day"
+    },
+    {
+      "number": 24,
+      "label": "GM moved and saved a light source with the mouse"
+    },
+    {
+      "number": 25,
+      "label": "GM opened the authenticated projections for both players"
+    },
+    {
+      "number": 26,
+      "label": "GM opened the door in the existing wall"
+    },
+    {
+      "number": 27,
+      "label": "Opening the door refreshed the player’s private fog response"
+    },
+    {
+      "number": 28,
+      "label": "GM created and placed an improvised NPC"
+    },
+    {
+      "number": 29,
+      "label": "Long rest recovered Arcane Recovery; player ended and restarted concentration"
+    },
+    {
+      "number": 30,
+      "label": "Both independent player sessions reconnected after reloading"
+    },
+    {
+      "number": 31,
+      "label": "Restarted the isolated API and observed all three sockets reconnect"
+    },
+    {
+      "number": 32,
+      "label": "Checked persistent door, token links, NPC, resources, HP, portrait and concentration after restart"
+    }
+  ]
+}

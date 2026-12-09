@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const characterLimits = Object.freeze({
   forms: 8,
-  fields: 64,
+  fields: 98,
   slots: 16,
   operands: 8,
   evaluationBudget: 256,

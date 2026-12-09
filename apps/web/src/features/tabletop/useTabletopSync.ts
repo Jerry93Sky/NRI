@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Socket } from 'socket.io-client';
 import type { PublicSceneLayer, PublicSceneObject, PublicToken } from '@nri/contracts';
-import { api } from '../../services/api';
+import { api, RequestRateLimited } from '../../services/api';
 import type { Campaign, ChatItem, InitiativeView, Member, RollItem, Scene, SharedPointer, User } from './models';
 
 type Options = {
   user: User | null;
   campaign: Campaign | null;
+  preferredSceneId?: string;
   socket: Socket;
   setCampaign: Dispatch<SetStateAction<Campaign | null>>;
   setCampaigns: Dispatch<SetStateAction<Campaign[]>>;
@@ -39,7 +40,7 @@ function latestInitiative(current: InitiativeView, next: InitiativeView) {
   return next;
 }
 
-export function useTabletopSync({ user, campaign, socket, setCampaign, setCampaigns, setError, setUser }: Options) {
+export function useTabletopSync({ user, campaign, preferredSceneId, socket, setCampaign, setCampaigns, setError, setUser }: Options) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [scene, updateScene] = useState<Scene | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -51,6 +52,8 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
   const [rolls, setRolls] = useState<RollItem[]>([]);
   const [initiative, updateInitiative] = useState<InitiativeView>({ tracker: null, entries: [] });
   const [connected, setConnected] = useState(false);
+  const [sceneLoad, setSceneLoad] = useState<'loading' | 'ready' | 'error'>('loading');
+  const retryScene = useRef<() => void>(() => {});
   const campaignId = campaign?.campaign.id ?? null;
   const role = campaign?.role;
   const userId = user?.id;
@@ -67,6 +70,8 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     if (isCurrentScope()) updateInitiative((current) => latestInitiative(current, view));
   }, [isCurrentScope]);
   const sceneIdRef = useRef<string | null>(null);
+  const preferredSceneIdRef = useRef(preferredSceneId);
+  preferredSceneIdRef.current = preferredSceneId;
   const sceneRequest = useRef(0);
   const contentRequest = useRef(0);
   const tokenSnapshot = useRef<TokenSnapshot | null>(null);
@@ -137,6 +142,7 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     setMembers([]);
     updateInitiative({ tracker: null, entries: [] });
     setConnected(false);
+    setSceneLoad('loading');
   }, [scope, clearScene]);
 
   useEffect(() => {
@@ -148,6 +154,7 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     let initiativeRequest = 0;
     let membersRequest = 0;
     let campaignReconcileRequest = 0;
+    let sceneRetry: ReturnType<typeof setTimeout> | undefined;
     const refreshInitiative = () => {
       const revision = ++initiativeRequest;
       void api<InitiativeView>(`/api/campaigns/${campaignId}/initiative`).then((view) => {
@@ -157,16 +164,26 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
 
     const refreshScenes = async (refreshContent = false) => {
       const request = ++sceneRequest.current;
-      const list = await api<Scene[]>(`/api/campaigns/${campaignId}/scenes`);
-      if (!current() || sceneRequest.current !== request) return;
+      clearTimeout(sceneRetry);
+      if (!sceneIdRef.current) setSceneLoad('loading');
+      const list = await api<Scene[]>(`/api/campaigns/${campaignId}/scenes`).catch((error: Error) => {
+        if (!current() || sceneRequest.current !== request) return;
+        setSceneLoad('error');
+        if (error instanceof RequestRateLimited) {
+          sceneRetry = setTimeout(() => { if (current()) void refreshScenes(true); }, error.retryAfterMs + 250);
+        } else report(error);
+      });
+      if (!list || !current() || sceneRequest.current !== request) return;
+      setSceneLoad('ready');
       setScenes(list);
-      const next = (canManage ? list.find((item) => item.id === sceneIdRef.current) : undefined)
+      const next = (canManage ? list.find((item) => item.id === (sceneIdRef.current ?? preferredSceneIdRef.current)) : undefined)
         ?? list.find((item) => item.isActive) ?? list[0];
       if (next && sceneIdRef.current === next.id && !refreshContent) {
         updateScene((currentScene) => currentScene && currentScene.version > next.version ? currentScene : next);
       } else if (next) await openScene(next);
       else clearScene();
     };
+    retryScene.current = () => { if (current()) void refreshScenes(true); };
 
     const refreshMembers = () => {
       const request = ++membersRequest;
@@ -367,11 +384,14 @@ export function useTabletopSync({ user, campaign, socket, setCampaign, setCampai
     return () => {
       active = false;
       clearTimeout(contentRefresh);
+      clearTimeout(sceneRetry);
+      retryScene.current = () => {};
       for (const [event, handler] of Object.entries(listeners)) socket.off(event, handler);
       if (socket.connected) socket.emit('campaign:leave', campaignId);
     };
   }, [campaignId, role, userId, socket, clearScene, isCurrentScope, openScene, reloadSceneContent, setCampaign, setCampaigns, setError, setUser, setInitiative]);
 
   return { scenes, setScenes, scene, setScene, tokens, setTokens, layers, setLayers, objects, setObjects, activeLayerId, setActiveLayerId,
-    members, messages, setMessages, rolls, setRolls, initiative, setInitiative, connected, campaignIdRef, isCurrentScope, openScene, reloadSceneContent };
+    members, messages, setMessages, rolls, setRolls, initiative, setInitiative, connected, sceneLoad,
+    retryScene: () => retryScene.current(), campaignIdRef, isCurrentScope, openScene, reloadSceneContent };
 }

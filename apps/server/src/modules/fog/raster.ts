@@ -7,9 +7,43 @@ const maxOutputAxis = 1280;
 const fogColor = [22, 24, 26] as const;
 const openColor = [54, 59, 57] as const;
 const channels = 3;
+const decodedMapBudget = 32 * 1024 * 1024;
+const decodedMapLifetime = 30_000;
 
 type Raster = { width: number; height: number; pixels: Buffer };
-type LightShading = (point: ScenePoint) => [number, number, number];
+type ColorFactors = [number, number, number];
+export type LightShading = (point: ScenePoint) => ColorFactors | { factors: ColorFactors; monochrome: boolean };
+const decodedMaps = new Map<string, { image: Raster; expires: number }>();
+let decodedMapBytes = 0;
+
+function discardMap(path: string) {
+  const entry = decodedMaps.get(path);
+  if (!entry) return;
+  decodedMapBytes -= entry.image.pixels.length;
+  decodedMaps.delete(path);
+}
+
+async function decodeMap(path: string, sharp: typeof import('sharp').default): Promise<Raster> {
+  // Asset uploads use immutable, randomly keyed file paths. Unmasked pixels stay in server memory.
+  const entry = decodedMaps.get(path);
+  if (entry && entry.expires > performance.now()) return entry.image;
+  discardMap(path);
+  const { data: pixels, info } = await sharp(path, { failOn: 'warning', limitInputPixels: maxInputPixels })
+    .rotate().flatten({ background: { r: openColor[0], g: openColor[1], b: openColor[2] } })
+    .toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (info.channels !== channels) throw new Error('Unsupported map raster');
+  const image = { width: info.width, height: info.height, pixels };
+  if (pixels.length > decodedMapBudget) return image;
+  discardMap(path);
+  while (decodedMapBytes + pixels.length > decodedMapBudget) {
+    const oldest = decodedMaps.keys().next();
+    if (oldest.done) break;
+    discardMap(oldest.value);
+  }
+  decodedMaps.set(path, { image, expires: performance.now() + decodedMapLifetime });
+  decodedMapBytes += pixels.length;
+  return image;
+}
 
 function axisSamples(outputSize: number, sceneSize: number, cellSize: number, sourceSize: number) {
   return Array.from({ length: outputSize }, (_, index) => {
@@ -46,7 +80,9 @@ export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: B
       const isVisible = fogCellIsSet(visible, index);
       if (!isVisible && !fogCellIsSet(explored, index)) continue;
       const { x, y, right, bottom } = fogCellBounds(layout, column, row);
-      const factors = isVisible && shade ? shade({ x: (x + right) / 2, y: (y + bottom) / 2 }) : undefined;
+      const tone = isVisible && shade ? shade({ x: (x + right) / 2, y: (y + bottom) / 2 }) : undefined;
+      const factors = Array.isArray(tone) ? tone : tone?.factors;
+      const monochrome = !Array.isArray(tone) && tone?.monochrome;
       const strength = isVisible ? 1 : 0.4;
       for (const scanline of rowsByCell[row]!) {
         const outputRow = scanline.output * width * channels;
@@ -54,10 +90,14 @@ export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: B
         for (const point of columnsByCell[column]!) {
           const output = outputRow + point.output * channels;
           const sample = sourceRow + point.sample * channels;
+          const sourcePixels = source?.pixels;
+          const gray = monochrome && sourcePixels ? .2126 * sourcePixels[sample]! + .7152 * sourcePixels[sample + 1]! +
+            .0722 * sourcePixels[sample + 2]! : undefined;
           for (let channel = 0; channel < channels; channel++) {
             const base = fogColor[channel]!;
-            const unlit = source ? source.pixels[sample + channel]! : openColor[channel]!;
-            const color = Math.min(255, unlit * (factors?.[channel] ?? 1));
+            const unlit = gray ?? sourcePixels?.[sample + channel] ?? openColor[channel]!;
+            const factor = factors?.[monochrome ? 1 : channel] ?? 1;
+            const color = Math.min(255, unlit * factor);
             pixels[output + channel] = Math.round(base + (color - base) * strength);
           }
         }
@@ -69,20 +109,14 @@ export function composeFogPixels(layout: FogLayout, visible: Buffer, explored: B
 
 export async function renderFogRaster(layout: FogLayout, visible: Buffer, explored: Buffer, storagePath: string | null, shade?: LightShading, profile?: FogProfile) {
   const { default: sharp } = await import('sharp');
-  let source: Raster | undefined;
   const knownPixels = visible.some(Boolean) || explored.some(Boolean);
-  if (knownPixels && storagePath) {
-    const { data: pixels, info } = await sharp(storagePath, { failOn: 'warning', limitInputPixels: maxInputPixels })
-      .rotate().flatten({ background: { r: openColor[0], g: openColor[1], b: openColor[2] } })
-      .toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    if (info.channels !== channels) throw new Error('Unsupported map raster');
-    source = { width: info.width, height: info.height, pixels };
-  }
+  const source = knownPixels && storagePath ? await decodeMap(storagePath, sharp) : undefined;
   profile?.mark('decodeMap');
   const composed = composeFogPixels(layout, visible, explored, source, shade);
   profile?.mark('composePixels');
+  // In lossless WebP this quality value controls compression effort. RGB values stay exact.
   const encoded = await sharp(composed.pixels, { raw: { width: composed.width, height: composed.height, channels } })
-    .webp({ lossless: true, effort: 2 }).toBuffer();
+    .webp({ lossless: true, effort: 1, quality: 20 }).toBuffer();
   profile?.mark('encodeWebp');
   return encoded;
 }

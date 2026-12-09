@@ -1,4 +1,4 @@
-import { revealTableControls } from './helpers/tabletop';
+import { revealTableControls, useAdvancedTable } from './helpers/tabletop';
 import { expect, test, type APIResponse, type Page, type Response } from '@playwright/test';
 
 async function register(page: Page, email: string) {
@@ -58,14 +58,15 @@ test('REST create, copy and upload recover committed results after lost response
   await expectReplay(campaignAttempt, await campaignReplay, 'campaign');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
+  await useAdvancedTable(page);
 
   const sceneAttempt = await loseFirstResponse(page, '/api/scenes');
   await page.getByRole('button', { name: '＋ Add scene', exact: true }).click();
   await page.getByLabel('Scene name').fill('Retry room');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByText(/response was lost|ответ не получен/i)).toBeVisible();
   const sceneReplay = page.waitForResponse((response) => response.url().endsWith('/api/scenes') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: /^Create/ }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expectReplay(sceneAttempt, await sceneReplay, 'scene');
   await expect(page.locator('.scene-tab').filter({ hasText: 'Retry room' })).toBeVisible();
 
@@ -171,6 +172,7 @@ test('a lost resource adjustment reloads HP and the prior version cannot apply t
   await page.reload();
   await page.getByRole('button', { name: /Resource recovery/ }).click();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
+  await useAdvancedTable(page);
   const hp = page.locator('.token-resource-controls .token-resource-quick').filter({ hasText: 'HP' });
   await expect(hp).toContainText('16 / 20');
   const attempt = await loseFirstResponse(page, path);
@@ -220,6 +222,7 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
   await page.getByLabel('Campaign name').fill('Retry ACK campaign');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
+  await useAdvancedTable(page);
   await expect(page.locator('.live-status')).toHaveText('Live');
 
   const input = page.getByPlaceholder('Write a message…');
@@ -245,10 +248,8 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
 
   const nextCampaign = await page.request.post('/api/campaigns', { data: { title: 'Other retry campaign', description: '' } });
   expect(nextCampaign.status()).toBe(201);
-  // Reload the campaign list before setting up the pending switch.
+  // Reload the original tabletop before setting up the pending switch.
   await page.reload();
-  await page.getByRole('button', { name: /Retry ACK campaign/ }).click();
-  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
   dropNext.add('chat:send');
   await input.fill('Leave this chat pending');
@@ -257,6 +258,7 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
   await page.getByRole('button', { name: 'EVERDOOR' }).click();
   await page.getByRole('button', { name: /Other retry campaign/ }).click();
   await page.getByRole('button', { name: 'Open table', exact: false }).click();
+  await useAdvancedTable(page);
   await expect(page.getByRole('heading', { name: 'Other retry campaign' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry safely' })).toHaveCount(0);
   await expect(input).toHaveValue('');
@@ -307,6 +309,7 @@ test('demotion and removal prevent recovery from revealing formerly authorized r
     await gmPage.reload();
     await gmPage.getByRole('button', { name: /Recovery permissions/ }).click();
     await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(gmPage);
     await expect(gmPage.locator('.live-status')).toHaveText('Live');
     await gmPage.getByRole('checkbox', { name: /Private roll/ }).check();
     await gmPage.getByRole('button', { name: /d20 Roll/ }).click();

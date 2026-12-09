@@ -1,0 +1,144 @@
+{
+  "viewport": {
+    "width": 1366,
+    "height": 768
+  },
+  "locale": "ru-RU",
+  "metrics": [
+    {
+      "build": "r1",
+      "mode": "gm-a",
+      "board": {
+        "top": 137,
+        "width": 1366,
+        "height": 583
+      }
+    },
+    {
+      "build": "before",
+      "mode": "gm-a",
+      "board": {
+        "top": 202,
+        "width": 1348,
+        "height": 557
+      }
+    },
+    {
+      "build": "after",
+      "mode": "gm-a",
+      "board": {
+        "top": 154,
+        "width": 1348,
+        "height": 605
+      }
+    },
+    {
+      "build": "r1",
+      "mode": "gm-b",
+      "board": {
+        "top": 137,
+        "width": 931,
+        "height": 583
+      }
+    },
+    {
+      "build": "before",
+      "mode": "gm-b",
+      "board": {
+        "top": 202,
+        "width": 1042,
+        "height": 557
+      }
+    },
+    {
+      "build": "after",
+      "mode": "gm-b",
+      "board": {
+        "top": 154,
+        "width": 1042,
+        "height": 605
+      }
+    },
+    {
+      "build": "r1",
+      "mode": "gm-c",
+      "board": {
+        "top": 137,
+        "width": 1191,
+        "height": 583
+      }
+    },
+    {
+      "build": "before",
+      "mode": "gm-c",
+      "board": {
+        "top": 202,
+        "width": 1298,
+        "height": 557
+      }
+    },
+    {
+      "build": "after",
+      "mode": "gm-c",
+      "board": {
+        "top": 154,
+        "width": 1298,
+        "height": 605
+      }
+    },
+    {
+      "build": "r1",
+      "mode": "player-a",
+      "board": {
+        "top": 137,
+        "width": 1366,
+        "height": 583
+      }
+    },
+    {
+      "build": "before",
+      "mode": "player-a",
+      "board": {
+        "top": 123,
+        "width": 1348,
+        "height": 636
+      }
+    },
+    {
+      "build": "after",
+      "mode": "player-a",
+      "board": {
+        "top": 118,
+        "width": 1348,
+        "height": 641
+      }
+    },
+    {
+      "build": "r1",
+      "mode": "player-b",
+      "board": {
+        "top": 137,
+        "width": 970,
+        "height": 583
+      }
+    },
+    {
+      "build": "before",
+      "mode": "player-b",
+      "board": {
+        "top": 123,
+        "width": 982,
+        "height": 636
+      }
+    },
+    {
+      "build": "after",
+      "mode": "player-b",
+      "board": {
+        "top": 118,
+        "width": 982,
+        "height": 641
+      }
+    }
+  ]
+}

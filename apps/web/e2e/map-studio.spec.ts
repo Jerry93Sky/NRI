@@ -167,6 +167,8 @@ test('Map Studio creates, edits and publishes a board in both projections', asyn
       const token = (await tokenResponse.json()).token as PublicToken;
       expect((await page.request.post('/api/tokens/' + token.id + '/owner', { data: { ownerUserId: players[0]!.id } })).status()).toBe(200);
       await open(page);
+      await page.locator('.scene-tab').filter({ hasText: 'LIVE' }).click();
+      await expect(page.locator('.scene-tab-wrap.selected')).toContainText('LIVE');
       for (const { view } of players) await open(view);
       const runner = players[0]!.view;
       const list = '/api/scenes/' + scene.id + '/objects';

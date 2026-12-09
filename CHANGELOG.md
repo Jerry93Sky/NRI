@@ -1,5 +1,63 @@
 # Changelog
 
+## EVERDOOR Rebuild · First multiplayer session
+
+- Added the simple tabletop, explicit map sharing, an image launcher, and separate player map delivery and visibility states.
+- Campaign creation separates the initial vision policy from the rules package. Migration `0054` records the new campaign setting and leaves historical campaigns on their existing visibility policy. [First-session report](docs/releases/TABLETOP_FIRST_SESSION_RECOVERY.md)
+
+## EVERDOOR Rebuild · Fighter progression execution
+
+- D&D 2014 and 2024 `0.6.0` packages support Fighter advancement through level 5, with a saved player plan, server-side preview, GM confirmation, ability increases and correction history.
+- Campaign lobby settings offer a same-edition migration preview and can apply the full 0.4.0 → 0.5.0 → 0.6.0 path atomically. [Coverage and verification](docs/releases/REBUILD_R52_PROGRESSION_EXECUTION.md)
+
+## EVERDOOR Rebuild · class progression and package migration
+
+- Added a Hearth class reference, declarative level schedules, and 480 structural checks for D&D 2014 and 2024. Fighter advancement retrieves XP and Hit Dice from the shared model.
+- Added a campaign-owner preview and transactional 0.4.0 → 0.5.0 migration for each D&D edition. Historical pins, equipment, and token links are retained. [Verification](docs/releases/REBUILD_DATA_DRIVEN_TRACKS.md)
+
+## EVERDOOR Rebuild · R5.2 cards and Fighter level three
+
+- Open weapon and prepared spell cards from the playable character sheet and token actions. Supported attacks resolve against a map target through the server and use the existing GM damage review. [Workflows and coverage](docs/releases/REBUILD_R52_ACTION_CARDS.md)
+- Added D&D 2014 and 2024 `0.5.0` packages with Fighter level three, an explicit Champion selection, edition-specific features, and a GM correction back to level two. [Advancement and coverage](docs/releases/REBUILD_R52_FIGHTER_CHAMPION.md)
+
+## EVERDOOR Rebuild · R5.2 gameplay slice
+
+- Added separate D&D 2014 and 2024 `0.4.0` packages with Fighter advancement from level one to two, authoritative advancement history, GM correction, and Action Surge recovery. Historical package pins retain their digests. [Verification and limits](docs/releases/REBUILD_R52_FIGHTER_ADVANCEMENT.md)
+- Run basic ability checks, skills, and saving throws from the playable D&D sheet. A collapsible action journal shows saved results.
+- End Concentration and cancel unresolved saves when a sheet or linked token reaches zero hit points, or the sheet is archived. The supported self-cast Shield of Faith bonus ends with its source. Migration `0050` cleans up legacy records. [Gameplay checks](docs/releases/REBUILD_R52_CHARACTER_WORKFLOWS.md)
+- Rotated credentials for three auxiliary environments and verified backups, restores, preserved data and fresh application connections. [Redacted operations report](docs/releases/REBUILD_R52_SECURITY_REMEDIATION.md)
+
+## EVERDOOR Rebuild · parallel delivery
+
+- Compressed the play-sheet header and localized edition-specific action, skill, spell, and equipment labels while preserving authored content.
+- Linked supported damage rolls to a stored board hit. GMs can edit, apply, or dismiss the proposal. Repeat requests cannot reapply the same damage.
+- Added persistent Concentration, separate Inspiration behavior for each edition, and a starting Spellbook for new Wizard kit approvals in both `0.3.0` packages. [Gameplay scope and checks](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md)
+- Published the protected fog experiment and the standalone 2D and 2.5D Map Studio prototype on independent branches. [Publication manifest](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)
+
+## EVERDOOR Rebuild · R3 / R4 / R5.1 verification
+
+- Added automatic token vision from pinned characters, explicit GM overrides, drawable light and fog areas, and replayable editing history. Profiled the approved map output through PixiJS.
+- Refined the play layouts, added shared browser favorites and map target selection, and extended both D&D editions with pinned `0.3.0` creation packages and GM-confirmed typed damage.
+- Recorded two complete 32-step Chromium journeys, verified the three sheet layouts across 96 viewport and locale combinations, and measured a 20-minute private fog session. The 350 ms latency target remains open.
+- Separated the D&D play sheet from its editor, arranged the three play layouts around the same saved sheet, and wired checks and saves to the existing rules actions.
+- Recorded browser timings for private fog from token movement through texture readiness, PixiJS rendering and the next animation frame. [Verification and open criteria](docs/releases/REBUILD_R3_R4_R51_CLOSURE_REPORT.md)
+
+## EVERDOOR Rebuild · R2.1, R3, R4 and R5.1
+
+- Moved scene visibility controls into the tabletop header and put improvisation actions on the map. Added fill, token focus and camera restoration. The first map sets the aspect of an empty new scene.
+- Updated both scene revisions after activation so the GM can return players to the previous scene during a delayed scene list refresh.
+- Added opt-in illumination-aware projections and manual fog regions. The tabletop stores personal character drafts and sheet preferences, and Hearth includes independently pinned level-one packages for the two D&D editions. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Current checks and scope](docs/development/CURRENT_EXECUTION_STATE.md)
+
+## EVERDOOR Rebuild · R2, D0 and C0
+
+- The tabletop switches between three GM and two player layouts on the same connection. It exposes the existing lighting and fog controls directly and supports live editing of initiative, personal dice, and session materials.
+- Hearth offers separately pinned 2014 and 2024 D&D foundations with shared server-side checks. Three new Character Studio designs are available in the separate C0 prototype. [Tabletop report](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 report](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 options](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
+
+## EVERDOOR Rebuild · R0–R1
+
+- Recorded the owner’s rejection of `23d9132` and reproduced first-use workflows in an isolated campaign with GM and Player roles.
+- Added review-only tabletop and Character Studio prototypes, the D&D edition conformance matrix, and implementation gates through R8. [Evidence and prototypes](prototypes/rebuild-r1/README.md) · [Rebuild roadmap](docs/product/EVERDOOR_REBUILD_ROADMAP.md)
+
 ## Core Experience Recovery · IN_PROGRESS
 
 - The stability pass adds direct light manipulation in both projections and persistent lighting history alongside obstacles. Filled chest recovery retains current loot and access. An open loot panel now reports removal instead of silently switching to another placement. The Third Bell playtest comes with a short player brief. [Stability report](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)

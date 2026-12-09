@@ -101,9 +101,8 @@ test('GM draws and edits geometry on the live canvas with versioned persistence 
   await expect.poll(async () => (await (await page.request.get(`/api/scenes/${draft.id}/geometry`)).json()).obstacles.length).toBe(0);
   await page.locator('.scene-tab').filter({ hasText: 'Walls fixture' }).click();
   await page.reload();
-  await page.getByRole('button', { name: new RegExp(title) }).click();
-  await page.getByRole('button', { name: 'Open table', exact: false }).click();
   await expect(page.locator('.live-status')).toHaveText('Live');
+  await expect(page.locator('.scene-tab-wrap.selected')).toContainText('Walls fixture');
   await editor.click();
   canvas = await fit(page, scene);
   const midpoint = canvas.point(720, 528);

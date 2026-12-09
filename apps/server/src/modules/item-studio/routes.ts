@@ -9,7 +9,7 @@ import {cookieName} from '../../config/runtime.js';
 import {digest,parseBody} from '../../security/access.js';
 import {commandSessionIsActive,lockCommandSession,type Transaction} from '../../security/commandAccess.js';
 import {publishedPin} from '../rulesets/packages.js';
-import {checkItemDraft,getPublishedItemForGrant,itemFault,listDefinitions,publishItem,readDefinition} from './service.js';
+import {checkItemDraft,getPublishedItemForGrant,itemFault,listDefinitions,listPlayableDefinitions,publishItem,readDefinition} from './service.js';
 import {editions,policyView,sampleEdition} from './examples.js';
 
 async function personal<T>(request:FastifyRequest,reply:FastifyReply,action:(tx:Transaction,owner:string)=>Promise<T>){
@@ -33,7 +33,10 @@ const options={bodyLimit:224*1024};
 function recordId(req:FastifyRequest){return parseBody(ref,req.params).id;}
 
 export function registerItemStudioRoutes(app:FastifyInstance){
-  app.get(library,(req,rep)=>personal(req,rep,async(tx,owner)=>({items:await listDefinitions(tx,owner)})));
+  app.get(library,(req,rep)=>personal(req,rep,async(tx,owner)=>{
+    const {view}=parseBody(z.object({view:z.literal('published').optional()}),req.query);
+    return {items:await (view==='published'?listPlayableDefinitions(tx,owner):listDefinitions(tx,owner))};
+  }));
   app.get('/api/item-studio/examples',(req,rep)=>personal(req,rep,async(tx,owner)=>{
     const {language}=parseBody(locale,req.query),ru=language==='ru';
     const own=await tx.select({definition:rulesetVersions.definition}).from(rulesetVersions)

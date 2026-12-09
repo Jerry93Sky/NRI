@@ -1,0 +1,75 @@
+{
+  "viewport": [
+    1366,
+    768
+  ],
+  "zoom": 125,
+  "metrics": [
+    {
+      "fixture": "live",
+      "layout": "classic",
+      "sheetTop": 100,
+      "actionTop": 585,
+      "skillsTop": 259,
+      "actionAboveFold": false,
+      "horizontalOverflow": 0,
+      "scrollHeight": 1437,
+      "scrollClientHeight": 587
+    },
+    {
+      "fixture": "live",
+      "layout": "portrait",
+      "sheetTop": 100,
+      "actionTop": 549,
+      "skillsTop": 1238,
+      "actionAboveFold": true,
+      "horizontalOverflow": 0,
+      "scrollHeight": 1715,
+      "scrollClientHeight": 587
+    },
+    {
+      "fixture": "live",
+      "layout": "hybrid",
+      "sheetTop": 100,
+      "actionTop": 494,
+      "skillsTop": 1147,
+      "actionAboveFold": true,
+      "horizontalOverflow": 0,
+      "scrollHeight": 1624,
+      "scrollClientHeight": 587
+    },
+    {
+      "fixture": "mira",
+      "layout": "classic",
+      "sheetTop": 130,
+      "actionTop": 614,
+      "skillsTop": 289,
+      "actionAboveFold": false,
+      "horizontalOverflow": 0,
+      "scrollHeight": 1488,
+      "scrollClientHeight": 587
+    },
+    {
+      "fixture": "mira",
+      "layout": "portrait",
+      "sheetTop": 130,
+      "actionTop": 579,
+      "skillsTop": 1267,
+      "actionAboveFold": false,
+      "horizontalOverflow": 0,
+      "scrollHeight": 1745,
+      "scrollClientHeight": 587
+    },
+    {
+      "fixture": "mira",
+      "layout": "hybrid",
+      "sheetTop": 130,
+      "actionTop": 523,
+      "skillsTop": 1177,
+      "actionAboveFold": true,
+      "horizontalOverflow": 0,
+      "scrollHeight": 1654,
+      "scrollClientHeight": 587
+    }
+  ]
+}

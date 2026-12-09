@@ -1,10 +1,12 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
+import { dndEditionForPackage, hasExpandedDndRules } from '@nri/contracts/dnd';
 import { db } from '../../db/index.js';
-import { auditEvents, sceneExploration, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assets, auditEvents, campaigns, campaignRulesLocks, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
 import { canListScene } from '../../domain/sceneAccess.js';
+import { sceneMapSize } from '../../domain/sceneMapSize.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { digest, parseBody } from '../../security/access.js';
@@ -158,16 +160,39 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
         const [scene] = await tx.select().from(scenes).where(and(eq(scenes.id, receipt.resultIds[0]!), eq(scenes.campaignId, input.campaignId), isNull(scenes.archivedAt))).limit(1);
         return scene ? { scene, replayed: true } as const : { error: 'RESULT_UNAVAILABLE' } as const;
       }
+      let backgroundSize: Awaited<ReturnType<typeof sceneMapSize>>;
+      if (input.backgroundAssetId) {
+        const [asset] = await tx.select({ storageKey: assets.storageKey }).from(assets)
+          .where(and(eq(assets.id, input.backgroundAssetId), eq(assets.campaignId, input.campaignId))).for('share').limit(1);
+        if (!asset) return { error: 'INVALID_ASSET' } as const;
+        backgroundSize = await sceneMapSize(asset.storageKey);
+      }
       const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes).where(eq(scenes.campaignId, input.campaignId)).orderBy(desc(scenes.sortOrder)).limit(1);
-      const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
-      const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize, sortOrder: (last?.sortOrder ?? -1) + 1, isActive: !active, published: !active }).returning();
-      if (created) await tx.insert(sceneLayers).values(defaultLayerRows.map((layer) => ({ ...layer, sceneId: created.id })));
+      const [campaign] = await tx.select({ tabletopMode: campaigns.tabletopMode }).from(campaigns)
+        .where(eq(campaigns.id, input.campaignId)).limit(1);
+      let dynamicVision = campaign?.tabletopMode === 'DYNAMIC';
+      let activateFirst = false;
+      if (!input.draft) {
+        const [active] = await tx.select({ id: scenes.id }).from(scenes).where(and(eq(scenes.campaignId, input.campaignId), eq(scenes.isActive, true), isNull(scenes.archivedAt))).limit(1);
+        activateFirst = !active;
+      }
+      if (!campaign?.tabletopMode) {
+        const [rules] = await tx.select({ version: campaignRulesLocks.version, packageId: campaignRulesLocks.packageId })
+          .from(campaignRulesLocks).where(eq(campaignRulesLocks.campaignId, input.campaignId)).limit(1);
+        dynamicVision = Boolean(rules && hasExpandedDndRules(rules.version) && dndEditionForPackage(rules));
+      }
+      const [created] = await tx.insert(scenes).values({ campaignId: input.campaignId, title: input.title, gridSize: input.gridSize,
+        backgroundAssetId: input.backgroundAssetId ?? null, ...backgroundSize,
+        sortOrder: (last?.sortOrder ?? -1) + 1, isActive: activateFirst, published: activateFirst }).returning();
       if (!created) throw new Error('Scene creation failed');
+      await tx.insert(sceneLayers).values(defaultLayerRows.map((layer) => ({ ...layer, sceneId: created.id })));
+      if (dynamicVision) await tx.insert(sceneGeometry).values({ sceneId: created.id, tacticalVisibilityEnabled: true,
+        lighting: { ambient: 'DAY', lights: [], vision: { enabled: true } } });
       await tx.insert(auditEvents).values({ campaignId: input.campaignId, actorId: actor.userId, action: 'scene.created', targetId: created.id });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [created.id]);
       return { scene: created, replayed: false } as const;
     });
-    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' || result.error === 'RESULT_UNAVAILABLE' ? 409 : 403).send({ error: result.error });
+    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'INVALID_ASSET' ? 400 : result.error === 'CONFLICT' || result.error === 'RESULT_UNAVAILABLE' ? 409 : 403).send({ error: result.error });
     const { scene } = result;
     if (!result.replayed && scene.isActive) void publishSceneActivation(io, input.campaignId).catch(() => request.log.error('Scene activation could not be published'));
     return reply.code(result.replayed ? 200 : 201).send({ scene });
@@ -176,26 +201,29 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const { sceneId } = request.params as { sceneId: string };
-    const input = parseBody(z.object({ expectedVersion: z.number().int().positive() }), request.body);
+    const input = parseBody(z.object({ expectedVersion: z.number().int().positive(), requireMap: z.boolean().optional() }), request.body);
     const result = await db.transaction(async (tx) => {
       const context = await lockCampaignSceneActor(tx, digest(cookie), sceneId, { campaignStrength: 'no key update', sceneStrength: 'update' });
       if ('error' in context) return context;
       if (context.role !== 'OWNER' && context.role !== 'GM') return { error: 'FORBIDDEN' } as const;
       const scene = context.scene;
       if (scene.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
-      if (scene.isActive) return { activated: scene, campaignId: scene.campaignId, changed: false, initiativeVersion: undefined } as const;
-      await tx.update(scenes).set({ isActive: false, version: sql`${scenes.version} + 1` }).where(and(eq(scenes.campaignId, scene.campaignId), eq(scenes.isActive, true)));
+      if (input.requireMap && !scene.backgroundAssetId) return { error: 'SCENE_MAP_REQUIRED' } as const;
+      if (scene.isActive) return { activated: scene, deactivated: null, campaignId: scene.campaignId, changed: false, initiativeVersion: undefined } as const;
+      const [deactivated] = await tx.update(scenes).set({ isActive: false, version: sql`${scenes.version} + 1` })
+        .where(and(eq(scenes.campaignId, scene.campaignId), eq(scenes.isActive, true)))
+        .returning({ id: scenes.id, version: scenes.version });
       const [updated] = await tx.update(scenes).set({ isActive: true, published: true, version: scene.version + 1 })
         .where(and(eq(scenes.id, scene.id), eq(scenes.version, input.expectedVersion), isNull(scenes.archivedAt))).returning();
       if (!updated) throw new Error('Scene activation lost its locked version');
       await tx.insert(auditEvents).values({ campaignId: scene.campaignId, actorId: context.userId, action: 'scene.activated', targetId: sceneId });
       const initiativeVersion = await invalidateSceneInitiative(tx, scene.campaignId, sceneId, 'activate');
-      return { activated: updated, campaignId: scene.campaignId, changed: true, initiativeVersion } as const;
+      return { activated: updated, deactivated: deactivated ?? null, campaignId: scene.campaignId, changed: true, initiativeVersion } as const;
     });
-    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' ? 409 : 403).send({ error: result.error });
+    if ('error' in result) return reply.code(result.error === 'UNAUTHENTICATED' ? 401 : result.error === 'NOT_FOUND' ? 404 : result.error === 'CONFLICT' ? 409 : result.error === 'SCENE_MAP_REQUIRED' ? 422 : 403).send({ error: result.error });
     if (result.changed) void publishSceneActivation(io, result.campaignId).catch(() => request.log.error('Scene activation could not be published'));
     if (result.initiativeVersion !== undefined) void publishInitiative(io, result.campaignId, result.initiativeVersion).catch(() => request.log.error('Scene initiative could not be published'));
-    return { scene: result.activated };
+    return { scene: result.activated, deactivated: result.deactivated };
   });
   app.put('/api/scenes/:sceneId/restore', async (request, reply) => {
     const cookie = request.cookies[cookieName];

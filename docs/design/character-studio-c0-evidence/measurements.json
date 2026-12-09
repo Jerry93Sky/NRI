@@ -1,0 +1,12 @@
+[
+  {
+    "scenario": "wizard-builder-2014",
+    "checks": "required decisions, portrait, crop, token, draft restore, full preview, level-up",
+    "milliseconds": 2382
+  },
+  {
+    "scenario": "wizard-builder-2024",
+    "checks": "required decisions, portrait, crop, token, draft restore, full preview, level-up",
+    "milliseconds": 2211
+  }
+]

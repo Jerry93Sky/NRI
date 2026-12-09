@@ -1,0 +1,2118 @@
+{
+  "method": "Parallel fetches from two isolated browser profiles followed by private WebP decoding, Canvas2D draw and sampled readback. Eight group movements and sixteen door changes per run. Timings exclude idle time between gameplay commands and fetch starts.",
+  "environment": "Local Windows, 12 logical processors, PostgreSQL 16 in Docker, native Chromium without CPU throttling. Shared workstation load varied between runs.",
+  "runs": [
+    {
+      "mode": "legacy-before",
+      "renderLanes": 1,
+      "decodedCacheMiB": 0,
+      "webpEffort": 2,
+      "scenario": "private-fog-two-player-night-v1",
+      "node": "v24.13.0",
+      "browser": "159.0.8154.6",
+      "browserCpuRate": 1,
+      "movementMs": [
+        80.50170000000071,
+        147.19620000000032,
+        97.8669000000009,
+        143.33959999999934,
+        67.20230000000083,
+        154.0457000000024,
+        164.55010000000038,
+        105.20339999999851
+      ],
+      "doorMs": [
+        260.27009999999973,
+        251.69270000000142,
+        161.70470000000023,
+        96.34209999999803,
+        64.99689999999828,
+        355.5048999999999,
+        426.4271000000008,
+        547.8166999999994,
+        90.93639999999868,
+        48.969199999999546,
+        237.86450000000332,
+        455.4909000000007,
+        489.9354999999996,
+        102.7580999999991,
+        200.38999999999942,
+        327.8397999999943
+      ],
+      "sceneSize": [
+        2048,
+        2048
+      ],
+      "successes": 32,
+      "requests": 32,
+      "summary": {
+        "httpMs": {
+          "p50": 996,
+          "p95": 2074.399999976158
+        },
+        "decodeMs": {
+          "p50": 5.0999999940395355,
+          "p95": 8.400000005960464
+        },
+        "drawReadbackMs": {
+          "p50": 0.9000000059604645,
+          "p95": 1.2999999821186066
+        },
+        "toCanvasMs": {
+          "p50": 1002.0999999940395,
+          "p95": 2079.7999999821186
+        }
+      },
+      "rounds": [
+        [
+          {
+            "status": 200,
+            "httpMs": 2191.699999988079,
+            "decodeMs": 4.300000011920929,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 2197,
+            "bytes": 5096
+          },
+          {
+            "status": 200,
+            "httpMs": 761.1999999880791,
+            "decodeMs": 4.700000017881393,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 766.9000000059605,
+            "bytes": 3574
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 448.89999997615814,
+            "decodeMs": 5.4000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 455.2999999821186,
+            "bytes": 2644
+          },
+          {
+            "status": 200,
+            "httpMs": 1034.7999999821186,
+            "decodeMs": 4.200000017881393,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 1039.9000000059605,
+            "bytes": 3574
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 667.4000000059605,
+            "decodeMs": 5.5,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 673.6000000238419,
+            "bytes": 5030
+          },
+          {
+            "status": 200,
+            "httpMs": 1049.0999999940395,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 1054.5999999940395,
+            "bytes": 3734
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 996,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 1002.0999999940395,
+            "bytes": 2756
+          },
+          {
+            "status": 200,
+            "httpMs": 408.7999999821186,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 1.800000011920929,
+            "toCanvasMs": 415.40000000596046,
+            "bytes": 3734
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 563.5,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 569.4000000059605,
+            "bytes": 4374
+          },
+          {
+            "status": 200,
+            "httpMs": 1445.7999999821186,
+            "decodeMs": 7,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 1453.699999988079,
+            "bytes": 3794
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 812.5,
+            "decodeMs": 4.700000017881393,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 818,
+            "bytes": 2656
+          },
+          {
+            "status": 200,
+            "httpMs": 1515.9000000059605,
+            "decodeMs": 4.300000011920929,
+            "drawReadbackMs": 1.2999999821186066,
+            "toCanvasMs": 1521.5,
+            "bytes": 3794
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1672,
+            "decodeMs": 5.699999988079071,
+            "drawReadbackMs": 0.6000000238418579,
+            "toCanvasMs": 1678.300000011921,
+            "bytes": 2308
+          },
+          {
+            "status": 200,
+            "httpMs": 1009.7999999821186,
+            "decodeMs": 4.600000023841858,
+            "drawReadbackMs": 1.199999988079071,
+            "toCanvasMs": 1015.5999999940395,
+            "bytes": 3870
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 511.69999998807907,
+            "decodeMs": 5.5,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 517.9000000059605,
+            "bytes": 2298
+          },
+          {
+            "status": 200,
+            "httpMs": 848.5,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 853.6999999880791,
+            "bytes": 3870
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 478.89999997615814,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 484.69999998807907,
+            "bytes": 2328
+          },
+          {
+            "status": 200,
+            "httpMs": 775.8000000119209,
+            "decodeMs": 5.300000011920929,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 781.8000000119209,
+            "bytes": 3952
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 260.10000002384186,
+            "decodeMs": 6.299999982118607,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 267.30000001192093,
+            "bytes": 2336
+          },
+          {
+            "status": 200,
+            "httpMs": 912.5,
+            "decodeMs": 18.299999982118607,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 931.6999999880791,
+            "bytes": 3952
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 2060.5,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 2066.2000000178814,
+            "bytes": 2352
+          },
+          {
+            "status": 200,
+            "httpMs": 1236.199999988079,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 1242,
+            "bytes": 3834
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1841.199999988079,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 1.199999988079071,
+            "toCanvasMs": 1847.199999988079,
+            "bytes": 2358
+          },
+          {
+            "status": 200,
+            "httpMs": 1126.5,
+            "decodeMs": 5.5999999940395355,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 1132.9000000059605,
+            "bytes": 3834
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 608.5,
+            "decodeMs": 8.400000005960464,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 617.7000000178814,
+            "bytes": 2358
+          },
+          {
+            "status": 200,
+            "httpMs": 442.7000000178814,
+            "decodeMs": 6.5,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 450.2000000178814,
+            "bytes": 3940
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 669.6000000238419,
+            "decodeMs": 4.899999976158142,
+            "drawReadbackMs": 1.100000023841858,
+            "toCanvasMs": 675.6000000238419,
+            "bytes": 2358
+          },
+          {
+            "status": 200,
+            "httpMs": 1479.9000000059605,
+            "decodeMs": 5.199999988079071,
+            "drawReadbackMs": 1.100000023841858,
+            "toCanvasMs": 1486.2000000178814,
+            "bytes": 3940
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1917.5999999940395,
+            "decodeMs": 5.100000023841858,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 1923.5,
+            "bytes": 2366
+          },
+          {
+            "status": 200,
+            "httpMs": 1207.5999999940395,
+            "decodeMs": 8,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 1216.5,
+            "bytes": 3994
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1304.4000000059605,
+            "decodeMs": 5.199999988079071,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 1310.5999999940395,
+            "bytes": 2366
+          },
+          {
+            "status": 200,
+            "httpMs": 2074.399999976158,
+            "decodeMs": 4.600000023841858,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 2079.7999999821186,
+            "bytes": 3994
+          }
+        ]
+      ]
+    },
+    {
+      "mode": "dynamic-before",
+      "renderLanes": 1,
+      "decodedCacheMiB": 0,
+      "webpEffort": 2,
+      "scenario": "dynamic-fog-two-player-night-r3",
+      "node": "v24.13.0",
+      "browser": "159.0.8154.6",
+      "browserCpuRate": 1,
+      "movementMs": [
+        92.48029999999926,
+        40.71190000000024,
+        253.49299999999857,
+        197.4483999999975,
+        190.7924000000021,
+        311.41519999999946,
+        66.00060000000303,
+        36.29099999999744
+      ],
+      "doorMs": [
+        150.01810000000114,
+        101.96899999999914,
+        203.52059999999983,
+        255.08899999999994,
+        98.70729999999821,
+        105.84089999999924,
+        550.4654999999984,
+        750.2897999999986,
+        194.3775999999998,
+        82.90710000000036,
+        548.6800999999978,
+        178.02439999999842,
+        50.01269999999931,
+        62.033400000000256,
+        28.36739999999918,
+        42.068599999998696
+      ],
+      "sceneSize": [
+        2048,
+        2048
+      ],
+      "successes": 32,
+      "requests": 32,
+      "summary": {
+        "httpMs": {
+          "p50": 798.5999999940395,
+          "p95": 1797.1000000238419
+        },
+        "decodeMs": {
+          "p50": 5.399999976158142,
+          "p95": 8.400000005960464
+        },
+        "drawReadbackMs": {
+          "p50": 0.9000000059604645,
+          "p95": 1.4000000059604645
+        },
+        "toCanvasMs": {
+          "p50": 804.3000000119209,
+          "p95": 1806.6000000238419
+        }
+      },
+      "rounds": [
+        [
+          {
+            "status": 200,
+            "httpMs": 841.5,
+            "decodeMs": 7.800000011920929,
+            "drawReadbackMs": 1.199999988079071,
+            "toCanvasMs": 850.5,
+            "bytes": 5510
+          },
+          {
+            "status": 200,
+            "httpMs": 1212.699999988079,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 1218.699999988079,
+            "bytes": 6518
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1032.9000000059605,
+            "decodeMs": 6,
+            "drawReadbackMs": 1.4000000059604645,
+            "toCanvasMs": 1040.300000011921,
+            "bytes": 5228
+          },
+          {
+            "status": 200,
+            "httpMs": 456.59999999403954,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 462.40000000596046,
+            "bytes": 6518
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1219.2999999821186,
+            "decodeMs": 6.5999999940395355,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 1226.5999999940395,
+            "bytes": 5524
+          },
+          {
+            "status": 200,
+            "httpMs": 1879.1000000238419,
+            "decodeMs": 7.399999976158142,
+            "drawReadbackMs": 1.800000011920929,
+            "toCanvasMs": 1888.300000011921,
+            "bytes": 6576
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1625.4000000059605,
+            "decodeMs": 6.199999988079071,
+            "drawReadbackMs": 1.100000023841858,
+            "toCanvasMs": 1632.7000000178814,
+            "bytes": 5062
+          },
+          {
+            "status": 200,
+            "httpMs": 798.5999999940395,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 804.3000000119209,
+            "bytes": 6576
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1476.0999999940395,
+            "decodeMs": 7.300000011920929,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 1484.2999999821186,
+            "bytes": 5538
+          },
+          {
+            "status": 200,
+            "httpMs": 832.1000000238419,
+            "decodeMs": 4.899999976158142,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 837.9000000059605,
+            "bytes": 6872
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1797.1000000238419,
+            "decodeMs": 8.799999982118607,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 1806.6000000238419,
+            "bytes": 5118
+          },
+          {
+            "status": 200,
+            "httpMs": 432.59999999403954,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 438.30000001192093,
+            "bytes": 6872
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1534.0999999940395,
+            "decodeMs": 6.4000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 1541.300000011921,
+            "bytes": 5664
+          },
+          {
+            "status": 200,
+            "httpMs": 695.6999999880791,
+            "decodeMs": 4.5999999940395355,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 701.1999999880791,
+            "bytes": 7068
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1339.5999999940395,
+            "decodeMs": 5.800000011920929,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 1346.300000011921,
+            "bytes": 5202
+          },
+          {
+            "status": 200,
+            "httpMs": 479,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.5999999940395355,
+            "toCanvasMs": 484.5,
+            "bytes": 7068
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 898.8000000119209,
+            "decodeMs": 6.5999999940395355,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 906.4000000059605,
+            "bytes": 5798
+          },
+          {
+            "status": 200,
+            "httpMs": 417.40000000596046,
+            "decodeMs": 8.400000005960464,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 426.59999999403954,
+            "bytes": 7130
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 876,
+            "decodeMs": 4.799999982118607,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 881.5999999940395,
+            "bytes": 5252
+          },
+          {
+            "status": 200,
+            "httpMs": 281.30000001192093,
+            "decodeMs": 5.399999976158142,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 287.5,
+            "bytes": 7130
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 525,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 530.9000000059605,
+            "bytes": 5814
+          },
+          {
+            "status": 200,
+            "httpMs": 757.2999999821186,
+            "decodeMs": 5.200000017881393,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 763.3999999761581,
+            "bytes": 7124
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 1210,
+            "decodeMs": 5.9000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 1216.9000000059605,
+            "bytes": 5236
+          },
+          {
+            "status": 200,
+            "httpMs": 600.1999999880791,
+            "decodeMs": 7.4000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 608.4000000059605,
+            "bytes": 7124
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 711.7999999821186,
+            "decodeMs": 6.200000017881393,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 718.9000000059605,
+            "bytes": 5834
+          },
+          {
+            "status": 200,
+            "httpMs": 1178.699999988079,
+            "decodeMs": 5.200000017881393,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 1185,
+            "bytes": 7216
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 896,
+            "decodeMs": 5.5,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 902.3000000119209,
+            "bytes": 5168
+          },
+          {
+            "status": 200,
+            "httpMs": 275,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 281.19999998807907,
+            "bytes": 7216
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 567.5999999940395,
+            "decodeMs": 6.300000011920929,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 575,
+            "bytes": 6008
+          },
+          {
+            "status": 200,
+            "httpMs": 180.30000001192093,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 186.2000000178814,
+            "bytes": 7506
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 379.2000000178814,
+            "decodeMs": 5.399999976158142,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 385.40000000596046,
+            "bytes": 5368
+          },
+          {
+            "status": 200,
+            "httpMs": 586.2000000178814,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 592,
+            "bytes": 7506
+          }
+        ]
+      ]
+    },
+    {
+      "mode": "legacy-two-renderers",
+      "renderLanes": 2,
+      "decodedCacheMiB": 32,
+      "webpEffort": 2,
+      "scenario": "private-fog-two-player-night-v1",
+      "node": "v24.13.0",
+      "browser": "159.0.8154.6",
+      "browserCpuRate": 1,
+      "movementMs": [
+        32.90169999999989,
+        44.34550000000036,
+        33.93169999999964,
+        33.877100000000155,
+        49.264700000000175,
+        24.40939999999955,
+        23.666400000000067,
+        31.314699999999903
+      ],
+      "doorMs": [
+        40.1387000000002,
+        41.10050000000001,
+        44.96239999999989,
+        35.4982,
+        44.11229999999978,
+        30.038500000000113,
+        21.874900000000252,
+        42.426800000000185,
+        32.36900000000014,
+        134.77980000000025,
+        32.894900000000234,
+        36.80040000000008,
+        22.52900000000045,
+        26.84099999999944,
+        38.0659999999998,
+        27.462099999999737
+      ],
+      "sceneSize": [
+        2048,
+        2048
+      ],
+      "successes": 32,
+      "requests": 32,
+      "summary": {
+        "httpMs": {
+          "p50": 120.09999999403954,
+          "p95": 308.2999999821186
+        },
+        "decodeMs": {
+          "p50": 4.9000000059604645,
+          "p95": 5.9000000059604645
+        },
+        "drawReadbackMs": {
+          "p50": 0.9000000059604645,
+          "p95": 1.100000023841858
+        },
+        "toCanvasMs": {
+          "p50": 126.19999998807907,
+          "p95": 313.69999998807907
+        }
+      },
+      "rounds": [
+        [
+          {
+            "status": 200,
+            "httpMs": 291.5,
+            "decodeMs": 5,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 297.5,
+            "bytes": 5096
+          },
+          {
+            "status": 200,
+            "httpMs": 111.30000001192093,
+            "decodeMs": 5.799999982118607,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 117.80000001192093,
+            "bytes": 3574
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 134.19999998807907,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 139.90000000596046,
+            "bytes": 2644
+          },
+          {
+            "status": 200,
+            "httpMs": 138.5,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 144.40000000596046,
+            "bytes": 3574
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 308.2999999821186,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 313.69999998807907,
+            "bytes": 5030
+          },
+          {
+            "status": 200,
+            "httpMs": 173.40000000596046,
+            "decodeMs": 4.300000011920929,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 178.59999999403954,
+            "bytes": 3734
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 156.2000000178814,
+            "decodeMs": 4.799999982118607,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 161.7000000178814,
+            "bytes": 2756
+          },
+          {
+            "status": 200,
+            "httpMs": 118.40000000596046,
+            "decodeMs": 4.699999988079071,
+            "drawReadbackMs": 1.100000023841858,
+            "toCanvasMs": 124.2000000178814,
+            "bytes": 3734
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 320.7000000178814,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 326.5,
+            "bytes": 4374
+          },
+          {
+            "status": 200,
+            "httpMs": 157.69999998807907,
+            "decodeMs": 5.300000011920929,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 163.90000000596046,
+            "bytes": 3794
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 106,
+            "decodeMs": 4.4000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 111.40000000596046,
+            "bytes": 2656
+          },
+          {
+            "status": 200,
+            "httpMs": 84.7999999821186,
+            "decodeMs": 4.700000017881393,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 90.40000000596046,
+            "bytes": 3794
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 112.2000000178814,
+            "decodeMs": 4.899999976158142,
+            "drawReadbackMs": 1.2000000178813934,
+            "toCanvasMs": 118.30000001192093,
+            "bytes": 2308
+          },
+          {
+            "status": 200,
+            "httpMs": 95.30000001192093,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 101.2000000178814,
+            "bytes": 3870
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 113.7000000178814,
+            "decodeMs": 4.699999988079071,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 119.30000001192093,
+            "bytes": 2298
+          },
+          {
+            "status": 200,
+            "httpMs": 89.90000000596046,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 95.30000001192093,
+            "bytes": 3870
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 120.2999999821186,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 126.19999998807907,
+            "bytes": 2328
+          },
+          {
+            "status": 200,
+            "httpMs": 114.69999998807907,
+            "decodeMs": 5.9000000059604645,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 121.5,
+            "bytes": 3952
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 170.59999999403954,
+            "decodeMs": 4.199999988079071,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 175.59999999403954,
+            "bytes": 2336
+          },
+          {
+            "status": 200,
+            "httpMs": 138,
+            "decodeMs": 5,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 144,
+            "bytes": 3952
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 146,
+            "decodeMs": 5,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 152,
+            "bytes": 2352
+          },
+          {
+            "status": 200,
+            "httpMs": 111.59999999403954,
+            "decodeMs": 5.4000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 118,
+            "bytes": 3834
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 120.09999999403954,
+            "decodeMs": 5.700000017881393,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 126.90000000596046,
+            "bytes": 2358
+          },
+          {
+            "status": 200,
+            "httpMs": 124.2000000178814,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 129.59999999403954,
+            "bytes": 3834
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 100.90000000596046,
+            "decodeMs": 4.5999999940395355,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 106.59999999403954,
+            "bytes": 2358
+          },
+          {
+            "status": 200,
+            "httpMs": 110.5,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 116.40000000596046,
+            "bytes": 3940
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 116.59999999403954,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 122.5,
+            "bytes": 2358
+          },
+          {
+            "status": 200,
+            "httpMs": 111.09999999403954,
+            "decodeMs": 4.600000023841858,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 116.59999999403954,
+            "bytes": 3940
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 158,
+            "decodeMs": 5.300000011920929,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 164.10000002384186,
+            "bytes": 2366
+          },
+          {
+            "status": 200,
+            "httpMs": 179.09999999403954,
+            "decodeMs": 5.9000000059604645,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 185.89999997615814,
+            "bytes": 3994
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 113.59999999403954,
+            "decodeMs": 4.300000011920929,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 118.90000000596046,
+            "bytes": 2366
+          },
+          {
+            "status": 200,
+            "httpMs": 134.90000000596046,
+            "decodeMs": 5.699999988079071,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 141.40000000596046,
+            "bytes": 3994
+          }
+        ]
+      ]
+    },
+    {
+      "mode": "dynamic-two-renderers",
+      "renderLanes": 2,
+      "decodedCacheMiB": 32,
+      "webpEffort": 2,
+      "scenario": "dynamic-fog-two-player-night-r3",
+      "node": "v24.13.0",
+      "browser": "159.0.8154.6",
+      "browserCpuRate": 1,
+      "movementMs": [
+        28.05190000000016,
+        45.105499999999665,
+        34.5021999999999,
+        58.59729999999945,
+        33.4992000000002,
+        44.75600000000031,
+        141.70899999999983,
+        33.96700000000055
+      ],
+      "doorMs": [
+        28.02669999999989,
+        36.22890000000007,
+        33.807000000000244,
+        32.81810000000041,
+        29.783000000000357,
+        40.19699999999966,
+        55.775000000000546,
+        184.20479999999952,
+        36.044200000000274,
+        57.860899999999674,
+        59.643299999999726,
+        54.881500000000415,
+        86.03560000000016,
+        44.66069999999854,
+        28.227199999999357,
+        31.330799999999726
+      ],
+      "sceneSize": [
+        2048,
+        2048
+      ],
+      "successes": 32,
+      "requests": 32,
+      "summary": {
+        "httpMs": {
+          "p50": 248.2000000178814,
+          "p95": 431.5
+        },
+        "decodeMs": {
+          "p50": 5.0999999940395355,
+          "p95": 6.5999999940395355
+        },
+        "drawReadbackMs": {
+          "p50": 0.9000000059604645,
+          "p95": 1.0999999940395355
+        },
+        "toCanvasMs": {
+          "p50": 254.10000002384186,
+          "p95": 437.5
+        }
+      },
+      "rounds": [
+        [
+          {
+            "status": 200,
+            "httpMs": 339.90000000596046,
+            "decodeMs": 7.300000011920929,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 348.2000000178814,
+            "bytes": 5510
+          },
+          {
+            "status": 200,
+            "httpMs": 147.80000001192093,
+            "decodeMs": 5.5,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 154.10000002384186,
+            "bytes": 6518
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 387.2999999821186,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 393.19999998807907,
+            "bytes": 5228
+          },
+          {
+            "status": 200,
+            "httpMs": 248.2000000178814,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 254.10000002384186,
+            "bytes": 6518
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 350,
+            "decodeMs": 6.4000000059604645,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 357.5,
+            "bytes": 5524
+          },
+          {
+            "status": 200,
+            "httpMs": 166.60000002384186,
+            "decodeMs": 5.699999988079071,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 173.40000000596046,
+            "bytes": 6576
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 315.2000000178814,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 321.09999999403954,
+            "bytes": 5062
+          },
+          {
+            "status": 200,
+            "httpMs": 192,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 197.7000000178814,
+            "bytes": 6576
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 312.40000000596046,
+            "decodeMs": 6.5999999940395355,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 319.7999999821186,
+            "bytes": 5538
+          },
+          {
+            "status": 200,
+            "httpMs": 172.69999998807907,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 178.40000000596046,
+            "bytes": 6872
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 350.30000001192093,
+            "decodeMs": 5.300000011920929,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 356.60000002384186,
+            "bytes": 5118
+          },
+          {
+            "status": 200,
+            "httpMs": 193.10000002384186,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 198.90000000596046,
+            "bytes": 6872
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 354.2000000178814,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 360.10000002384186,
+            "bytes": 5664
+          },
+          {
+            "status": 200,
+            "httpMs": 244.59999999403954,
+            "decodeMs": 4.4000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 250,
+            "bytes": 7068
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 431.5,
+            "decodeMs": 5.300000011920929,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 437.5,
+            "bytes": 5202
+          },
+          {
+            "status": 200,
+            "httpMs": 236.7000000178814,
+            "decodeMs": 4.799999982118607,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 242.30000001192093,
+            "bytes": 7068
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 422.7000000178814,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 428.5,
+            "bytes": 5798
+          },
+          {
+            "status": 200,
+            "httpMs": 178.30000001192093,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 184,
+            "bytes": 7130
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 426.80000001192093,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 432.40000000596046,
+            "bytes": 5252
+          },
+          {
+            "status": 200,
+            "httpMs": 201.39999997615814,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 207.19999998807907,
+            "bytes": 7130
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 404.59999999403954,
+            "decodeMs": 5.799999982118607,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 411.39999997615814,
+            "bytes": 5814
+          },
+          {
+            "status": 200,
+            "httpMs": 206,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 211.80000001192093,
+            "bytes": 7124
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 483.90000000596046,
+            "decodeMs": 5.699999988079071,
+            "drawReadbackMs": 1.100000023841858,
+            "toCanvasMs": 490.7000000178814,
+            "bytes": 5236
+          },
+          {
+            "status": 200,
+            "httpMs": 229.90000000596046,
+            "decodeMs": 5.300000011920929,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 236.09999999403954,
+            "bytes": 7124
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 391.90000000596046,
+            "decodeMs": 5.199999988079071,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 398.09999999403954,
+            "bytes": 5834
+          },
+          {
+            "status": 200,
+            "httpMs": 186.7000000178814,
+            "decodeMs": 5,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 192.7000000178814,
+            "bytes": 7216
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 335.89999997615814,
+            "decodeMs": 5.5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 342.2999999821186,
+            "bytes": 5168
+          },
+          {
+            "status": 200,
+            "httpMs": 237.5,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 243.2999999821186,
+            "bytes": 7216
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 333.40000000596046,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 339.40000000596046,
+            "bytes": 6008
+          },
+          {
+            "status": 200,
+            "httpMs": 134.7000000178814,
+            "decodeMs": 4.299999982118607,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 139.80000001192093,
+            "bytes": 7506
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 316,
+            "decodeMs": 6,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 322.90000000596046,
+            "bytes": 5368
+          },
+          {
+            "status": 200,
+            "httpMs": 175.09999999403954,
+            "decodeMs": 5.5999999940395355,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 181.59999999403954,
+            "bytes": 7506
+          }
+        ]
+      ]
+    },
+    {
+      "mode": "dynamic-effort-one",
+      "renderLanes": 2,
+      "decodedCacheMiB": 32,
+      "webpEffort": 1,
+      "scenario": "dynamic-fog-two-player-night-r3",
+      "node": "v24.13.0",
+      "browser": "159.0.8154.6",
+      "browserCpuRate": 1,
+      "movementMs": [
+        33.82499999999982,
+        56.734899999999925,
+        47.760299999999916,
+        218.5616,
+        143.90869999999995,
+        33.38270000000011,
+        28.897800000000643,
+        22.361399999999776
+      ],
+      "doorMs": [
+        68.52469999999994,
+        117.16790000000037,
+        38.33069999999998,
+        57.53870000000006,
+        46.683899999999994,
+        46.72219999999925,
+        273.16120000000046,
+        213.86279999999988,
+        82.20069999999942,
+        30.64890000000014,
+        37.464099999999235,
+        42.1940999999988,
+        53.019500000000335,
+        79.62519999999859,
+        36.192800000000716,
+        26.827400000000125
+      ],
+      "sceneSize": [
+        2048,
+        2048
+      ],
+      "successes": 32,
+      "requests": 32,
+      "summary": {
+        "httpMs": {
+          "p50": 321.5,
+          "p95": 736.7999999821186
+        },
+        "decodeMs": {
+          "p50": 6.199999988079071,
+          "p95": 6.800000011920929
+        },
+        "drawReadbackMs": {
+          "p50": 0.8999999761581421,
+          "p95": 1.199999988079071
+        },
+        "toCanvasMs": {
+          "p50": 329,
+          "p95": 742.2999999821186
+        }
+      },
+      "rounds": [
+        [
+          {
+            "status": 200,
+            "httpMs": 329,
+            "decodeMs": 6.199999988079071,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 336.19999998807907,
+            "bytes": 5412
+          },
+          {
+            "status": 200,
+            "httpMs": 289.69999998807907,
+            "decodeMs": 5.200000017881393,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 295.7999999821186,
+            "bytes": 6560
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 645.7999999821186,
+            "decodeMs": 6.300000011920929,
+            "drawReadbackMs": 1.199999988079071,
+            "toCanvasMs": 653.2999999821186,
+            "bytes": 5250
+          },
+          {
+            "status": 200,
+            "httpMs": 507,
+            "decodeMs": 6.4000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 514.4000000059605,
+            "bytes": 6560
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 338.5,
+            "decodeMs": 6.5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 345.90000000596046,
+            "bytes": 5428
+          },
+          {
+            "status": 200,
+            "httpMs": 156,
+            "decodeMs": 5.0999999940395355,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 162.09999999403954,
+            "bytes": 6618
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 407.09999999403954,
+            "decodeMs": 6.199999988079071,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 414,
+            "bytes": 5150
+          },
+          {
+            "status": 200,
+            "httpMs": 194.59999999403954,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 200.09999999403954,
+            "bytes": 6618
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 347.40000000596046,
+            "decodeMs": 6.299999982118607,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 354.69999998807907,
+            "bytes": 5440
+          },
+          {
+            "status": 200,
+            "httpMs": 214.90000000596046,
+            "decodeMs": 4.699999988079071,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 220.5,
+            "bytes": 6916
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 454.7999999821186,
+            "decodeMs": 6.300000011920929,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 461.89999997615814,
+            "bytes": 5148
+          },
+          {
+            "status": 200,
+            "httpMs": 289.69999998807907,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 295.2999999821186,
+            "bytes": 6916
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 892.4000000059605,
+            "decodeMs": 6.199999988079071,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 899.4000000059605,
+            "bytes": 5554
+          },
+          {
+            "status": 200,
+            "httpMs": 736.7999999821186,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 742.2999999821186,
+            "bytes": 7112
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 531.2999999821186,
+            "decodeMs": 6.5,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 538.5999999940395,
+            "bytes": 5262
+          },
+          {
+            "status": 200,
+            "httpMs": 519.5999999940395,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 525.3999999761581,
+            "bytes": 7112
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 427.30000001192093,
+            "decodeMs": 6.199999988079071,
+            "drawReadbackMs": 1.300000011920929,
+            "toCanvasMs": 434.80000001192093,
+            "bytes": 5654
+          },
+          {
+            "status": 200,
+            "httpMs": 333.90000000596046,
+            "decodeMs": 5.4000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 340.10000002384186,
+            "bytes": 7174
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 354.19999998807907,
+            "decodeMs": 6.700000017881393,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 361.69999998807907,
+            "bytes": 5364
+          },
+          {
+            "status": 200,
+            "httpMs": 188.40000000596046,
+            "decodeMs": 6.399999976158142,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 195.59999999403954,
+            "bytes": 7174
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 378,
+            "decodeMs": 6.199999988079071,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 385,
+            "bytes": 5760
+          },
+          {
+            "status": 200,
+            "httpMs": 211.69999998807907,
+            "decodeMs": 4.800000011920929,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 217.40000000596046,
+            "bytes": 7166
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 315.59999999403954,
+            "decodeMs": 6.200000017881393,
+            "drawReadbackMs": 1.0999999940395355,
+            "toCanvasMs": 322.90000000596046,
+            "bytes": 5338
+          },
+          {
+            "status": 200,
+            "httpMs": 225.90000000596046,
+            "decodeMs": 5.9000000059604645,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 232.7000000178814,
+            "bytes": 7166
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 362.90000000596046,
+            "decodeMs": 7.199999988079071,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 371,
+            "bytes": 5852
+          },
+          {
+            "status": 200,
+            "httpMs": 239.30000001192093,
+            "decodeMs": 5,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 245,
+            "bytes": 7256
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 321.5,
+            "decodeMs": 6.600000023841858,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 329,
+            "bytes": 5396
+          },
+          {
+            "status": 200,
+            "httpMs": 151.59999999403954,
+            "decodeMs": 5.5,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 158,
+            "bytes": 7256
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 255.40000000596046,
+            "decodeMs": 6.800000011920929,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 263.2000000178814,
+            "bytes": 6070
+          },
+          {
+            "status": 200,
+            "httpMs": 164.90000000596046,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 170.2000000178814,
+            "bytes": 7542
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 291.7000000178814,
+            "decodeMs": 6.0999999940395355,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 298.59999999403954,
+            "bytes": 5530
+          },
+          {
+            "status": 200,
+            "httpMs": 123.40000000596046,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 129.30000001192093,
+            "bytes": 7542
+          }
+        ]
+      ]
+    },
+    {
+      "mode": "dynamic-effort-one-repeat",
+      "renderLanes": 2,
+      "decodedCacheMiB": 32,
+      "webpEffort": 1,
+      "scenario": "dynamic-fog-two-player-night-r3",
+      "node": "v24.13.0",
+      "browser": "159.0.8154.6",
+      "browserCpuRate": 1,
+      "movementMs": [
+        23.560600000000022,
+        23.141099999999824,
+        29.070500000000266,
+        35.21299999999974,
+        21.68449999999939,
+        35.57670000000053,
+        26.113900000000285,
+        22.819099999999708
+      ],
+      "doorMs": [
+        22.642100000000028,
+        26.334400000000187,
+        24.504399999999805,
+        23.26229999999987,
+        30.504999999999654,
+        38.36380000000008,
+        30.50669999999991,
+        29.33849999999984,
+        21.678400000000693,
+        25.760199999999713,
+        41.00330000000031,
+        32.977499999999964,
+        32.6233000000002,
+        36.842499999999745,
+        27.17109999999957,
+        27.119299999999384
+      ],
+      "sceneSize": [
+        2048,
+        2048
+      ],
+      "successes": 32,
+      "requests": 32,
+      "summary": {
+        "httpMs": {
+          "p50": 209.09999999403954,
+          "p95": 327.69999998807907
+        },
+        "decodeMs": {
+          "p50": 5.9000000059604645,
+          "p95": 7.100000023841858
+        },
+        "drawReadbackMs": {
+          "p50": 0.800000011920929,
+          "p95": 1.2000000178813934
+        },
+        "toCanvasMs": {
+          "p50": 214.5,
+          "p95": 335.09999999403954
+        }
+      },
+      "rounds": [
+        [
+          {
+            "status": 200,
+            "httpMs": 259.7999999821186,
+            "decodeMs": 7.200000017881393,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 267.7999999821186,
+            "bytes": 5412
+          },
+          {
+            "status": 200,
+            "httpMs": 145.59999999403954,
+            "decodeMs": 4.5999999940395355,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 151,
+            "bytes": 6560
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 379.40000000596046,
+            "decodeMs": 6.200000017881393,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 386.40000000596046,
+            "bytes": 5250
+          },
+          {
+            "status": 200,
+            "httpMs": 118.60000002384186,
+            "decodeMs": 4.899999976158142,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 124.30000001192093,
+            "bytes": 6560
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 287.7000000178814,
+            "decodeMs": 6.699999988079071,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 295.2000000178814,
+            "bytes": 5428
+          },
+          {
+            "status": 200,
+            "httpMs": 116.09999999403954,
+            "decodeMs": 4.699999988079071,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 121.69999998807907,
+            "bytes": 6618
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 250.59999999403954,
+            "decodeMs": 6.9000000059604645,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 258.39999997615814,
+            "bytes": 5150
+          },
+          {
+            "status": 200,
+            "httpMs": 128.7999999821186,
+            "decodeMs": 4.4000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 134.19999998807907,
+            "bytes": 6618
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 307.69999998807907,
+            "decodeMs": 6.5,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 314.90000000596046,
+            "bytes": 5440
+          },
+          {
+            "status": 200,
+            "httpMs": 146.40000000596046,
+            "decodeMs": 4.4000000059604645,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 151.69999998807907,
+            "bytes": 6916
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 327.69999998807907,
+            "decodeMs": 6.600000023841858,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 335.09999999403954,
+            "bytes": 5148
+          },
+          {
+            "status": 200,
+            "httpMs": 147.19999998807907,
+            "decodeMs": 6.200000017881393,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 154.30000001192093,
+            "bytes": 6916
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 297.5,
+            "decodeMs": 5.9000000059604645,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 304.30000001192093,
+            "bytes": 5554
+          },
+          {
+            "status": 200,
+            "httpMs": 180.30000001192093,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 186,
+            "bytes": 7112
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 293.7999999821186,
+            "decodeMs": 6,
+            "drawReadbackMs": 0.5999999940395355,
+            "toCanvasMs": 300.39999997615814,
+            "bytes": 5262
+          },
+          {
+            "status": 200,
+            "httpMs": 126.5,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 0.699999988079071,
+            "toCanvasMs": 131.69999998807907,
+            "bytes": 7112
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 277.2000000178814,
+            "decodeMs": 6.5,
+            "drawReadbackMs": 1.2999999821186066,
+            "toCanvasMs": 285,
+            "bytes": 5654
+          },
+          {
+            "status": 200,
+            "httpMs": 170.09999999403954,
+            "decodeMs": 5.9000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 176.80000001192093,
+            "bytes": 7174
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 317.80000001192093,
+            "decodeMs": 6.4000000059604645,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 325,
+            "bytes": 5364
+          },
+          {
+            "status": 200,
+            "httpMs": 135.59999999403954,
+            "decodeMs": 5.4000000059604645,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 141.90000000596046,
+            "bytes": 7174
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 301.7999999821186,
+            "decodeMs": 7.100000023841858,
+            "drawReadbackMs": 0.8999999761581421,
+            "toCanvasMs": 309.7999999821186,
+            "bytes": 5760
+          },
+          {
+            "status": 200,
+            "httpMs": 186.2999999821186,
+            "decodeMs": 4.300000011920929,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 191.5,
+            "bytes": 7166
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 268.30000001192093,
+            "decodeMs": 6.4000000059604645,
+            "drawReadbackMs": 1.199999988079071,
+            "toCanvasMs": 275.90000000596046,
+            "bytes": 5338
+          },
+          {
+            "status": 200,
+            "httpMs": 152.09999999403954,
+            "decodeMs": 4.5,
+            "drawReadbackMs": 0.7000000178813934,
+            "toCanvasMs": 157.30000001192093,
+            "bytes": 7166
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 278.80000001192093,
+            "decodeMs": 6.5,
+            "drawReadbackMs": 0.7999999821186066,
+            "toCanvasMs": 286.09999999403954,
+            "bytes": 5852
+          },
+          {
+            "status": 200,
+            "httpMs": 181.5,
+            "decodeMs": 4.9000000059604645,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 187.2000000178814,
+            "bytes": 7256
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 271.30000001192093,
+            "decodeMs": 6.799999982118607,
+            "drawReadbackMs": 0.800000011920929,
+            "toCanvasMs": 278.90000000596046,
+            "bytes": 5396
+          },
+          {
+            "status": 200,
+            "httpMs": 209.09999999403954,
+            "decodeMs": 4.4000000059604645,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 214.5,
+            "bytes": 7256
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 300.2999999821186,
+            "decodeMs": 5.9000000059604645,
+            "drawReadbackMs": 0.9000000059604645,
+            "toCanvasMs": 307.09999999403954,
+            "bytes": 6070
+          },
+          {
+            "status": 200,
+            "httpMs": 185.80000001192093,
+            "decodeMs": 4.899999976158142,
+            "drawReadbackMs": 1,
+            "toCanvasMs": 191.69999998807907,
+            "bytes": 7542
+          }
+        ],
+        [
+          {
+            "status": 200,
+            "httpMs": 300.69999998807907,
+            "decodeMs": 6.0999999940395355,
+            "drawReadbackMs": 1.2000000178813934,
+            "toCanvasMs": 308,
+            "bytes": 5530
+          },
+          {
+            "status": 200,
+            "httpMs": 138,
+            "decodeMs": 4.699999988079071,
+            "drawReadbackMs": 1.199999988079071,
+            "toCanvasMs": 143.89999997615814,
+            "bytes": 7542
+          }
+        ]
+      ]
+    }
+  ]
+}

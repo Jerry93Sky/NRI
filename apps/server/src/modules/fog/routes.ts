@@ -18,29 +18,43 @@ const resetFogSchema = updateMovementPolicySchema.pick({ expectedRevision: true 
 const statuses = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, FOG_CHANGED: 409, FOG_CANCELLED: 499 };
 
 export function registerFogRoutes(app: FastifyInstance, io: Server) {
-  const admission = createUploadAdmission(1, 4, 5000);
+  const admission = createUploadAdmission(2, 4, 5000);
   async function sendRaster(request: FastifyRequest, reply: FastifyReply, preview: boolean) {
     reply.header('Cache-Control', 'private, no-store');
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
     const params = preview ? parseBody(previewParams, request.params) : { ...parseBody(sceneParams, request.params), playerId: undefined };
-    const profile = createFogProfile();
+    const probe = request.headers['x-everdoor-fog-probe'];
+    const profile = createFogProfile(typeof probe === 'string' ? probe : undefined);
     const cancelled = new AbortController();
     const cancel = () => cancelled.abort();
     reply.raw.once('close', cancel);
     const release = await admission.acquire(cancelled.signal);
     profile?.mark('queue');
+    const accepted = profile && admission.stats();
+    let bytes = 0;
+    let status = 500;
     try {
-      if (!release) return reply.header('Retry-After', '1').code(503).send({ error: 'FOG_BUSY' });
+      if (!release) {
+        status = 503;
+        return reply.header('Retry-After', '1').code(status).send({ error: 'FOG_BUSY' });
+      }
       const result = await readFogRaster(digest(cookie), params.sceneId, undefined, {
         ...(params.playerId && { previewPlayerId: params.playerId }), profile, signal: cancelled.signal,
       });
-      if ('error' in result) return reply.code(statuses[result.error]).send({ error: result.error });
-      return reply.type('image/webp').header('X-Content-Type-Options', 'nosniff').header('Accept-Ranges', 'none').send(result.image);
+      if ('error' in result) {
+        status = statuses[result.error];
+        return reply.code(status).send({ error: result.error });
+      }
+      status = 200;
+      bytes = result.image.byteLength;
+      return reply.type('image/webp').header('X-Content-Type-Options', 'nosniff').header('Accept-Ranges', 'none')
+        .header('X-Everdoor-Visible-Area', result.hasVisibleArea ? 'yes' : 'no')
+        .header('X-Everdoor-Sight-Source', result.hasSightSource ? 'yes' : 'no').send(result.image);
     } finally {
       reply.raw.removeListener('close', cancel);
       release?.();
-      profile?.finish();
+      profile?.finish(cancelled.signal.aborted ? 499 : status, bytes, accepted && { accepted, released: admission.stats() });
     }
   }
   app.get(fogPath, { exposeHeadRoute: false }, (request, reply) => sendRaster(request, reply, false));

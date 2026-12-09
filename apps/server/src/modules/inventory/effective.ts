@@ -1,7 +1,10 @@
 import {sql} from 'drizzle-orm';
 import type {ItemDocument} from '@nri/contracts/item-studio';
 import type {RuleForm,RuleValues} from '@nri/contracts/rules';
+import { compatibleItemPins } from '../rulesets/dndVersionCompatibility.js';
+import type { PinColumns } from '../rulesets/packages.js';
 import type {Transaction} from '../../security/commandAccess.js';
+import { dndEditionForPackage, hasExpandedDndRules } from '@nri/contracts/dnd';
 
 type Modifier=ItemDocument['modifiers'][number];
 
@@ -28,16 +31,34 @@ export function applyModifiers(base:RuleValues,form:RuleForm,modifiers:Modifier[
 }
 
 /** Query only mechanical fields for Rules Engine execution; the character sheet keeps its editable base. */
-export async function equippedEffects(tx:Transaction,row:{id:string;campaignId:string;digest:string}) {
-  const {rows}=await tx.execute<{mods:Modifier[];states:string[]|null}>(sql`SELECT r.document->'modifiers' AS mods,r.document->'equippedStates' AS states
+export async function equippedEffects(tx:Transaction,row:RuleCharacter, includeConcentration = false) {
+  // The fog sight path uses gear only. Playing a sheet or resolving an attack also reads the active spell source.
+  const ward = includeConcentration ? sql`
+    UNION ALL SELECT '[{"fieldId":"armour-bonus","amount":2,"stack":"sum"}]'::jsonb, NULL, NULL
+      FROM dnd_concentration c JOIN rule_runs cast_run ON cast_run.id=c.activation_id
+      WHERE c.character_id=${row.id} AND cast_run.campaign_id=${row.campaignId} AND cast_run.character_id=${row.id}
+        AND c.spell_id='shield-of-faith' AND cast_run.record->>'concentrationTarget'='self'` : sql``;
+  const pins = compatibleItemPins(row);
+  const allowed = sql.join(pins.map(pin => sql`${JSON.stringify(pin)}::jsonb`), sql`, `);
+  const {rows}=await tx.execute<{mods:Modifier[];states:string[]|null;mainHandTags:string[]|null}>(sql`
+    SELECT r.document->'modifiers' AS mods,r.document->'equippedStates' AS states,
+      CASE WHEN i.equipped_slot='main-hand' AND r.document->>'category'='weapon' THEN r.document->'tags' END AS "mainHandTags"
       FROM item_instances i JOIN item_revisions r ON r.definition_id=i.definition_id AND r.revision=i.definition_revision
       WHERE i.campaign_id=${row.campaignId} AND i.holder_kind='CHARACTER' AND i.holder_id=${row.id}
-        AND i.equipped_slot IS NOT NULL AND r.document->'rulesPin'->>'digest'=${row.digest}`);
-  return {modifiers:rows.flatMap(r=>r.mods),states:rows.flatMap(r=>r.states??[])};
+        AND i.equipped_slot IS NOT NULL AND r.document->'rulesPin' IN (${allowed})
+      ${ward}`);
+  return {modifiers:rows.flatMap(r=>r.mods),states:rows.flatMap(r=>r.states??[]),
+    mainHandTags:rows.flatMap(r=>r.mainHandTags??[])};
 }
 
-export async function effectiveRuleValues(tx:Transaction,row:{id:string;campaignId:string;digest:string;values:RuleValues},form:RuleForm) {
-  return applyModifiers(row.values,form,(await equippedEffects(tx,row)).modifiers);
+type RuleCharacter = PinColumns & { id: string; campaignId: string };
+
+export function activeRuleEffects(tx: Transaction, row: RuleCharacter) {
+  return equippedEffects(tx, row, hasExpandedDndRules(row.version) && Boolean(dndEditionForPackage(row)));
+}
+
+export async function effectiveRuleValues(tx: Transaction, row: RuleCharacter & { values: RuleValues }, form: RuleForm) {
+  return applyModifiers(row.values, form, (await activeRuleEffects(tx, row)).modifiers);
 }
 
 /** Strip transient bonuses before persisting a rules action's result. Saturated unchanged scores keep their original base. */

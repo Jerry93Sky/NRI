@@ -148,7 +148,7 @@ test('GM and two players share routes, scene areas and token appearance',async({
     expect((await tokens(players[0]!)).some(t=>t.id===actor.id)).toBe(false);
     expect((await page.request.post(path,{data:{sourceSceneId:draft.id,destinationSceneId:scene.id,expectedVersion:placement.version,x:traveler.x,y:traveler.y}})).ok()).toBe(true);
     const shelf=page.locator('.scene-shelf');await shelf.locator('summary').click();await shelf.getByLabel('Favorite scene').check();await shelf.getByLabel('Folder',{exact:true}).fill('Coast');
-    await page.reload();await page.getByRole('button',{name:new RegExp(title)}).click();await page.getByRole('button',{name:/Open table/}).click();await shelf.locator('summary').click();await expect(shelf.getByLabel('Favorite scene')).toBeChecked();
+    await page.reload();await shelf.locator('summary').click();await expect(shelf.getByLabel('Favorite scene')).toBeChecked();
     await expect(shelf.getByLabel('Folder',{exact:true})).toHaveValue('Coast');
     await shelf.locator('summary').click();await button(page,'Fit scene').click();
     const vb=(await page.locator('.table-canvas canvas').boundingBox())!;

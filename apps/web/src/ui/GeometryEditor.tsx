@@ -82,6 +82,8 @@ export function GeometryEditor({ editor, onOpen, onResetFog, lighting, sceneId, 
       {(loading || saving) && <small role="status">{t(loading ? 'loading' : 'geometrySaving')}</small>}
       {editor.error && <small role="status">{t(`geometryError_${editor.error}`, { defaultValue: editor.error })}</small>}
       {editor.retry && <button type="button" className="quiet-button" onClick={editor.retry}>{t('geometryRetry')}</button>}
+      {editor.error && !editor.retry && !editor.editable && <button type="button" className="quiet-button"
+        onClick={editor.retrySnapshot}>{t('geometryReload')}</button>}
       </div>
     </div>}
   </div>;

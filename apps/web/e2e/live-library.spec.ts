@@ -1,4 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
+import {blankItem} from '@nri/contracts/item-studio';
 
 async function post(page:Page,path:string,data:unknown){
   const response=await page.request.post(path,{data});
@@ -25,6 +26,12 @@ test('GM improvises a private clue, a manual sheet and an item on a rules-free t
     const {token}=await post(gm,'/api/tokens',{sceneId:scene.id,name:'Rowan’s boat',x:8,y:9});
     await post(gm,'/api/tokens/'+token.id+'/owner',{ownerUserId:owner});
     await post(gm,'/api/master-studio/materials',{id:crypto.randomUUID(),document:{kind:'NPC',title:'Harbor cartographer',gmNotes:'PRIVATE cartography'}});
+    const itemPath='/api/item-studio/definitions';
+    const compassId=crypto.randomUUID();
+    const compass=blankItem('Published brass compass');
+    await post(gm,itemPath,{id:compassId,document:compass});
+    await post(gm,itemPath+'/'+compassId+'/publish',{expectedRevision:1});
+    expect((await gm.request.put(itemPath+'/'+compassId,{data:{expectedRevision:1,document:{...compass,title:'Draft compass revision'}}})).ok()).toBe(true);
     await gm.goto('/');await gm.getByRole('button',{name:title,exact:true}).click();
     await gm.getByRole('button',{name:/Open table/}).click();await expect(gm.locator('.live-status')).toHaveText('Live');
     await gm.getByRole('button',{name:'Live Library',exact:true}).click();
@@ -36,6 +43,9 @@ test('GM improvises a private clue, a manual sheet and an item on a rules-free t
     const tokensPath='/api/scenes/'+scene.id+'/tokens';
     await expect.poll(async()=>JSON.stringify(await (await player.request.get(tokensPath)).json())).toContain('Harbor cartographer');
     expect(await (await player.request.get(tokensPath)).text()).not.toContain('PRIVATE cartography');
+    await library.getByLabel('Find a source').fill('compass');
+    await expect(library.getByRole('button',{name:/Published brass compass/})).toBeVisible();
+    await expect(library.getByRole('button',{name:/Draft compass revision/})).toHaveCount(0);
     await library.getByRole('button',{name:'Create here',exact:true}).click();
     await library.getByLabel('New session entry').selectOption('clue');
     await library.getByLabel('Clue title').fill('Letter under the oar');
@@ -53,6 +63,13 @@ test('GM improvises a private clue, a manual sheet and an item on a rules-free t
     await library.getByLabel('Player text').fill('Reception moved to the east pier.');
     await library.getByRole('button',{name:'Save session copy',exact:true}).click();
     await expect.poll(playerRead).toContain('east pier');
+    await library.getByRole('button',{name:'Save player text to personal library',exact:true}).click();
+    await expect(library.getByRole('status')).toContainText('Saved to your personal library');
+    const personal=(await (await gm.request.get('/api/master-studio/materials')).json()).materials as {id:string;title:string}[];
+    const clueCopy=personal.find(material=>material.title==='Letter under the oar')!;
+    const copy=await (await gm.request.get('/api/master-studio/materials/'+clueCopy.id)).json();
+    expect(copy.material.publicText).toBe('Reception moved to the east pier.');
+    expect(copy.material.gmNotes).toBe('');
     await library.getByRole('button',{name:'Remove from session',exact:true}).click();
     await expect.poll(playerRead).not.toContain('east pier');
     await library.getByLabel('Archived materials').check();
@@ -60,6 +77,20 @@ test('GM improvises a private clue, a manual sheet and an item on a rules-free t
     await expect(library.getByRole('status')).toContainText('Restored privately');
     expect(await playerRead()).not.toContain('east pier');
     await library.getByRole('button',{name:'Create here',exact:true}).click();
+    await library.getByLabel('New session entry').selectOption('note');
+    await library.getByLabel('Note title').fill('Log of the lighthouse');
+    await library.getByLabel('Note text').fill('Keeper saw a second boat.');
+    await expect(library.getByLabel('Handout audience')).toHaveValue('GM');
+    await library.getByRole('button',{name:'Save note',exact:true}).click();
+    await expect(library.getByRole('status')).toContainText('Note saved');
+    await library.getByLabel('New session entry').selectOption('document');
+    await library.getByLabel('Document title').fill('Customs permit');
+    await library.getByLabel('Document text').fill('Approved for one crate.');
+    await library.getByLabel('Handout audience').selectOption('PARTY');
+    await library.getByRole('button',{name:'Save document',exact:true}).click();
+    await expect(library.getByRole('status')).toContainText('Document saved');
+    await expect.poll(playerRead).toContain('Approved for one crate.');
+    expect(await playerRead()).not.toContain('Keeper saw a second boat.');
     await library.getByLabel('New session entry').selectOption('sheet');
     await library.getByLabel('Existing scene token').selectOption({label:'Rowan’s boat'});
     await library.getByRole('button',{name:'Attach manual sheet',exact:true}).click();
@@ -81,6 +112,94 @@ test('GM improvises a private clue, a manual sheet and an item on a rules-free t
     const denied=await player.request.post(path+'/place-live',{data:{sceneId:scene.id,requestId:crypto.randomUUID(),
       source:{kind:'MANUAL_ITEM',title:'Denied',description:'',quantity:1,target:{kind:'CHARACTER',characterId:hero.id}}}});
     expect(denied.status()).toBe(403);
+    await library.getByLabel('Manual item name').fill('Reusable key sketch');
+    await library.getByRole('button',{name:'Save as personal item draft'}).click();
+    await expect(library.getByRole('status')).toContainText('Saved as an Item Studio draft');
+    const personalItems=(await (await gm.request.get(itemPath)).json()).items as {document:{title:string};published:number[]}[];
+    expect(personalItems.find(entry=>entry.document.title==='Reusable key sketch')?.published).toEqual([]);
+    await library.getByLabel('New session entry').selectOption({label:'Save token as NPC'});
+    await library.getByLabel('Existing scene token').selectOption({label:'Harbor cartographer'});
+    await library.getByRole('button',{name:'Save NPC to personal library'}).click();
+    await expect(library.getByRole('status')).toContainText('NPC copied to your personal library');
+    const npcs=(await (await gm.request.get('/api/master-studio/materials')).json()).materials as {id:string;title:string}[];
+    expect(npcs.filter(entry=>entry.title==='Harbor cartographer')).toHaveLength(2);
     if(process.env.NRI_LIVE_SCREENSHOTS==='1')await gm.screenshot({path:info.outputPath('live-library.png')});
+  }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
+
+test('live library map drop prompts before replacing, remembers a favorite and creates an authorized draft',async({browser,baseURL},info)=>{
+  const contexts=await Promise.all(['host','player'].map(()=>browser.newContext({baseURL:baseURL!,locale:'en-US',viewport:{width:1440,height:900}})));
+  try{
+    const [gm,player]=await Promise.all(contexts.map(c=>c.newPage())) as [Page,Page];
+    await account(gm,'Chart Keeper');await account(player,'Chart Reader');
+    const title='Lantern dock '+crypto.randomUUID().slice(0,5);
+    const {campaign}=await post(gm,'/api/campaigns',{title,description:'Map drop and confirmations'});
+    const {scene}=await post(gm,'/api/scenes',{campaignId:campaign.id,title:'Dock'});
+    const {invitation}=await post(gm,'/api/invitations',{campaignId:campaign.id});
+    await post(player,'/api/invitations/'+invitation+'/accept',{});
+    const {campaign:other}=await post(gm,'/api/campaigns',{title:title+' outside',description:''});
+    await gm.goto('/');await gm.getByRole('button',{name:title,exact:true}).click();
+    await gm.getByRole('button',{name:/Open table/}).click();await expect(gm.locator('.live-status')).toHaveText('Live');
+    const library=gm.locator('.live-library');
+    await gm.getByRole('button',{name:'Live Library',exact:true}).click();
+    await library.getByRole('button',{name:'Upload or manage images'}).click();
+    const assetDialog=gm.locator('.asset-library-dialog');
+    await assetDialog.getByRole('combobox',{name:'Upload as'}).selectOption('MAP');
+    const png=await gm.evaluate(()=>{
+      const canvas=document.createElement('canvas');canvas.width=192;canvas.height=128;
+      const g=canvas.getContext('2d')!;g.fillStyle='#386567';g.fillRect(0,0,192,128);g.fillStyle='#dfbd87';g.fillRect(18,18,40,40);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    });
+    const uploaded=gm.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/assets')&&r.status()===201);
+    await assetDialog.locator('input[type=file]').setInputFiles({name:'galleon-chart.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+    const {assets:[asset]}=await (await uploaded).json();
+    await assetDialog.locator('header button').click();
+    await library.getByLabel('Find a source').fill('galleon');
+    const chart=library.getByRole('button',{name:/galleon-chart/});
+    await chart.click({button:'right'});
+    await gm.getByRole('menu',{name:'galleon-chart.png'}).getByRole('menuitem',{name:'Add to favorites'}).click();
+    await library.getByLabel('Source collection').selectOption('favorites');
+    await expect(chart).toBeVisible();
+    const canvas=gm.locator('.table-canvas canvas').first();
+    await expect(canvas).toBeVisible();
+    const picker=gm.getByRole('dialog',{name:'Use map'});
+    await chart.dragTo(canvas);
+    await expect(picker).toBeVisible();
+    await picker.getByRole('button',{name:'Replace current background'}).click();
+    await expect(picker.getByText('Explored areas will be cleared',{exact:false})).toBeVisible();
+    if(process.env.NRI_LIVE_SCREENSHOTS==='1')await gm.screenshot({path:info.outputPath('live-library-map-confirmation.png')});
+    await picker.getByRole('button',{name:'Cancel',exact:true}).click();
+    const scenesPath='/api/campaigns/'+campaign.id+'/scenes';
+    const scenes=async()=>await (await gm.request.get(scenesPath)).json();
+    expect((await scenes()).find((x:{id:string})=>x.id===scene.id).backgroundAssetId).toBeNull();
+    await chart.click();
+    await library.getByRole('button',{name:'Use map',exact:true}).click();
+    await picker.getByRole('button',{name:'Place as image'}).click();
+    await expect(picker).toBeHidden();
+    await expect.poll(async()=>await (await gm.request.get('/api/scenes/'+scene.id+'/objects')).text()).toContain(asset.id);
+    expect((await scenes()).find((x:{id:string})=>x.id===scene.id).backgroundAssetId).toBeNull();
+    await library.getByRole('button',{name:'Use map',exact:true}).click();
+    await picker.getByRole('button',{name:'Replace current background'}).click();
+    await picker.getByRole('button',{name:'Confirm background replacement'}).click();
+    await expect(picker).toBeHidden();
+    await expect.poll(async()=>(await scenes()).find((x:{id:string})=>x.id===scene.id).backgroundAssetId).toBe(asset.id);
+    await library.getByLabel('Source collection').selectOption('recent');
+    await expect(chart).toBeVisible();
+    await library.getByRole('button',{name:'Use map',exact:true}).click();
+    const draftResponse=gm.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/scenes'&&r.status()===201);
+    await picker.getByRole('button',{name:'Create scene draft'}).click();
+    const {scene:draft}=await (await draftResponse).json();
+    expect(draft).toMatchObject({backgroundAssetId:asset.id,isActive:false,published:false});
+    await expect(picker).toBeHidden();
+    const data={campaignId:campaign.id,title:'Forbidden map',backgroundAssetId:asset.id};
+    expect((await player.request.post('/api/scenes',{data})).status()).toBe(403);
+    expect((await gm.request.post('/api/scenes',{data:{...data,campaignId:other.id}})).status()).toBe(400);
+    expect((await (await gm.request.get('/api/campaigns/'+other.id+'/scenes')).json())).toEqual([]);
+    await gm.reload();
+    const toggle=gm.getByRole('button',{name:'Live Library',exact:true});
+    await expect(toggle).toBeVisible();
+    if(!await library.isVisible())await toggle.click();
+    await library.getByLabel('Source collection').selectOption('favorites');
+    await expect(chart).toBeVisible();
   }finally{await Promise.all(contexts.map(c=>c.close()));}
 });

@@ -229,7 +229,7 @@ test('Adventure session publishes a prepared route and shares a clue with one of
       await expect.poll(async()=>fetch(process.env.API_PROXY_TARGET+'/api/ready').then(r=>r.ok,()=>false),{timeout:30000}).toBe(true);
     }
     await west.reload();
-    await button(west,title).click();
+    await expect(west.getByRole('heading',{name:title,exact:true})).toBeVisible();
     await button(west,'Adventure journal').click();
     await west.getByRole('dialog').getByRole('button',{name:new RegExp(clue)}).click();
     await expect(west.getByRole('dialog')).toContainText(publicClue);

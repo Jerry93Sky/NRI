@@ -5,16 +5,23 @@ import { db } from '../../db/index.js';
 import { auditEvents, initiativeEntries, initiatives, scenes, tokens } from '../../db/schema.js';
 import { commandSessionIsActive, lockCampaignActor, type Transaction } from '../../security/commandAccess.js';
 
-export const startInitiativeSchema = z.object({ sceneId: idSchema, entries: z.array(z.object({
+const initiativeEntrySchema = z.object({
   tokenId: idSchema.nullable(), label: z.string().trim().min(1).max(64), score: z.number().int().min(-9999).max(9999),
   hidden: z.boolean().default(false),
-})).min(1).max(100) });
+});
+export const startInitiativeSchema = z.object({ sceneId: idSchema, entries: z.array(initiativeEntrySchema).min(1).max(100) });
 export const initiativeVersionSchema = z.object({ expectedVersion: z.number().int().positive() });
+export const editInitiativeSchema = z.discriminatedUnion('operation', [
+  initiativeVersionSchema.extend({ operation: z.literal('add'), entry: initiativeEntrySchema }),
+  initiativeVersionSchema.extend({ operation: z.literal('score'), id: idSchema, score: initiativeEntrySchema.shape.score }),
+  initiativeVersionSchema.extend({ operation: z.literal('remove'), id: idSchema }),
+]);
 
 type Tracker = typeof initiatives.$inferSelect;
 type Entry = typeof initiativeEntries.$inferSelect;
 type Snapshot = { tracker: Tracker | undefined; entries: Entry[]; available: boolean };
 type Command = { action: 'start'; input: z.infer<typeof startInitiativeSchema> }
+  | { action: 'entries'; input: z.infer<typeof editInitiativeSchema> }
   | { action: 'advance' | 'stop'; input: z.infer<typeof initiativeVersionSchema> };
 
 async function lockInitiativeScene(tx: Transaction, campaignId: string, sceneId: string) {
@@ -99,14 +106,45 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       entries = await entriesFor(tx, previous.id);
       if (command.action === 'advance' && entries.length === 0) return { error: 'CONFLICT' } as const;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
-      const wrap = previous.activeIndex + 1 >= entries.length;
-      const patch = command.action === 'stop' ? { active: false } :
-        { activeIndex: wrap ? 0 : previous.activeIndex + 1, round: previous.round + Number(wrap) };
+      let patch: Partial<Pick<Tracker, 'active' | 'activeIndex' | 'round'>>;
+      if (command.action === 'entries') {
+        const input = command.input;
+        const currentId = entries[previous.activeIndex]?.id;
+        const successor = entries[previous.activeIndex + 1]?.id ?? entries[0]?.id;
+        const wrapsAfterCurrent = previous.activeIndex + 1 >= entries.length;
+        if (input.operation === 'add') {
+          if (entries.length >= 100) return { error: 'CONFLICT' } as const;
+          const entry = { ...input.entry, tokenId: input.entry.tokenId?.toLowerCase() ?? null };
+          if (entry.tokenId && (entries.some(item => item.tokenId === entry.tokenId)
+            || !(await scopedTokens(tx, scene.id, [entry])).has(entry.tokenId))) {
+            return { error: 'INVALID_TOKEN' } as const;
+          }
+          const tieOrder = entries.reduce((maximum, item) => Math.max(maximum, item.tieOrder), -1) + 1;
+          await tx.insert(initiativeEntries).values({ ...entry, trackerId: previous.id, tieOrder });
+        } else {
+          const id = input.id.toLowerCase();
+          if (!entries.some(entry => entry.id === id)) return { error: 'NOT_FOUND' } as const;
+          const criteria = and(eq(initiativeEntries.trackerId, previous.id), eq(initiativeEntries.id, id));
+          if (input.operation === 'remove') await tx.delete(initiativeEntries).where(criteria);
+          else await tx.update(initiativeEntries).set({ score: input.score }).where(criteria);
+        }
+        entries = await entriesFor(tx, previous.id);
+        const removedCurrent = input.operation === 'remove' && input.id.toLowerCase() === currentId;
+        const updatedIndex = entries.findIndex(entry => entry.id === (removedCurrent ? successor : currentId));
+        patch = {
+          active: entries.length > 0, activeIndex: Math.max(0, updatedIndex),
+          round: previous.round + Number(removedCurrent && entries.length > 0 && wrapsAfterCurrent),
+        };
+      } else {
+        const wrap = previous.activeIndex + 1 >= entries.length;
+        patch = command.action === 'stop' ? { active: false } :
+          { activeIndex: wrap ? 0 : previous.activeIndex + 1, round: previous.round + Number(wrap) };
+      }
       [next] = await tx.update(initiatives).set({ ...patch, version: previous.version + 1 })
         .where(and(eq(initiatives.id, previous.id), eq(initiatives.version, previous.version))).returning();
       if (!next) throw new Error('Initiative changed while holding the campaign gate');
     }
-    const action = { start: 'started', advance: 'advanced', stop: 'stopped' }[command.action];
+    const action = { start: 'started', advance: 'advanced', stop: 'stopped', entries: 'entries_changed' }[command.action];
     await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action: `initiative.${action}`, targetId: next.id });
     return { version: next.version, view: initiativeProjection({ tracker: next, entries, available: true }, true) };
   }, { isolationLevel: 'read committed' });

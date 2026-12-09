@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import { idSchema } from '@nri/contracts';
 import { normalizeScenePoint, updateSceneLightingSchema } from '@nri/contracts/geometry';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { z } from 'zod';
 import { cookieName } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
-import { auditEvents, sceneGeometry } from '../../db/schema.js';
+import { auditEvents, sceneGeometry, tokens } from '../../db/schema.js';
 import { withSceneAudience } from '../../realtime/campaignAudience.js';
 import { digest, parseBody } from '../../security/access.js';
 import { lockCampaignSceneActor } from '../../security/commandAccess.js';
@@ -18,7 +18,12 @@ import { readGeometrySettings } from './service.js';
 
 const route = '/api/scenes/:sceneId/lighting';
 const sceneParams = z.object({ sceneId: idSchema });
-const failed = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, LIGHT_OUT_OF_BOUNDS: 400 };
+const failed = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, LIGHT_OUT_OF_BOUNDS: 400, LIGHT_TOKEN_UNAVAILABLE: 400 };
+
+const tokenReferences = (lighting: Awaited<ReturnType<typeof readSceneLighting>>) => new Set([
+  ...lighting.lights.flatMap(({ tokenId }) => tokenId ? [tokenId] : []),
+  ...(lighting.vision?.profiles?.map(({ tokenId }) => tokenId) ?? []),
+]);
 
 export function registerLightingRoutes(app: FastifyInstance, io: Server) {
   app.get(route, async (request, reply) => {
@@ -60,6 +65,13 @@ export function registerLightingRoutes(app: FastifyInstance, io: Server) {
       if (!lightingFitsScene(lighting, actor.scene.width, actor.scene.height)) {
         return { error: 'LIGHT_OUT_OF_BOUNDS' } as const;
       }
+      const previousReferences = tokenReferences(before);
+      const newReferences = [...tokenReferences(lighting)].filter((id) => !previousReferences.has(id));
+      if (newReferences.length) {
+        const found = await tx.select({ id: tokens.id }).from(tokens)
+          .where(and(eq(tokens.sceneId, sceneId), isNull(tokens.deletedAt), inArray(tokens.id, newReferences)));
+        if (found.length !== newReferences.length) return { error: 'LIGHT_TOKEN_UNAVAILABLE' } as const;
+      }
       const normalized = { ...lighting, lights: lighting.lights.map((light) => ({ ...light, position: normalizeScenePoint(light.position) })) };
       if (isDeepStrictEqual(normalized, before)) {
         if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [sceneId]);
@@ -71,7 +83,8 @@ export function registerLightingRoutes(app: FastifyInstance, io: Server) {
       });
       await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action, targetId: sceneId });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [sceneId]);
-      return { campaignId, view: { lighting: normalized, revision: revision + 1 }, changed: true };
+      const clearFog = !isDeepStrictEqual(before.vision?.fogAreas ?? [], normalized.vision?.fogAreas ?? []);
+      return { campaignId, view: { lighting: normalized, revision: revision + 1 }, clearFog, changed: true } as const;
     });
     if ('error' in result) return reply.code(failed[result.error]).send({ error: result.error });
     const { campaignId, view, changed } = result;
@@ -80,7 +93,9 @@ export function registerLightingRoutes(app: FastifyInstance, io: Server) {
       for (const recipient of audience.recipients) {
         if (!audience.canSend(recipient)) continue;
         if (recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });
-        else if (audience.isActive && audience.tacticalVisibilityEnabled) recipient.socket.emit('scene:visibility:invalidated', { sceneId });
+        else if (audience.isActive && audience.tacticalVisibilityEnabled) recipient.socket.emit('scene:visibility:invalidated', {
+          sceneId, ...(result.clearFog && { clearFog: true }),
+        });
       }
     }).catch(() => request.log.error('Lighting could not be published'));
     return view;

@@ -13,13 +13,16 @@ import { mapProjectPoint, projectedMapBounds, type MapProjection } from '@nri/co
 import { mapDecorationImage, mapImageFrame, mapPropArtwork } from '@nri/contracts/map-art';
 import { decorationOpacity, occupiedRoofs } from '../features/map-studio/sceneArt';
 import type { GeometryCanvasControls, LightingCanvasControls } from '../features/tabletop/useSceneGeometry';
+import { reportFogPhase } from '../features/tabletop/fogTiming';
 import { measureSceneDistance, zoomToPointer } from './canvasMath';
 import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
 type Props = {
   saveCamera?:(x:number,y:number,zoom:number)=>void; saveCameraLabel?:string;
   rememberView?: boolean;
-  tokenControls?: (token: PublicToken)=>ReactNode;
+  cameraTools?: boolean;
+  cameraTokenId?: string | undefined;
+  tokenControls?: (token: PublicToken, pickTarget: (select: (id: string) => void) => void)=>ReactNode;
   selectedObjectIds?: string[];
   onSelectObjects?: (ids:string[])=>void;
   onObjectCommand?: (id:string,action:ObjectCommand)=>void;
@@ -35,13 +38,17 @@ type Props = {
   onObjectMenu?: (id:string)=>void;
   previewOnly?: boolean;
   assetBase?: string;
-  backgroundUrl?: string | undefined; sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
+  backgroundUrl?: string | undefined;
+  onBackgroundStatus?: (url: string, state: 'rendered' | 'error') => void;
+  sceneId: string; sceneWidth: number; sceneHeight: number; cameraX: number; cameraY: number; cameraZoom: number; unitsPerCell: number; unitLabel: string;
   onMove: (token: PublicToken, x: number, y: number, via?:ScenePoint[]) => unknown; onMoveGroup: (tokenIds: string[], deltaX: number, deltaY: number) => void; selectedTokenIds: string[]; canEdit: (token: PublicToken) => boolean; onDropTokenAsset: (assetId: string, x: number, y: number) => void; fitLabel: string; rulerActive: boolean; rulerLabel: string; selectionMode: boolean; selectionLabel: string; onSelectTokens: (ids: string[]) => void; pointerActive: boolean; pointerLabel: string; onSharePointer: (x: number, y: number) => void; drawMode: boolean; onCreateDrawing: (points: Array<{ x: number; y: number }>) => void;
   calibrationActive: boolean; gridPreviewSize: number | null; gridPreviewOffsetX: number | null; gridPreviewOffsetY: number | null; onCalibrationComplete: (start: { x: number; y: number }, end: { x: number; y: number }) => void;
   onRendererError: () => void;
 };
 const materialMime = 'application/x-everdoor-live-material';
-const viewMemory = new Map<string, { x: number; y: number; zoom: number; reference: string }>();
+type CameraAction = 'fill' | 'token' | 'restore';
+type RememberedView = { reference: string } & ({ mode: 'fill' } | { mode: 'manual'; x: number; y: number; zoom: number });
+const viewMemory = new Map<string, RememberedView>();
 const inEditableControl = (target: EventTarget | null) => target instanceof HTMLElement &&
   Boolean(target.closest('input, textarea, select, [contenteditable=true], dialog[open]'));
 
@@ -65,6 +72,8 @@ export function TableCanvas(props: Props) {
   const [objectPick,setObjectPick]=useState<ObjectPick|null>(null);
   const [underToken,setUnderToken]=useState<ObjectPick|null>(null);
   const captureCamera=useRef<()=>void>(()=>{});
+  const runCameraAction = useRef<(action: CameraAction) => void>(() => {});
+  const cameraMenu = useRef<HTMLDetailsElement>(null);
   const placeByDrop=useRef<(data:string,x:number,y:number)=>void>(()=>{});
   const projection=useRef<BoardProjection|null>(null);
   const latest = useRef(props);
@@ -102,7 +111,7 @@ export function TableCanvas(props: Props) {
     const lightDisplay = new Graphics({ eventMode: 'none' });
     const decorations = new Map<string, { graphic: Container; artwork: Container; key: string; image?: string | undefined }>();
     const tokenTextures = new Map<string, Texture>();
-    const tokenNodes = new Map<string, { node: Container; halo: Graphics; key: string; texture: Texture | undefined }>();
+    const tokenNodes = new Map<string, { node: Container; halo: Graphics; captions: Container; captionSize: number; key: string; texture: Texture | undefined }>();
     const pendingTokenTextures = new Set<string>();
     const objectTextures = new Map<string, Texture>();
     const pendingObjectTextures = new Set<string>();
@@ -111,15 +120,41 @@ export function TableCanvas(props: Props) {
     const unloadingAssetUrls = new Map<string, Promise<void>>();
     let priorProps: Props | undefined;
     let backgroundRevision = 0;
+    let fogReadyForFrame: number | undefined;
     let objectTexturesChanged = false;
     let deferredObjectTexture = false;
     let tokenTexturesChanged = false;
     let refresh = () => {};
     let update = () => {};
     let pendingFrame = 0;
+    let pendingMap: { revision: number; url: string } | undefined;
+    let captionZoom = 0;
+    function sizeTokenCaption(captions: Container, fontSize: number) {
+      captions.scale.set(Math.max(1, Math.min(3, 10 / (fontSize * camera.scale.x))));
+    }
     const requestFrame = () => {
       if (cancelled || pendingFrame) return;
-      pendingFrame = requestAnimationFrame(() => { pendingFrame = 0; if (!cancelled) app.render(); });
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = 0;
+        if (cancelled) return;
+        if (captionZoom !== camera.scale.x) {
+          captionZoom = camera.scale.x;
+          for (const { captions, captionSize } of tokenNodes.values()) sizeTokenCaption(captions, captionSize);
+        }
+        app.render();
+        if (pendingMap && pendingMap.revision === backgroundRevision) {
+          latest.current.onBackgroundStatus?.(pendingMap.url, 'rendered');
+          pendingMap = undefined;
+        }
+        if (fogReadyForFrame !== undefined && fogReadyForFrame === backgroundRevision) {
+          const renderedRevision = fogReadyForFrame;
+          fogReadyForFrame = undefined;
+          reportFogPhase('pixi-rendered');
+          requestAnimationFrame(() => {
+            if (!cancelled && renderedRevision === backgroundRevision) reportFogPhase('next-frame');
+          });
+        }
+      });
     };
     type Gesture = { kind: 'object' | 'token' | 'drawing' | 'selection' | 'geometry' | 'light'; pointer: number; valid: () => boolean; cancel: () => void; capturedIds: ReadonlySet<string> | undefined };
     let gesture: Gesture | undefined;
@@ -230,14 +265,20 @@ export function TableCanvas(props: Props) {
     app.stage.addChild(camera);
     app.stage.eventMode = 'static';
 
-    let fittedToViewport = true;
+    let frameMode: 'fit' | 'fill' | null = 'fit';
+    function setFrameMode(mode: typeof frameMode) {
+      frameMode = mode;
+      if (host.current) host.current.dataset.cameraMode = mode ?? 'manual';
+    }
     let viewportObserver: ResizeObserver | undefined;
     let endPan: (() => void) | undefined;
-    const fitScene = () => {
-      fittedToViewport = true;
+    const fitScene = (mode: 'fit' | 'fill' = 'fit') => {
+      setFrameMode(mode);
       const { sceneWidth, sceneHeight, projection } = latest.current;
       const bounds = projectedMapBounds(sceneWidth, sceneHeight, projection ?? 'TOP_DOWN');
-      const scale = Math.max(0.1, Math.min(4, Math.min(app.screen.width / bounds.width, app.screen.height / bounds.height) * 0.9));
+      const horizontal = app.screen.width / bounds.width;
+      const vertical = app.screen.height / bounds.height;
+      const scale = Math.max(0.1, Math.min(4, mode === 'fill' ? Math.max(horizontal, vertical) : Math.min(horizontal, vertical) * 0.9));
       camera.scale.set(scale);
       camera.position.set((app.screen.width - bounds.width * scale) / 2 - bounds.x * scale,
         (app.screen.height - bounds.height * scale) / 2 - bounds.y * scale);
@@ -246,8 +287,8 @@ export function TableCanvas(props: Props) {
       const {cameraX:x,cameraY:y,cameraZoom:zoom}=target;
       const {sceneWidth:width,sceneHeight:height}=latest.current;
       if (x === 0 && y === 0) { fitScene(); return; }
-      fittedToViewport = false;
-      const scale = Math.max(0.25, Math.min(2.2, zoom));
+      setFrameMode(null);
+      const scale = Math.max(0.25, Math.min(4, zoom));
       const center = mapProjectPoint({ x, y }, latest.current.projection ?? 'TOP_DOWN');
       camera.scale.set(scale);
       camera.position.set(app.screen.width / 2 - center.x * scale, app.screen.height / 2 - center.y * scale);
@@ -256,10 +297,12 @@ export function TableCanvas(props: Props) {
     const rememberCamera = () => {
       const { rememberView, interactionScope, cameraX, cameraY, cameraZoom } = latest.current;
       if (!rememberView) return;
-      if (fittedToViewport) { viewMemory.delete(interactionScope); return; }
+      if (frameMode === 'fit') { viewMemory.delete(interactionScope); return; }
+      const reference = [cameraX, cameraY, cameraZoom].join('/');
       const center = world.toLocal({ x: app.screen.width / 2, y: app.screen.height / 2 });
       viewMemory.delete(interactionScope);
-      viewMemory.set(interactionScope, { x: center.x, y: center.y, zoom: camera.scale.x, reference: [cameraX,cameraY,cameraZoom].join('/') });
+      viewMemory.set(interactionScope, frameMode === 'fill' ? { mode: 'fill', reference }
+        : { mode: 'manual', x: center.x, y: center.y, zoom: camera.scale.x, reference });
       if (viewMemory.size > 80) viewMemory.delete(viewMemory.keys().next().value!);
     };
     const recalledCamera = () => {
@@ -270,7 +313,8 @@ export function TableCanvas(props: Props) {
         viewMemory.delete(state.interactionScope);
         return false;
       }
-      fittedToViewport = false;
+      if (remembered.mode === 'fill') { fitScene('fill'); return true; }
+      setFrameMode(null);
       const center = mapProjectPoint(remembered, state.projection ?? 'TOP_DOWN');
       camera.scale.set(remembered.zoom);
       camera.position.set(app.screen.width / 2 - center.x * remembered.zoom, app.screen.height / 2 - center.y * remembered.zoom);
@@ -477,6 +521,7 @@ export function TableCanvas(props: Props) {
     };
     const redrawMap = async () => {
       const revision = ++backgroundRevision;
+      pendingMap = undefined;
       mapLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
       const sourceUrl = latest.current.backgroundUrl;
       if (!sourceUrl) return;
@@ -485,8 +530,16 @@ export function TableCanvas(props: Props) {
         if (cancelled || revision !== backgroundRevision) { releaseUnusedAssetTextures(); return; }
         const image = new Sprite(texture); image.width = latest.current.sceneWidth; image.height = latest.current.sceneHeight;
         mapLayer.addChild(image);
+        pendingMap = { revision, url: sourceUrl };
+        if (sourceUrl.startsWith('blob:') && window.__everdoorFogTiming) {
+          fogReadyForFrame = revision;
+          reportFogPhase('texture-ready');
+        }
         requestFrame();
-      } catch { /* A missing or revoked asset leaves the neutral canvas visible. */ releaseUnusedAssetTextures(); }
+      } catch {
+        if (!cancelled && revision === backgroundRevision) latest.current.onBackgroundStatus?.(sourceUrl, 'error');
+        releaseUnusedAssetTextures();
+      }
     };
     const redrawDecoration = () => {
       const { projection = 'TOP_DOWN', viewAsUserId, canManage, selectedTokenIds, tokens, gridSize, objects } = latest.current;
@@ -609,6 +662,8 @@ export function TableCanvas(props: Props) {
           .ellipse(0, 0, width * .50, height * .50).stroke({ color: 0xffdd94, width: Math.max(1.5, size * .035) });
         halo.visible = latest.current.selectedTokenIds.includes(tokenId);
         node.addChild(halo);
+        node.addChild(new Graphics({ eventMode: 'none' }).ellipse(0, 0, width * .43, height * .43)
+          .stroke({ color: 0x121a19, alpha: .9, width: Math.max(2, size * .065) }));
         const disc = new Graphics().ellipse(0, 0, width * 0.42, height * 0.42).fill(token.color).stroke({ color: Number.parseInt(token.borderColor.slice(1), 16), alpha: 0.9, width: Math.max(1, size * 0.04) });
         node.addChild(disc);
         if (token.imageAssetId) {
@@ -633,15 +688,20 @@ export function TableCanvas(props: Props) {
           }
         }
         const border = new Graphics().ellipse(0, 0, width * 0.42, height * 0.42).stroke({ color: Number.parseInt(token.borderColor.slice(1), 16), alpha: 0.9, width: Math.max(1, size * 0.04) }); node.addChild(border);
-        const captions = new Container();
-        if (dimetric) captions.setFromMatrix(new Matrix(.5, -.5, 1, 1, 0, 0));
-        captions.y = height * .45;
-        node.addChild(captions);
+        const captionAnchor = new Container({ eventMode: 'none' });
+        if (dimetric) captionAnchor.setFromMatrix(new Matrix(.5, -.5, 1, 1, 0, 0));
+        captionAnchor.y = height * .45;
+        const captions = new Container({ eventMode: 'none' });
+        const captionSize = Math.max(11, size * 0.25);
+        sizeTokenCaption(captions, captionSize);
+        captionAnchor.addChild(captions);
+        node.addChild(captionAnchor);
         if (token.showName) {
-          const label = new Text({ text: token.name, style: { fontFamily: 'Arial', fontSize: Math.max(10, size * 0.25), fill: 0xfff3d9, stroke: { color: 0x211c18, width: 3 }, align: 'center' } });
+          const label = new Text({ text: token.name, style: { fontFamily: 'Arial', fontSize: captionSize, fill: 0xfff3d9, stroke: { color: 0x211c18, width: 3 }, align: 'center' } });
           label.anchor.set(0.5, 0); captions.addChild(label);
         }
-        const resourceText = token.resources.filter((resource) => resource !== null).map((resource) => `${resource.label} ${resource.current}/${resource.maximum}`).join(' · ');
+        const resourceText = token.resources.flatMap(resource => resource && resource.maximum > 0
+          ? [`${resource.label} ${resource.current}/${resource.maximum}`] : []).join(' · ');
         if (resourceText) {
           const resourceLabel = new Text({ text: resourceText, style: { fontFamily: 'Arial', fontSize: Math.max(8, size * 0.16), fill: 0xffe6bc, stroke: { color: 0x211c18, width: 2 }, align: 'center' } });
           resourceLabel.anchor.set(0.5, 0); resourceLabel.y = Math.max(10, size * 0.24); captions.addChild(resourceLabel);
@@ -691,7 +751,7 @@ export function TableCanvas(props: Props) {
         node.label = token.id;
         if (pieces.sortableChildren) pieces.addChild(node);
         else pieces.addChildAt(node, index);
-        tokenNodes.set(tokenId, { node, halo, key, texture: currentTexture });
+        tokenNodes.set(tokenId, { node, halo, captions, captionSize, key, texture: currentTexture });
       });
     };
     const rulerPoints: Array<{ x: number; y: number }> = [];
@@ -764,7 +824,7 @@ export function TableCanvas(props: Props) {
       if (cameraChanged || props.geometry?.selectedId !== prior?.geometry?.selectedId || props.geometry?.obstacles !== prior?.geometry?.obstacles) {
         redrawObstacleHandles();
       }
-      if (cameraChanged || props.lighting !== prior?.lighting) redrawLights();
+      if (cameraChanged || props.lighting !== prior?.lighting || (props.lighting && props.tokens !== prior?.tokens)) redrawLights();
       if (!props.rulerActive) rulerPoints.length = 0;
       if (!props.selectionMode) clearSelectionBox();
 
@@ -797,20 +857,44 @@ export function TableCanvas(props: Props) {
     };
     const lightGrip = ({ position, radius }: SceneLight) => ({ x: position.x + radius, y: position.y });
     const usableLight = (light: SceneLight) => Number.isFinite(light.position.x + light.position.y + light.radius) && light.radius >= 16;
+    function displayLight(light: SceneLight) {
+      if (!light.tokenId) return light;
+      const { tokens, gridSize } = latest.current;
+      const token = tokens.find(({ id }) => id === light.tokenId);
+      return token ? { ...light, position: { x: token.x * gridSize, y: token.y * gridSize } } : light;
+    }
     function redrawLights(preview?: SceneLight) {
       lightDisplay.clear();
       const { lighting, canManage } = latest.current;
       if (!canManage || !lighting) return;
       const unit = 1 / camera.scale.x;
+      for (const zone of lighting.vision?.zones ?? []) {
+        const color = zone.effect === 'MAGICAL_DARKNESS' ? 0xb68aea : 0x7d9de0;
+        lightDisplay.circle(zone.position.x, zone.position.y, zone.radius).fill({ color, alpha: .14 })
+          .stroke({ color, width: (zone.id === lighting.selectedAreaId ? 3 : 1.5) * unit });
+      }
+      for (const area of lighting.vision?.fogAreas ?? []) {
+        const color = area.effect === 'HIDE' ? 0x97a7d1 : 0x89d7aa;
+        lightDisplay.rect(area.position.x, area.position.y, area.width, area.height).fill({ color, alpha: .12 })
+          .stroke({ color, width: (area.id === lighting.selectedAreaId ? 3 : 1.5) * unit });
+      }
+      if (lighting.areaAnchor) {
+        lightDisplay.circle(lighting.areaAnchor.x, lighting.areaAnchor.y, 6 * unit).fill({ color: 0xf3cb83 })
+          .stroke({ color: 0x24251e, width: 2 * unit });
+      }
       for (const original of lighting.lights) {
-        const light = preview?.id === original.id ? preview : original;
+        const light = preview?.id === original.id ? preview : displayLight(original);
         if (!usableLight(light)) continue;
         const { position: { x, y }, radius, enabled, tint, intensity, id } = light;
         const color = enabled === false ? 0x92978e : Number.parseInt(tint.slice(1), 16);
-        const selected = id === (preview?.id ?? lighting.selectedId);
+        const selected = id === (preview?.id ?? lighting.selectedId) || id === lighting.selectedAreaId;
         if (selected) {
-          lightDisplay.circle(x, y, radius).fill({ color, alpha: enabled === false ? .04 : .06 + .12 * intensity })
-            .stroke({ color, width: 2 * unit });
+          if (light.cone) {
+            const start = (light.cone.heading - light.cone.spread / 2) * Math.PI / 180;
+            const end = (light.cone.heading + light.cone.spread / 2) * Math.PI / 180;
+            lightDisplay.moveTo(x, y).arc(x, y, radius, start, end).closePath();
+          } else lightDisplay.circle(x, y, radius);
+          lightDisplay.fill({ color, alpha: enabled === false ? .04 : .06 + .12 * intensity }).stroke({ color, width: 2 * unit });
           const grip = lightGrip(light);
           lightDisplay.moveTo(x, y).lineTo(grip.x, grip.y).stroke({ color, width: unit, alpha: .8 })
             .circle(grip.x, grip.y, 6 * unit).fill({ color }).stroke({ color: 0x23201c, width: 2 * unit });
@@ -825,18 +909,23 @@ export function TableCanvas(props: Props) {
       const position = (point: ScenePoint) => normalizeScenePoint({
         x: Math.max(0, Math.min(sceneWidth, point.x)), y: Math.max(0, Math.min(sceneHeight, point.y)),
       });
+      if (lighting.placeArea) {
+        if (lighting.editable && raw.x >= 0 && raw.x <= sceneWidth && raw.y >= 0 && raw.y <= sceneHeight) lighting.placeArea(position(raw));
+        return;
+      }
       if (lighting.placement) {
         if (lighting.editable && raw.x >= 0 && raw.x <= sceneWidth && raw.y >= 0 && raw.y <= sceneHeight) lighting.place(position(raw));
         return;
       }
       const tolerance = 11 / camera.scale.x;
       const distance = (point: ScenePoint) => Math.hypot(raw.x - point.x, raw.y - point.y);
-      const selected = lighting.lights.find(light => light.id === lighting.selectedId && usableLight(light));
+      const visibleLights = lighting.lights.map(displayLight).filter(usableLight);
+      const selected = visibleLights.find(light => light.id === lighting.selectedId);
       const resize = Boolean(selected && distance(lightGrip(selected)) < tolerance);
-      const light = resize ? selected : lighting.lights.filter(light => usableLight(light) && distance(light.position) < tolerance)
+      const light = resize ? selected : visibleLights.filter(light => distance(light.position) < tolerance)
         .sort((a, b) => distance(a.position) - distance(b.position))[0];
       lighting.select(light?.id ?? '');
-      if (!light || !lighting.editable) return;
+      if (!light || !lighting.editable || (light.tokenId && !resize)) return;
       const next = (incoming: FederatedPointerEvent): SceneLight => {
         const point = world.toLocal(incoming.global);
         if (resize) {
@@ -848,13 +937,14 @@ export function TableCanvas(props: Props) {
       const valid = () => {
         const current = latest.current.lighting;
         return Boolean(latest.current.canManage && current?.editable && !current.placement && current.revision === lighting.revision &&
-          current.lights.some(item => item.id === light.id && item.radius === light.radius && sameScenePoint(item.position, light.position)));
+          current.lights.map(displayLight).some(item => item.id === light.id && item.radius === light.radius && sameScenePoint(item.position, light.position)));
       };
       const screenStart = { x: event.global.x, y: event.global.y };
       startGesture(event, 'light', valid, (update) => redrawLights(next(update)), (update) => {
         if (Math.hypot(update.global.x - screenStart.x, update.global.y - screenStart.y) < 3) return;
         const changed = next(update);
-        latest.current.lighting?.edit(light.id, resize ? { radius: changed.radius } : { position: changed.position });
+        latest.current.lighting?.edit(light.id, resize ? { radius: changed.radius,
+          ...(light.brightRadius !== undefined && { brightRadius: Math.min(light.brightRadius, changed.radius) }) } : { position: changed.position });
       }, () => redrawLights());
     };
     const geometryPoint = (point: ScenePoint) => {
@@ -1123,11 +1213,25 @@ export function TableCanvas(props: Props) {
         requestFrame();
       };
       update();
+      let viewportWidth = app.screen.width;
+      let viewportHeight = app.screen.height;
       viewportObserver = new ResizeObserver(() => {
         if (cancelled || !host.current?.clientWidth || !host.current.clientHeight) return;
         if (app.screen.width !== host.current.clientWidth || app.screen.height !== host.current.clientHeight) app.resize();
-        if (fittedToViewport) fit();
-        else requestFrame();
+        const { width, height } = app.screen;
+        if (frameMode) {
+          fitScene(frameMode);
+          redrawObstacleHandles();
+          redrawLights();
+          requestFrame();
+        } else {
+          camera.x += (width - viewportWidth) / 2;
+          camera.y += (height - viewportHeight) / 2;
+          rememberCamera();
+          requestFrame();
+        }
+        viewportWidth = width;
+        viewportHeight = height;
       });
       viewportObserver.observe(host.current);
       app.canvas.addEventListener('nri-refresh', update);
@@ -1147,12 +1251,28 @@ export function TableCanvas(props: Props) {
         window.addEventListener('nri-focus-camera',focusCamera);
         captureCamera.current=()=>{const p=world.toLocal({x:app.screen.width/2,y:app.screen.height/2});
           latest.current.saveCamera?.(Math.round(p.x),Math.round(p.y),Math.max(.25,Math.min(4,camera.scale.x)));};
+        runCameraAction.current = action => {
+          const state = latest.current;
+          if (action === 'fill') fitScene('fill');
+          if (action === 'restore') restoreCamera();
+          if (action === 'token') {
+            const token = state.tokens.find(item => item.id === state.cameraTokenId);
+            if (!token) return;
+            const point = mapProjectPoint({ x: token.x * state.gridSize, y: token.y * state.gridSize }, state.projection ?? 'TOP_DOWN');
+            setFrameMode(null);
+            camera.position.set(app.screen.width / 2 - point.x * camera.scale.x, app.screen.height / 2 - point.y * camera.scale.y);
+          }
+          rememberCamera();
+          redrawObstacleHandles();
+          redrawLights();
+          requestFrame();
+        };
       }
       app.canvas.addEventListener('wheel', (event) => {
         event.preventDefault(); const bounds = app.canvas.getBoundingClientRect();
         const px = event.clientX - bounds.left; const py = event.clientY - bounds.top;
         const zoomed = zoomToPointer({ scale: camera.scale.x, x: camera.x, y: camera.y }, { x: px, y: py }, Math.exp(-event.deltaY * 0.001));
-        fittedToViewport = false;
+        setFrameMode(null);
         camera.scale.set(zoomed.scale); camera.position.set(zoomed.x, zoomed.y);
         rememberCamera();
         redrawObstacleHandles();
@@ -1180,7 +1300,8 @@ export function TableCanvas(props: Props) {
         const move = (e: PointerEvent) => {
           if (e.pointerId !== event.pointerId || (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) <= 5)) return;
           moved = true;
-          fittedToViewport = false;
+          setFrameMode(null);
+          contextStart = null;
           camera.position.set(e.clientX - ox, e.clientY - oy); requestFrame();
         };
         const up = () => {
@@ -1196,7 +1317,9 @@ export function TableCanvas(props: Props) {
       app.canvas.addEventListener('contextmenu',event=>event.preventDefault());
       app.canvas.addEventListener('pointerup',event=>{
         const state=latest.current;
-        if(event.button!==2||!contextStart||Math.hypot(contextStart.x-event.clientX,contextStart.y-event.clientY)>5||state.previewOnly||!state.connected||state.onPlaceAt)return;
+        const start = contextStart;
+        contextStart = null;
+        if(event.button!==2||!start||Math.hypot(start.x-event.clientX,start.y-event.clientY)>5||state.previewOnly||!state.connected||state.onPlaceAt)return;
         const bounds=app.canvas.getBoundingClientRect(),x=event.clientX-bounds.left,y=event.clientY-bounds.top;
         const point=world.toLocal({x,y});
         const hits=[...state.tokens].sort((a,b)=>b.zIndex-a.zIndex).filter(token=>{
@@ -1270,7 +1393,13 @@ export function TableCanvas(props: Props) {
     props.onSelectObjects?.([id]);
     setObjectPick(current => current ? { ...current, active: id } : null);
   };
-  return <div className={`table-canvas${props.pointerActive ? ' pointer-active' : ''}${props.onPlaceAt || props.lighting?.placement ? ' placement-active' : ''}`}
+  const chooseCameraAction = (action: CameraAction) => {
+    runCameraAction.current(action);
+    if (!cameraMenu.current) return;
+    cameraMenu.current.open = false;
+    cameraMenu.current.querySelector('summary')?.focus();
+  };
+  return <div className={`table-canvas${props.pointerActive ? ' pointer-active' : ''}${props.onPlaceAt || props.lighting?.placement || props.lighting?.placeArea ? ' placement-active' : ''}`}
     ref={host} onDragOver={event => {
       if (props.onDropLiveMaterial && event.dataTransfer.types.includes(materialMime)) {
         event.preventDefault();
@@ -1289,12 +1418,12 @@ export function TableCanvas(props: Props) {
       label={props.unitLabel} projection={projection.current} editable={canEdit} manage={props.canManage} move={onMove}
       close={() => { setPick(null); setUnderToken(null); }}
       choose={id => { if (props.canManage) { props.onSelectObjects?.([]); props.onSelectTokens([id]); } }}
-      controls={token => <>
+      controls={(token, pickTarget) => <>
         {underToken?.scope === props.interactionScope && <button type="button" onClick={() => {
           setPick(null); setObjectPick(underToken); setUnderToken(null);
           props.onSelectTokens([]); props.onSelectObjects?.([underToken.active]);
         }}>{ru ? 'Объекты в этой точке' : 'Objects at this point'}</button>}
-        {props.tokenControls?.(token)}
+        {props.tokenControls?.(token, pickTarget)}
       </>} />}
     {contextual && props.canManage && objectPick?.scope === props.interactionScope && props.onObjectCommand && <ObjectHud
       pick={objectPick} objects={props.objects} canEdit={props.canEditObject}
@@ -1315,6 +1444,16 @@ export function TableCanvas(props: Props) {
         onClick={() => props.previewOnly ? host.current?.querySelector('canvas')?.dispatchEvent(new Event('nri-fit-preview')) : window.dispatchEvent(new Event('nri-fit-scene'))}>
         <InstrumentIcon name="expand" />
       </button>
+      {props.cameraTools && !props.previewOnly && <details className="r21-camera-menu" ref={cameraMenu}>
+        <summary aria-label={ru ? 'Настроить камеру' : 'Camera options'} title={ru ? 'Настроить камеру' : 'Camera options'}>
+          <InstrumentIcon name="camera" />
+        </summary>
+        <div className="r21-camera-actions">
+          <button type="button" onClick={() => chooseCameraAction('fill')}>{ru ? 'Заполнить картой' : 'Fill with map'}</button>
+          <button type="button" disabled={!props.cameraTokenId} onClick={() => chooseCameraAction('token')}>{ru ? 'К выбранному токену' : 'Center on token'}</button>
+          <button type="button" onClick={() => chooseCameraAction('restore')}>{ru ? 'Вернуть вид сцены' : 'Restore scene view'}</button>
+        </div>
+      </details>}
     </div>
     {(props.rulerActive || props.selectionMode || props.pointerActive) && <span className="ruler-hint">
       {props.pointerActive ? props.pointerLabel : props.selectionMode ? props.selectionLabel : props.rulerLabel}

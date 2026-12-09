@@ -1,4 +1,4 @@
-import { revealTableControls } from './helpers/tabletop';
+import { revealTableControls, useAdvancedTable } from './helpers/tabletop';
 import { expect, test } from '@playwright/test';
 
 async function register(page: import('@playwright/test').Page, name: string, email: string) {
@@ -73,12 +73,13 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(gmPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(gmPage);
 
     const activeTitle = `Active ${suffix}`;
     await gmPage.getByRole('button', { name: /Add scene/ }).first().click();
     await gmPage.getByLabel('Scene name').fill(activeTitle);
     const activeResponsePromise = gmPage.waitForResponse((response) => response.url().endsWith('/api/scenes') && response.request().method() === 'POST');
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     const activeSceneResponse = await activeResponsePromise;
     const { scene: activeScene } = await activeSceneResponse.json() as { scene: { id: string; campaignId: string } };
     await expect(gmPage.getByRole('button', { name: 'Add token' })).toBeVisible();
@@ -109,7 +110,6 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     const initialPanelWidth = Number(await panelWidth.inputValue());
     await panelWidth.press('ArrowRight');
     await expect(panelWidth).toHaveValue(String(initialPanelWidth + 10));
-    await expect.poll(() => gmPage.evaluate(() => localStorage.getItem('nri:table-rail-width'))).toBe(String(initialPanelWidth + 10));
     await gmPage.getByRole('button', { name: 'Collapse panel' }).click();
     await expect(gmPage.getByRole('button', { name: 'Expand panel' })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Expand panel' }).click();
@@ -233,6 +233,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     expect(acceptInvitationResponse.status()).toBe(200);
     await expect(playerPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(playerPage);
     await expect(playerPage.locator('.live-status')).toHaveText('Live');
     await observerPage.goto(new URL(`/?invite=${encodeURIComponent(invitation)}`, baseURL).toString());
     await observerPage.getByRole('button', { name: 'Create account' }).click();
@@ -244,13 +245,12 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     expect((await observerInvitePromise).status()).toBe(200);
     await expect(observerPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await observerPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(observerPage);
     await expect(observerPage.locator('.live-status')).toHaveText('Live');
     await gmPage.reload();
-    await expect(gmPage.getByRole('heading', { name: 'Your campaigns' })).toBeVisible();
-    await gmPage.getByRole('button', { name: new RegExp(campaignTitle) }).click();
     await expect(gmPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
-    await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
     await expect(gmPage.locator('.live-status')).toHaveText('Live');
+    await expect(panelWidth).toHaveValue(String(initialPanelWidth + 10));
 
     const playerTokenSnapshot = await requestJson(playerPage, `/api/scenes/${activeScene.id}/tokens`);
     const playerTokenIds = (playerTokenSnapshot.body as Array<{ id: string }>).map((item) => item.id);
@@ -332,12 +332,12 @@ test('separate GM and player contexts keep drafts and GM objects private', async
 
     const priorPlayerRollCount = await playerPage.locator('.roll-row').count();
     const priorObserverRollCount = await observerPage.locator('.roll-row').count();
-    await gmPage.getByRole('button', { name: /d20/ }).click();
+    await gmPage.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(playerPage.locator('.roll-row')).toHaveCount(priorPlayerRollCount + 1);
     await expect(observerPage.locator('.roll-row')).toHaveCount(priorObserverRollCount + 1);
     const priorGmRollCount = await gmPage.locator('.roll-row').count();
     await gmPage.getByLabel('Private roll · GMs only').check();
-    await gmPage.getByRole('button', { name: /d20/ }).click();
+    await gmPage.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(gmPage.locator('.roll-row')).toHaveCount(priorGmRollCount + 1);
     await expect(gmPage.locator('.roll-row').first()).toContainText('Private roll · GMs only');
     await expect(playerPage.locator('.chat-message').filter({ hasText: privateMessage })).toHaveCount(1);
@@ -378,7 +378,7 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     await expect(observerPage.locator('.live-status')).toHaveText('Live');
     await expect(observerPage.locator('.initiative-row').filter({ hasText: hiddenInitiativeLabel })).toHaveCount(1);
     await gmPage.getByLabel('Private roll · GMs only').check();
-    await gmPage.getByRole('button', { name: /d20/ }).click();
+    await gmPage.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(observerPage.locator('.roll-row').filter({ hasText: 'Private roll · GMs only' })).toHaveCount(1);
     await gmPage.getByLabel('Private roll · GMs only').uncheck();
 
@@ -563,6 +563,7 @@ test('campaign switches discard stale chat and dice state', async ({ browser }) 
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: firstTitle })).toBeVisible();
     await page.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(page);
     await expect.poll(() => firstCampaignHistoryId).not.toBeNull();
     await page.getByRole('button', { name: /Add scene/ }).first().click();
     await page.getByLabel('Scene name').fill(`Scene ${suffix}`);
@@ -575,7 +576,7 @@ test('campaign switches discard stale chat and dice state', async ({ browser }) 
     await page.getByPlaceholder('Write a message…').fill(oldChatMessage);
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.locator('.chat-messages')).toContainText(oldChatMessage);
-    await page.getByRole('button', { name: /d20/ }).click();
+    await page.getByRole('button', { name: /^d20 Roll/ }).click();
     await expect(page.locator('.roll-row')).toHaveCount(1);
 
     await page.getByRole('button', { name: 'EVERDOOR' }).click();
@@ -587,6 +588,7 @@ test('campaign switches discard stale chat and dice state', async ({ browser }) 
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: secondTitle })).toBeVisible();
     await page.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(page);
     await expect(page.locator('.chat-messages')).toBeEmpty();
     await expect(page.locator('.roll-row')).toHaveCount(0);
 
@@ -632,12 +634,13 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(gmPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(gmPage);
 
     const activeTitle = `Clipboard Scene ${suffix}`;
     await gmPage.getByRole('button', { name: /Add scene/ }).first().click();
     await gmPage.getByLabel('Scene name').fill(activeTitle);
     const sceneResponsePromise = gmPage.waitForResponse((response) => response.url().endsWith('/api/scenes') && response.request().method() === 'POST');
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     const { scene } = await (await sceneResponsePromise).json() as { scene: { id: string; campaignId: string } };
     const layers = (await requestJson(gmPage, `/api/scenes/${scene.id}/layers`)).body as Array<{ id: string; kind: string; version: number }>;
     const objectsLayer = layers.find((layer) => layer.kind === 'OBJECTS')!;
@@ -662,6 +665,7 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     expect((await acceptPromise).status()).toBe(200);
     await expect(playerPage.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(playerPage);
 
     await gmPage.locator('details.layer-tools summary').click();
     await gmPage.locator('.layer-select').filter({ hasText: 'Objects' }).click();
@@ -717,6 +721,8 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
 
     const { user } = (await requestJson(playerPage, '/api/auth/me')).body as { user: { id: string } };
     expect((await requestJson(gmPage, `/api/campaigns/${scene.campaignId}/members/${user.id}/role`, 'POST', { role: 'GM' })).status).toBe(200);
+    await expect(playerPage.getByRole('button', { name: 'Add image', exact: true })).toBeVisible();
+    await useAdvancedTable(playerPage);
     await expect(playerPage.getByRole('button', { name: 'Add token' })).toBeVisible();
     expect((await requestJson(playerPage, `/api/objects/${restored[0]!.id}`, 'PATCH', { expectedVersion: restored[0]!.version, x: 777 })).status).toBe(200);
     const conflictResponse = waitForHistory();
@@ -808,7 +814,7 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     const draftTitle = `History draft ${suffix}`;
     await gmPage.getByRole('button', { name: /Add scene/ }).first().click();
     await gmPage.getByLabel('Scene name').fill(draftTitle);
-    await gmPage.getByRole('button', { name: /^Create/ }).click();
+    await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await gmPage.locator('.scene-tab').filter({ hasText: draftTitle }).click();
     await expect(undo).toBeDisabled();
     await expect(redo).toBeDisabled();
@@ -829,6 +835,7 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await gmPage.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(gmPage.getByRole('heading', { name: secondTitle })).toBeVisible();
     await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(gmPage);
     await expect(undo).toBeDisabled();
     await expect(redo).toBeDisabled();
     const campaigns = (await requestJson(gmPage, '/api/campaigns')).body as Array<{ campaign: { id: string; title: string } }>;
@@ -838,9 +845,17 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
     await playerPage.goto(new URL(`/?invite=${encodeURIComponent(join.invitation)}`, baseURL).toString());
     await expect(playerPage.getByRole('heading', { name: secondTitle })).toBeVisible();
     await playerPage.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(playerPage);
     await expect(playerPage.locator('.canvas-toolbar').getByText('Next active scene', { exact: true })).toBeVisible();
-    await afterPaint();
-    const nextCanvas = await canvas.screenshot();
+    await playerPage.getByRole('button', { name: 'Fit scene', exact: true }).click();
+    let nextCanvas = await canvas.screenshot();
+    await expect.poll(async () => {
+      await afterPaint();
+      const current = await canvas.screenshot();
+      const stable = current.equals(nextCanvas);
+      nextCanvas = current;
+      return stable;
+    }).toBe(true);
     let staleReads = 0;
     playerPage.on('request', (request) => { if (request.url().endsWith(objectsPath)) staleReads++; });
     playerWire!.send(oldFrame);
@@ -866,6 +881,7 @@ test('GM can drag image files into the campaign asset library', async ({ browser
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: campaignTitle })).toBeVisible();
     await page.getByRole('button', { name: 'Open table', exact: false }).click();
+    await useAdvancedTable(page);
     await page.getByRole('button', { name: 'Add scene' }).first().click();
     await page.getByLabel('Scene name').fill('Asset table');
     await page.getByRole('button', { name: 'Create', exact: true }).click();

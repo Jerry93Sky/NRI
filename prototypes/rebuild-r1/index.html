@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>EVERDOOR — Грейхейвен · прототип R1</title>
+  <link rel="stylesheet" href="./study.css">
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="#campaigns"><span class="door-mark" aria-hidden="true">◈</span> EVERDOOR</a>
+    <nav aria-label="Основная навигация">
+      <a href="#campaigns">Кампании</a>
+      <a href="#prepare">Подготовка</a>
+      <a href="#gm-c">Игра</a>
+    </nav>
+    <span class="study-label">Интерактивный прототип R1</span>
+  </header>
+  <main id="stage"></main>
+  <footer>
+    <label for="view">Вариант интерфейса</label>
+    <select id="view">
+      <optgroup label="Ведущий">
+        <option value="gm-a">A · Свободный стол</option>
+        <option value="gm-b">B · Консоль ведущего</option>
+        <option value="gm-c" selected>C · Контекстный стол</option>
+      </optgroup>
+      <optgroup label="Игрок">
+        <option value="player-a">A · Карта и компактный герой</option>
+        <option value="player-b">B · Карта и лист героя</option>
+      </optgroup>
+      <optgroup label="Подготовка">
+        <option value="campaigns">Кампании</option>
+        <option value="prepare">Подготовка</option>
+        <option value="characters">Персонажи D&D</option>
+      </optgroup>
+    </select>
+    <span id="feedback" aria-live="polite"></span>
+    <button data-command="reset">Сбросить пример</button>
+  </footer>
+  <script type="module" src="./study.js"></script>
+</body>
+</html>

@@ -7,6 +7,8 @@
 .token-hud header button{min-width:32px;flex-shrink:0}
 .token-hud select{max-width:100%}.token-hud span,.token-hud label{font-size:.82rem}
 .token-route{position:absolute;inset:0;width:100%;height:100%;z-index:4;touch-action:none;cursor:crosshair}
+.token-hud[hidden]{display:none}
+.token-target-hint{position:absolute;z-index:6;inset:8px auto auto 50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--panel);color:var(--cream);border:1px solid var(--line);border-radius:8px}
 .adv-structure input[type=search]{width:100%;margin-bottom:5px}
 .object-hud{gap:.3rem}
 .object-hud button,.object-hud select{min-height:32px}

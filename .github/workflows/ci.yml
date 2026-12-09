@@ -401,7 +401,10 @@ jobs:
           import fs from 'node:fs';
           const report = JSON.parse(fs.readFileSync('/tmp/nri-browser-cases.json', 'utf8'));
           function emit(suite) {
-            for (const spec of suite.specs ?? []) console.log(spec.file + ':' + spec.line);
+            for (const spec of suite.specs ?? []) {
+              const title = spec.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              console.log(spec.file + ':' + spec.line + '\t' + title + '$');
+            }
             for (const child of suite.suites ?? []) emit(child);
           }
           emit(report);
@@ -410,7 +413,7 @@ jobs:
           trap 'if [[ -n "${api_pid:-}" ]]; then kill "$api_pid" 2>/dev/null || true; fi' EXIT
           # Each scenario drives several users behind one loopback address.
           # Give it an independent request budget using the unchanged API configuration.
-          while IFS= read -r scenario; do
+          while IFS=$'\t' read -r scenario title; do
             (cd ../server && exec node dist/index.js) > /tmp/nri-browser-server.log 2>&1 &
             api_pid=$!
             for attempt in {1..30}; do
@@ -418,7 +421,7 @@ jobs:
               sleep 1
             done
             curl --fail --silent "$API_PROXY_TARGET/api/ready" > /dev/null
-            pnpm exec playwright test "$scenario" < /dev/null
+            pnpm exec playwright test "$scenario" --grep "$title" < /dev/null
             kill "$api_pid"
             wait "$api_pid" || true
             unset api_pid

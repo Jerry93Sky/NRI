@@ -1,0 +1,341 @@
+{
+  "fixture": "synthetic Greyhaven fog rasters",
+  "attempts": [
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 457.94629999999984,
+      "bytes": 654130
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 115.51120000000014,
+      "bytes": 864454
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 60.53580000000011,
+      "bytes": 864222
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 56.49939999999992,
+      "bytes": 1655060
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 352.2675999999997,
+      "bytes": 653542
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 102.08190000000013,
+      "bytes": 885034
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 44.76859999999988,
+      "bytes": 884936
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 14.19210000000021,
+      "bytes": 1640211
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 427.95769999999993,
+      "bytes": 608186
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 223.19659999999976,
+      "bytes": 881552
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 123.54539999999997,
+      "bytes": 882184
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 14.541000000000167,
+      "bytes": 1537978
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 396.5363000000002,
+      "bytes": 614318
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 199.76410000000033,
+      "bytes": 896470
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 69.0644000000002,
+      "bytes": 898142
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 15.706699999999728,
+      "bytes": 1558277
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 139.4922999999999,
+      "bytes": 864454
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 58.253099999999904,
+      "bytes": 864222
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 16.554799999999886,
+      "bytes": 1655060
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 356.3554000000004,
+      "bytes": 654130
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 100.42349999999988,
+      "bytes": 885034
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 86.0607,
+      "bytes": 884936
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 16.77599999999984,
+      "bytes": 1640211
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 598.8592999999992,
+      "bytes": 653542
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 130.64900000000034,
+      "bytes": 881552
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 65.93249999999989,
+      "bytes": 882184
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 14.532600000000457,
+      "bytes": 1537978
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 480.45470000000023,
+      "bytes": 608186
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 144.66149999999925,
+      "bytes": 896470
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 59.696500000000015,
+      "bytes": 898142
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 14.63419999999951,
+      "bytes": 1558277
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 350.9260999999997,
+      "bytes": 614318
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 41.29489999999987,
+      "bytes": 864222
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 13.695999999999913,
+      "bytes": 1655060
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 657.326,
+      "bytes": 654130
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 126.22470000000067,
+      "bytes": 864454
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 50.49279999999999,
+      "bytes": 884936
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 14.312799999999697,
+      "bytes": 1640211
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 394.7584999999999,
+      "bytes": 653542
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 129.74389999999948,
+      "bytes": 885034
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 61.55819999999949,
+      "bytes": 882184
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 18.070200000000114,
+      "bytes": 1537978
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 497.5735999999997,
+      "bytes": 608186
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 133.1864999999998,
+      "bytes": 881552
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 84.65359999999964,
+      "bytes": 898142
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 15.638899999999921,
+      "bytes": 1558277
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 565.6534999999985,
+      "bytes": 614318
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 150.78179999999884,
+      "bytes": 896470
+    }
+  ]
+}

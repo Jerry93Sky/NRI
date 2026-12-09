@@ -7,11 +7,11 @@ import { commandSessionIsActive, lockCampaignSceneActor, type Transaction } from
 import { lockOperationReceipt, saveOperationReceipt } from '../../security/operationReceipts.js';
 import { readGeometrySettings } from '../geometry/service.js';
 import { createLightShading } from '../geometry/lightShading.js';
-import { readSceneLighting } from '../geometry/lightingState.js';
+import { blockersForLight } from '../visibility/illumination.js';
 import { readSceneSightForPlayers } from '../visibility/projection.js';
 import { lockPreviewActor } from '../visibility/previewAccess.js';
-import { fogLayout, fogPathIsVisible, mergeFogMasks, visibleFogCells } from './mask.js';
-import { renderFogRaster } from './raster.js';
+import { applyFogAreas, fogLayout, fogPathIsVisible, mergeFogMasks, visibleFogCells } from './mask.js';
+import { renderFogRaster, type LightShading } from './raster.js';
 import type { FogProfile } from './profiling.js';
 import { cachedPlayerFog, rememberPlayerFog } from './imageCache.js';
 
@@ -39,14 +39,17 @@ async function readExploration(tx: Transaction, sceneId: string, userId: string,
 export async function readFogRaster(tokenHash: string, sceneId: string, render = renderFogRaster,
   { previewPlayerId, signal, profile }: { previewPlayerId?: string; signal?: AbortSignal; profile?: FogProfile } = {}) {
   const initial = await db.transaction(async (tx) => {
+    profile?.mark('waitInitialTransaction');
     const context = await lockPlayerFogContext(tx, tokenHash, sceneId, previewPlayerId);
     profile?.mark('authorizeInitial');
     if (!context.ok) return context;
     const { actor, viewerId, settings, layout, layoutKey } = context;
     const { backgroundAssetId, campaignId } = actor.scene;
-    const sight = (await readSceneSightForPlayers(tx, actor.scene, [viewerId])).get(viewerId)!;
-    const lighting = await readSceneLighting(tx, sceneId);
+    const { byViewer, lighting, blockers, depiction } = await readSceneSightForPlayers(tx, actor.scene, [viewerId]);
+    profile?.mark('readSight');
+    const sight = byViewer.get(viewerId)!;
     const explored = await readExploration(tx, sceneId, viewerId, layoutKey, layout.bytes);
+    profile?.mark('readExploration');
     let storagePath: string | null = null;
     if (backgroundAssetId) {
       const [asset] = await tx.select({ storageKey: assets.storageKey }).from(assets)
@@ -54,28 +57,46 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
       if (!asset) return { ok: false, error: 'NOT_FOUND' } as const;
       storagePath = resolve(uploadDirectory, asset.storageKey);
     }
-    return { ok: true, userId: actor.userId, viewerId, campaignId, revision: settings.revision, layout, layoutKey, sight, explored, storagePath, lighting } as const;
+    profile?.mark('readAsset');
+    return { ok: true, userId: actor.userId, viewerId, campaignId, revision: settings.revision, layout, layoutKey, sight, explored, storagePath,
+      lighting, blockers, depiction: depiction(viewerId) } as const;
   });
-  profile?.mark('readScene');
+  profile?.mark('commitInitialTransaction');
   if (!initial.ok) return { error: initial.error } as const;
   if (signal?.aborted) return { error: 'FOG_CANCELLED' } as const;
 
   const visible = visibleFogCells(initial.layout, initial.sight);
-  const composed = mergeFogMasks(initial.explored, visible);
+  const persisted = mergeFogMasks(initial.explored, visible);
   const { layout, lighting } = initial;
-  const shade = lighting.ambient === 'NIGHT' || lighting.lights.length
-    ? createLightShading(layout, lighting, [], (point) => fogPathIsVisible(layout, visible, point, point),
-      (origin, point) => fogPathIsVisible(layout, visible, origin, point)) : undefined;
+  const dynamic = lighting.vision?.enabled;
+  const composed = applyFogAreas(layout, persisted, dynamic ? lighting.vision?.fogAreas ?? [] : []);
+  const illumination = lighting.ambient !== 'DAY' || lighting.ambientLevel !== undefined || lighting.lights.length
+    ? dynamic
+      ? createLightShading(layout, lighting, blockersForLight(lighting, initial.blockers), () => true)
+      : createLightShading(layout, lighting, [], (point) => fogPathIsVisible(layout, visible, point, point),
+        (origin, point) => fogPathIsVisible(layout, visible, origin, point)) : undefined;
+  const shade: LightShading | undefined = dynamic
+    ? (point) => {
+      const tone = initial.sight.appearance?.(point);
+      const [r, g, b] = illumination?.(point) ?? [1, 1, 1];
+      const minimum = tone?.minimumBrightness ?? 0;
+      return { factors: [Math.max(r, minimum), Math.max(g, minimum), Math.max(b, minimum)], monochrome: tone?.monochrome ?? false };
+    }
+    : illumination;
   profile?.mark('visibilityMask');
   const cacheable = !previewPlayerId && render === renderFogRaster;
   const audience = JSON.stringify([initial.campaignId, sceneId, initial.viewerId]);
   // layoutKey includes immutable map identity. Geometry revision also advances on lighting edits and fog reset.
-  const state = JSON.stringify([initial.layoutKey, initial.revision, visible.toString('base64'), composed.toString('base64')]);
+  // Token movements can reposition a light while the authorized grid bits remain identical.
+  const positions = (lights: typeof lighting.lights) => lights.map(({ id, position }) => [id, position.x, position.y]);
+  const spatialState = JSON.stringify([positions(lighting.lights), initial.depiction]);
+  const state = JSON.stringify([initial.layoutKey, initial.revision, spatialState, visible.toString('base64'), composed.toString('base64')]);
   const cached = cacheable ? cachedPlayerFog(audience, state) : undefined;
   const image = cached ?? await render(layout, visible, composed, initial.storagePath, shade, profile);
   if (cached) profile?.mark('cachedRaster');
   if (signal?.aborted) return { error: 'FOG_CANCELLED' } as const;
   const result = await db.transaction(async (tx) => {
+    profile?.mark('waitFinalTransaction');
     const current = await lockPlayerFogContext(tx, tokenHash, sceneId, previewPlayerId);
     profile?.mark('authorizeFinal');
     if (!current.ok) return { error: current.error } as const;
@@ -83,23 +104,25 @@ export async function readFogRaster(tokenHash: string, sceneId: string, render =
     if (actor.userId !== initial.userId || viewerId !== initial.viewerId || settings.revision !== initial.revision || layoutKey !== initial.layoutKey) {
       return { error: 'FOG_CHANGED' } as const;
     }
-    const sight = (await readSceneSightForPlayers(tx, actor.scene, [viewerId], true)).get(viewerId)!;
+    const projected = await readSceneSightForPlayers(tx, actor.scene, [viewerId], true);
+    const sight = projected.byViewer.get(viewerId)!;
     profile?.mark('lockAndReadSight');
-    if (!visibleFogCells(layout, sight).equals(visible)) return { error: 'FOG_CHANGED' } as const;
+    if (JSON.stringify([positions(projected.lighting.lights), projected.depiction(viewerId)]) !== spatialState ||
+      !visibleFogCells(layout, sight).equals(visible)) return { error: 'FOG_CHANGED' } as const;
     profile?.mark('verifyMask');
     // Both an absent mask and concurrent updates for one recipient serialize here. Reset locks the scene exclusively.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${sceneId}), hashtext(${viewerId}))`);
     profile?.mark('explorationLock');
     const prior = await readExploration(tx, sceneId, viewerId, layoutKey, layout.bytes);
     const merged = mergeFogMasks(prior, visible);
-    if (!merged.equals(composed)) return { error: 'FOG_CHANGED' } as const;
+    if (!merged.equals(persisted)) return { error: 'FOG_CHANGED' } as const;
     if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
     if (signal?.aborted) return { error: 'FOG_CANCELLED' } as const;
     if (!previewPlayerId && !merged.equals(prior)) {
       await tx.insert(sceneExploration).values({ sceneId, userId: viewerId, campaignId: actor.scene.campaignId, layoutKey, explored: merged })
         .onConflictDoUpdate({ target: [sceneExploration.sceneId, sceneExploration.userId], set: { layoutKey, explored: merged } });
     }
-    return { image };
+    return { image, hasVisibleArea: visible.some(Boolean), hasSightSource: sight.hasSightSource };
   });
   profile?.mark('verifyExplorationAndCommit');
   if (cacheable && !cached && 'image' in result && result.image) rememberPlayerFog(audience, state, result.image);

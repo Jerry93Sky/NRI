@@ -3,20 +3,26 @@ import type { Server } from 'socket.io';
 import {
   adjustLinkedCharacterResourceSchema, bindTokenCharacterSchema, characterPageQuerySchema,
   characterPersistenceResponses as responses,
+  characterTemplateCollectionQuerySchema, copyTemplateSchema, setTemplateArchiveSchema,
   createCharacterAdmissionSchema, createCharacterTemplateSchema, createNpcSchema, decideCharacterAdmissionSchema,
   setCampaignRulesLockSchema, setCharacterArchiveSchema, setCharacterOwnerSchema, updateCharacterTemplateSchema,
   updateCharacterSheetSchema,
 } from '@nri/contracts/character-persistence';
+import { dndAdvancementCommandSchema, dndAdvancementDraftUpdateSchema, dndAdvancementDraftViewSchema, dndAdvancementViewSchema } from '@nri/contracts/dnd-progression';
+import { applyRulesMigrationSchema, rulesMigrationQuerySchema, rulesMigrationReceiptSchema } from '@nri/contracts/rules-migration';
+import { applyRulesMigration, previewRulesMigration } from '../rulesets/campaignMigration.js';
 import { actor, command, param, parse } from './request.js';
+import { changeAdvancement, readAdvancement, readAdvancementDraft, saveAdvancementDraft } from './progression.js';
 import { registerSheetProfile } from './profile.js';
+import { registerCharacterCreation } from './creation.js';
 import { registerRulesRoutes } from '../rulesets/routes.js';
 import { RulesFault } from '../rulesets/packages.js';
 import { publishTokenState } from '../../realtime/tokenEvents.js';
 import { publishCharacterChanged, publishPlacementChanged } from '../../realtime/characterEvents.js';
 import {
-  adjustPlacementResource, bindCharacterPlacement, campaignScope, CharacterRequestError, createAdmission, createNpc, createTemplate, decideAdmission,
+  adjustPlacementResource, bindCharacterPlacement, campaignScope, CharacterRequestError, copyTemplate, createAdmission, createNpc, createTemplate, decideAdmission,
   listAdmissions, listCharacters, listCharacterStarters, listTemplates, personalScope, readAdmission, readCharacter, readRules,
-  readCharacterPlacement, readCharacterSheet, readTemplate, setRules, updateCharacter, updateCharacterSheet, updateTemplate,
+  readCharacterPlacement, readCharacterSheet, readTemplate, setRules, setTemplateArchive, updateCharacter, updateCharacterSheet, updateTemplate,
 } from './persistence.js';
 
 const bodyLimit = 32 * 1024;
@@ -39,10 +45,36 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     throw error;
   });
 
+  const advancement = path + '/characters/:id/advancement';
+  app.get(advancement + '/draft', async request => dndAdvancementDraftViewSchema.parse(
+    await campaignScope(actor(request), param(request, 'campaignId'), false,
+      ctx => readAdvancementDraft(ctx, param(request, 'id'))),
+  ));
+  app.put(advancement + '/draft', { bodyLimit }, async (request, reply) => {
+    const input = parse(dndAdvancementDraftUpdateSchema, request.body);
+    const result = await campaignScope(actor(request), param(request, 'campaignId'), true,
+      ctx => saveAdvancementDraft(ctx, command(request), param(request, 'id'), input));
+    return reply.code(result.status).send(dndAdvancementDraftViewSchema.parse(result.data));
+  });
+  app.get(advancement, async request => dndAdvancementViewSchema.parse(
+    await campaignScope(actor(request), param(request, 'campaignId'), false,
+      ctx => readAdvancement(ctx, param(request, 'id'))),
+  ));
+  app.post(advancement, { bodyLimit }, async (request, reply) => {
+    const campaignId = param(request, 'campaignId');
+    const characterId = param(request, 'id');
+    const input = parse(dndAdvancementCommandSchema, request.body);
+    const result = await campaignScope(actor(request), campaignId, true,
+      ctx => changeAdvancement(ctx, command(request), characterId, input));
+    if (result.id) invalidateSheet(request, campaignId, characterId);
+    return reply.code(result.status).send(dndAdvancementViewSchema.parse(result.data));
+  });
+
   registerSheetProfile(app);
+  registerCharacterCreation(app);
   registerRulesRoutes(app,io);
   app.get(personal, async (request) => responses.templates.parse(await personalScope(actor(request),
-    (ctx) => listTemplates(ctx, parse(characterPageQuerySchema, request.query)))));
+    (ctx) => listTemplates(ctx, parse(characterTemplateCollectionQuerySchema, request.query)))));
   app.get('/api/character-packages', async (request) =>
     responses.starters.parse(await personalScope(actor(request), listCharacterStarters)));
   app.get(personal + '/:id', async (request) => responses.template.parse(await personalScope(actor(request),
@@ -58,6 +90,28 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
       updateTemplate(ctx, command(request), param(request, 'id'), parse(updateCharacterTemplateSchema, request.body)));
     if (result.id) request.log.info({ action: 'character.template.update', actorId: result.actorId, templateId: result.id }, 'Character template changed');
     return reply.code(result.status).send(responses.template.parse(result.data));
+  });
+  app.patch(personal + '/:id/archive', { bodyLimit }, async (request, reply) => {
+    const result = await personalScope(actor(request), ctx => setTemplateArchive(ctx, command(request),
+      param(request, 'id'), parse(setTemplateArchiveSchema, request.body)));
+    return reply.code(result.status).send(responses.template.parse(result.data));
+  });
+  app.post(personal + '/:id/copy', { bodyLimit }, async (request, reply) => {
+    const { expectedRevision } = parse(copyTemplateSchema, request.body);
+    const result = await personalScope(actor(request), ctx => copyTemplate(ctx, command(request), param(request, 'id'), expectedRevision));
+    return reply.code(result.status).send(responses.template.parse(result.data));
+  });
+
+  app.get(path + '/rules-migration', async (request) =>
+    campaignScope(actor(request), param(request, 'campaignId'), false,
+      ctx => previewRulesMigration(ctx, parse(rulesMigrationQuerySchema, request.query).targetVersion)));
+  app.post(path + '/rules-migration', { bodyLimit }, async (request, reply) => {
+    const campaignId = param(request, 'campaignId');
+    const result = await campaignScope(actor(request), campaignId, true,
+      ctx => applyRulesMigration(ctx, command(request), parse(applyRulesMigrationSchema, request.body)));
+    const data = rulesMigrationReceiptSchema.parse(result.data);
+    if (result.id) for (const sheet of data.plan.characters) invalidateSheet(request, campaignId, sheet.id);
+    return reply.code(result.status).send(data);
   });
 
   app.get(path + '/rules-lock', async (request) => responses.rulesLock.parse(

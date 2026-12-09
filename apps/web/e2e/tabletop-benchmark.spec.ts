@@ -31,7 +31,9 @@ test('measure common GM table operations on a prepared campaign',async({page,bro
   await measure('create-scene',3,0,async()=>{await page.getByRole('button',{name:/^＋ Add scene/}).click();await page.getByLabel('Scene name').fill('Reed bank');await b('Create').click();await expect(page.locator('.scene-tab-wrap.selected')).toContainText('Reed bank');});
   await measure('switch-scene',1,0,async()=>{await page.locator('.scene-tab').filter({hasText:'Stone bridge'}).click();await expect(page.locator('.scene-tab-wrap.selected')).toContainText('Stone bridge');});
   const image=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=128;c.height=64;const ctx=c.getContext('2d')!;ctx.fillStyle='#809a80';ctx.fillRect(0,0,128,64);return c.toDataURL('image/png').split(',')[1]!;});
+  const uploaded=page.waitForResponse(response=>response.request().method()==='PUT'&&response.url().endsWith('/background')&&response.ok());
   await measure('map-upload',3,0,async()=>{const chooser=page.waitForEvent('filechooser');await revealTableControls(page,'preparation-tools');await b('Upload map').click();await (await chooser).setFiles({name:'bridge.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});await expect(page.getByRole('status').filter({hasText:'Map uploaded'})).toBeVisible();});
+  const {scene:frame}=await (await uploaded).json() as {scene:{width:number;height:number}};
   let gridActions=4;
   await measure('grid',()=>gridActions,0,async()=>{await revealTableControls(page,'scene-commands');await b('Grid & size').click();await page.locator('input[name=gridSize]').fill('50');const opacity=page.locator('input[name=gridOpacity]');if(await opacity.evaluate(el=>(el as HTMLInputElement).validity.stepMismatch)){await opacity.fill('0.4');gridActions++;}
     const units=page.locator('input[name=unitsPerCell]');if(await units.evaluate(el=>(el as HTMLInputElement).validity.stepMismatch)){await units.fill('5.01');gridActions++;}
@@ -50,8 +52,8 @@ test('measure common GM table operations on a prepared campaign',async({page,bro
   await buttonFit();
   async function buttonFit(){await b('Fit scene').click();await expect(page.locator('.table-canvas canvas')).toBeVisible();}
   const bounds=(await page.locator('.table-canvas canvas').boundingBox())!;
-  const scale=Math.max(.1,Math.min(4,Math.min(bounds.width/scene.width,bounds.height/scene.height)*.9));
-  const xy=(x:number,y:number)=>({x:bounds.x+(bounds.width-scene.width*scale)/2+x*50*scale,y:bounds.y+(bounds.height-scene.height*scale)/2+y*50*scale});
+  const scale=Math.max(.1,Math.min(4,Math.min(bounds.width/frame.width,bounds.height/frame.height)*.9));
+  const xy=(x:number,y:number)=>({x:bounds.x+(bounds.width-frame.width*scale)/2+x*50*scale,y:bounds.y+(bounds.height-frame.height*scale)/2+y*50*scale});
   const at=xy(token.x,token.y),next=xy(token.x+1,token.y);
   await measure('move',1,0,async()=>{await page.mouse.move(at.x,at.y);await page.mouse.down();await page.mouse.move(next.x,next.y,{steps:5});await page.mouse.up();await expect.poll(async()=>(await tokens())[0]!.x).toBe(token.x+1);});
   await measure('measure',3,0,async()=>{await b('Measure').click();await page.mouse.click(next.x+40,next.y+50);await page.mouse.click(next.x+100,next.y+50);await expect(b('Clear ruler')).toHaveAttribute('aria-pressed','true');});

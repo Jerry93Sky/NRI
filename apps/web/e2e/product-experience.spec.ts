@@ -1,4 +1,5 @@
 import { finishVisualJourney, playVisualJourney } from './support/visualJourney';
+import { useAdvancedTable } from './helpers/tabletop';
 import { expect, test, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 
 const viewports = [
@@ -34,6 +35,7 @@ async function signUp(page: Page, name: string) {
 
 async function enterTable(page: Page) {
   await page.getByRole('button', { name: /Open table/ }).click();
+  await useAdvancedTable(page);
   await expect(page.locator('.live-status')).toHaveText('Live');
 }
 

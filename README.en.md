@@ -1,5 +1,19 @@
 # NRI Platform
 
+New campaigns start with a simple tabletop. The GM adds a map from the board and shares it with “Show to players”. Dynamic vision is a separate choice, and the GM can check map loading and rendering at each player’s table. [First-session report](docs/releases/TABLETOP_FIRST_SESSION_RECOVERY.md)
+
+Hearth includes a level 1–20 reference for all 12 classes in D&D 2014 and 2024. In package `0.6.0`, players can save a Fighter advancement plan and the GM can apply levels through level 5. Campaign owners can preview and follow the migration path within the same edition from lobby settings. [Coverage and verification](docs/releases/REBUILD_R52_PROGRESSION_EXECUTION.md)
+
+**EVERDOOR Rebuild · R2.1 / R3 / R4–R5.1.** GMs can change lighting and vision from the scene header, select a camera mode, and use the library during play. This cycle also adds per-player dynamic vision, three playable sheet presentations, and level-one workflows for D&D 2014 and 2024. [Owner decision](docs/releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Tabletop comparison](docs/audits/R2_PROTOTYPE_IMPLEMENTATION_GAP.md) · [Status and verification](docs/development/CURRENT_EXECUTION_STATE.md)
+
+The D&D play sheet has three layouts, a separate editor, and favorite actions. In both `0.3.0` packages, players roll damage from a recorded hit, manage Concentration, and spend Inspiration according to the edition. The GM can revise proposed damage before applying it. The 350 ms target for private fog through PixiJS remains open. [R4 / R5.1 gameplay verification](docs/releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md) · [Separate fog lab and Map Studio branches](docs/releases/GITHUB_PUBLICATION_MANIFEST.md)
+
+**EVERDOOR Rebuild · R5.2.** Roll checks and open weapon and spell cards from the playable sheet. Supported attacks target a token in the current scene. In a D&D `0.5.0` campaign, a GM can advance a Fighter to level three by milestone or 900 XP and select Champion. The sheet preserves advancement and correction history. [Action cards and access checks](docs/releases/REBUILD_R52_ACTION_CARDS.md) · [Advancement workflow](docs/releases/REBUILD_R52_FIGHTER_CHAMPION.md)
+
+**EVERDOOR Rebuild · R2.** The live tabletop has three GM layouts and two player layouts. Workspace preferences follow the campaign and role, and the library and visibility controls are available on the table. Hearth offers two separate D&D foundations. The new Character Studio is available as an independent design prototype. [R2 tabletop](docs/releases/REBUILD_R2_TABLETOP_REPORT.md) · [D0 foundation](docs/releases/DND_DUAL_EDITION_FOUNDATION_REPORT.md) · [C0 design](docs/design/CHARACTER_STUDIO_REDESIGN_OPTIONS.md)
+
+**EVERDOOR Rebuild · R0–R1.** The owner rejected the overall experience of build `23d9132`. Isolated prototypes compare three GM tables, two player tables, and a D&D Character Studio example before the next implementation decision. [Audit](docs/audits/PRODUCT_RESET_AUDIT.md) · [Prototypes](prototypes/rebuild-r1/README.md) · [R0–R8 plan](docs/product/EVERDOOR_REBUILD_ROADMAP.md)
+
 **Real playtest preparation.** Open Obstacles → Movement and vision → Lighting. Place, select, and drag lights on the map, then resize and save them. The tabletop history restores lights and obstacles. A short playtest, The Third Bell, starts at The Copper Kettle. [Release notes and session setup](docs/releases/CORE_EXPERIENCE_RECOVERY_FINAL.md)
 
 **Tabletop P3.** Drag the middle of a selected wall to preview its new position together with its doors and windows. Confirm the move or press Esc to cancel. Undo and Redo for obstacles remain available after reload. Obstacle properties are in a collapsible side panel. [P3 walkthrough](docs/releases/CORE_EXPERIENCE_RECOVERY_P3.md)

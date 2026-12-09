@@ -176,8 +176,6 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
       expect(unfreeze.status).toBe(200);
       const unlocked = (unfreeze.body as { token: TableToken }).token;
       await gmPage.reload();
-      await gmPage.getByRole('button', { name: new RegExp(`Move conflict ${suffix}`) }).click();
-      await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
       await expect(gmPage.locator('.live-status')).toHaveText('Live');
       const gmWhere = await canvasCoordinates(gmPage, scene);
       const selection = gmPage.getByRole('button', { name: 'Select area', exact: true });
@@ -322,8 +320,6 @@ test('simultaneous GM and owner moves resolve one stale version in two browser s
       const draft = await requestJson(gmPage, '/api/scenes', 'POST', { campaignId, title: 'Gesture switch draft' });
       expect(draft.status).toBe(201);
       await gmPage.reload();
-      await gmPage.getByRole('button', { name: new RegExp(`Move conflict ${suffix}`) }).click();
-      await gmPage.getByRole('button', { name: 'Open table', exact: false }).click();
       await expect(gmPage.locator('.live-status')).toHaveText('Live');
       const switchWhere = await canvasCoordinates(gmPage, scene);
       await startDrag(gmPage, switchWhere.point(grouped.x * scene.gridSize, grouped.y * scene.gridSize),

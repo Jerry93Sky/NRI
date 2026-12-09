@@ -1,0 +1,509 @@
+{
+  "fixture": "synthetic Greyhaven fog rasters",
+  "attempts": [
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 359.51520000000005,
+      "bytes": 654130
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp1Quality20",
+      "ms": 232.9221,
+      "bytes": 664846
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp1Quality40",
+      "ms": 294.827,
+      "bytes": 656776
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 103.8880999999999,
+      "bytes": 864454
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 48.41960000000017,
+      "bytes": 864222
+    },
+    {
+      "frame": 0,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 13.939100000000053,
+      "bytes": 1655060
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 341.94979999999987,
+      "bytes": 653542
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp1Quality20",
+      "ms": 206.2557999999999,
+      "bytes": 667024
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp1Quality40",
+      "ms": 302.8386999999998,
+      "bytes": 657078
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 103.08770000000004,
+      "bytes": 885034
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 44.99150000000009,
+      "bytes": 884936
+    },
+    {
+      "frame": 1,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 13.904999999999745,
+      "bytes": 1640211
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 332.5739000000003,
+      "bytes": 608186
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp1Quality20",
+      "ms": 223.73320000000012,
+      "bytes": 622564
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp1Quality40",
+      "ms": 278.17779999999993,
+      "bytes": 611852
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 112.55359999999973,
+      "bytes": 881552
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 45.40680000000066,
+      "bytes": 882184
+    },
+    {
+      "frame": 2,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 12.283400000000256,
+      "bytes": 1537978
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp1",
+      "ms": 347.78580000000056,
+      "bytes": 614318
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp1Quality20",
+      "ms": 212.88619999999992,
+      "bytes": 630728
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp1Quality40",
+      "ms": 278.07990000000063,
+      "bytes": 618476
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp0",
+      "ms": 112.69549999999981,
+      "bytes": 896470
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "webp0Quality40",
+      "ms": 51.40560000000005,
+      "bytes": 898142
+    },
+    {
+      "frame": 3,
+      "repeat": 0,
+      "name": "png1",
+      "ms": 12.981900000000678,
+      "bytes": 1558277
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp1Quality20",
+      "ms": 205.94800000000032,
+      "bytes": 664846
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp1Quality40",
+      "ms": 267.33050000000003,
+      "bytes": 656776
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 99.1926999999996,
+      "bytes": 864454
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 49.47649999999976,
+      "bytes": 864222
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 15.96770000000015,
+      "bytes": 1655060
+    },
+    {
+      "frame": 0,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 343.21279999999933,
+      "bytes": 654130
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp1Quality20",
+      "ms": 196.98949999999968,
+      "bytes": 667024
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp1Quality40",
+      "ms": 284.85009999999966,
+      "bytes": 657078
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 97.16779999999926,
+      "bytes": 885034
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 42.43109999999979,
+      "bytes": 884936
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 12.78479999999945,
+      "bytes": 1640211
+    },
+    {
+      "frame": 1,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 334.2457000000004,
+      "bytes": 653542
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp1Quality20",
+      "ms": 201.5012999999999,
+      "bytes": 622564
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp1Quality40",
+      "ms": 258.3202999999994,
+      "bytes": 611852
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 105.85500000000138,
+      "bytes": 881552
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 47.95379999999932,
+      "bytes": 882184
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 11.983100000001286,
+      "bytes": 1537978
+    },
+    {
+      "frame": 2,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 347.53020000000106,
+      "bytes": 608186
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp1Quality20",
+      "ms": 228.4341000000004,
+      "bytes": 630728
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp1Quality40",
+      "ms": 328.1480999999985,
+      "bytes": 618476
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp0",
+      "ms": 141.35099999999875,
+      "bytes": 896470
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp0Quality40",
+      "ms": 63.79140000000007,
+      "bytes": 898142
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "png1",
+      "ms": 12.627800000000207,
+      "bytes": 1558277
+    },
+    {
+      "frame": 3,
+      "repeat": 1,
+      "name": "webp1",
+      "ms": 365.47910000000047,
+      "bytes": 614318
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp1Quality40",
+      "ms": 251.7508999999991,
+      "bytes": 656776
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 111.4344000000001,
+      "bytes": 864454
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 52.371500000001106,
+      "bytes": 864222
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 12.758499999999913,
+      "bytes": 1655060
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 364.8654999999999,
+      "bytes": 654130
+    },
+    {
+      "frame": 0,
+      "repeat": 2,
+      "name": "webp1Quality20",
+      "ms": 242.04110000000037,
+      "bytes": 664846
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp1Quality40",
+      "ms": 300.8666000000012,
+      "bytes": 657078
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 102.28700000000026,
+      "bytes": 885034
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 51.11319999999978,
+      "bytes": 884936
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 16.797499999998763,
+      "bytes": 1640211
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 342.1756999999998,
+      "bytes": 653542
+    },
+    {
+      "frame": 1,
+      "repeat": 2,
+      "name": "webp1Quality20",
+      "ms": 207.7479000000003,
+      "bytes": 667024
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp1Quality40",
+      "ms": 287.4857000000011,
+      "bytes": 611852
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 95.14379999999983,
+      "bytes": 881552
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 44.712499999999636,
+      "bytes": 882184
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 12.248799999999392,
+      "bytes": 1537978
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 352.1240000000016,
+      "bytes": 608186
+    },
+    {
+      "frame": 2,
+      "repeat": 2,
+      "name": "webp1Quality20",
+      "ms": 218.78360000000066,
+      "bytes": 622564
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp1Quality40",
+      "ms": 250.1131000000005,
+      "bytes": 618476
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp0",
+      "ms": 127.65200000000004,
+      "bytes": 896470
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp0Quality40",
+      "ms": 49.965799999999945,
+      "bytes": 898142
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "png1",
+      "ms": 12.835699999999633,
+      "bytes": 1558277
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp1",
+      "ms": 351.7900000000009,
+      "bytes": 614318
+    },
+    {
+      "frame": 3,
+      "repeat": 2,
+      "name": "webp1Quality20",
+      "ms": 220.39079999999922,
+      "bytes": 630728
+    }
+  ]
+}

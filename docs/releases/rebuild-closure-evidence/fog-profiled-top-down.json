@@ -1,0 +1,38 @@
+{
+  "projection": "TOP_DOWN",
+  "phases": [
+    {
+      "phase": "move-dispatch",
+      "elapsedMs": 0
+    },
+    {
+      "phase": "invalidated",
+      "elapsedMs": 274.80000001192093
+    },
+    {
+      "phase": "fetch-started",
+      "elapsedMs": 326.09999999403954
+    },
+    {
+      "phase": "response-received",
+      "elapsedMs": 754.3000000119209
+    },
+    {
+      "phase": "image-received",
+      "elapsedMs": 755.6999999880791
+    },
+    {
+      "phase": "texture-ready",
+      "elapsedMs": 853.3000000119209
+    },
+    {
+      "phase": "pixi-rendered",
+      "elapsedMs": 875.5
+    },
+    {
+      "phase": "next-frame",
+      "elapsedMs": 906.4000000059605
+    }
+  ],
+  "ackMs": 203
+}

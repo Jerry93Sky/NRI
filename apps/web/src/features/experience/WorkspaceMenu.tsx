@@ -56,8 +56,8 @@ function readVisits(key:string):Visit[] {
       && typeof v.title==='string' && v.title.length<=160 && typeof v.favorite==='boolean').slice(0,40):[];
   } catch {return [];}
 }
-type Props = {ownerId:string;ru:boolean;campaigns:{campaign:{id:string;title:string}}[];activeCampaign:string|null;table:boolean;character:boolean;prepare?:boolean;returnCampaign?:string|null};
-export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,character,prepare=true,returnCampaign=null}:Props){
+type Props = {ownerId:string;ru:boolean;campaigns:{campaign:{id:string;title:string}}[];activeCampaign:string|null;table:boolean;character:boolean;prepare?:boolean;returnCampaign?:string|null;mainContexts?:boolean};
+export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,character,prepare=true,returnCampaign=null,mainContexts=false}:Props){
   const key='everdoor.workspace.'+ownerId;
   const [visits,setVisits]=useState<Visit[]>(()=>readVisits(key));
   const [open,setOpen]=useState(false);
@@ -118,7 +118,7 @@ export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,charact
   const rows=(entries:Visit[])=>entries.map(v=><div className="workspace-visit" key={v.path}>{link(v.path,v.title)}
     <button type="button" aria-pressed={v.favorite} aria-label={(v.favorite?(ru?'Убрать из избранного':'Unpin'):(ru?'В избранное':'Pin'))+' · '+v.title} onClick={()=>pin(v.path)}>{v.favorite?'★':'☆'}</button></div>);
   return <details className="workspace-menu" ref={root} onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary aria-label={ru?'Навигация по мастерским':'Workspace navigation'}><span aria-hidden="true">☰</span> {ru?'Мастерские':'Workspaces'}</summary>
+    <summary aria-label={ru?'Навигация по мастерским':'Workspace navigation'}><span aria-hidden="true">☰</span> {mainContexts && prepare ? (ru?'Подготовка':'Preparation') : (ru?'Мастерские':'Workspaces')}</summary>
     {open&&<nav aria-label={ru?'Рабочие пространства':'Workspaces'}>
       {returnCampaign&&campaigns.some(c=>c.campaign.id===returnCampaign)&&link('#campaigns/'+returnCampaign+'/table',ru?'Вернуться на игровой стол':'Return to tabletop')}
       <div className="workspace-links">{link(tools[0][0],tools[0][1])}

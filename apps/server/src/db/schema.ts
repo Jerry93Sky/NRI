@@ -1,10 +1,12 @@
 import { boolean, check, customType, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { CharacterPackagePin, CharacterState } from '@nri/contracts/characters';
+import type { DndAdvancementRecord } from '@nri/contracts/dnd-progression';
 import type { RulesetDefinition } from '@nri/contracts/rules';
 import type { ObstacleFields, SceneLighting } from '@nri/contracts/geometry';
 import type { MapDocument, MapProjection, MapSceneAppearance } from '@nri/contracts/map-studio';
 import { defaultCampaignDoor, type CampaignDoor } from '@nri/contracts/campaign-doors';
+import type { TabletopMode } from '@nri/contracts';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(), email: varchar('email', { length: 254 }).notNull().unique(),
@@ -19,13 +21,15 @@ export const campaigns = pgTable('campaigns', {
   id: uuid('id').defaultRandom().primaryKey(), ownerId: uuid('owner_id').notNull().references(() => users.id),
   title: varchar('title', { length: 80 }).notNull(), description: varchar('description', { length: 500 }).notNull().default(''),
   playersCanDraw: boolean('players_can_draw').notNull().default(false),
+  tabletopMode: varchar('tabletop_mode', { length: 8 }).$type<TabletopMode>(),
   lobbyVersion: integer('lobby_version').notNull().default(1),
   lobbyPlaying: boolean('lobby_playing').notNull().default(false),
   lobbySceneFirst: boolean('lobby_scene_first').notNull().default(true),
   doorSettings: jsonb('door_settings').$type<CampaignDoor>().notNull().default(defaultCampaignDoor),
   doorVersion: integer('door_version').notNull().default(1),
   archivedAt: timestamp('archived_at', { withTimezone: true }), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('campaigns_owner_idx').on(t.ownerId)]);
+}, (t) => [index('campaigns_owner_idx').on(t.ownerId),
+  check('campaigns_tabletop_mode_check', sql`${t.tabletopMode} IN ('SIMPLE', 'DYNAMIC')`)]);
 export const memberships = pgTable('campaign_memberships', {
   campaignId: uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }), userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   role: varchar('role', { length: 16 }).notNull(), joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
@@ -221,6 +225,7 @@ export const characterTemplates = pgTable('character_templates', {
   ...characterPinColumns(),
   ...characterSheetColumns(),
   ...characterRevisionColumns(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [
   index('character_templates_owner_idx').on(t.ownerUserId, t.id),
   check('character_templates_pin_check', sql`${t.formatVersion} > 0 AND ${t.semanticsVersion} > 0 AND ${t.digest} ~ '^[0-9a-f]{64}$'`),
@@ -266,6 +271,7 @@ export const characterAdmissions = pgTable('character_admissions', {
        (${t.status} = 'REJECTED' AND ${t.decisionReason} = 'REJECTED') OR
        (${t.status} = 'CANCELLED' AND ${t.decisionReason} IN ('APPLICANT_CANCELLED', 'MEMBERSHIP_REVOKED'))))`),
 ]);
+
 
 export const characters = pgTable('characters', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -319,6 +325,13 @@ export const rulePolicies = pgTable('rule_policies', {
   difficulty: integer('difficulty').notNull(),
   revision: integer('revision').notNull(),
 });
+export const characterLevelHistory = pgTable('character_level_history', {
+  characterId: uuid('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  record: jsonb('record').$type<DndAdvancementRecord>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.characterId, t.revision] })]);
+
 export const ruleCharacterStates = pgTable('rule_character_states', {
   characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
   states: jsonb('states').$type<string[]>().notNull(),
@@ -336,3 +349,21 @@ export const ruleRuns = pgTable('rule_runs', {
   record: jsonb('record').$type<import('../modules/rulesets/actions.js').ActionRecord>().notNull(),
   createdAt: timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
 }, t => [index('rule_runs_history_idx').on(t.campaignId,t.characterId,t.createdAt)]);
+export const dndConcentration = pgTable('dnd_concentration', {
+  characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+  activationId: uuid('activation_id').notNull().references(() => ruleRuns.id, { onDelete: 'cascade' }),
+  spellId: varchar('spell_id', { length: 48 }).notNull(),
+});
+export const dndConcentrationChecks = pgTable('dnd_concentration_checks', {
+  damageRunId: uuid('damage_run_id').primaryKey().references(() => ruleRuns.id, { onDelete: 'cascade' }),
+  characterId: uuid('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  activationId: uuid('activation_id').notNull().references(() => ruleRuns.id, { onDelete: 'cascade' }),
+  difficulty: integer('difficulty').notNull(),
+  damage: integer('damage').notNull(),
+  status: varchar('status', { length: 12 }).$type<'pending' | 'passed' | 'failed' | 'cancelled'>().notNull(),
+  roll: integer('roll'),
+  total: integer('total'),
+}, t => [index('dnd_concentration_checks_character_idx').on(t.characterId, t.activationId, t.status)]);
+export const dndInspiration = pgTable('dnd_inspiration', {
+  characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+});

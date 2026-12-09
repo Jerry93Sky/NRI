@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Character Studio · EVERDOOR</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./studio.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-symbol" aria-hidden="true">◈</span> EVERDOOR <span class="brand-divider"></span> <span>Character Studio</span></div>
+    <span class="prototype-tag"><span></span> Прототип C0 · демонстрационные данные</span>
+  </header>
+  <nav class="toolbelt" aria-label="Режим Character Studio">
+    <div id="concepts" class="concept-tabs">
+      <a href="#a" data-concept="a"><span>A</span> Классический</a>
+      <a href="#b" data-concept="b"><span>B</span> RPG-панель</a>
+      <a href="#c" data-concept="c"><span>C</span> Гибридный</a>
+    </div>
+    <div class="global-actions">
+      <button type="button" class="secondary" data-action="compact">Компактный лист</button>
+      <button type="button" class="primary" data-action="builder">Создать персонажа</button>
+    </div>
+  </nav>
+  <main id="studio"></main>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <dialog id="inspector" aria-labelledby="inspector-title"></dialog>
+  <footer>
+    <span>EVERDOOR · проверка дизайна</span>
+    <span>D&amp;D 2014 / 2024 · <a href="https://www.dndbeyond.com/srd">SRD</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+  </footer>
+</body>
+</html>

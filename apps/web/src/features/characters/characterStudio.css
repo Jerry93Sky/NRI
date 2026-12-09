@@ -56,7 +56,8 @@
 }
 .character-studio-sheet label { color: var(--cream); min-width: 0; }
 .character-studio-name { grid-column: 1 / -1; }
-.character-studio-sheet input:not([type="checkbox"]), .character-studio-sheet select, .character-studio-sheet output, .character-studio-control select {
+.character-studio-sheet input:not([type="checkbox"]), .character-studio-sheet select, .character-studio-sheet textarea,
+.character-studio-sheet output, .character-studio-control select, .sheet-folio textarea, .sheet-folio select {
   width: 100%;
   min-width: 0;
   min-height: 36px;
@@ -71,6 +72,30 @@
 .character-studio-sheet .character-studio-checkbox { display: flex; align-items: center; min-height: 36px; }
 .character-studio-checkbox input { accent-color: var(--accent); }
 .character-studio-sheet > button { justify-self: start; }
+
+.rules-migration-panel {
+  margin-block: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+}
+
+.rules-migration-panel header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+}
+
+.rules-migration-panel header h3, .rules-migration-panel p, .rules-migration-panel ul {
+  margin-block: 0;
+}
+
+.rules-migration-panel header h3 { font-size: 1.2rem; }
+.rules-migration-panel header span { color: var(--muted); font-size: 0.85rem; }
+.rules-migration-panel summary { cursor: pointer; }
+.rules-migration-panel .character-studio-checkbox { gap: 0.5rem; }
 .character-studio-status { color: var(--sage); font-size: 13px; }
 .character-studio-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .character-studio-back { display: block; padding: 6px 0; margin-bottom: 8px; }
@@ -108,8 +133,299 @@
 .sheet-rule-actions :is(h3, h4) { margin: .25rem 0 .65rem; }
 .sheet-rule-actions fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); align-items: end; gap: .75rem; padding: .6rem 0; border: 0; }
 .sheet-rule-actions label { display: grid; gap: .25rem; }
+.sheet-d20-circumstances { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; grid-column: 1 / -1; }
+.sheet-rule-actions .sheet-d20-circumstances label { display: flex; align-items: center; gap: .35rem; }
+.sheet-d20-circumstances input { width: auto; margin: 0; }
 .sheet-rule-actions p { margin: .35rem 0; overflow-wrap: anywhere; }
 .sheet-rule-actions details, .sheet-rule-actions article { padding-block: .65rem; border-top: 1px solid var(--line); }
 .sheet-rule-actions summary { cursor: pointer; }
 
 .character-studio-sheet [hidden] { display: none; }
+
+.character-collection {
+  width: min(1120px, 100%);
+  margin-inline: auto;
+  padding: clamp(14px, 3vw, 36px);
+}
+.app-shell[data-theme="dark"]:has(.character-collection) {
+  color: #e7ece5; background: #10191a;
+  --bg: #10191a; --panel: #182525; --panel2: #223331; --line: #39514e;
+  --cream: #efece1; --muted: #b2c2b9; --sage: #8bc7ad; --accent: #eabe7b;
+}
+.app-shell[data-theme="dark"]:has(.character-collection) > .topbar { background: var(--panel); }
+.app-shell[data-theme="dark"] .character-collection .button.secondary { color: var(--cream); background: var(--panel2); border-color: var(--line); }
+.character-collection h1 { margin: 0 0 16px; font: 500 clamp(24px, 4vw, 38px) Georgia, serif; }
+.character-collection-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block: 16px; }
+.character-collection-filters label { flex: 1 1 160px; }
+.character-collection-filters :is(input, select), .character-builder-step :is(input:not([type="checkbox"],[type="range"],[type="file"]), select, textarea) {
+  width: 100%; min-width: 0; min-height: 36px; padding: 6px 8px; color: var(--cream); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px;
+}
+.character-drafts h2 { font: 500 21px Georgia, serif; }
+.character-collection .character-studio-list { grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr)); }
+.character-collection img.studio-monogram { object-fit: cover; background: var(--panel2); }
+.character-studio-dialog:has(.dnd-play-sheet):not(.tabletop-embedded-sheet):not([data-compact="true"]) { width: min(1280px, calc(100vw - 32px)); }
+.character-studio-dialog:has(.shared-character-sheet):not(:has(.dnd-play-sheet)):not(.tabletop-embedded-sheet),
+.character-studio-dialog[data-compact="true"]:not(.tabletop-embedded-sheet) { width: min(880px, calc(100vw - 24px)); }
+.shared-character-sheet { display: grid; min-width: 0; gap: 9px; }
+.shared-character-sheet > .character-studio-navigation { margin: 4px 0; }
+.shared-character-sheet > .pack-tabs { margin: 0; }
+.shared-character-sheet [hidden] { display: none; }
+.character-studio-dialog:has(.shared-character-sheet[data-dnd-sheet="true"]):not(.tabletop-embedded-sheet) {
+  width: min(1320px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 10px clamp(10px, 1.6vw, 21px) 14px;
+}
+.character-studio-dialog[data-compact="true"]:has(.shared-character-sheet[data-dnd-sheet="true"]):not(.tabletop-embedded-sheet) {
+  width: min(880px, calc(100vw - 24px));
+}
+.character-studio-dialog:has(.shared-character-sheet[data-dnd-sheet="true"]) > .character-studio-navigation {
+  margin: 4px 0 7px;
+}
+.character-studio-dialog:has(.shared-character-sheet[data-dnd-sheet="true"]) > header h2 {
+  font-size: clamp(17px, 2.2vw, 23px);
+}
+.character-studio-dialog > header:has(.character-studio-navigation) { flex-wrap: wrap; column-gap: 12px; row-gap: 3px; margin-block-end: 6px; }
+.character-studio-dialog > header .character-studio-navigation { margin: 0; border: 0; }
+.character-studio-dialog > header .character-studio-navigation button { font: 500 12px system-ui, sans-serif; }
+@media (max-width: 760px) {
+  .character-studio-dialog > header .character-studio-navigation { width: 100%; order: 1; }
+}
+.sheet-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sheet-toolbar .pack-tabs { margin: 0; padding: 0; gap: 4px; }
+.sheet-toolbar :is(.pack-tabs, .sheet-mode-picker) button { min-block-size: 30px; padding: 4px 7px; font-size: 12px; }
+.sheet-toolbar-actions { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-inline-start: auto; }
+.sheet-toolbar-actions button { min-block-size: 30px; padding: 4px 2px; font-size: 12px; }
+.sheet-mode-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.sheet-mode-picker button, .character-builder-steps button, .character-builder-editions button {
+  min-height: 33px; padding: 6px 10px; color: var(--cream); background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 6px; font: 500 13px system-ui, sans-serif;
+}
+.sheet-mode-picker [aria-pressed="true"], .character-builder-steps [aria-current="step"], .character-builder-editions [aria-pressed="true"] {
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel2));
+}
+.sheet-identity {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center;
+  gap: 12px; padding: 10px; min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2);
+}
+.sheet-identity-text h3 { margin: 0 0 3px; font: 500 clamp(20px, 3vw, 29px) Georgia, serif; overflow-wrap: anywhere; }
+.sheet-identity-text :is(span, p) { color: var(--muted); font-size: 13px; }
+.sheet-identity-text p { margin: 4px 0 0; }
+.sheet-identity-portrait { display: grid; place-items: center; aspect-ratio: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; }
+.sheet-identity-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.sheet-identity-portrait .instrument-icon { width: 30px; height: 30px; color: var(--accent); }
+.sheet-identity-tracks { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.sheet-identity-tracks div { display: grid; min-width: 55px; gap: 2px; padding: 5px 7px; border: 1px solid var(--line); background: var(--panel); border-radius: 5px; }
+.sheet-identity-tracks dt { color: var(--muted); font-size: 11px; }
+.sheet-identity-tracks dd { margin: 0; font: 600 16px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.shared-character-sheet[data-sheet-mode="classic"] .sheet-identity { grid-template-columns: 39px minmax(0, 1fr) auto; background: var(--panel); }
+.shared-character-sheet[data-sheet-mode="classic"] .sheet-identity-portrait .instrument-icon { width: 23px; height: 23px; }
+.shared-character-sheet[data-sheet-mode="classic"] fieldset.sheet-field-group { grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); }
+.shared-character-sheet[data-sheet-mode="classic"] .sheet-field :is(input, select, output) { min-height: 31px; padding-block: 4px; }
+.shared-character-sheet[data-sheet-mode="portrait"] .sheet-identity { grid-template-columns: min(25%, 145px) minmax(0, 1fr); align-items: start; }
+.shared-character-sheet[data-sheet-mode="portrait"] .sheet-identity-portrait { grid-row: span 2; }
+.shared-character-sheet[data-sheet-mode="portrait"] .sheet-identity-text h3 { margin-top: 6px; }
+.shared-character-sheet[data-sheet-mode="portrait"] .sheet-field-group { background: var(--panel2); }
+.shared-character-sheet[data-sheet-mode="hybrid"] .sheet-identity { border-inline-start: 3px solid var(--accent); }
+.dnd-sheet-readout { display: grid; gap: 7px; margin-block: 4px 8px; }
+.dnd-sheet-abilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr)); gap: 5px; }
+.dnd-sheet-abilities > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel2); }
+.dnd-sheet-abilities :is(button, span) { grid-column: 1 / -1; padding: 2px 0; text-align: start; color: var(--cream); overflow-wrap: anywhere; }
+.dnd-sheet-abilities small { align-self: end; color: var(--sage); }
+.shared-character-sheet[data-sheet-mode="hybrid"] .dnd-sheet-abilities > div { border-block-start-color: var(--accent); }
+.dnd-sheet-readout details { padding: 7px; border: 1px solid var(--line); border-radius: 5px; }
+.dnd-sheet-readout summary { cursor: pointer; }
+.dnd-sheet-proficiencies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 6px 12px; }
+.dnd-sheet-proficiencies h4 { margin: 6px 0 2px; font-size: 13px; }
+.dnd-sheet-proficiencies ul { padding: 0; margin: 0; list-style: none; }
+.dnd-sheet-proficiencies li { display: flex; justify-content: space-between; gap: 6px; border-block-end: 1px solid var(--line); padding: 3px 0; font-size: 12px; }
+.dnd-sheet-proficiencies button { padding: 0; color: var(--cream); text-align: start; }
+.shared-character-sheet { container-type: inline-size; }
+.sheet-edit-toggle { color: var(--cream); }
+.sheet-health-meter { display: none; }
+.dnd-play-sheet {
+  display: grid; align-items: start; gap: 8px; min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "identity" "columns";
+  font-size: 13px;
+}
+.dnd-play-sheet[data-play-layout="classic"] {
+  --cream: #152b25; --muted: #43584e; --sage: #3a5e4d; --accent: #805127;
+  --line: #c9bfa6; --panel: #f0ebda; --panel2: #f8f2e7; --bg: #ece5d1;
+  color-scheme: light; color: var(--cream); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 9px;
+  padding: clamp(9px, 1.35cqi, 16px); max-width: 1240px; margin-inline: auto;
+}
+.dnd-play-sheet[data-play-layout="portrait"] {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 2fr);
+  grid-template-areas: "identity abilities" "identity columns";
+}
+.dnd-play-sheet[data-play-layout="hybrid"] {
+  grid-template-columns: minmax(0, .72fr) minmax(0, 2.45fr);
+  grid-template-areas: "abilities abilities" "identity columns";
+}
+.dnd-play-identity { grid-area: identity; min-width: 0; }
+.dnd-play-columns { grid-area: columns; display: grid; gap: 8px; align-items: start; min-width: 0;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, .9fr); }
+.dnd-play-sheet[data-play-layout="portrait"] .dnd-play-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dnd-play-sheet[data-play-layout="classic"] .dnd-play-columns {
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.12fr) minmax(0, 1.32fr);
+}
+.dnd-play-columns > div { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.dnd-play-attributes { grid-area: abilities; min-width: 0; }
+.dnd-play-attributes-column .dnd-play-attributes { grid-area: auto; }
+.dnd-play-sheet :is(.dnd-play-skills,.dnd-play-saves,.dnd-play-attributes,.dnd-player-resources,.dnd-sheet-magic) {
+  padding: 8px; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 7px;
+}
+.dnd-play-sheet[data-play-layout="hybrid"] .dnd-play-attributes { padding: 0; border: 0; background: transparent; }
+.dnd-play-sheet :is(.dnd-play-skills,.dnd-play-saves,.dnd-player-resources,.dnd-play-attributes,.dnd-sheet-magic) h4 {
+  margin: 0 0 5px; font: 500 1.02rem Georgia, serif;
+}
+.dnd-play-sheet :is(.dnd-play-skills,.dnd-play-saves) ul { list-style: none; padding: 0; margin: 0; }
+.dnd-play-sheet :is(.dnd-play-skills,.dnd-play-saves) li {
+  display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; gap: 6px; align-items: baseline;
+  padding-block: 2px; border-block-end: 1px solid var(--line); font-variant-numeric: tabular-nums;
+}
+.dnd-training-mark { display: none; }
+.dnd-play-sheet .dnd-training-mark {
+  display: block; align-self: center; inline-size: 7px; block-size: 7px;
+  border: 1px solid var(--line); border-radius: 50%;
+}
+.dnd-play-sheet .dnd-training-mark[data-rank="1"], .dnd-play-sheet .dnd-training-mark[data-rank="2"] {
+  border-color: var(--accent); background: var(--accent);
+}
+.dnd-play-sheet .dnd-training-mark[data-rank="2"] { border-radius: 1px; transform: rotate(45deg); }
+.dnd-play-sheet :is(.dnd-play-skills,.dnd-play-saves) li:last-child { border-bottom: 0; }
+.dnd-play-sheet :is(.dnd-play-skills,.dnd-play-saves) button { padding: 2px 0; text-align: start; line-height: 1.3; }
+.dnd-play-sheet[data-play-layout="classic"] .dnd-sheet-abilities {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dnd-play-sheet[data-play-layout="classic"] .dnd-sheet-abilities > div {
+  grid-template-columns: minmax(0,1fr) auto auto; align-items: center;
+}
+.dnd-play-sheet[data-play-layout="classic"] .dnd-sheet-abilities :is(button,span) { grid-column: auto; }
+.dnd-play-sheet[data-play-layout="classic"] .sheet-identity {
+  grid-template-columns: minmax(48px, 66px) minmax(0, 1fr); background: transparent; border: 0; padding: 0;
+}
+.dnd-play-sheet .sheet-identity-portrait { position: relative; overflow: hidden; }
+.dnd-play-sheet .sheet-identity-portrait img { position: absolute; inset: 0; }
+.dnd-play-sheet[data-play-layout="classic"] .sheet-identity-tracks { grid-column: 1 / -1; }
+.dnd-play-sheet[data-play-layout="classic"] .sheet-rule-actions select,
+.dnd-play-sheet[data-play-layout="classic"] .sheet-rule-actions input:not([type="checkbox"]) {
+  background: var(--panel2); color: var(--cream); border-color: var(--line);
+}
+.dnd-play-sheet .sheet-identity-tracks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(99px,100%),1fr)); width: 100%; }
+.dnd-play-sheet :is(.dnd-player-resources,.dnd-sheet-magic) dl { margin: 0; display: grid; gap: 4px; }
+.dnd-play-sheet :is(.dnd-player-resources,.dnd-sheet-magic) dl > div { display: flex; gap: 8px; justify-content: space-between; }
+.dnd-play-sheet :is(.dnd-player-resources,.dnd-sheet-magic) dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dnd-sheet-magic ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(158px,100%),1fr)); gap: 4px 12px; padding: 0; list-style: none; }
+.dnd-sheet-magic li { display: grid; gap: 2px; border-block-end: 1px solid var(--line); padding-block: 3px; }
+.dnd-sheet-magic li small { color: var(--muted); }
+.dnd-sheet-magic > button { padding-inline: 0; margin-block-start: 4px; }
+.dnd-play-actions .sheet-rule-actions { margin: 0; padding: 8px; }
+.dnd-play-actions .sheet-rule-actions :is(h3, h4) { margin: 0 0 5px; }
+.dnd-play-actions .sheet-rule-actions h3 { font: 500 1.02rem Georgia,serif; }
+.dnd-play-actions .sheet-rule-actions fieldset { gap: 6px; padding: 3px 0 6px; }
+.dnd-play-actions .sheet-action-shortcuts button { padding: 4px 5px; }
+.dnd-play-actions .sheet-rule-actions :is(select,input:not([type="checkbox"])) { min-block-size: 31px; }
+.dnd-play-actions .sheet-rule-actions :is(p,details,article) { padding-block: 2px; }
+.dnd-play-actions .sheet-rule-actions .dnd-action-help { grid-column: 1 / -1; color: var(--muted); }
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-identity,
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity {
+  grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px;
+}
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait,
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-portrait { grid-row: auto; }
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait {
+  aspect-ratio: 4 / 4.5; inline-size: 100%; max-height: 288px; min-height: 0; overflow: hidden;
+}
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait img { min-height: 0; }
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-portrait { aspect-ratio: 5 / 4; }
+.dnd-play-sheet[data-play-layout="portrait"] .sheet-health-meter,
+.dnd-play-sheet[data-play-layout="hybrid"] .sheet-health-meter { display: block; width: 100%; height: 14px; }
+.dnd-play-sheet .sheet-health-meter::-webkit-meter-bar { background: color-mix(in srgb,var(--panel) 46%,#171411); border-color: #9c926f; }
+.dnd-play-sheet .sheet-health-meter::-webkit-meter-optimum-value { background: #7fb889; }
+@container (min-width: 781px) {
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-text,
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-text { grid-row: 1; }
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-tracks { grid-row: 2; }
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-health-meter { grid-row: 3; }
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-portrait { grid-row: 4; }
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait,
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-health-meter { grid-row: 2; grid-column: 1; }
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-health-meter { align-self: end; width: calc(100% - 14px); margin: 7px; z-index: 1; }
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-tracks { grid-row: 3; }
+}
+.dnd-play-sheet .dnd-sheet-abilities button { min-height: 28px; }
+.dnd-play-sheet[data-magic-only="true"] :is(.dnd-play-attributes,.dnd-play-attributes-column,.dnd-play-skills-column,.dnd-play-skills,.dnd-play-resources,.dnd-player-resources) {
+  display: none;
+}
+.dnd-play-sheet[data-magic-only="true"] .dnd-play-actions { grid-column: 1 / -1; }
+.dnd-play-sheet[data-play-layout="hybrid"][data-magic-only="true"], .dnd-play-sheet[data-play-layout="portrait"][data-magic-only="true"] {
+  grid-template-areas: "identity columns";
+}
+@container (max-width: 780px) {
+  .dnd-play-sheet[data-play-layout] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "abilities" "columns";
+  }
+  .dnd-play-sheet[data-play-layout="classic"] { grid-template-areas: "identity" "columns"; }
+  .dnd-play-sheet[data-magic-only="true"][data-play-layout] { grid-template-areas: "identity" "columns"; }
+  .dnd-play-sheet[data-play-layout="classic"] .dnd-play-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .dnd-play-sheet[data-play-layout="classic"] .dnd-play-actions { grid-column: 1 / -1; grid-row: 1; }
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-identity,
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity { grid-template-columns: minmax(52px, 100px) minmax(0, 1fr); }
+  .dnd-play-sheet[data-play-layout="portrait"] .sheet-identity-portrait,
+  .dnd-play-sheet[data-play-layout="hybrid"] .sheet-identity-portrait { grid-row: span 3; }
+  .dnd-play-sheet .dnd-sheet-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 370px) {
+  .dnd-play-sheet[data-play-layout] .dnd-play-columns { grid-template-columns: minmax(0, 1fr); }
+}
+.token-character-armour { margin-inline: 5px; background: var(--panel2); border: 1px solid var(--line); padding: 2px 4px; }
+.character-image-editor, .character-image-picks, .character-builder-work, .character-builder-footer { display: grid; gap: 9px; min-width: 0; }
+.character-image-picks { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.character-image-target { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 10px; border: 1px dashed var(--line); border-radius: 5px; }
+.character-image-target img, .character-image-crop img { width: 120px; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--line); border-radius: 5px; }
+.character-image-target button { justify-self: start; }
+.character-image-crop { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.character-image-crop > div { flex: 1 1 150px; }
+.character-builder { container-type: inline-size; display: grid; min-width: 0; gap: 12px; }
+.character-builder-heading { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.character-builder-heading h2 { margin: 0; font: 500 clamp(22px, 4vw, 33px) Georgia, serif; }
+.character-builder-heading p { margin: 3px 0 0; color: var(--muted); }
+.character-builder-steps, .character-builder-editions { display: flex; flex-wrap: wrap; gap: 5px; }
+.character-builder-steps button { min-height: 30px; padding: 4px 7px; font-size: 12px; }
+.character-builder-step { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 7px; min-width: 0; display: grid; gap: 9px; }
+.character-builder-step > legend { padding-inline: 5px; font: 500 22px Georgia, serif; }
+.character-builder-step p { margin: 4px 0; }
+.character-builder-abilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 8px; }
+.character-builder-abilities > div { display: grid; align-content: start; gap: 5px; border: 1px solid var(--line); padding: 7px; border-radius: 5px; }
+.character-builder-abilities output { align-self: end; color: var(--sage); font-variant-numeric: tabular-nums; }
+.character-builder-rolls { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.character-builder-rolls li { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; }
+.character-builder-rolls del { color: var(--muted); }
+.character-builder-rolls strong { color: var(--sage); padding-inline-start: 2px; }
+.character-builder-choices { display: flex; min-width: 0; gap: 7px; flex-wrap: wrap; margin: 0; border: 1px solid var(--line); border-radius: 5px; }
+.character-builder-choices label { display: flex; align-items: center; gap: 5px; border: 1px solid var(--line); padding: 4px; border-radius: 4px; }
+.character-builder-choices label:has(input:checked) { color: var(--cream); border-color: var(--accent); }
+.character-builder-choices p { flex: 0 0 100%; }
+.character-builder-review-card { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--line); background: var(--panel2); border-radius: 6px; }
+.character-builder-review-card h3 { margin: 0; font: 500 24px Georgia, serif; }
+.character-builder-review-card img { width: 75px; aspect-ratio: 1; object-fit: cover; border-radius: 5px; }
+.character-builder-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(103px, 100%), 1fr)); gap: 5px; list-style: none; margin: 0; padding: 0; }
+.character-builder-summary li { display: grid; gap: 5px; border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+.character-builder-errors { display: grid; gap: 4px; margin: 0; padding-inline-start: 18px; }
+.character-builder-errors { color: var(--muted); font-size: 13px; }
+.tabletop-embedded-sheet .sheet-identity, .tabletop-embedded-sheet .shared-character-sheet[data-sheet-mode="classic"] .sheet-identity { grid-template-columns: minmax(34px, 45px) minmax(0, 1fr); }
+.tabletop-embedded-sheet .sheet-identity-tracks { grid-column: 1 / -1; }
+@media (max-width: 635px) {
+  .sheet-identity, .shared-character-sheet[data-sheet-mode="classic"] .sheet-identity { grid-template-columns: 45px minmax(0, 1fr); }
+  .sheet-identity-tracks { grid-column: 1 / -1; }
+}

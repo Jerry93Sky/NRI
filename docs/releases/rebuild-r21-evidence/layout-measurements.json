@@ -1,0 +1,1602 @@
+[
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1262,
+      559
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      956,
+      559
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      956,
+      559
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1262,
+      559
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      956,
+      559
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      956,
+      559
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1262,
+      595
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      896,
+      595
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1262,
+      595
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1280,
+      720
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      896,
+      595
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1348,
+      605
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1042,
+      605
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1042,
+      605
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1348,
+      605
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1042,
+      605
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1042,
+      605
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1348,
+      641
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      982,
+      641
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1348,
+      641
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1366,
+      768
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      982,
+      641
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1902,
+      909
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1596,
+      909
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1596,
+      909
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1902,
+      909
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1596,
+      909
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1596,
+      909
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1902,
+      945
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1536,
+      945
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1902,
+      945
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      1536,
+      945
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2542,
+      1269
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2236,
+      1269
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2236,
+      1269
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2542,
+      1269
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2236,
+      1269
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2236,
+      1269
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2542,
+      1305
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2176,
+      1305
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2542,
+      1305
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1,
+    "viewport": [
+      2560,
+      1440
+    ],
+    "zoom": 1,
+    "documentFits": true,
+    "canvas": [
+      2176,
+      1305
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      994,
+      373
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      688,
+      373
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      688,
+      373
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      994,
+      373
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      688,
+      373
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      688,
+      373
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      994,
+      448
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      628,
+      448
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      994,
+      448
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      1280,
+      720
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1011,
+      570
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      628,
+      448
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1062,
+      451
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      756,
+      451
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      756,
+      451
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1062,
+      411
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      756,
+      411
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      756,
+      411
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1062,
+      487
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      696,
+      487
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1062,
+      487
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      1366,
+      768
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1080,
+      609
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      696,
+      487
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1506,
+      693
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1200,
+      693
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1200,
+      693
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1506,
+      693
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1200,
+      693
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1200,
+      693
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1506,
+      729
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1140,
+      729
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1506,
+      729
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      1920,
+      1080
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      1523,
+      858
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1140,
+      729
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      2018,
+      976
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1712,
+      976
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1712,
+      976
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "immersion",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      2018,
+      976
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "console",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1712,
+      976
+    ]
+  },
+  {
+    "role": "gm",
+    "layout": "context",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1712,
+      976
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      2018,
+      1011
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "EN",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1652,
+      1011
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "compact",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      2018,
+      1011
+    ]
+  },
+  {
+    "role": "player",
+    "layout": "expanded",
+    "language": "RU",
+    "window": [
+      2560,
+      1440
+    ],
+    "requestedZoom": 1.25,
+    "viewport": [
+      2035,
+      1146
+    ],
+    "zoom": 1.25,
+    "documentFits": true,
+    "canvas": [
+      1652,
+      1011
+    ]
+  }
+]
