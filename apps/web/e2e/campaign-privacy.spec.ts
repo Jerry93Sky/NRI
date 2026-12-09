@@ -721,6 +721,8 @@ test('GM can select, copy, and paste scene objects atomically', async ({ browser
 
     const { user } = (await requestJson(playerPage, '/api/auth/me')).body as { user: { id: string } };
     expect((await requestJson(gmPage, `/api/campaigns/${scene.campaignId}/members/${user.id}/role`, 'POST', { role: 'GM' })).status).toBe(200);
+    await expect(playerPage.getByRole('button', { name: 'Add image', exact: true })).toBeVisible();
+    await useAdvancedTable(playerPage);
     await expect(playerPage.getByRole('button', { name: 'Add token' })).toBeVisible();
     expect((await requestJson(playerPage, `/api/objects/${restored[0]!.id}`, 'PATCH', { expectedVersion: restored[0]!.version, x: 777 })).status).toBe(200);
     const conflictResponse = waitForHistory();

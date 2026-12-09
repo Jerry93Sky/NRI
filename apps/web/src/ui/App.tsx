@@ -13,7 +13,7 @@ import { PlayerHeroCard } from '../features/tabletop/PlayerHeroCard';
 import {TokenAppearance} from '../features/tabletop/TokenAppearance';
 import {SceneShelf} from '../features/tabletop/SceneShelf';
 import {AreaTools} from '../features/tabletop/AreaTools';
-import { AddTableImage, type ImagePlacement } from '../features/tabletop/AddTableImage';
+import { AddTableImage, type ImagePlacement, type UploadedTableImage } from '../features/tabletop/AddTableImage';
 import { useSceneDelivery, type SceneDisplay } from '../features/tabletop/useSceneDelivery';
 import '../features/tabletop/firstSession.css';
 import { ExchangeDialog } from '../features/characters/ExchangeDialog';
@@ -165,7 +165,7 @@ export function App() {
   const simpleTable = workspace.simple ?? Boolean(campaign?.campaign.tabletopMode);
   const simpleRail = !rightRailCollapsed && tab !== 'all';
   const [imageDialogScope, setImageDialogScope] = useState('');
-  const [illustration, setIllustration] = useState<{ sceneId: string; asset: CampaignAsset }>();
+  const [illustration, setIllustration] = useState<{ sceneId: string; asset: UploadedTableImage }>();
   const imageScene = useRef<{ assetId: string; scene: Scene }>(undefined);
   const [activation, setActivation] = useState<{ id: string; pending?: boolean; failed?: boolean }>();
   const [sightSetup, setSightSetup] = useState<{ sceneId: string; error?: boolean; pending?: boolean }>();
@@ -727,11 +727,11 @@ export function App() {
       setGridPreviewSize(null); setCalibrationDistance(null); setSceneDialog(null); setNotice(t('settingsSaved'));
     } catch (e) { setError((e as Error).message); }
   }
-  async function addSceneObject(kind: import('@nri/contracts').AreaKind | 'RECTANGLE' | 'ELLIPSE' | 'LINE' | 'IMAGE' | 'TEXT', assetId: string | null = null, text?: string, point?:{x:number;y:number}, layerId = activeLayerId) {
+  async function addSceneObject(kind: import('@nri/contracts').AreaKind | 'RECTANGLE' | 'ELLIPSE' | 'LINE' | 'IMAGE' | 'TEXT', assetId: string | null = null, text?: string, point?:{x:number;y:number}, layerId = activeLayerId, size?: { width: number; height: number }) {
     if (!scene || !layerId) return;
     try {
-      const width = scene.gridSize * (kind==='AREA_LINE'?5:kind==='AREA_RECTANGLE'||kind==='AREA_CONE'?3:2);
-      const height = scene.gridSize * (kind==='AREA_LINE'?.35:2);
+      const width = size?.width ?? scene.gridSize * (kind==='AREA_LINE'?5:kind==='AREA_RECTANGLE'||kind==='AREA_CONE'?3:2);
+      const height = size?.height ?? scene.gridSize * (kind==='AREA_LINE'?.35:2);
       const points = kind === 'LINE' ? [{ x: 0, y: height / 2 }, { x: width, y: height / 2 }] : undefined;
       const { object } = await api<{ object: SceneObject }>(`/api/scenes/${scene.id}/objects`, { method: 'POST', body: JSON.stringify({ layerId, kind, assetId, text, x: Math.max(0,Math.min(scene.width-width,Math.round((point?.x??scene.width/2)-width/2))), y: Math.max(0,Math.min(scene.height-height,Math.round((point?.y??scene.height/2)-height/2))), width, height, color: drawingColor, strokeWidth: drawingWidth, points }), recoverable: 'scene' });
       applyObjectUpdates([object]);
@@ -1243,7 +1243,7 @@ export function App() {
     const form = new FormData();
     form.set('file', file);
     try {
-      const { asset } = await api<{ asset: CampaignAsset }>(`/api/campaigns/${campaign.campaign.id}/assets?category=${category}`, {
+      const { asset } = await api<{ asset: UploadedTableImage }>(`/api/campaigns/${campaign.campaign.id}/assets?category=${category}`, {
         method: 'POST', body: form, recoverable: true,
       });
       if (!asset || !isCurrentScope()) throw new Error('NOT_FOUND');
@@ -1254,7 +1254,7 @@ export function App() {
       throw reason;
     }
   }
-  async function placeTableImage(asset: CampaignAsset, request: ImagePlacement) {
+  async function placeTableImage(asset: UploadedTableImage, request: ImagePlacement) {
     if (!isCurrentScope()) throw new Error('NOT_FOUND');
     if (request.destination === 'library' || (request.destination === 'map' && request.mapAction === 'library')) {
       setNotice(language === 'ru' ? 'Изображение сохранено в библиотеке' : 'Image saved to the library');
@@ -1292,15 +1292,19 @@ export function App() {
       await placeTablePicture(asset);
     }
   }
-  async function placeTablePicture(asset: CampaignAsset) {
+  async function placeTablePicture(asset: UploadedTableImage, sharedIllustration = false) {
     const layer = layers.find(item => item.kind === 'OBJECTS' && !item.locked && item.visibleToPlayers);
-    if (!layer) throw new Error('LAYER_NOT_AVAILABLE');
-    if (!await addSceneObject('IMAGE', asset.id, undefined, undefined, layer.id)) throw new Error('IMAGE_NOT_PLACED');
+    if (!layer || !scene) throw new Error('LAYER_NOT_AVAILABLE');
+    const maxWidth = sharedIllustration ? scene.width * 0.55 : scene.gridSize * 2;
+    const maxHeight = sharedIllustration ? scene.height * 0.55 : scene.gridSize * 2;
+    const scale = Math.min(maxWidth / asset.width, maxHeight / asset.height);
+    const size = { width: Math.max(1, asset.width * scale), height: Math.max(1, asset.height * scale) };
+    if (!await addSceneObject('IMAGE', asset.id, undefined, undefined, layer.id, size)) throw new Error('IMAGE_NOT_PLACED');
   }
   async function showIllustration() {
     if (!illustration || illustration.sceneId !== scene?.id) return;
     try {
-      await placeTablePicture(illustration.asset);
+      await placeTablePicture(illustration.asset, true);
       if (isCurrentScope()) setIllustration(undefined);
     } catch {
       setError(language === 'ru' ? 'Иллюстрация не добавлена. Проверьте, открыт ли игрокам слой объектов.' : 'Illustration could not be placed. Check that the objects layer is visible to players.');

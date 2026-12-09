@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { CampaignAsset } from './models';
 
 type Destination = 'map' | 'token' | 'decoration' | 'illustration' | 'library';
+export type UploadedTableImage = CampaignAsset & { width: number; height: number };
 export type ImagePlacement = {
   destination: Destination;
   mapAction: 'new' | 'replace' | 'library';
@@ -20,8 +21,8 @@ export function AddTableImage({ ru, sceneTitle, activeScene, close, upload, plac
   sceneTitle?: string;
   activeScene?: boolean;
   close: () => void;
-  upload: (file: File, category: CampaignAsset['category']) => Promise<CampaignAsset>;
-  place: (asset: CampaignAsset, request: ImagePlacement) => Promise<void>;
+  upload: (file: File, category: CampaignAsset['category']) => Promise<UploadedTableImage>;
+  place: (asset: UploadedTableImage, request: ImagePlacement) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<File>();
@@ -29,7 +30,7 @@ export function AddTableImage({ ru, sceneTitle, activeScene, close, upload, plac
   const [placement, setPlacement] = useState<ImagePlacement>({
     destination: 'map', mapAction: 'new', title: '', gridSize: 48, show: false,
   });
-  const [saved, setSaved] = useState<CampaignAsset>();
+  const [saved, setSaved] = useState<UploadedTableImage>();
   const [progress, setProgress] = useState<'upload' | 'place'>();
   const [error, setError] = useState('');
   useEffect(() => { dialog.current?.showModal(); }, []);

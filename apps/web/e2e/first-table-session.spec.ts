@@ -250,12 +250,14 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await gm.getByRole('button', { name: /Campaigns/ }).last().click();
     await createCampaign(gm, campaign + ' · protected', true);
     const protectedJoin = await invite(gm);
-    for (const player of [one, two]) {
-      await player.goto(protectedJoin);
-      await expect(player.getByRole('heading', { name: campaign + ' · protected', exact: true })).toBeVisible();
-    }
-    await Promise.all([gm, one, two].map(enter));
+    const protectedTitle = campaign + ' · protected';
+    await one.goto(protectedJoin);
+    await expect(one.getByRole('heading', { name: protectedTitle, exact: true })).toBeVisible();
+    await Promise.all([gm, one].map(enter));
     const closedAsset = await upload(gm, 'Hidden crossing', bridge, 'png', true);
+    await two.goto(protectedJoin);
+    await expect(two.getByRole('heading', { name: protectedTitle, exact: true })).toBeVisible();
+    await enter(two);
     for (const player of [one, two]) {
       await expect(player.getByText('No character or sight source is assigned to you')).toBeVisible();
       expect(await visiblePixels(player, bridge)).toBe(0);
