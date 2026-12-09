@@ -15,7 +15,7 @@
 .first-table-tools summary, .first-table-status summary, .first-table-header summary { cursor: pointer; }
 .first-table-popover {
   position: absolute;
-  z-index: 20;
+  z-index: 9;
   top: 100%;
   inset-inline-start: 0;
   width: min(390px, calc(100vw - 2rem));

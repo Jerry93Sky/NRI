@@ -276,5 +276,20 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await expect(two.getByText('No character or sight source is assigned to you')).toBeVisible();
     expect(await visiblePixels(two, bridge)).toBe(0);
     await two.screenshot({ path: info.outputPath('protected-player-no-sight.png') });
+
+    await gm.getByText('Scenes', { exact: true }).click();
+    const catalogue = gm.locator('.first-table-scenes');
+    const sceneRow = (title: string) => catalogue.locator('article').filter({ has: gm.getByText(title, { exact: true }) });
+    await sceneRow('Hidden crossing').getByText('Actions', { exact: true }).click();
+    await sceneRow('Hidden crossing').getByRole('button', { name: 'Duplicate', exact: true }).click();
+    const copy = sceneRow('Hidden crossing (copy)');
+    await copy.getByText('Actions', { exact: true }).click();
+    await copy.getByRole('button', { name: 'Archive', exact: true }).click();
+    await select(gm, 'Confirm').click();
+    await expect(copy).toHaveCount(0);
+    if (await catalogue.getAttribute('open') === null) await catalogue.locator(':scope > summary').click();
+    await select(gm, 'Archived').click();
+    await select(gm, 'Restore').click();
+    await expect(copy).toBeVisible();
   } finally { await Promise.all(contexts.map(context => context.close())); }
 });
