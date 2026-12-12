@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Gameplay First
+
+[Gameplay First](docs/playtest/GAMEPLAY_FIRST.md) · локальная игра по HTTP, простой стол, материалы и время суток. [Третий удар](docs/playtest/THIRD_BELL.md) для 2–3 игроков. Живая проверка открыта.
+
+
 ## EVERDOOR Alpha Consolidation
 
 - Merged the gameplay and Map Studio R6.2 histories, including playable floors, campaign media, Character Studio and both D&D editions.

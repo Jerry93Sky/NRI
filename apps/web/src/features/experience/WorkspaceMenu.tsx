@@ -122,6 +122,7 @@ export function WorkspaceMenu({ownerId,ru,campaigns,activeCampaign,table,charact
     {open&&<nav aria-label={ru?'Рабочие пространства':'Workspaces'}>
       {returnCampaign&&campaigns.some(c=>c.campaign.id===returnCampaign)&&link('#campaigns/'+returnCampaign+'/table',ru?'Вернуться на игровой стол':'Return to tabletop')}
       <div className="workspace-links">{link(tools[0][0],tools[0][1])}
+        {!prepare && mainContexts && link('#characters',ru?'Личные персонажи':'Character templates')}
         {prepare&&(table?<details><summary>{ru?'Подготовка':'Preparation'}</summary>{tools.slice(1).map(([href,label])=>link(href,label))}</details>
           :tools.slice(1).map(([href,label])=>link(href,label)))}
       </div>

@@ -1,5 +1,8 @@
 # NRI Platform
 
+[Gameplay First](docs/playtest/GAMEPLAY_FIRST.md) · local HTTP table with session materials and time controls. [The Third Toll](docs/playtest/THIRD_BELL.md) for 2–3 players. Live playtest pending.
+
+
 **EVERDOOR Alpha Consolidation.** The gameplay branch and Map Studio R6.2 run in one build. The simple tabletop keeps tools alongside the board, reports map delivery for each player, and explains when fog hides the scene. [Review scenario, deployment and feedback](docs/releases/ALPHA_CONSOLIDATION.md)
 
 New campaigns start with a simple tabletop. The GM adds a map from the board and shares it with “Show to players”. Dynamic vision is a separate choice, and the GM can check map loading and rendering at each player’s table. [First-session report](docs/releases/TABLETOP_FIRST_SESSION_RECOVERY.md)

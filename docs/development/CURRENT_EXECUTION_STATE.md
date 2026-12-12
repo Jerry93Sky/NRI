@@ -1,5 +1,10 @@
 # Current execution state
 
+## 13.12.2026 · Gameplay First · IN_PROGRESS
+
+[Локальный стол](../playtest/GAMEPLAY_FIRST.md). До игры заморожены расширения правил, транспорта и графики. Приёмка только после игры владельца.
+
+
 **EVERDOOR Alpha Consolidation · IN_PROGRESS.** Игровая ветка `d88957a` и Map Studio `cc5222d` собраны в `codex/alpha-consolidation`. Две копии PostgreSQL прошли сверку миграций и откат из резервных копий. Общий приоритет — проверка закрытой альфы. Основной стенд остаётся под прежним допуском 350 мс P95 для приватного тумана до PixiJS. [Объём, проверка и обратная связь](../releases/ALPHA_CONSOLIDATION.md)
 
 **Первый мультиплеерный сеанс · MANUAL_ACCEPTANCE_PENDING.** Воспроизведено отсутствие карты у двух игроков без источника зрения. Простой стол и защищённая видимость прошли браузерный сценарий. Расширение D&D, Map Studio и экспериментальной сетевой архитектуры ожидает повторной проверки реальными пользователями. [Аудит](../audits/FIRST_EXTERNAL_USER_FEEDBACK.md) · [Результаты](../releases/TABLETOP_FIRST_SESSION_RECOVERY.md)
