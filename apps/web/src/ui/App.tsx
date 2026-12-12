@@ -1808,7 +1808,7 @@ export function App() {
             </span>}
           </> : <>
             <span>{ru ? 'Ведущий' : 'GM'} · {members.filter(item => item.role === 'OWNER' || item.role === 'GM').map(item => item.displayName).join(', ') || '—'}</span>
-            <span>{connected ? (ru ? 'На связи' : 'Connected') : (ru ? 'Восстанавливаем соединение…' : 'Reconnecting…')}</span>
+            {!connected && <span>{ru ? 'Восстанавливаем соединение…' : 'Reconnecting…'}</span>}
             {scene && <span>{displayLabel(displayState)}</span>}
             {scene && !compactHero && <span>{ru ? 'На сцене нет доступного вам токена' : 'You have no available token on this scene'}</span>}
             {scene && displayState === 'error' && <button className="quiet-button" onClick={() => fogSceneId ? fog.retry() : setBackgroundRetry(value => value + 1)}>
