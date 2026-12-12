@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { waitForMovableToken } from './helpers/tabletop';
@@ -135,7 +136,7 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
   })));
   const [gm, first, second] = await Promise.all(contexts.map(context => context.newPage())) as [Page, Page, Page];
   for (const page of [gm, first, second]) page.setDefaultTimeout(15_000);
-  const campaign = 'Alder Ford ' + crypto.randomUUID().slice(0, 7);
+  const campaign = 'Третий удар ' + crypto.randomUUID().slice(0, 7);
   const art = (name: string) => new URL('../../server/assets/caravan/' + name + '.webp', import.meta.url);
   const tableTitle = (page: Page) => page.locator('.first-table-header h2');
   const simpleTab = (name: string) => gm.getByRole('navigation', { name: 'Tabletop tools' }).getByText(name, { exact: true });
@@ -189,27 +190,56 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await gm.getByText(/^Player displays/).click();
       await makeToken();
       await makeToken();
+      await expect(select(gm, 'Shared with players')).toBeDisabled();
       await switchToAdvanced();
       await giveControl('Token 1', 'Player One');
       await giveControl('Token 2', 'Player Two');
+      for (const [oldName, newName] of [['Token 1', 'Мира'], ['Token 2', 'Ян']] as const) {
+        const card = gm.locator('.token-property-card').filter({ hasText: oldName });
+        const field = card.getByLabel('Name', { exact: true });
+        if (!(await field.isVisible())) await card.locator('summary').click();
+        await field.fill(newName);
+        await field.blur();
+        await expect(gm.locator('.token-owners summary').getByText(newName)).toBeVisible();
+      }
+      await select(gm, 'Simple tabletop').click();
+      await expect(select(first, 'Live Library')).toHaveCount(0);
       await select(gm, 'Live Library').click();
       const library = gm.getByRole('complementary', { name: 'Live session library' });
       await library.getByRole('button', { name: 'Create here', exact: true }).click();
       await library.getByRole('combobox', { name: 'New session entry' }).selectOption('sheet');
-      for (const name of ['Token 1', 'Token 2']) {
+      for (const name of ['Мира', 'Ян']) {
         await library.getByRole('combobox', { name: 'Existing scene token' }).selectOption({ label: name });
         const attached = gm.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/place-live') && item.ok());
         await library.getByRole('button', { name: 'Attach manual sheet', exact: true }).click();
         await attached;
         await expect(library.getByText(/Manual sheet attached/)).toBeVisible();
       }
-      await select(gm, 'Live Library').click();
-      await select(gm, 'Simple tabletop').click();
+      await library.getByLabel('New session entry').selectOption('item');
+      await library.getByLabel('Manual item name').fill('Ключ от соляного склада');
+      await library.getByLabel('Manual item description').fill('На бородке два зубца и пустое место для третьего.');
+      await library.getByLabel('Item destination').selectOption({ label: 'Мира' });
+      await library.getByRole('button', { name: 'Create and give', exact: true }).click();
+      await expect(library.getByRole('status')).toContainText('Added to inventory');
+      await select(gm, 'Create NPC on map').click();
+      const npc = gm.getByRole('dialog', { name: 'Quick NPC' });
+      await npc.getByLabel('NPC name').fill('Сборщик');
+      await npc.locator('input[type=file]').setInputFiles(fileURLToPath(art('il')));
+      await npc.locator('summary').click();
+      await npc.getByLabel('Resource 1', { exact: true }).fill('HP');
+      await npc.getByLabel('Starting maximum 1').fill('4');
+      await npc.getByLabel('GM note').fill('Боится звона. Отступает при двух ранениях.');
+      await select(gm, 'Choose map position').click();
+      await select(gm, 'Close library').click();
+      const placed = gm.waitForResponse(r => r.url().endsWith('/api/tokens') && r.status() === 201);
+      await canvas(gm).click();
+      await placed;
+      await expect(library).toBeHidden();
       await dragOnBoard(first, board, [3, 3], [3, 5]);
       await expect.poll(async () => {
         const response = await gm.request.get('/api/scenes/' + board.id + '/tokens');
         const tokens = await response.json() as { name: string; x: number; y: number }[];
-        return tokens.find(token => token.name === 'Token 1')?.y;
+        return tokens.find(token => token.name === 'Мира')?.y;
       }).toBe(5);
     });
 
@@ -230,21 +260,47 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await first.screenshot({ path: info.outputPath('player-1280-at-125-percent.png') });
       for (const page of [gm, first]) await page.setViewportSize({ width: 1366, height: 768 });
 
+      await simpleTab('Table chat').click();
+      await gm.locator('.chat-compose input').fill('Рута: Кто ударил в третий раз? У нас всего два колокола.');
+      await select(gm, 'Send').click();
+      await expect(first.getByText(/^Рута:/)).toBeVisible();
+      await simpleTab('Table chat').click();
+      await simpleTab('Board tools').click();
+      for (const name of ['Night', 'Day']) {
+        await select(gm, name).click();
+        await expect(select(gm, name)).toHaveAttribute('aria-pressed', 'true');
+      }
+      await simpleTab('Board tools').click();
       await simpleTab('Initiative').click();
       const initiative = gm.locator('.initiative-section');
-      await initiative.getByLabel('Token 1', { exact: true }).fill('15');
-      await initiative.getByLabel('Token 2', { exact: true }).fill('9');
+      await initiative.getByLabel('Мира', { exact: true }).fill('15');
+      await initiative.getByLabel('Ян', { exact: true }).fill('9');
+      await initiative.getByLabel('Сборщик', { exact: true }).fill('5');
       await select(gm, 'Start initiative').click();
-      await expect(initiative.locator('.initiative-row.active')).toContainText('Token 1');
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Мира');
       await gm.getByRole('button', { name: /Next turn/ }).click();
-      await expect(initiative.locator('.initiative-row.active')).toContainText('Token 2');
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Ян');
       await select(second, 'Dice').click();
       await second.locator('.roll-button').click();
       await expect(second.locator('.roll-row').first()).toContainText('Player Two');
       await gm.getByRole('button', { name: /Next turn/ }).click();
-      await expect(initiative.locator('.initiative-row.active')).toContainText('Token 1');
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Сборщик');
+      await gm.getByRole('button', { name: /Next turn/ }).click();
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Мира');
+      await second.getByText('Custom roll', { exact: true }).click();
+      await second.getByLabel('Die type').selectOption('6');
+      await select(second, 'Roll selected dice').click();
+      await expect(second.locator('.roll-row').first()).toContainText('1d6');
       await gm.screenshot({ path: info.outputPath('encounter.png') });
       await initiative.getByRole('button', { name: 'Stop', exact: true }).click();
+      await simpleTab('Initiative').click();
+      await simpleTab('Tokens').click();
+      await gm.locator('.first-table-tools details[open] button').last().click();
+      await simpleTab('Tokens').click();
+      const hp = gm.locator('.owned-token-resources').filter({ hasText: 'Сборщик' })
+        .locator('.token-resource-quick').filter({ hasText: 'HP' });
+      await hp.getByRole('button', { name: '−' }).click();
+      await expect(hp.locator('output')).toHaveText('3 / 4');
     });
 
     await test.step('Share a story illustration and switch to the next uploaded scene', async () => {
@@ -352,7 +408,7 @@ async function checkViewports(gm: Page, player: Page, info: TestInfo) {
       for (const scale of [1, 1.25]) {
         const viewport = { width: Math.floor(width / scale), height: Math.floor(height / scale) };
         for (const page of [gm, player]) await page.setViewportSize(viewport);
-        const mapControl = select(gm, language === 'RU' ? 'Показать игрокам' : 'Show to players');
+        const mapControl = select(gm, language === 'RU' ? 'Назначено игрокам' : 'Shared with players');
         const diceControl = select(player, language === 'RU' ? 'Кубики' : 'Dice');
         await expect(mapControl).toBeInViewport();
         await expect(diceControl).toBeInViewport();

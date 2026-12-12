@@ -119,3 +119,18 @@
 .first-image-drop input { width: 100%; }
 .first-image-dialog .first-image-check { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
 .first-image-dialog .first-image-check input { width: auto; }
+
+.app-shell .first-session-table .table-content > .recovery-library:not([hidden]) {
+  position: absolute;
+  inset: 0 auto 0 var(--first-tools-width);
+  z-index: 7;
+  width: min(335px, 60vw);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 6px 0 20px #0004;
+}
+
+.first-table-header .first-assigned:disabled { opacity: 1; cursor: default; color: var(--text); }
+.first-table-header .first-assigned { border-inline-start: 4px solid #68bfa2; }
+.first-session-table .recovery-library [hidden] { display: none; }

@@ -1632,6 +1632,15 @@ export function App() {
     language={language} socket={socket} /></Suspense>;
   const campaignChat = <section className="rail-section chat-section"><div className="section-title">◌ {t('chat')}</div><select className="message-recipient" aria-label={t('chatRecipient')} value={messageRecipient} onChange={(event) => setMessageRecipient(event.target.value)}><option value="">{t('chatEveryone')}</option>{members.filter((member) => member.userId !== user.id && (canManage || member.role === 'OWNER' || member.role === 'GM')).map((member) => <option key={member.userId} value={member.userId}>{experience.privateChat} · {member.displayName}</option>)}</select><div className="chat-messages">{messages.map((message) => <div className={`chat-message ${message.private ? 'private' : ''}`} key={message.id}><strong>{message.private ? '🔒 ' : ''}{message.displayName}</strong><p>{message.body}</p></div>)}</div><form className="chat-compose" onSubmit={sendChat}><input value={chatText} disabled={Boolean(pendingChat)} onChange={(e) => setChatText(e.target.value)} maxLength={2000} placeholder={t('chatPlaceholder')} /><button aria-label={pendingChat?.state === 'unknown' ? (i18n.language === 'ru' ? 'Безопасно повторить' : 'Retry safely') : t('send')} disabled={pendingChat?.state === 'sending'}>{pendingChat?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : '↗'}</button></form>{pendingChat && <small role="status">{pendingChat.state === 'sending' ? (i18n.language === 'ru' ? 'Отправка…' : 'Sending…') : (i18n.language === 'ru' ? 'Исход неизвестен. Повтор использует тот же ID.' : 'Outcome unknown. Retry uses the same ID.')}</small>}</section>;
 
+  const timeControls = (
+    <div className="r21-ambient-controls" role="group" aria-label={language === 'ru' ? 'Время суток' : 'Time of day'}>
+      {(['DAY', 'TWILIGHT', 'NIGHT'] as const).map(mode => <button key={mode} type="button" className="quiet-button"
+        disabled={!connected || !geometry.editable || geometry.lightingChanged}
+        onClick={() => geometry.setAmbient(mode)} aria-pressed={geometry.ambient === mode}>
+        {mode === 'TWILIGHT' ? language === 'ru' ? 'Сумерки' : 'Twilight' : t(mode === 'DAY' ? 'lightingDay' : 'lightingNight')}
+      </button>)}
+    </div>
+  );
   return <main className="app-shell" data-theme={theme}>
     <header className="topbar">
       <button className="brand wordmark" onClick={()=>{if(leaveWorkspace(language==='ru'))leaveCampaign();}}><DoorMark /><span>EVERDOOR</span></button>
@@ -1721,16 +1730,10 @@ export function App() {
           <h1>{campaign.campaign.title}</h1>
         </div>
         <div className="table-actions" hidden={simpleTable}>
-          <button type="button" className="quiet-button" onClick={() => workspace.update({ simple: true })}>{ru ? 'Простой стол' : 'Simple tabletop'}</button>
+          <button type="button" className="quiet-button" onClick={() => workspace.update({ simple: true, rightRailCollapsed: true })}>{ru ? 'Простой стол' : 'Simple tabletop'}</button>
           {canManage && <button className="button secondary" onClick={openImageDialog}>{ru ? 'Добавить изображение' : 'Add image'}</button>}
           {layout !== 'classic' && canManage && scene && <div className="r21-visibility-tools" role="group" aria-label={language === 'ru' ? 'Освещение и обзор' : 'Lighting and visibility'}>
-            <div className="r21-ambient-controls" role="group" aria-label={language === 'ru' ? 'Время суток' : 'Time of day'}>
-              {(['DAY', 'TWILIGHT', 'NIGHT'] as const).map(mode => <button key={mode} type="button" className="quiet-button"
-                disabled={!connected || !geometry.editable || geometry.lightingChanged}
-                onClick={() => geometry.setAmbient(mode)} aria-pressed={geometry.ambient === mode}>
-                {mode === 'TWILIGHT' ? language === 'ru' ? 'Сумерки' : 'Twilight' : t(mode === 'DAY' ? 'lightingDay' : 'lightingNight')}
-              </button>)}
-            </div>
+            {timeControls}
             <button type="button" className="quiet-button" disabled={!geometry.editable || geometry.lightingChanged}
               onClick={changeFog} aria-pressed={geometry.visibilityPolicy?.enabled ?? false}>
               {language === 'ru' ? 'Туман войны' : 'Fog of war'}
@@ -1768,9 +1771,12 @@ export function App() {
         <div className="first-table-header">
           <button className="back-link first-table-back" onClick={returnToLobby}>← {experience.lobby}</button>
           <div className="first-table-id"><span>{campaign.campaign.title}</span><h2>{scene?.title ?? (ru ? 'Игровой стол' : 'Tabletop')}</h2></div>
-          {canManage && <button className="button primary" disabled={!connected || !scene?.backgroundAssetId || scene.isActive || scene.interiorFloor || activation?.pending}
+          {canManage && <button className={scene?.isActive ? "button secondary first-assigned" : "button primary"} disabled={!connected || !scene?.backgroundAssetId || scene.isActive || scene.interiorFloor || activation?.pending}
             onClick={() => scene && void performActivation(scene, true)}>
-            {activation?.pending ? (ru ? 'Назначаем…' : 'Assigning…') : (ru ? 'Показать игрокам' : 'Show to players')}
+            {activation?.pending ? (ru ? 'Назначаем…' : 'Assigning…')
+              : scene?.interiorFloor ? (ru ? 'Вход по лестнице' : 'Use stairs')
+              : scene?.isActive ? (ru ? 'Назначено игрокам' : 'Shared with players')
+              : (ru ? 'Показать игрокам' : 'Show to players')}
           </button>}
           <details>
             <summary>{ru ? 'Настройки' : 'Settings'}</summary>
@@ -1783,8 +1789,10 @@ export function App() {
           </details>
           <div className="first-table-status" role="status">
           {canManage ? <>
+            {!scene?.isActive && <>
             <span>{ru ? 'Редактируете' : 'Editing'} · {scene?.title ?? '—'}</span>
             <span>{ru ? 'Назначено игрокам' : 'Assigned to players'} · {assignedScene?.title ?? '—'}</span>
+            </>}
             {assignedScene && <details>
               <summary>{ru ? 'Доставка' : 'Player displays'} · {sceneDelivery.length}</summary>
               <div className="first-delivery-popover">
@@ -1849,6 +1857,10 @@ export function App() {
           {canManage && <>
             <button className="button secondary" onClick={() => { setGeometryMode(null); setDrawMode(false); setRulerActive(false); setPointerActive(false); setSelectionMode(false); }}>{ru ? 'Выбор и перемещение' : 'Select and move'}</button>
             {scene && <button className="button primary first-add-map" onClick={openImageDialog}><InstrumentIcon name="map" />{ru ? 'Добавить изображение' : 'Add image'}</button>}
+            {scene && <button className="button secondary" aria-pressed={liveLibraryOpen}
+              onClick={() => workspace.update(value => ({ liveLibraryOpen: !value.liveLibraryOpen }))}>
+              {ru ? 'Материалы' : 'Live Library'}
+            </button>}
             <details>
               <summary>{ru ? 'Токены' : 'Tokens'}</summary>
               <div className="first-table-popover">
@@ -1869,6 +1881,7 @@ export function App() {
                   if (geometry.mode === 'LIGHT') setGeometryMode(null);
                   else { openGeometry(); setGeometryMode('LIGHT'); }
                 }}>{ru ? 'Свет' : 'Lighting'}</button>
+                {timeControls}
                 <button className="quiet-button" disabled={!geometry.editable || geometry.lightingChanged}
                   aria-pressed={geometry.visibilityPolicy?.enabled ?? false} onClick={changeFog}>{ru ? 'Туман войны' : 'Fog of war'}</button>
                 {geometry.visibilityPolicy?.enabled && <button className="quiet-button" onClick={openSightSetup}>{ru ? 'Назначить источник зрения' : 'Assign a sight source'}</button>}
@@ -1904,7 +1917,7 @@ export function App() {
               </div>
             </details>
             <button className="quiet-button" onClick={() => void invite()}>{t('invite')}</button>
-            <button className="quiet-button" onClick={() => void openAssetLibrary()}>{ru ? 'Библиотека' : 'Library'}</button>
+            <button className="quiet-button" onClick={() => void openAssetLibrary()}>{ru ? 'Мои файлы' : 'Media files'}</button>
             {illustration?.sceneId === scene?.id && illustration && <button className="button secondary" disabled={!connected} onClick={() => void showIllustration()}>
               {ru ? 'Показать иллюстрацию' : 'Show illustration'}
             </button>}
@@ -1914,8 +1927,11 @@ export function App() {
           <button className="quiet-button" aria-pressed={simpleRail && tab === 'chat'} onClick={() => toggleSimpleRail('chat')}>{t('chat')}</button>
           {canManage && <button className="quiet-button" aria-pressed={simpleRail && tab === 'initiative'} onClick={() => toggleSimpleRail('initiative')}>{ru ? 'Инициатива' : 'Initiative'}</button>}
         </nav>}
-        {canManage && !simpleTable && (liveLibraryOpen || libraryMountedScope === currentCharacterStudioScope) && <aside hidden={!liveLibraryOpen} className="recovery-library" aria-label={language==='ru'?'Библиотека игровой сессии':'Live session library'}>
-          <label className="rail-width-control">{language==='ru'?'Ширина библиотеки':'Library width'}
+        {canManage && (liveLibraryOpen || libraryMountedScope === currentCharacterStudioScope) && <aside hidden={!liveLibraryOpen} className="recovery-library" aria-label={language==='ru'?'Библиотека игровой сессии':'Live session library'}>
+          {simpleTable && <button className="quiet-button" onClick={() => workspace.update({ liveLibraryOpen: false })}>
+            {ru ? 'Закрыть материалы' : 'Close library'}
+          </button>}
+          <label hidden={simpleTable} className="rail-width-control">{language==='ru'?'Ширина библиотеки':'Library width'}
             <input type="range" min={205} max={360} value={liveLibraryWidth} onChange={e=>workspace.update({ liveLibraryWidth: e.currentTarget.valueAsNumber })}/>
           </label>
           <LiveLibrary campaignId={campaign.campaign.id} {...(scene&&{sceneId:scene.id})} language={language} socket={socket}

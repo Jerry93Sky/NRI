@@ -5,6 +5,7 @@ on:
     branches:
       - codex/map-studio-rebuild
       - codex/alpha-consolidation
+      - codex/gameplay-first
   workflow_dispatch:
 
 permissions:
@@ -87,7 +88,7 @@ jobs:
             stop_api
           done
       - name: Play a fresh Alpha campaign through the tabletop
-        if: matrix.suite == 'multi-floor' && github.ref_name == 'codex/alpha-consolidation'
+        if: matrix.suite == 'multi-floor' && (github.ref_name == 'codex/alpha-consolidation' || github.ref_name == 'codex/gameplay-first')
         run: |
           source scripts/ci-browser-api.sh
           start_api
