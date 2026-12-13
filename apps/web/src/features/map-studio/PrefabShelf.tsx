@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MapDocument, MapProject, MapProjectRow } from '@nri/contracts/map-studio';
 import { api } from '../../services/api';
 import { mapLibraryPath } from './useMapDraft';
@@ -10,20 +10,30 @@ type Props = { ownerId: string; projectId: string; doc: MapDocument; selected: R
 export function PrefabShelf({ ownerId, projectId, doc, selected, placing, place, edit, tr }: Props) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<MapProjectRow[]>([]);
+  const savedWhileLoading = useRef<MapProjectRow[] | null>(null);
   const [current, setCurrent] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   useEffect(() => {
     if (!open) return;
+    // A successful POST can arrive before this older library snapshot.
+    const additions: MapProjectRow[] = [];
+    savedWhileLoading.current = additions;
     let active = true;
     void api<{ projects: MapProjectRow[] }>(mapLibraryPath).then(({ projects }) => {
       if (!active) return;
-      const available = projects.filter(p => !p.archivedAt && p.library?.prefab);
+      savedWhileLoading.current = null;
+      const available = [...additions, ...projects.filter(p =>
+        !p.archivedAt && p.library?.prefab && !additions.some(saved => saved.id === p.id))];
       setRows(available);
       setCurrent(id => available.some(p => p.id === id) ? id : available[0]?.id ?? '');
-    }, e => { if (active) setMessage(e.message); });
-    return () => { active = false; };
+    }, e => {
+      if (!active) return;
+      savedWhileLoading.current = null;
+      setMessage(e.message);
+    });
+    return () => { active = false; savedWhileLoading.current = null; };
   }, [open]);
   async function create() {
     const title = name.trim();
@@ -33,7 +43,9 @@ export function PrefabShelf({ ownerId, projectId, doc, selected, placing, place,
     setBusy(true); setMessage('');
     try {
       const { project } = await api<{ project: MapProject }>(mapLibraryPath, { method: 'POST', body: JSON.stringify(result.document) });
-      setRows(rs => [{ ...project, library: project.document.library }, ...rs.filter(p => p.id !== project.id)]);
+      const row = { ...project, library: project.document.library };
+      savedWhileLoading.current?.unshift(row);
+      setRows(rs => [row, ...rs.filter(p => p.id !== project.id)]);
       setCurrent(project.id); setName(''); setMessage(tr('Prefab saved', 'Заготовка сохранена'));
     } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); }
   }

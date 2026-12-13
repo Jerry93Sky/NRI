@@ -26,12 +26,27 @@ test('Map advanced personal prefabs preserve isolated identities and private lig
   const lamp = original.lighting.lights[0]!;
   await makeLightingPrivate();
   await page.getByLabel('Map objects', { exact: true }).selectOption([tree.id, lamp.id]);
+  // Hold the original library snapshot until the new prefab is visible.
+  let releaseSnapshot!: () => void;
+  const gate = new Promise<void>(resolve => { releaseSnapshot = resolve; });
+  let captured = false;
+  await page.route('**/api/map-studio/projects', async route => {
+    const response = await route.fetch();
+    captured = true;
+    await gate;
+    await route.fulfill({ response });
+  }, { times: 1 });
   await page.getByText('Personal prefabs', { exact: true }).click();
+  await expect.poll(() => captured).toBe(true);
   await page.getByLabel('Prefab name').fill('Hidden beacon');
   await action('Save selection as prefab');
   await expect(page.getByText('Prefab saved', { exact: true })).toBeVisible();
   const sourceId = await page.getByLabel('Saved prefab', { exact: true }).inputValue();
+  const originalList = page.waitForResponse(r => r.url().endsWith('/api/map-studio/projects') && r.request().method() === 'GET');
+  releaseSnapshot();
+  await (await originalList).finished();
   await snapshot();
+  await expect(page.getByLabel('Saved prefab', { exact: true })).toHaveValue(sourceId);
   await canvas.focus(); await page.keyboard.press('Control+c');
   await page.locator('.map-editor-heading .back-link').click();
   await action('New map');

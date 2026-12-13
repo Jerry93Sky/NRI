@@ -2,6 +2,7 @@
 
 ## 2026-12-13 · Gameplay First 2.1
 
+- Keep a newly saved personal prefab selected when an older library response arrives late.
 - Respect Retry-After on HTTP 503 fog reads, expose recovery on the advanced player table and record queue counts and wait time on refusal.
 - Verify protected pixels after automatic and manual recovery. [Evidence and limitations](docs/playtest/GF19.md) · [Playtest form](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
 
