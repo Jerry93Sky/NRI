@@ -185,11 +185,12 @@ export function climate(scene: T.Scene) {
         dummy.position.z += size * (0.24 * Math.cos(r.z));
         dummy.position.y += size * (0.48 + r.y * 0.32) * (1 - drift);
         dummy.rotation.set(air * 2 + r.x, r.z, sw + r.y);
-        dummy.scale.set(0.061, 0.014, 0.032);
+        dummy.scale.set(0.019, 0.004, 0.009);
         dummy.updateMatrix();
         leaves.setMatrixAt(n++, dummy.matrix);
       }
     }
+    leaves.visible = outside && dt > 0;
     leaves.count = n;
     leaves.instanceMatrix.needsUpdate = true;
     const front = new T.Vector3(0, 0, 1).applyQuaternion(cam.quaternion);
@@ -239,6 +240,7 @@ export function climate(scene: T.Scene) {
             scale +
           age * 1.75;
         s.position.x += age * wind * 0.8 + Math.sin(j + t * 2) * 0.1;
+        s.visible = cam instanceof T.OrthographicCamera && cam.right - cam.left > 4.5;
         s.scale.setScalar(0.23 + Math.sin(age * Math.PI) * 0.83);
       });
     }

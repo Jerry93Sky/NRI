@@ -100,7 +100,7 @@ export function roofJoinery(
     k.add(end, 2.33 + h * 0.17, z, 0.18, h * 0.34, 0.13, oak);
   }
   if (h < 3.25 || w < 3.25) return;
-  const chimneyX = x - w * 0.31;
+  const chimneyX = x - w * 0.225;
   const outlet = new T.Object3D();
   outlet.position.set(chimneyX, top + 1.29, z - 0.31);
   group.userData.outlet = outlet;
@@ -120,6 +120,12 @@ export function roofJoinery(
   k.add(chimneyX, top + 1, z - 0.31, 0.76, 0.14, 0.76, beam);
   k.add(chimneyX, top + 1.08, z - 0.31, 0.62, 0.045, 0.62, '#312525');
   for (const d of [-1, 1]) k.add(chimneyX + d * 0.157, top + 1.18, z - 0.31, 0.24, 0.21, 0.3, '#894533');
+  if (w > 6) {
+    for (let i = 0; i < 8; i++)
+      k.add(x + w * 0.26, top - 0.12 + i * 0.196, z + 0.32, 0.42, 0.19, 0.47, k.pick(chimneyStone));
+    k.add(x + w * 0.26, top + 1.32, z + 0.32, 0.51, 0.114, 0.56, oak);
+    k.add(x + w * 0.26, top + 1.4, z + 0.32, 0.37, 0.09, 0.43, '#473930');
+  }
   const count = w > 6 ? 2 : 1;
   for (let n = 0; n < count; n++) {
     const a = x + (n - (count - 1) * 0.5) * w * 0.45,
@@ -168,7 +174,32 @@ export function frontage(group: T.Group, door: boolean) {
     k.add(sign * 0.432, 0.22, 0, 0.137, 0.44, 0.28, '#78614d');
     k.add(0, 2.17, sign * 0.102, 0.96, 0.13, 0.095, beam);
     if (door) {
-      k.add(0, 2.123, sign * 0.298, 1.13, 0.098, 0.5, '#8e4126', undefined, sign * 0.33);
+      for (let i = -4; i <= 4; i++)
+        k.add(
+          i * 0.121,
+          2.123,
+          sign * 0.298,
+          0.117,
+          0.086,
+          0.51,
+          k.pick(['#82442b', '#9c492c', '#6d3826']),
+          undefined,
+          sign * 0.33,
+        );
+      for (const s of [-1, 1]) {
+        for (let n = 0; n < 9; n++)
+          k.add(
+            s * 0.442,
+            0.112 + 0.217 * n,
+            sign * 0.107,
+            n % 2 ? 0.144 : 0.179,
+            0.209,
+            0.154,
+            k.pick(chimneyStone),
+          );
+        k.add(s * 0.376, 1.57, sign * 0.24, 0.083, 0.253, 0.086, '#ffb250', undefined, 0, 0, 0, true);
+        for (const y of [1.42, 1.72]) k.add(s * 0.376, y, sign * 0.24, 0.129, 0.054, 0.13, oak);
+      }
       k.add(0, 2.044, sign * 0.518, 1.14, 0.086, 0.096, oak);
     } else {
       k.add(0, 0.71, sign * 0.123, 0.92, 0.085, 0.23, beam);

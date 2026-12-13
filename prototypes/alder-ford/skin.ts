@@ -69,6 +69,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
     normal: number[] = [],
     colors: number[] = [],
     ix: number[] = [],
+    skinMask: number[] = [],
     weights: number[] = [],
     indices: number[] = [];
   const x = new T.Vector3(),
@@ -91,7 +92,11 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
             x.fromBufferAttribute(g.attributes.normal, j).applyNormalMatrix(nm);
             normal.push(x.x, x.y, x.z);
             const shade = 0.86 + 0.19 * x.y;
-            colors.push(color.r * shade, color.g * shade, color.b * shade);
+            skinMask.push(g.userData.skin ? 1 : 0);
+            const pigment = g.attributes.color;
+            if (pigment)
+              colors.push(pigment.getX(j) * shade, pigment.getY(j) * shade, pigment.getZ(j) * shade);
+            else colors.push(color.r * shade, color.g * shade, color.b * shade);
             indices.push(id, parent, 0, 0);
             weights.push(1 - blend, blend, 0, 0);
           }
@@ -106,6 +111,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
     ['color', colors],
   ] as const)
     geometry.setAttribute(name, new T.Float32BufferAttribute(data, 3));
+  geometry.setAttribute('complexion', new T.Float32BufferAttribute(skinMask, 1));
   geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4));
   geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
   geometry.setIndex(ix);
@@ -116,10 +122,13 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
     sight.call(mat, shader, renderer);
     // Bind-space grain follows the bones. Fade subpixel weave to avoid shimmer.
     shader.vertexShader =
-      'varying vec3 restPoint;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n restPoint=position;');
+      'attribute float complexion; varying float skinLight; varying vec3 restPoint;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n restPoint=position;skinLight=complexion;',
+      );
     shader.fragmentShader =
-      'varying vec3 restPoint;\n' +
+      'varying float skinLight; varying vec3 restPoint;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -141,6 +150,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
       'float sight=texture2D',
       `
       float edgeGlow=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.85+.24*length(irradiance)),.41*skinLight);
       outgoingLight+=edgeGlow*.32*reflectedLight.indirectDiffuse;
       float sight=texture2D`,
     );

@@ -20,7 +20,7 @@ export const floorNames = ['Подвал', 'Общий зал', 'Второй э
 export const flat = (): Atlas => ({ layers: [[], [], []], heights: Array(900).fill(0) });
 export const delta = (k: string) => (k === 'stairs' ? 1 : k === 'hatch' ? -1 : 0);
 export const index = (x: number, z: number) => x + 15 + (z + 15) * 30;
-export function demo() {
+export function demo(legacy = false) {
   const world = flat(),
     base = village();
   lodge(base.find((p) => p.kind === 'house' && p.x === 12 && p.z === -4)!);
@@ -36,6 +36,12 @@ export function demo() {
   for (let n = base.length - 1; n >= 0; n--)
     if (occupied.has(cell(base[n])) && ['oak', 'pine', 'rock', 'flowers'].includes(base[n].kind))
       base.splice(n, 1);
+  if (!legacy)
+    for (const p of base) {
+      if ((p.x === -4 && p.z === 7 && p.kind === 'oak') || (p.x === -2 && p.z === 8 && p.kind === 'pine'))
+        p.kind = 'flowers';
+      if (p.z >= 6 && p.x >= -8 && p.x <= 0 && ['pine', 'oak'].includes(p.kind)) p.scale = 0.75;
+    }
   world.layers[1] = base;
   const add = (l: number, x: number, z: number, kind: Kind) => {
     const p = { x, z, kind, side: false };
@@ -65,7 +71,7 @@ export function demo() {
       [-4, -4, 'chair'],
       [-5, -3, 'rug'],
       [-4, 4, 'cart'],
-      [-2, 5, 'fire'],
+      [legacy ? -2 : -9, legacy ? 5 : 4, 'fire'],
       [-10, 4, 'sign'],
       [0, -4, 'willow'],
       [-8, 6, 'apple'],

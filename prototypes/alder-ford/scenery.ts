@@ -84,6 +84,8 @@ const masonry = new T.MeshStandardMaterial({
 });
 attachSight(masonry);
 const stoneFacade = stonework(masonry);
+const fieldstone = stonework(masonry);
+fieldstone.color.setRGB(1.34, 1.31, 1.23);
 const topMap = bricks.clone();
 topMap.repeat.set(0.31, 0.31);
 topMap.needsUpdate = true;
@@ -95,20 +97,52 @@ const paving = new T.MeshStandardMaterial({
   bumpScale: 0.061,
 });
 attachSight(paving);
-export const bridgeModel = (map: Piece[]) => crossing(map, paving, masonry);
+export const bridgeModel = (map: Piece[]) => crossing(map, paving, masonry, fieldstone);
 const box = new T.BoxGeometry();
+const mainRoof = faces[3].clone();
+mainRoof.map = faces[3].map!.clone();
+mainRoof.map.repeat.set(3.35, 1.52);
+mainRoof.map.needsUpdate = true;
+mainRoof.bumpMap = mainRoof.map;
+mainRoof.bumpScale = 0.095;
+mainRoof.color.set('#b19a88');
+attachSight(mainRoof);
+sightline(mainRoof);
 function pitched(x: number, z: number, w: number, h: number) {
   const group = new T.Group(),
     kit = new Kit();
   for (const sign of [-1, 1]) {
-    const panel = new T.Mesh(box, faces[3]);
+    const panel = new T.Mesh(box, mainRoof);
     panel.scale.set(w, 0.137, h * 0.604);
     panel.position.set(x, 2.38 + h * 0.17, z + sign * h * 0.25);
     panel.rotation.x = sign * Math.atan(0.68) + (sign < 0 ? Math.PI : 0);
     panel.castShadow = true;
     group.add(panel);
   }
-  kit.add(x, 2.42 + 0.34 * h, z, w + 0.1, 0.16, 0.22, '#95442e');
+  const ridge = Math.ceil(w / 0.21);
+  for (let j = 0; j < ridge; j++)
+    kit.add(
+      x - w / 2 + ((j + 0.5) * w) / ridge,
+      2.44 + 0.34 * h,
+      z,
+      (w / ridge) * 0.99,
+      0.18,
+      0.22,
+      kit.pick(['#834126', '#a55a38', '#7b3b23', '#914426']),
+    );
+  for (const s of [-1, 1])
+    for (let n = 0; n < Math.floor(w * 3); n++)
+      kit.add(
+        x - w / 2 + 0.18 + n / 3,
+        2.22,
+        z + s * (h * 0.5 - 0.056),
+        0.096,
+        0.17,
+        0.35,
+        '#542d1a',
+        undefined,
+        0.5 * s,
+      );
   for (const sign of [-1, 1])
     for (let i = 0; i < 16; i++)
       kit.add(
@@ -409,6 +443,16 @@ material.onBeforeCompile = (shader, renderer) => {
     vec3 scree=texture2D(track,g*.95+bank*.44).rgb;
     float slope=1.-abs(inverseTransformDirection(normalize(vNormal),viewMatrix).y);
     float exposed=smoothstep(.045,.31,slope+.08*grit)*turf;
+    // Staggered setts show through worn soil. Break long mortar lines at the verges.
+    vec2 laneUV=(g+.013*vec2(sin(g.y*19.+g.x*4.),sin(g.x*14.+g.y*3.))+.024*grit)*vec2(4.5,6.8);
+    laneUV.x+=.5*mod(floor(laneUV.y),2.);
+    vec2 tileID=floor(laneUV), face=abs(fract(laneUV)-.5);
+    float tone=fract(sin(dot(tileID,vec2(17.39,42.71)))*4375.31);
+    float joint=length(max(face-vec2(.356,.303),0.)*vec2(1.3,1.));
+    float stone=1.-smoothstep(.119,.208,joint);
+    float paving=smoothstep(.35,.9,worn+.34*grit)*(.65+.26*variation);
+    vec3 setts=(vec3(.29,.221,.151)+.09*tone)*(.43+.61*stone)*(.8+.55*dirt.r);
+    dirt=mix(dirt,setts,paving);
     groundTex.rgb=mix(groundTex.rgb,dirt,verge);
     float grain=dot(scree,vec3(.25,.55,.2));
     float fleck=texture2D(track,g*5.2).r;
@@ -417,6 +461,7 @@ material.onBeforeCompile = (shader, renderer) => {
     groundTex.rgb=mix(groundTex.rgb,vec3(.42,.39,.35)*(.11+grain)*(.81+.34*variation),exposed);
     groundTex.rgb=mix(groundTex.rgb,vec3(dot(groundTex.rgb,vec3(.21,.72,.07))),.21*turf);
     groundTex.rgb*=1.-.52*cover.b;
+    groundTex.rgb*=1.-.085*verge;
     diffuseColor*=mix(groundTex,vec4(current,1.),water);
     `,
       )
@@ -478,7 +523,8 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
       coverage[((p.z + 15) * 30 + p.x + 15) * 4 + 2] = 255;
   terrainMask.needsUpdate = true;
 
-  const k = new Kit();
+  const k = new Kit(),
+    rail = new Kit();
   ctx.clearRect(0, 0, 1920, 1920);
   if (!interior) {
     ctx.fillStyle = swatches[0];
@@ -518,7 +564,7 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
             const bx = p.x + 0.5 + dx * 0.44,
               bz = p.z + 0.5 + dz * 0.44;
             const along = (t: number, y: number, width: number, h: number, depth: number, color: string) =>
-              k.add(
+              rail.add(
                 bx + dz * t,
                 y + deckHeight,
                 bz + dx * t,
@@ -533,25 +579,34 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
             for (const sign of [-1, 1]) {
               const near = ground.get(cell(p) + sign * (dz + dx * 32));
               if (near === 'bridge') continue;
-              along(sign * 0.335, 0.12, 0.33, 1.14, 0.4, '#987454');
-              along(sign * 0.335, 0.691, 0.405, 0.12, 0.47, '#d7bd99');
-              along(sign * 0.335, 1.13, 0.061, 0.89, 0.06, '#553221');
-              along(sign * 0.335, 1.09, 0.34, 0.58, 0.055, '#862a17');
-              along(sign * 0.335, 1.14, 0.072, 0.296, 0.066, '#ffb74c');
-              along(sign * 0.335, 1.185, 0.211, 0.061, 0.068, '#ffb74c');
-              along(sign * 0.335, 1.5, 0.406, 0.05, 0.083, '#ba8542');
+              for (let n = 0; n < 8; n++)
+                along(
+                  sign * 0.335,
+                  -0.376 + n * 0.143,
+                  n % 2 ? 0.33 : 0.365,
+                  0.136,
+                  0.4,
+                  k.pick(['#937b60', '#aa8b69', '#776450']),
+                );
+              along(sign * 0.335, 0.691, 0.405, 0.1, 0.47, '#d7bd99');
+              along(sign * 0.335, 1.024, 0.04, 0.68, 0.04, '#553221');
+              along(sign * 0.335, 1.019, 0.226, 0.401, 0.033, '#862a17');
+              along(sign * 0.335, 1.044, 0.038, 0.223, 0.045, '#ffb74c');
+              along(sign * 0.335, 1.082, 0.142, 0.035, 0.046, '#ffb74c');
+              along(sign * 0.335, 1.254, 0.276, 0.038, 0.053, '#ba8542');
             }
 
-            for (let j = -1; j <= 1; j++)
-              k.add(
-                p.x + 0.5 + dx * 0.44 + dz * j * 0.33,
-                deckHeight + 0.15,
-                p.z + 0.5 + dz * 0.44 + dx * j * 0.33,
-                dx ? 0.16 : 0.32,
-                0.3,
-                dx ? 0.32 : 0.16,
-                k.pick(['#ab9274', '#c7b59d', '#beac91']),
-              );
+            for (let row = 0; row < 3; row++)
+              for (let j = -1; j <= 1; j++)
+                rail.add(
+                  p.x + 0.5 + dx * 0.44 + dz * j * 0.33,
+                  deckHeight + 0.046 + row * 0.098,
+                  p.z + 0.5 + dz * 0.44 + dx * j * 0.33,
+                  dx ? 0.196 : 0.325,
+                  0.093,
+                  dx ? 0.325 : 0.196,
+                  k.pick(['#ab9274', '#c7b59d', '#beac91']),
+                );
           } else if (kind === 'water' && neighbor !== 'water' && neighbor !== 'bridge') {
             for (let j = 0; j < 5; j++) {
               const r = 0.044 + k.rand() ** 1.6 * 0.229,
@@ -631,6 +686,9 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
   if (interior) floorShading(ctx, pieces);
   map.needsUpdate = true;
   const group = dressed(k);
+  const parapet = rail.build();
+  for (const mesh of parapet.children) if (mesh instanceof T.InstancedMesh) mesh.material = fieldstone;
+  group.add(parapet);
   for (const o of group.children)
     if (o instanceof T.InstancedMesh && o.geometry === shoreStone) o.material = bankRock;
   return group;

@@ -1,3 +1,4 @@
+import { porch } from './porch';
 import { Site } from './site';
 import { metre, sill } from './units';
 import { gate, panelDetails, stairs } from './hall';
@@ -78,6 +79,7 @@ const scene = new T.Scene(),
 scene.background = new T.Color('#243846');
 const target = new T.Vector3(-0.6, 0, -3.1);
 let initialFraming = true;
+let elevation = 28;
 let width = 28,
   angle = 0.48;
 let shownAngle = angle,
@@ -105,7 +107,7 @@ function view() {
   camera.bottom = -camera.top;
   const center = site.visible ? site.toMap(focus) : focus;
   const turn = shownAngle + (site.visible ? site.yaw : 0);
-  camera.position.set(Math.sin(turn) * 35, 28, Math.cos(turn) * 35).add(center);
+  camera.position.set(Math.sin(turn) * 35, site.visible ? 28 : elevation, Math.cos(turn) * 35).add(center);
   camera.lookAt(center);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
@@ -231,6 +233,17 @@ let world = demo(),
 try {
   const raw = localStorage.getItem(slot);
   if (raw) world = readAtlas(raw);
+  else {
+    // Pre-porch runs may have been stored without a separate atlas.
+    const run = localStorage.getItem(slot + '.run');
+    if (run) {
+      const saved = JSON.parse(run);
+      if (saved.version !== signature(world)) {
+        const legacy = demo(true);
+        if (saved.version === signature(legacy)) world = legacy;
+      }
+    }
+  }
 } catch {
   console.warn('Ошибка чтения карты');
 }
@@ -250,6 +263,7 @@ function walkingSurface(x: number, z: number) {
   }
   return y;
 }
+let innDoor: Piece | undefined;
 let entrances: Piece[] = [];
 function deform() {
   height = heightSampler(world, level);
@@ -283,6 +297,7 @@ function rebuild() {
   ground = groundMap(map);
   entrances = map.filter((p) => foundation(p));
   houses = inside ? [] : rooms(map);
+  innDoor = undefined;
   if (level === 1) {
     streetHouses = houses;
     const upper = groundMap(world.layers[2]);
@@ -296,6 +311,23 @@ function rebuild() {
       if (!facade.children.length) continue;
       house.roof.position.y = 2.3 * 0.39;
       house.roof.add(facade);
+      const entry = map.find(
+        (p) =>
+          p.kind === 'door' &&
+          !p.side &&
+          house.border.has(key(p)) &&
+          house.tiles.has(cell(p) - 32) &&
+          [-1, 1].every((dx) =>
+            map.some((o) => o.kind === 'wall' && !o.side && o.x === p.x + dx && o.z === p.z),
+          ),
+      );
+      if (
+        entry &&
+        entry.x === -5 &&
+        entry.z === 0 &&
+        map.some((o) => o.kind === 'stairs' && house.tiles.has(cell(o)))
+      )
+        innDoor = entry;
     }
   }
   bridge = bridgeModel(map);
@@ -346,10 +378,10 @@ let open = doors[1],
   finish = () => {},
   timer = 0;
 let cut = false;
-const signature = () =>
-  JSON.stringify([
-    world.heights,
-    world.layers.map((layer) =>
+function signature(atlas: Atlas = world) {
+  return JSON.stringify([
+    atlas.heights,
+    atlas.layers.map((layer) =>
       layer.map((p) => [
         key(p),
         p.kind,
@@ -359,6 +391,7 @@ const signature = () =>
       ]),
     ),
   ]);
+}
 function saveGame() {
   if (edit) return;
   try {
@@ -570,6 +603,7 @@ function refresh() {
             (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
         );
     const g = inside && delta(p.kind) ? stairs(p) : (reuse.get(p) ?? model(p, open.has(key(p)), low));
+    if (p === innDoor) g.add(porch());
     if (inside && edge(p.kind)) {
       if (low && p.kind === 'door') {
         g.clear();
@@ -624,11 +658,11 @@ function refresh() {
       light.intensity = light.userData.power;
     }
   }
-  sky.intensity = night ? 0.55 : 1.27;
+  sky.intensity = night ? 0.55 : 1.13;
   sky.color.set(night ? '#789de4' : '#d8e6ff');
   sun.color.set(night ? '#8aaaff' : '#ffe0ae');
-  sun.intensity = night ? 0.74 : 2.85;
-  sun.position.set(dusk ? -14 : -10, dusk ? 8 : 13, 9);
+  sun.intensity = night ? 0.74 : 3.13;
+  sun.position.set(dusk ? -14 : -10, dusk ? 8 : 11, 6);
   if (dusk) {
     sky.color.set('#abb5e7');
     sky.intensity = 1.09;
@@ -653,7 +687,7 @@ function refresh() {
   for (const h of houses)
     if (h.roof.visible && h.roof.userData.outlet) {
       const source = new T.Object3D();
-      source.position.copy(h.roof.userData.outlet.position).add(h.roof.position);
+      source.position.copy(h.roof.userData.outlet.position).multiply(h.roof.scale).add(h.roof.position);
       chimneys.push(source);
     }
   if (inside) {
@@ -1112,6 +1146,8 @@ function hud() {
             : '',
         )
         .join('');
+  el('#fordView').hidden =
+    edit || !!inside || level !== 1 || !map.some((p) => p.kind === 'mira' && p.x === -3 && p.z === 2);
   el('#actions').innerHTML = edit
     ? button('clear', 'Новая карта') +
       button('inn', 'Ольховый брод') +
@@ -1239,7 +1275,17 @@ function select(i: number, center = false) {
     hud();
   }
 }
+function fordView() {
+  initialFraming = true;
+  elevation = 24;
+  width = shownWidth = Math.max(19.2, (innerWidth / innerHeight) * 11.4);
+  angle = shownAngle = -0.41;
+  target.set(-1.4, 0.12, 0.04);
+  focus.copy(target);
+  view();
+}
 function frameVillage() {
+  elevation = 28;
   target.set(-0.6, 0, -3.1);
   width = 28;
   angle = 0.48 + Math.round((shownAngle - 0.48) / (2 * Math.PI)) * Math.PI * 2;
@@ -1474,6 +1520,10 @@ document.addEventListener('click', (e) => {
     refresh();
     return;
   }
+  if (id === 'fordView' && !inside && !edit && level === 1) {
+    fordView();
+    return;
+  }
   if (id === 'home') {
     frameVillage();
     if (inside || (!edit && contents())) refresh();
@@ -1490,10 +1540,12 @@ document.addEventListener('click', (e) => {
       return;
     }
     if (id === 'play' && edit) switchTo(actorLevels[hero]);
-    if (id === 'edit' && !edit && level === 1 && initialFraming) {
-      width = 28;
-      target.set(-0.6, 0, -3.1);
+    if (id === 'edit') {
+      elevation = 28;
       view();
+    }
+    if (id === 'edit' && !edit && level === 1 && initialFraming) {
+      frameVillage();
     }
     if (id === 'edit') fogs[level] = memory();
     edit = id === 'edit';
@@ -1983,7 +2035,7 @@ canvas.onpointerup = (e) => {
 };
 function zoom(s: number) {
   initialFraming = false;
-  width = T.MathUtils.clamp(width * s, level === 1 ? 1.6 : 4.5, 54);
+  width = T.MathUtils.clamp(width * s, level === 1 ? 1.14 : 4.5, 54);
   view();
 }
 canvas.onwheel = (e) => {
@@ -2014,10 +2066,7 @@ function place() {
   active.scale.setScalar(level === 1 ? 0.47 : 1);
 }
 if (!edit && world.layers[1].some((o) => o.kind === 'mira' && o.x === -3 && o.z === 2)) {
-  width = shownWidth = 11;
-  target.set(-2.2, 0.35, 1.7);
-  focus.copy(target);
-  view();
+  fordView();
 }
 restoreGame();
 place();
@@ -2122,6 +2171,10 @@ renderer.setAnimationLoop((time) => {
       lights[i].position.copy(models[i].position);
       lights[i].position.y += level === 1 ? 0.79 : 1.65;
       lights[i].intensity = night && actorLevels[i] === level && exists(i) ? heroLight() : 0;
+      if (!night && level === 1 && innDoor) {
+        lights[i].position.set(innDoor.x + 0.5 + (i === 0 ? -0.64 : 0.64), 0.659, innDoor.z + 0.65);
+        lights[i].intensity = dusk ? 0.51 : 0.23;
+      }
     }
   cast.forEach((rig, i) =>
     rig.update(

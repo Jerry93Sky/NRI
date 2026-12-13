@@ -7,7 +7,7 @@ export const deckHeight = 0.55,
   waterHeight = -0.58;
 const box = new T.BoxGeometry();
 // Each uninterrupted river-facing edge is divided into equal bays. The void under the vault is open.
-export function crossing(pieces: Piece[], paving: T.Material, stone: T.Material) {
+export function crossing(pieces: Piece[], paving: T.Material, stone: T.Material, fieldstone: T.Material) {
   const map = groundMap(pieces);
   const group = new T.Group(),
     k = new Kit();
@@ -46,7 +46,7 @@ export function crossing(pieces: Piece[], paving: T.Material, stone: T.Material)
       if (rim(id - across)) continue;
       let length = 1;
       while (rim(id + length * across)) length++;
-      const count = Math.ceil(length / 2.5),
+      const count = Math.ceil(length / 1.85),
         w = length / count;
       const ox = p.x + 0.5 + 0.47 * a - 0.5 * b,
         oz = p.z + 0.5 + 0.47 * b - 0.5 * a;
@@ -75,7 +75,15 @@ export function crossing(pieces: Piece[], paving: T.Material, stone: T.Material)
       };
       for (let j = 0; j <= count; j++) {
         const u = j * w;
-        along(u, -0.19, 0.262, 1.3, 0.32, '#8e7965');
+        for (let row = 0; row < 9; row++)
+          along(
+            u,
+            -0.76 + row * 0.144,
+            row % 2 ? 0.294 : 0.273,
+            0.14,
+            0.347,
+            k.pick(['#866c52', '#b19979', '#927e69']),
+          );
         along(u, -0.461, 0.407, 0.28, 0.46, '#675d53');
         along(u, -0.196, 0.354, 0.112, 0.419, '#b09a79');
         if (j === count) break;
@@ -123,7 +131,9 @@ export function crossing(pieces: Piece[], paving: T.Material, stone: T.Material)
     const top = new T.InstancedMesh(box, paving, decks.length);
     decks.forEach((m, i) => top.setMatrixAt(i, m));
     top.receiveShadow = top.castShadow = true;
-    group.add(top, dressed(k));
+    const piers = dressed(k);
+    for (const child of piers.children) if (child instanceof T.InstancedMesh) child.material = fieldstone;
+    group.add(top, piers);
     group.userData.deck = top;
   }
   return group;

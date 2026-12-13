@@ -52,7 +52,7 @@ try {
     args: process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : [],
   });
   const errors = [];
-  for (const scenario of [polygon, solo, layouts, interiors, author, bridge]) {
+  for (const scenario of [ford, polygon, solo, layouts, interiors, author, bridge]) {
     const p = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => {
@@ -72,6 +72,26 @@ try {
 } finally {
   await browser?.close();
   await server.close();
+}
+async function ford(p, click, wait) {
+  const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3.run')));
+  const start = await read();
+  for (const name of ['Мира', 'Ян']) {
+    await click(name);
+    await p.locator('#plus').click();
+    await p.locator('#rot').click();
+    await wait(300);
+    await click('У переправы');
+  }
+  await p.selectOption('#sun', 'Закат');
+  await p.reload();
+  await p.locator('#fordView').waitFor();
+  assert.equal((await read()).dusk, true);
+  assert.deepEqual((await read()).actors, start.actors);
+  await click('К двери');
+  await p.getByRole('button', { name: 'Закрыть дверь', exact: true }).waitFor();
+  await click('Закрыть дверь');
+  await p.getByRole('button', { name: 'К двери', exact: true }).waitFor();
 }
 async function polygon(p, click, wait) {
   const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3')).layers[1]);
