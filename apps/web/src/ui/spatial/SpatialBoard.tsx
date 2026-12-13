@@ -6,14 +6,15 @@ import { TokenHud, type TokenPick } from '../../features/tabletop/TokenHud';
 import type { Quality } from './SpatialSwitch';
 import { startBoard } from './renderer';
 
-type Props = {
+export type Props = {
+  create?: typeof startBoard;
   board: TableCanvasProps;
   scene: SpatialScene;
   quality: Quality;
   fallback: () => void;
   ru: boolean;
 };
-export default function SpatialBoard({ board, scene, quality, fallback, ru }: Props) {
+export default function SpatialBoard({ board, scene, quality, fallback, ru, create = startBoard }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof startBoard> | null>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
@@ -34,7 +35,7 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru }: Pr
   const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
   useLayoutEffect(() => {
     try {
-      const app = startBoard(
+      const app = create(
         canvas.current!,
         board,
         scene,
@@ -59,6 +60,7 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru }: Pr
       fallback();
     }
   }, [
+    create,
     quality,
     board.sceneWidth,
     board.sceneHeight,
@@ -149,9 +151,9 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru }: Pr
         onWheel={(e) => engine.current?.camera(e.deltaY < 0 ? 'in' : 'out')}
       />
       {board.tokens
-        .filter((t) => t.sceneId === board.sceneId)
+        .filter((t) => t.sceneId === board.sceneId && t.opacity > 0)
         .map((t) => {
-          const bar = t.resources[0];
+          const bar = t.resources[0]?.maximum ? t.resources[0] : null;
           return (
             <button
               key={t.id}
@@ -161,10 +163,12 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru }: Pr
                 else anchors.current.delete(t.id);
               }}
               className="spatial-anchor"
+              title={t.showName ? t.name : undefined}
               aria-pressed={selected?.id === t.id}
               data-spatial-token={t.id}
               data-x={t.x}
               data-y={t.y}
+              data-look={t.marker}
               data-hp={bar?.current}
               data-movable={access(t)}
               onPointerDown={(e) => down(e, t)}
@@ -178,8 +182,12 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru }: Pr
               }}
             >
               <span>
-                {t.showName ? t.name : '◆'}
-                {bar ? ' · ' + bar.current + '/' + bar.maximum : ''}
+                <b>{t.showName ? t.name : '◆'}</b>
+                {bar && (
+                  <strong>
+                    {bar.current}/{bar.maximum}
+                  </strong>
+                )}
               </span>
             </button>
           );
@@ -222,6 +230,40 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru }: Pr
                   : 'Public demo · select a figure'}
           {selected && (
             <>
+              {board.village &&
+                board.canManage &&
+                board.changeLook &&
+                (!selected.marker || selected.marker.startsWith('ford:')) && (
+                  <select
+                    aria-label={ru ? 'Облик' : 'Appearance'}
+                    data-testid="ford-look"
+                    value={selected.marker ?? ''}
+                    onChange={(e) => board.changeLook?.(selected, e.target.value)}
+                  >
+                    <option value="">{ru ? 'По умолчанию' : 'Default'}</option>
+                    {Object.entries({
+                      mira: 'Мира',
+                      yan: 'Ян',
+                      ruta: 'Рута',
+                      thorn: 'Терновый вожак',
+                      witch: 'Ведьма переправы',
+                      bell: 'Звонарь',
+                      ash: 'Угольный гончий',
+                      reed: 'Дозорный трясины',
+                      dew: 'Хранительница росы',
+                    }).map(([id, name]) => (
+                      <option key={id} value={'ford:' + id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              {board.canManage && board.village && selected.gmNote && (
+                <details className="ford-notes" key={selected.id}>
+                  <summary>{ru ? 'Карточка NPC' : 'NPC notes'}</summary>
+                  <div>{selected.gmNote}</div>
+                </details>
+              )}
               <button onClick={() => select(selected, true)}>{ru ? 'Действия' : 'Actions'}</button>
               <button
                 onClick={() => {

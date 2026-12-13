@@ -260,6 +260,9 @@ importers:
       i18next:
         specifier: 26.3.4
         version: 26.3.4(typescript@7.0.2)
+      meshoptimizer:
+        specifier: 0.22.0
+        version: 0.22.0
       pixi.js:
         specifier: 8.23.0
         version: 8.23.0

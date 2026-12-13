@@ -6,7 +6,15 @@ import { api } from '../../services/api';
 import type { TableCanvasProps } from '../TableCanvas';
 import './spatial.css';
 
-const SpatialBoard = lazy(() => import('./SpatialBoard'));
+const Village = lazy(() =>
+  import('./Village').catch(() => ({
+    default: function Unavailable({ fallback }: { fallback: () => void }) {
+      useEffect(fallback, [fallback]);
+      return <></>;
+    },
+  })),
+);
+const SimpleBoard = lazy(() => import('./SpatialBoard'));
 const profiles = ['classic', 'low', 'balanced', 'ultra'] as const;
 type Profile = (typeof profiles)[number];
 export type Quality = Exclude<Profile, 'classic'>;
@@ -21,6 +29,7 @@ export function SpatialSwitch({
   socket: Socket;
   children: ReactNode;
 }) {
+  const SpatialBoard = board.village ? Village : SimpleBoard;
   const ru = useTranslation().i18n.language.startsWith('ru');
   const key = 'everdoor.spatial.v1.' + board.viewAsUserId;
   const [choice, setChoice] = useState<Profile>(() => {
@@ -95,7 +104,11 @@ export function SpatialSwitch({
         <Suspense
           fallback={
             <div className="canvas-loading" role="status">
-              3D…
+              {board.village
+                ? ru
+                  ? 'Ольховый брод · загрузка деревни и фигур…'
+                  : 'Alder Ford · loading village and figures…'
+                : '3D…'}
             </div>
           }
         >
@@ -120,8 +133,8 @@ export function SpatialSwitch({
         {error ? (
           <span role="alert">
             {ru
-              ? '3D недоступно. Проверьте доступ к открытой сцене и WebGL 2. Включён Classic.'
-              : '3D unavailable. Check access and WebGL 2. Switched to Classic.'}
+              ? '3D недоступно. Проверьте план сцены, доступ и WebGL 2. Включён Classic.'
+              : '3D unavailable. Check layout, access and WebGL 2. Switched to Classic.'}
           </span>
         ) : editing && choice !== 'classic' ? (
           <span>{ru ? 'Редактирование в Classic' : 'Editing in Classic'}</span>

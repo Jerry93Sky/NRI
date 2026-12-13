@@ -1,0 +1,385 @@
+import * as T from 'three';
+import { fordPlan } from './ford-plan';
+import { demo, heightSampler } from './atlas';
+import { cell, key, terrain, edge, role, foundation, groundMap } from './world';
+import { field, model, rooms, paint, bridgeModel, tint } from './scenery';
+import { outdoorScale } from './dimensions';
+import { metre, sill } from './units';
+import { porch } from './porch';
+import { deckHeight } from './spans';
+import { batchStatic } from './batches';
+import { graphics } from './graphics';
+import { drawSpatial } from './graphics-lod';
+import { climate } from './weather';
+import { traveller } from './actors';
+import { wolfRig } from './wolf-rig';
+import { looks, lookKeys } from './powers';
+import { setFootSurface } from './footing';
+import { clearView } from './sight';
+import { posture } from './combat-view';
+
+type Point = { x: number; y: number };
+type Token = Point & {
+  id: string;
+  sceneId: string;
+  marker?: string;
+  rotation: number;
+  opacity: number;
+  resources: ({ label: string; current: number; maximum: number } | null)[];
+};
+type Board = { sceneId: string; tokens: Token[]; selectedTokenIds: string[] };
+type Snapshot = { segments: { kind: string; start: Point; end: Point; open: boolean }[] };
+// One authored tile spans two campaign cells. Only the server accepts movement.
+const px = 64;
+const toWorld = (n: number) => n / px - 15;
+const toPixel = (n: number) => (n + 15) * px;
+
+function village(scene: T.Scene) {
+  const atlas = demo(),
+    map = atlas.layers[1],
+    ground = groundMap(map);
+  const surface = heightSampler(atlas, 1, true),
+    height = heightSampler(atlas, 1);
+  const floor = (x: number, z: number) =>
+    ground.get(cell({ x: Math.floor(x), z: Math.floor(z) })) === 'bridge' ? deckHeight : height(x, z);
+  setFootSurface(floor);
+  const geo = field.geometry,
+    v = geo.attributes.position;
+  for (let i = 0; i < v.count; i++) v.setZ(i, surface(v.getX(i), -v.getY(i)));
+  v.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  const buildings = rooms(map),
+    staticParts = new T.Group(),
+    objects = new T.Group(),
+    interior = new T.Group();
+  scene.add(field, paint(map, false, height), bridgeModel(map), objects, staticParts, interior);
+  const door = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0)!;
+  const leaves = [false, true].map((open) => {
+    const g = model(door, open);
+    g.scale.y = 0.39;
+    g.add(porch());
+    scene.add(g);
+    return g;
+  });
+  for (const h of buildings) {
+    h.roof.scale.y = 0.39;
+    const facade = new T.Group();
+    for (const p of atlas.layers[2]) if (edge(p.kind) && h.border.has(key(p))) facade.add(model(p));
+    h.roof.position.y = 2.3 * 0.39;
+    h.roof.add(facade);
+    scene.add(h.roof);
+  }
+  for (const p of map) {
+    if (terrain(p.kind) || role(p.kind) || p === door) continue;
+    const g = model(p, false, false, ground);
+    if (edge(p.kind)) g.scale.y = 0.39;
+    else g.scale.multiplyScalar(outdoorScale(p.kind));
+    g.position.y = height(g.position.x, g.position.z) + (foundation(p) ? sill - 0.32 * g.scale.y : 0);
+    g.userData.p = p;
+    g.userData.units = outdoorScale(p.kind);
+    if (!edge(p.kind) && ground.get(cell(p)) === 'wood') interior.add(g);
+    else objects.add(g);
+  }
+  batchStatic(objects, staticParts);
+  const air = climate(scene);
+  air.bind(objects, map, [], scene);
+  tint(false, 0, false);
+  return {
+    air,
+    floor,
+    change(board: Board, snapshot: Snapshot) {
+      const open = snapshot.segments.some(
+        (s) =>
+          s.kind === 'DOOR' &&
+          s.open &&
+          s.start.y === 960 &&
+          s.end.y === 960 &&
+          Math.min(s.start.x, s.end.x) === 640,
+      );
+      leaves[0].visible = !open;
+      leaves[1].visible = open;
+      interior.visible =
+        open ||
+        board.tokens.some(
+          (t) =>
+            t.sceneId === board.sceneId &&
+            ground.get(cell({ x: Math.floor(t.x / 2) - 15, z: Math.floor(t.y / 2) - 15 })) === 'wood',
+        );
+      buildings.forEach((h) => (h.roof.visible = !interior.visible));
+    },
+  };
+}
+
+function actor(marker: string) {
+  const look = lookKeys.find((k) => 'ford:' + k === marker);
+  const form = look
+    ? looks[look].form
+    : marker === 'ford:yan'
+      ? 'yan'
+      : marker === 'ford:ruta'
+        ? 'ruta'
+        : 'mira';
+  const rig = form === 'wolf' ? undefined : traveller(form === 'yan' ? 1 : form === 'ruta' ? 2 : 0, look);
+  const root = rig?.root ?? model({ kind: 'wolf', side: false, x: 0, z: 0 });
+  const update = rig?.update ?? wolfRig(root, look);
+  root.scale.multiplyScalar(metre);
+  const dest = new T.Vector3();
+  return { root, update, marker, dest, down: false, heading: 0, hit: 0, hp: undefined as number | undefined };
+}
+function release(root: T.Object3D) {
+  root.removeFromParent();
+  root.traverse((n) => {
+    if (n instanceof T.SkinnedMesh) n.skeleton.dispose();
+    if (n instanceof T.InstancedMesh) n.dispose();
+    if (n instanceof T.Mesh && n.userData.unique) n.geometry.dispose();
+  });
+}
+export function startVillage(
+  canvas: HTMLCanvasElement,
+  initial: Board,
+  snapshot: Snapshot,
+  q: 'low' | 'balanced' | 'ultra',
+  project: (points: Map<string, Point>) => void,
+  failed: () => void,
+) {
+  // A modified layout must not leave the player walking through an invisible wall.
+  const signature = (s: Snapshot['segments'][number] | ReturnType<typeof fordPlan>[number]) =>
+    [s.kind, s.start.x, s.start.y, s.end.x, s.end.y].join('/');
+  const plan = new Set(fordPlan().map(signature));
+  let checked: Snapshot | undefined;
+  graphics.choose(q);
+  const settings = graphics.settings;
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !!settings.antialias });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, settings.pixelRatio) * settings.scale);
+  renderer.shadowMap.enabled = !!settings.shadows;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+  scene.background = new T.Color('#314b51');
+  const sun = new T.DirectionalLight('#ffe0ae', 3.13),
+    rim = new T.DirectionalLight('#b4ccff', 0.34);
+  sun.position.set(-10, 11, 6);
+  rim.position.set(6, 4, -12);
+  sun.castShadow = !!settings.shadows;
+  if (settings.shadows) {
+    sun.shadow.mapSize.setScalar(settings.shadows);
+    Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, far: 48 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = 0.012;
+  }
+  scene.add(new T.HemisphereLight('#d8e6ff', '#9992ac', 1.04), sun, rim);
+  const land = village(scene);
+  const figures = new Map<string, ReturnType<typeof actor>>();
+  const ring = new T.Mesh(
+    new T.RingGeometry(0.22, 0.24, 48),
+    new T.MeshBasicMaterial({ color: '#ffd284', side: T.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  scene.add(ring);
+  const focus = new T.Vector3(0.5, 0, 0.4),
+    ray = new T.Raycaster();
+  let span = 18,
+    angle = 0.46,
+    raf = 0,
+    previous = 0,
+    stop = false,
+    elapsed = 0,
+    selected: string | undefined;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const screen = (p: Point) => {
+    const x = toWorld(p.x),
+      z = toWorld(p.y);
+    const v = new T.Vector3(x, land.floor(x, z), z).project(camera);
+    return { x: ((1 + v.x) * canvas.clientWidth) / 2, y: ((1 - v.y) * canvas.clientHeight) / 2 };
+  };
+  const projection = {
+    screen,
+    world(p: Point) {
+      ray.setFromCamera(
+        new T.Vector2((p.x * 2) / canvas.clientWidth - 1, 1 - (p.y * 2) / canvas.clientHeight),
+        camera,
+      );
+      const out = new T.Vector3();
+      let y = 0;
+      for (let i = 0; i < 5; i++) {
+        ray.ray.at((y - ray.ray.origin.y) / ray.ray.direction.y, out);
+        y = land.floor(out.x, out.z);
+      }
+      return { x: toPixel(out.x), y: toPixel(out.z) };
+    },
+  };
+  function view() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    const dy = (span * h) / w / 2;
+    Object.assign(camera, { left: -span / 2, right: span / 2, top: dy, bottom: -dy });
+    camera.position.set(28 * Math.sin(angle), 23, 28 * Math.cos(angle)).add(focus);
+    camera.lookAt(focus);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  function update(board: Board, projection: Snapshot, instant: boolean) {
+    if (projection !== checked) {
+      const actual = new Set(projection.segments.map(signature));
+      if (
+        actual.size !== plan.size ||
+        projection.segments.length !== plan.size ||
+        [...actual].some((k) => !plan.has(k))
+      ) {
+        failed();
+        return;
+      }
+      checked = projection;
+    }
+    selected = board.selectedTokenIds[0];
+    const alive = new Set<string>();
+    for (const t of board.tokens) {
+      if (t.sceneId !== board.sceneId || !t.opacity) continue;
+      alive.add(t.id);
+      let a = figures.get(t.id);
+      const marker = t.marker ?? '';
+      if (a?.marker !== marker) {
+        if (a) release(a.root);
+        a = actor(marker);
+        figures.set(t.id, a);
+        scene.add(a.root);
+        a.root.position.set(t.x / 2 - 15, 0, t.y / 2 - 15);
+        a.heading = (t.rotation * Math.PI) / 180;
+        a.root.rotation.y = a.heading;
+      }
+      a.dest.set(t.x / 2 - 15, 0, t.y / 2 - 15);
+      const hp = t.resources.find((r) => r && r.maximum > 0 && /^(hp|оз|хиты)$/i.test(r.label))?.current;
+      if (hp !== undefined && a.hp !== undefined && hp < a.hp) a.hit = 0.33;
+      a.hp = hp;
+      a.down = hp === 0;
+      if (instant || reduced || a.dest.distanceTo(a.root.position) > 4) a.root.position.copy(a.dest);
+    }
+    for (const [id, a] of figures)
+      if (!alive.has(id)) {
+        release(a.root);
+        figures.delete(id);
+      }
+    land.change(board, projection);
+    schedule();
+  }
+  function schedule() {
+    if (!raf && !stop) raf = requestAnimationFrame(draw);
+  }
+  function draw(now: number) {
+    raf = 0;
+    if (stop) return;
+    if (now - previous < 1000 / Math.min(30, settings.fps) - 1) {
+      schedule();
+      return;
+    }
+    const dt = Math.min(0.09, (now - previous) / 1000);
+    previous = now;
+    elapsed += dt;
+    const points = new Map<string, Point>(),
+      visible: T.Group[] = [];
+    ring.visible = false;
+    for (const [id, a] of figures) {
+      const root = a.root,
+        p = root.position,
+        dx = a.dest.x - p.x,
+        dz = a.dest.z - p.z,
+        d = Math.hypot(dx, dz);
+      const distance = Math.min(d, dt * 2.15);
+      if (d > 0.00001) {
+        p.x += (dx * distance) / d;
+        p.z += (dz * distance) / d;
+        a.heading = Math.atan2(dx, dz);
+      }
+      p.y = land.floor(p.x, p.z) + 0.012;
+      if (id === selected) {
+        ring.visible = true;
+        ring.position.copy(p);
+        ring.position.y += 0.028;
+      }
+      posture(root, a.down, dt, reduced);
+      root.userData.recoil = reduced ? 0 : a.hit / 0.33;
+      a.hit = Math.max(0, a.hit - dt);
+      a.update(elapsed, dt, distance / metre, a.heading);
+      points.set(id, screen({ x: toPixel(p.x), y: toPixel(p.z) }));
+      if (id === selected) visible.unshift(root);
+      else visible.push(root);
+    }
+    project(points);
+    clearView(camera, visible, visible.length >= 2);
+    land.air.update(
+      elapsed,
+      reduced ? 0 : dt,
+      0,
+      true,
+      false,
+      camera,
+      settings.particles,
+      Boolean(settings.atmosphere),
+      focus,
+      settings.range,
+    );
+    drawSpatial(renderer, scene, camera);
+    canvas.dataset.spatialReady = 'true';
+    canvas.dataset.fordFigures = String(figures.size);
+    canvas.dataset.fordDown = String(
+      [...figures.values()].filter((a) => a.down && a.root.userData.down === 1).length,
+    );
+    if (!reduced) schedule();
+  }
+  const lost = (e: Event) => {
+    e.preventDefault();
+    failed();
+  };
+  canvas.addEventListener('webglcontextlost', lost);
+  const observer = new ResizeObserver(() => {
+    view();
+    schedule();
+  });
+  observer.observe(canvas);
+  view();
+  update(initial, snapshot, true);
+  return {
+    projection,
+    update,
+    pan(dx: number, dy: number) {
+      const f = span / canvas.clientWidth;
+      focus.x = T.MathUtils.clamp(
+        focus.x - f * (dx * Math.cos(angle) + dy * Math.sin(angle) * 1.58),
+        -15,
+        15,
+      );
+      focus.z = T.MathUtils.clamp(
+        focus.z - f * (dy * Math.cos(angle) * 1.58 - dx * Math.sin(angle)),
+        -15,
+        15,
+      );
+      view();
+      schedule();
+    },
+    camera(action: string) {
+      if (action === 'fit') {
+        span = 18;
+        angle = 0.46;
+        focus.set(0.5, 0, 0.4);
+      } else if (action === 'rotate') angle += Math.PI / 2;
+      else span = T.MathUtils.clamp(span * (action === 'in' ? 0.75 : 4 / 3), 3, 52);
+      view();
+      schedule();
+    },
+    dispose() {
+      stop = true;
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      canvas.removeEventListener('webglcontextlost', lost);
+      release(scene);
+      sun.shadow.dispose();
+      ring.geometry.dispose();
+      ring.material.dispose();
+      renderer.dispose();
+    },
+  };
+}

@@ -96,6 +96,8 @@ fibre.generateMipmaps = true;
 fibre.needsUpdate = true;
 
 // Bake decoration into the same indexed skin as the anatomy. Bind space is relative to the figure.
+// Immutable bind-space streams and rendering materials are shared. Each actor owns all joints.
+const bodies = new Map<string, { geometry: T.BufferGeometry; material: T.Material }>();
 export function bindFigure(
   root: T.Group,
   parts: Map<T.Bone, Kit>,
@@ -103,12 +105,22 @@ export function bindFigure(
   baseMesh: Body,
   rig: T.Bone[],
   keeper: boolean,
+  template: string,
 ) {
   root.updateMatrixWorld(true);
   const bones: T.Bone[] = [];
   root.traverse((o) => {
     if (o instanceof T.Bone) bones.push(o);
   });
+  function attach(geometry: T.BufferGeometry, material: T.Material) {
+    const mesh = new T.SkinnedMesh(geometry, material);
+    mesh.receiveShadow = mesh.castShadow = true;
+    mesh.bind(new T.Skeleton(bones));
+    mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 0.84, 0), 1.2);
+    root.add(mesh);
+  }
+  const cached = bodies.get(template);
+  if (cached) return attach(cached.geometry, cached.material);
   const pos = baseMesh.pos.slice(),
     normal = Array.from(baseMesh.normals),
     colors: number[] = [],
@@ -288,9 +300,6 @@ export function bindFigure(
       float sight=texture2D`,
       );
   };
-  const mesh = new T.SkinnedMesh(geometry, mat);
-  mesh.receiveShadow = mesh.castShadow = true;
-  mesh.bind(new T.Skeleton(bones));
-  mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 0.84, 0), 1.2);
-  root.add(mesh);
+  bodies.set(template, { geometry, material: mat });
+  attach(geometry, mat);
 }

@@ -431,6 +431,7 @@ export function traveller(i: number, look?: CreatureLook) {
         .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
     ],
     i === 2,
+    i + ':' + (look ?? 'base'),
   );
   root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
   if (look === 'bell') {

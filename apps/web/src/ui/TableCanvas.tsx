@@ -21,6 +21,8 @@ import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geome
 
 export type TableCanvasProps = {
   spatialSocket?: Socket | undefined;
+  village?: boolean;
+  changeLook?: (token: PublicToken, marker:string)=>void;
   saveCamera?:(x:number,y:number,zoom:number)=>void; saveCameraLabel?:string;
   rememberView?: boolean;
   cameraTools?: boolean;

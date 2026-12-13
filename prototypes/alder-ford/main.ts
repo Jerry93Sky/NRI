@@ -861,7 +861,7 @@ function vision(clear = false) {
 function heroLight() {
   return level === 1 ? 6.5 * metre * metre : 6.5;
 }
-function refresh() {
+function refresh(reuseEditor = false) {
   objects.visible = true;
   buildings.visible = true;
   vision();
@@ -903,8 +903,19 @@ function refresh() {
   // Preserve the tree buffers while moving, changing light or opening a door.
   const reuse = new Map<Piece, T.Object3D>();
   const retained = new Set(map);
+  const bySlot = reuseEditor ? new Map(map.map((p) => [key(p), p])) : undefined;
   for (const branch of [...objects.children]) {
     const prop = branch.userData.p;
+    const candidate = bySlot?.get(key(prop));
+    if (
+      candidate &&
+      prop.kind !== 'boat' &&
+      (candidate === prop || JSON.stringify(prop) === JSON.stringify(candidate))
+    ) {
+      objects.remove(branch);
+      reuse.set(candidate, branch);
+      continue;
+    }
     if (!branch.userData.crown || !retained.has(prop) || !exposed(prop) || overview) continue;
     objects.remove(branch);
     branch.traverse((o) => (o.visible = true));
@@ -928,7 +939,7 @@ function refresh() {
             (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
         );
     const g = inside && delta(p.kind) ? stairs(p) : (reuse.get(p) ?? model(p, open.has(key(p)), low, ground));
-    if (p === innDoor) g.add(porch());
+    if (p === innDoor && !reuse.has(p)) g.add(porch());
     if (inside && edge(p.kind)) {
       if (low && p.kind === 'door') {
         g.clear();
@@ -1330,7 +1341,7 @@ function chime() {
     }
   } catch {}
 }
-function reset() {
+function reset(reuseEditor = false) {
   fight = undefined;
   effects.reset();
   dark.clear();
@@ -1353,7 +1364,7 @@ function reset() {
   }
   place();
   vision(true);
-  refresh();
+  refresh(reuseEditor);
 }
 function commit(next: Piece[]) {
   try {
@@ -1388,12 +1399,30 @@ function install(data: Atlas, to = 1, record = true) {
     if (history.length > 80) history.shift();
     redo.length = 0;
   }
+  const reuseEditor = edit && !inside && !overview && level === 1 && to === 1 && !open.size;
+  const landscape = (a: Atlas) =>
+    JSON.stringify([
+      a.heights,
+      a.layers[2],
+      a.layers[1].filter(
+        (p) =>
+          terrain(p.kind) ||
+          edge(p.kind) ||
+          foundation(p) ||
+          ['oak', 'pine', 'apple', 'willow', 'rock'].includes(p.kind),
+      ),
+    ]);
+  const keepGround = reuseEditor && landscape(world) === landscape(data);
   world = data;
   level = to;
   map = world.layers[level];
   open = doors[level];
-  rebuild();
-  reset();
+  if (!keepGround) rebuild();
+  else {
+    entrances = map.filter((p) => foundation(p));
+    if (innDoor) innDoor = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0 && !p.side);
+  }
+  reset(reuseEditor);
   try {
     if (lab) return;
     localStorage.removeItem(slot + '.run');
@@ -2508,6 +2537,16 @@ if (!inside)
   void renderer.compileAsync(site, camera, scene).catch(() => {
     /* First draw can still compile lazily. */
   });
+// Compile the first encounter's shaders after the first visible frame.
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => {
+    const warm = () => {
+      if (!edit && !inside && !graphics.lost) tactics.warm(renderer, camera);
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1600 });
+    else setTimeout(warm, 200);
+  }),
+);
 hint.visible = false;
 let elapsed = 0,
   last = 0;

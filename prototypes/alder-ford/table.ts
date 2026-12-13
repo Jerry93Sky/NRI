@@ -818,6 +818,17 @@ export function table(h: Hooks) {
     if (id) command(id);
   };
   return {
+    warm(renderer: T.WebGLRenderer, camera: T.Camera) {
+      if (setup || stock.has('wolf')) return;
+      const item = model({ kind: 'wolf', side: false, x: 0, z: 0 });
+      wolves.set(item, wolfRig(item));
+      item.scale.multiplyScalar(metre);
+      item.rotation.y = -1.85;
+      item.visible = false;
+      group.add(item);
+      stock.set('wolf', [item]);
+      void renderer.compileAsync(group, camera, h.scene).catch(() => {});
+    },
     labels(bars: ReturnType<typeof health>) {
       if (b) b.units.forEach((v, i) => bars.add(figures[i], v.hp, v.max, !!v.side, v.form === 'wolf'));
     },

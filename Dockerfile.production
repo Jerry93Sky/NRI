@@ -12,6 +12,7 @@ FROM workspace AS build
 RUN pnpm install --frozen-lockfile
 COPY apps ./apps
 COPY packages ./packages
+COPY prototypes/alder-ford ./prototypes/alder-ford
 RUN pnpm build
 
 FROM workspace AS api
