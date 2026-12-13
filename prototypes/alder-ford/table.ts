@@ -3,6 +3,7 @@ import { conditions } from './battle-stage';
 import { posture, resetPose, announce, pose, type health } from './combat-view';
 import { fields, numeric, esc, bestiary, validStats } from './bestiary';
 import {
+  appearance,
   powers,
   validExtra,
   remaining,
@@ -258,20 +259,22 @@ export function table(h: Hooks) {
       let g: T.Group;
       if (!enemy) g = h.heroes[u.form === 'mira' ? 0 : 1];
       else {
-        const list = stock.get(u.form) ?? [],
-          index = counts.get(u.form) ?? 0;
+        const look = appearance(u),
+          key = look ?? u.form,
+          list = stock.get(key) ?? [],
+          index = counts.get(key) ?? 0;
         if (!list[index]) {
-          const rig = u.form === 'wolf' ? undefined : traveller(u.form === 'mira' ? 0 : 1);
+          const rig = u.form === 'wolf' ? undefined : traveller(u.form === 'mira' ? 0 : 1, look);
           const item = rig?.root ?? model({ kind: u.form, side: false, x: 0, z: 0 });
           if (rig) rigs.set(item, rig);
-          else wolves.set(item, wolfRig(item));
+          else wolves.set(item, wolfRig(item, look));
           item.scale.multiplyScalar(metre);
           item.rotation.y = -1.85;
           list.push(item);
-          stock.set(u.form, list);
+          stock.set(key, list);
           group.add(item);
         }
-        counts.set(u.form, index + 1);
+        counts.set(key, index + 1);
         g = list[index];
       }
       g.visible = true;
