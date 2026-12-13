@@ -1,5 +1,9 @@
 # Current execution state
 
+## Detailed village · MANUAL_ACCEPTANCE_PENDING
+
+The spatial development campaign has a second preset with a full village and six animated creatures. [Seed and run](../architecture/SPATIAL_INTEGRATION.md) · [verified boundaries](../releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md). The map is a fixed revision of the outdoor environment with an operable inn door. Arbitrary map migration, private 3D vision and automated monster actions remain open.
+
 ## Spatial integration · IN_PROGRESS
 
 [Draft #11](https://github.com/Jerry93Sky/NRI/pull/11) targets codex/gameplay-first. [Evidence](../releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · [run locally](../architecture/SPATIAL_INTEGRATION.md). Current scope is an isolated open campaign and portable graphics study. Protected floors remain in Classic. Integrated GPU testing and human play are pending. No owner deployment.

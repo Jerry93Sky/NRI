@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-14 · Alder Ford campaign village · MANUAL_ACCEPTANCE_PENDING
+
+- Added the detailed village preset to a designated public laboratory scene. The GM and players share positions, a working inn door and animated NPCs. Existing server permissions protect notes, appearance changes and resource updates.
+- Reused immutable character geometry across independent rigs. Reused static editor objects and skipped terrain rebuilds when the relevant map layers did not change.
+- Added reproducible [village setup and verification](docs/architecture/SPATIAL_INTEGRATION.md).
+
 ## 2026-12-14 · Spatial integration · IN_PROGRESS
 
 - Added an opt-in open-scene Three.js view, shared coordinates, isolated server verification and Classic fallback. No schema migration.
