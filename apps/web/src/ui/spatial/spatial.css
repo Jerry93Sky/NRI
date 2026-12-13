@@ -14,20 +14,20 @@
   font-size: 12px;
 }
 .spatial-switch {
-  right: 10px;
-  bottom: 50px;
+  left: 12px;
+  top: 8px;
   max-width: 80%;
   flex-wrap: wrap;
 }
 .spatial-tools {
-  right: 10px;
-  bottom: 92px;
+  left: 12px;
+  top: 90px;
   max-width: 90%;
   flex-wrap: wrap;
 }
 .spatial-hint {
   left: 10px;
-  bottom: 50px;
+  top: 136px;
   max-width: calc(100% - 150px);
   flex-wrap: wrap;
 }

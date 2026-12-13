@@ -88,6 +88,8 @@ function createRenderer() {
     throw error;
   }
 }
+import { lab, performanceTest } from './benchmark';
+import { setFootSurface } from './footing';
 const renderer = createRenderer();
 const canvas = renderer.domElement;
 el('main').append(canvas);
@@ -290,11 +292,11 @@ const slot = 'everdoor.ford.v3';
 let world = demo(),
   level = 1;
 try {
-  const raw = localStorage.getItem(slot);
+  const raw = lab ? null : localStorage.getItem(slot);
   if (raw) world = readAtlas(raw);
   else {
     // Pre-porch runs may have been stored without a separate atlas.
-    const run = localStorage.getItem(slot + '.run');
+    const run = lab ? null : localStorage.getItem(slot + '.run');
     if (run) {
       const saved = JSON.parse(run);
       if (saved.version !== signature(world)) {
@@ -322,6 +324,7 @@ function walkingSurface(x: number, z: number) {
   }
   return y;
 }
+setFootSurface((x, z) => (level === 1 ? walkingSurface(x, z) : 0));
 let innDoor: Piece | undefined;
 let entrances: Piece[] = [];
 function deform() {
@@ -697,7 +700,7 @@ function signature(atlas: Atlas = world) {
   ]);
 }
 function saveGame() {
-  if (edit) return;
+  if (edit || lab) return;
   try {
     localStorage.setItem(
       slot + '.run',
@@ -737,6 +740,7 @@ function saveGame() {
   }
 }
 function restoreGame() {
+  if (lab) return;
   try {
     const s = JSON.parse(localStorage.getItem(slot + '.run') || 'null');
     if (
@@ -1391,6 +1395,7 @@ function install(data: Atlas, to = 1, record = true) {
   rebuild();
   reset();
   try {
+    if (lab) return;
     localStorage.removeItem(slot + '.run');
     localStorage.setItem(slot, JSON.stringify(world));
     say('Карта сохранена в браузере');
@@ -2536,6 +2541,47 @@ configureGraphics(renderer, () => {
 });
 let shadowAt = -1;
 let deadline = 0;
+const meter = performanceTest(renderer, {
+  pan() {
+    target.x += 2;
+    view();
+  },
+  door() {
+    if (!innDoor) throw Error('Нет двери');
+    const id = key(innDoor);
+    if (!open.delete(id)) open.add(id);
+    refresh();
+  },
+  interior(i) {
+    if (!inside) {
+      const home = entrances.find((p) => p.upper?.length);
+      if (!home) throw Error('Нет второго этажа');
+      enterRoom(home);
+    } else showRoom(i);
+    if (!inside || inside.storey !== i) throw Error('Этаж недоступен');
+  },
+  street() {
+    leaveRoom();
+    fordView();
+  },
+  edit(i) {
+    const base = demo(),
+      next = base.layers[1].slice();
+    const j = next.findIndex((v) => v.kind === 'flowers');
+    if (j < 0) throw Error('Нет участка');
+    const p = next[j];
+    next[j] = {
+      ...p,
+      kind: i === 0 ? 'flowers' : i === 1 ? 'rock' : 'oak',
+      scale: i === 2 ? 0.75 : 1,
+      dx: i === 3 ? 0.15 : 0,
+    };
+    const k = next.findIndex((v) => v.kind === 'road');
+    if (i && k !== -1) next[k] = { ...next[k], kind: 'paving' };
+    install(revise(base, 1, next));
+  },
+  busy: () => tactics.busy,
+});
 renderer.setAnimationLoop((time) => {
   if (document.hidden || graphics.lost || time + 0.6 < deadline) return;
   if (site.animate(Math.min(0.05, 0.001 * (time - last)), motion)) invalidate();
@@ -2713,7 +2759,9 @@ renderer.setAnimationLoop((time) => {
   }
   if (inside) for (const l of lights) l.intensity *= metre * metre;
   clearView(camera, models, level === 1 && !edit);
+  meter?.begin();
   drawSpatial(renderer, scene, camera);
+  meter?.end();
   bars.begin();
   if (tactics.active) tactics.labels(bars);
   else if (fight && !edit && !inside) {

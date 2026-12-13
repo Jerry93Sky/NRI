@@ -151,6 +151,7 @@ const hints: Record<Mode, string> = {
   mist: 'Бонус · телепортация на 30 фт',
   aid: 'Стабилизация · Медицина Сл 10',
 };
+const performanceRun = new URLSearchParams(location.search).get('benchmark') === '1';
 const shelf = 'everdoor.ford.v3.skirmishes';
 export function table(h: Hooks) {
   const panel = document.querySelector<HTMLElement>('#battle')!,
@@ -724,7 +725,12 @@ export function table(h: Hooks) {
           return h.warn('Проверь параметры фигур. Скорость кратна 5.');
         if (units().some((u, i) => !terrain.free(u) || units().some((o, j) => j !== i && same(o, u))))
           return h.warn('Фигуры пересекаются или стоят на препятствии. Измени расстановку.');
-        b = startBattle(heroes, setup.foes);
+        let rollIndex = 0;
+        b = startBattle(
+          heroes,
+          setup.foes,
+          performanceRun ? () => [20, 16, 12, 10, 8][rollIndex++] ?? 6 : undefined,
+        );
         placing = false;
         mode = 'walk';
         focus(actor(b));
@@ -769,7 +775,7 @@ export function table(h: Hooks) {
           terrain,
           op,
           aim,
-          undefined,
+          performanceRun ? () => 1 : undefined,
           (e) => {
             if (h.animate()) fx.push(e);
           },

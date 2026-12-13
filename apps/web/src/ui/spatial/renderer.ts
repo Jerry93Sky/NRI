@@ -88,6 +88,24 @@ function environment(p: TableCanvasProps, scene: SpatialScene, quality: Quality)
         1.67 * k,
       );
   }
+  // Ground inlay in the public ford demo. Keep the grid legible above the paving.
+  for (let i = 0; i < 30; i++) {
+    const x = ((i + 0.5) * cell) / 3;
+    const z = (7.5 + 0.88 * Math.sin((i * Math.PI) / 30)) * cell;
+    for (let j = -2; j <= 2; j++) {
+      if (Math.abs(j) === 2 && rand() < 0.28) continue;
+      s.box(
+        ['#918260', '#958662', '#867952'][Math.floor(rand() * 3)]!,
+        x,
+        0.001,
+        z + j * 0.47,
+        0.49,
+        0.004,
+        0.45,
+        rand() * 0.16,
+      );
+    }
+  }
   for (let i = 0; i < 32; i++) {
     const x = ((i + 0.5) * w) / 32,
       z = ((i + 0.5) * h) / 32;
@@ -126,6 +144,22 @@ function environment(p: TableCanvasProps, scene: SpatialScene, quality: Quality)
     if (!wall.open) {
       s.box(door ? '#82472a' : '#ab9374', x, height / 2, z, len, height, 0.18, rot);
       s.box(door ? '#e1ae55' : '#654834', x, height, z, len + 0.04, 0.105, 0.23, rot);
+      if (!door) {
+        const posts = Math.ceil(len / 2);
+        for (let j = 0; j < posts; j++) {
+          const along = (j / posts - 0.5) * len;
+          s.box(
+            '#654834',
+            x + Math.cos(rot) * along,
+            height / 2,
+            z + Math.sin(rot) * along,
+            0.15,
+            height,
+            0.23,
+            rot,
+          );
+        }
+      }
       if (wall.kind === 'WINDOW') s.box('#79c4d4', x, height + 0.31, z, len, 0.55, 0.09, rot);
     }
     if (door) {

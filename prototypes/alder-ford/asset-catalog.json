@@ -1,0 +1,87 @@
+[
+  {
+    "id": "ford.wall",
+    "version": 1,
+    "category": "architecture",
+    "name": "Стена",
+    "metres": [
+      3.57,
+      3.2,
+      0.62
+    ],
+    "source": "architecture.ts",
+    "classicCandidate": "wall",
+    "provenance": "materials/README.md",
+    "rights": "original geometry",
+    "collision": "server scene only",
+    "sha256": "bad6c1f76a139b3d4617e942b28a514516c67225600775602b149b46bfd8387d"
+  },
+  {
+    "id": "ford.chair",
+    "version": 1,
+    "category": "furniture",
+    "name": "Стул",
+    "metres": [
+      0.52,
+      1.07,
+      0.51
+    ],
+    "source": "furniture.ts",
+    "classicCandidate": "chair",
+    "provenance": "materials/README.md",
+    "rights": "original geometry",
+    "collision": "server scene only",
+    "sha256": "6fd8e579379dc30ea515c620ac250ba78d1f0f2b67c82081e9fcdd547c1f6056"
+  },
+  {
+    "id": "ford.oak",
+    "version": 1,
+    "category": "vegetation",
+    "name": "Дуб",
+    "metres": [
+      8.36,
+      11.73,
+      9
+    ],
+    "source": "grove.ts",
+    "classicCandidate": "oak",
+    "provenance": "materials/README.md",
+    "rights": "original geometry",
+    "collision": "server scene only",
+    "sha256": "3f68aee4bd88c32577b0b7ab43f9dc4d53aa74a5bbb07cc4f410605a8936e740"
+  },
+  {
+    "id": "ford.mira",
+    "version": 1,
+    "category": "character",
+    "name": "Мира",
+    "metres": [
+      0.46,
+      1.73,
+      0.56
+    ],
+    "source": "anatomy.ts",
+    "classicCandidate": null,
+    "provenance": "materials/README.md",
+    "rights": "original + MakeHuman CC0",
+    "collision": "server scene only",
+    "sha256": "5f3b8e65097580dd55ed9a985e9f07932484ff95ce7ca97de1721881347df3ad"
+  },
+  {
+    "id": "ford.horse",
+    "version": 1,
+    "category": "animal",
+    "name": "Лошадь",
+    "metres": [
+      0.78,
+      2.23,
+      2.49
+    ],
+    "source": "herd.ts",
+    "classicCandidate": null,
+    "provenance": "materials/README.md",
+    "rights": "original geometry",
+    "collision": "server scene only",
+    "sha256": "d6cd9da099602ac45241c5b007d1d9b40a4fd659b389351fb666698adcdde489"
+  }
+]
