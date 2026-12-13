@@ -56,7 +56,15 @@ export type Kind =
   | 'barrel'
   | 'chest'
   | 'lamp';
-export type Piece = Point & { flip?: boolean; scale?: number; kind: Kind; side: boolean };
+export type Piece = Point & {
+  stone?: boolean;
+  dx?: number;
+  dz?: number;
+  flip?: boolean;
+  scale?: number;
+  kind: Kind;
+  side: boolean;
+};
 export const edge = (k: string) => ['wall', 'door', 'window'].includes(k);
 export const terrain = (k: string): k is Ground => grounds.some((g) => g === k);
 export const role = (k: string) => roles.some((r) => r === k);
@@ -188,8 +196,8 @@ export function village() {
       [5, 4],
       [-9, 0],
       [-2, 0],
-      [7, -2],
-      [9, -2],
+      [7, -1],
+      [9, -1],
     ],
     flowers: [
       [-8, 0],

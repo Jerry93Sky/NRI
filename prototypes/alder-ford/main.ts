@@ -1,4 +1,7 @@
+import { extend, line, wallRun } from './construction';
 import * as T from 'three';
+import { traveller } from './actors';
+import { climate, weatherNames } from './weather';
 import { updateSight, memory, restoreMemory } from './sight';
 import { section, showGrid, field, model, rooms, paint, tint, icon } from './scenery';
 import { demo, flat, readAtlas, revise, delta, floorNames, index, heightSampler, type Atlas } from './atlas';
@@ -48,17 +51,31 @@ scene.background = new T.Color('#243846');
 const target = new T.Vector3(-0.6, 0, -0.8);
 let width = 28,
   angle = 0.48;
+let shownAngle = angle,
+  shownWidth = width;
+const focus = target.clone();
+let motion = !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  weather = 0,
+  gridEnabled = false;
+const forecast = document.querySelector<HTMLSelectElement>('#weather')!;
+forecast.innerHTML = weatherNames
+  .map((name, i) => '<option value="' + i + '">' + name + '</option>')
+  .join('');
+forecast.onchange = () => {
+  weather = Number(forecast.value);
+  refresh();
+};
 function view() {
   dirty = true;
-  const w = width;
+  const w = shownWidth;
 
   const half = w / 2;
   camera.left = -half;
   camera.right = half;
   camera.top = (half * innerHeight) / innerWidth;
   camera.bottom = -camera.top;
-  camera.position.set(Math.sin(angle) * 35, 28, Math.cos(angle) * 35).add(target);
-  camera.lookAt(target);
+  camera.position.set(Math.sin(shownAngle) * 35, 28, Math.cos(shownAngle) * 35).add(focus);
+  camera.lookAt(focus);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 }
@@ -79,6 +96,7 @@ sun.shadow.bias = -0.0002;
 const buildings = new T.Group();
 function dispose(group: T.Group) {
   group.traverse((o) => {
+    if (o instanceof T.Mesh && o.userData.unique) o.geometry.dispose();
     if (o instanceof T.InstancedMesh) o.dispose();
   });
   group.clear();
@@ -96,7 +114,9 @@ const hint = new T.Mesh(
   new T.BoxGeometry(1, 0.03, 1),
   new T.MeshBasicMaterial({ color: '#ffda56', transparent: true, opacity: 0.6 }),
 );
-const models = roles.map((kind) => model({ x: 0, z: 0, kind, side: false })),
+const cast = roles.map((_, i) => traveller(i));
+const air = climate(scene);
+const models = cast.map((a) => a.root),
   lights = [0, 1, 2, 3].map(() => new T.PointLight('#ffae52', 0, 6));
 const objects = new T.Group();
 const points = new T.InstancedMesh(
@@ -209,6 +229,7 @@ function saveGame() {
         actors,
         hero,
         night,
+        weather,
         hasKey,
         hasBell,
         tolls,
@@ -263,6 +284,8 @@ function restoreGame() {
     actors = s.actors;
     hero = s.hero;
     night = !!s.night;
+    weather = Number.isInteger(s.weather) && weatherNames[s.weather] ? s.weather : 0;
+    forecast.value = String(weather);
     hasKey = !!s.hasKey;
     hasBell = !!s.hasBell;
     tolls = s.tolls;
@@ -313,10 +336,10 @@ function refresh() {
   saveGame();
   invalidate();
   cut = contents();
-  tint(night);
+  tint(night, level === 1 ? weather : 0);
   for (const h of houses) h.roof.visible = !revealed(h);
   grid.visible = false;
-  showGrid(edit && !overview);
+  showGrid(edit && gridEnabled && !overview);
   models.forEach(
     (g, i) => (g.visible = !overview && exists(i) && actorLevels[i] === level && exposed(actors[i])),
   );
@@ -349,6 +372,12 @@ function refresh() {
   sky.color.set(night ? '#638ada' : '#fff3dc');
   sun.color.set(night ? '#8aaaff' : '#ffe0ae');
   sun.intensity = night ? 0.5 : 2.55;
+  if (level === 1 && weather > 0 && weather < 4) {
+    sun.intensity *= 0.54;
+    sky.color.set(night ? '#6684b8' : '#dceaff');
+    sun.color.set('#ceddfc');
+  }
+  air.bind(objects, map);
   for (const l of lights.slice(0, 2)) l.intensity = night ? 13 : 0;
   hud();
 }
@@ -638,6 +667,8 @@ function hud() {
         .join('')
     : '<span>' + floorNames[level] + '</span>';
 
+  el('#motion').innerText = motion ? 'Ⅱ' : '▶';
+  el('#motion').title = motion ? 'Остановить фоновые эффекты' : 'Включить фоновые эффекты';
   el('#sun').innerText = night ? '☀ День' : '☾ Ночь';
   el('#play').classList.toggle('on', !edit);
   el('#edit').classList.toggle('on', edit);
@@ -656,7 +687,8 @@ function hud() {
       button('download', 'Скачать') +
       button('import', 'Открыть') +
       button('undo', '↶') +
-      button('redo', '↷')
+      button('redo', '↷') +
+      button('grid', 'Сетка', gridEnabled)
     : '';
   el('#tools').innerHTML = edit
     ? button('libraryOpen', 'Библиотека', sheet) +
@@ -692,7 +724,11 @@ function hud() {
               ),
             )
             .join('') +
-          (category === 'Стены' ? button('room', '<i class="sample room"></i>Комната', roomTool) : '')
+          (category === 'Стены'
+            ? button('room', '<i class="sample room"></i>Комната', roomTool && !wing) +
+              button('wing', 'Пристройка', roomTool && wing) +
+              button('finish', stone ? 'Камень' : 'Дерево', stone)
+            : '')
     : (has('stairs') ? button('stairs', '↑ Наверх') : '') +
       (has('hatch') ? button('hatch', '↓ Вниз') : '') +
       (has('door')
@@ -750,6 +786,22 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
   const id = b.dataset.id || b.id;
+  if (id === 'motion') {
+    motion = !motion;
+    dirty = true;
+    hud();
+    return;
+  }
+  if (edit && id === 'finish') {
+    stone = !stone;
+    hud();
+    return;
+  }
+  if (id === 'grid') {
+    gridEnabled = !gridEnabled;
+    refresh();
+    return;
+  }
   if (edit) {
     if (id === 'edit') return;
     if (id === 'stack') {
@@ -877,7 +929,7 @@ document.addEventListener('click', (e) => {
   if (id === 'home') {
     target.set(-0.6, 0, -0.8);
     width = 28;
-    angle = 0.48;
+    angle = 0.48 + Math.round((shownAngle - 0.48) / (2 * Math.PI)) * Math.PI * 2;
     view();
     refresh();
   } else if (id === 'rot') {
@@ -929,7 +981,9 @@ document.addEventListener('click', (e) => {
       const prev = a.pop()!;
       install(prev.world, prev.level, false);
     }
-  } else if (id === 'room') {
+  } else if (id === 'room' || id === 'wing') {
+    wing = id === 'wing';
+    sculpt = '';
     roomTool = true;
     tool = 'wall';
     hud();
@@ -959,10 +1013,15 @@ function hitPiece() {
   while (o && !o.userData.p) o = o.parent ?? undefined;
   return o?.userData.p as Piece | undefined;
 }
+function offset(v: T.Vector3) {
+  const shift = (n: number) => T.MathUtils.clamp(n - Math.floor(n) - 0.5, -0.46, 0.46);
+  return { dx: shift(v.x), dz: shift(v.z) };
+}
 function candidate(v: T.Vector3): Piece {
   if (tool === 'erase') {
     const actor = models.findIndex((m) => m.visible && hit(m));
-    if (actor >= 0) return map.find((o) => o.kind === roles[actor])!;
+    const marker = map.find((o) => o.kind === roles[actor]);
+    if (actor >= 0 && marker) return marker;
   }
   const old = tool === 'erase' || tool === 'door' || tool === 'window' ? hitPiece() : undefined;
   if (tool === 'erase' && !old) {
@@ -976,11 +1035,15 @@ function candidate(v: T.Vector3): Piece {
   return {
     x: side ? Math.round(v.x) : Math.floor(v.x),
     z: edge(tool) && !side ? Math.round(v.z) : Math.floor(v.z),
+    ...(!edge(tool) && !terrain(tool) && !role(tool) && !delta(tool) ? offset(v) : {}),
     kind: tool === 'erase' ? 'table' : tool,
     side,
   };
 }
 canvas.oncontextmenu = (e) => e.preventDefault();
+let wing = false,
+  stone = false,
+  wallStart: Piece | undefined;
 let corner: Point | undefined;
 function rectangle(v: T.Vector3) {
   const a = corner!,
@@ -1001,9 +1064,13 @@ function buildRoom(v: T.Vector3) {
         if (ground.get(cell({ x: i, z: j })) === 'water') throw Error('Для комнаты нужна суша');
         next = apply(next, { x: i, z: j, kind: 'wood', side: false }, false);
       }
+    if (wing) {
+      commit(extend(map, next, stone));
+      return;
+    }
     const walls = new Set(map.filter((p) => edge(p.kind)).map(key));
     const add = (x: number, z: number, side: boolean) => {
-      const p: Piece = { x, z, side, kind: 'wall' };
+      const p: Piece = { x, z, side, stone, kind: 'wall' };
       if (!walls.has(key(p))) next = [...next, p];
     };
     for (let i = x; i < x + w; i++) {
@@ -1112,6 +1179,11 @@ canvas.onpointerdown = (e) => {
     corner = { x: Math.floor(v.x), z: Math.floor(v.z) };
     return;
   }
+  if (edit && e.button === 0 && tool === 'wall' && !roomTool) {
+    const start = candidate(floor(e));
+    if (sides(start).some((q) => !outside(q))) wallStart = start;
+    return;
+  }
   if (edit && e.button === 0 && terrain(tool)) {
     draw(floor(e));
     return;
@@ -1120,6 +1192,18 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointermove = (e) => {
   const v = floor(e);
+  if (wallStart) {
+    const stroke = line(wallStart, v, stone),
+      p = stroke[0];
+    if (!p) return;
+    const w = p.side ? 0.18 : stroke.length,
+      h = p.side ? stroke.length : 0.18;
+    hint.visible = true;
+    hint.scale.set(w, 1, h);
+    hint.position.set(p.x + (p.side ? 0 : w / 2), 0.12, p.z + (p.side ? h / 2 : 0));
+    dirty = true;
+    return;
+  }
   if (corner) {
     const { x, z, w, h } = rectangle(v);
     hint.visible = true;
@@ -1134,7 +1218,7 @@ canvas.onpointermove = (e) => {
   }
   if (down && (down.drag || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5)) {
     down.drag = true;
-    target.add(down.v.clone().sub(v));
+    target.copy(focus).add(down.v.clone().sub(v));
     target.x = T.MathUtils.clamp(target.x, -15, 15);
     target.z = T.MathUtils.clamp(target.z, -15, 15);
     view();
@@ -1146,7 +1230,11 @@ canvas.onpointermove = (e) => {
   hint.visible = edit && !overview;
   if (terrain(tool)) hint.scale.set(brushSize, 1, brushSize);
   else hint.scale.set(p.side ? 0.19 : 1, 1, edge(p.kind) && !p.side ? 0.19 : 1);
-  hint.position.set(p.x + (p.side ? 0 : 0.5), altitude(p) + 0.09, p.z + (p.side || !edge(p.kind) ? 0.5 : 0));
+  hint.position.set(
+    p.x + (p.dx ?? 0) + (p.side ? 0 : 0.5),
+    altitude(p) + 0.09,
+    p.z + (p.dz ?? 0) + (p.side || !edge(p.kind) ? 0.5 : 0),
+  );
   canvas.style.cursor = edit
     ? 'crosshair'
     : hitPiece() || models.some((m) => m.visible && hit(m))
@@ -1154,11 +1242,19 @@ canvas.onpointermove = (e) => {
       : 'default';
 };
 canvas.onpointercancel = () => {
+  wallStart = undefined;
   corner = undefined;
   endStroke();
   down = undefined;
 };
 canvas.onpointerup = (e) => {
+  if (wallStart) {
+    const stroke = line(wallStart, floor(e), stone);
+    wallStart = undefined;
+    hint.visible = false;
+    if (stroke.length) commit(wallRun(map, stroke));
+    return;
+  }
   if (corner) {
     buildRoom(floor(e));
     corner = undefined;
@@ -1187,8 +1283,8 @@ canvas.onpointerup = (e) => {
         hud();
         return;
       }
-      const next = { ...stamp, x: Math.floor(v.x), z: Math.floor(v.z) };
-      if (map.some((o) => key(o) === key(next))) {
+      const next = { ...stamp, x: Math.floor(v.x), z: Math.floor(v.z), ...offset(v) };
+      if (map.some((o) => key(o) === key(next) && !(mode === 'move' && o === stamp))) {
         say('Клетка занята');
         return;
       }
@@ -1252,22 +1348,36 @@ restoreGame();
 place();
 refresh();
 hint.visible = false;
-let last = 0;
+let elapsed = 0,
+  last = 0;
 canvas.onpointerleave = () => {
   hint.visible = false;
   dirty = true;
 };
 
 renderer.setAnimationLoop((time) => {
-  if (!dirty && !path.length) return;
+  if (document.hidden) return;
+  const moving =
+    focus.distanceToSquared(target) > 0.000001 ||
+    Math.abs(shownAngle - angle) > 0.0001 ||
+    Math.abs(shownWidth - width) > 0.001;
+  if (!dirty && !path.length && !moving && (!motion || time - last < 32)) return;
   dirty = false;
-  const dt = Math.min(0.23, (time - last) / 1000);
+  const dt = Math.min(0.12, (time - last) / 1000);
+  if (motion) elapsed += dt;
+  const k = motion ? 1 - Math.exp(-dt * 12) : 1;
+  focus.lerp(target, down?.drag ? 1 : k);
+  shownAngle += (angle - shownAngle) * k;
+  shownWidth += (width - shownWidth) * k;
+  if (moving) view();
   last = time;
   const m = models[hero],
     p = path[0];
+  const from = m.position.clone();
+  let direction: number | undefined;
   if (p) {
     const to = new T.Vector3(p.x + 0.5, altitude(p) + 0.06, p.z + 0.5);
-    m.rotation.y = Math.atan2(to.x - m.position.x, to.z - m.position.z);
+    direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     m.position.lerp(to, Math.min(1, (dt * 4) / m.position.distanceTo(to)));
     const screen = m.position.clone().project(camera);
     if (Math.abs(screen.x) > 0.77 || Math.abs(screen.y) > 0.62) {
@@ -1294,5 +1404,17 @@ renderer.setAnimationLoop((time) => {
     lights[i].position.y += 1.65;
     lights[i].intensity = night && actorLevels[i] === level && exists(i) ? 13 : 0;
   }
+  cast.forEach((rig, i) =>
+    rig.update(
+      elapsed,
+      dt,
+      i === hero && p ? from.distanceTo(m.position) : 0,
+      i === hero ? direction : undefined,
+    ),
+  );
+  air.update(elapsed, motion ? dt : 0, weather, level === 1 && !overview, night, camera);
+  for (let i = 2; i < lights.length; i++)
+    if (lights[i].intensity)
+      lights[i].intensity = 6 + 0.55 * Math.sin(elapsed * 12 + i) + 0.42 * Math.cos(elapsed * 17);
   renderer.render(scene, camera);
 });

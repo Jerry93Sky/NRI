@@ -106,12 +106,18 @@ export function parse(text: string): Piece[] {
       throw Error();
     keys.add(key(p));
     if (p.scale !== undefined && ![0.75, 1, 1.25, 1.5].includes(p.scale)) throw Error();
+    if (p.stone !== undefined && typeof p.stone !== 'boolean') throw Error();
+    if ([p.dx, p.dz].some((v) => v !== undefined && (!Number.isFinite(v) || Math.abs(v) > 0.49)))
+      throw Error();
     if (p.flip !== undefined && typeof p.flip !== 'boolean') throw Error();
     return {
       x: p.x,
       z: p.z,
       kind: p.kind,
       side: p.side,
+      ...(p.stone ? { stone: true } : {}),
+      ...(p.dx !== undefined ? { dx: p.dx } : {}),
+      ...(p.dz !== undefined ? { dz: p.dz } : {}),
       ...(p.scale !== undefined ? { scale: p.scale } : {}),
       ...(p.flip !== undefined ? { flip: p.flip } : {}),
     };
@@ -127,6 +133,11 @@ export function parse(text: string): Piece[] {
       throw Error();
   }
   return result;
+}
+function clearance(p: Piece) {
+  if (['house', 'chapel', 'mill'].includes(p.kind)) return 1.15 * (p.scale ?? 1);
+  if (['stall', 'tent', 'well', 'fountain', 'cart'].includes(p.kind)) return 0.66 * (p.scale ?? 1);
+  return 0;
 }
 export function apply(map: Piece[], p: Piece, erase: boolean) {
   if (!fits(p)) throw Error('Край карты');
@@ -146,6 +157,17 @@ export function apply(map: Piece[], p: Piece, erase: boolean) {
     if (p.kind === 'grass') return prev ? next : map;
   } else if (!edge(p.kind)) {
     if (prev) throw Error('Клетка занята · используй ластик');
+    const radius = clearance(p);
+    if (
+      radius &&
+      map.some(
+        (o) =>
+          clearance(o) > 0 &&
+          Math.hypot(o.x + (o.dx ?? 0) - p.x - (p.dx ?? 0), o.z + (o.dz ?? 0) - p.z - (p.dz ?? 0)) <
+            radius + clearance(o),
+      )
+    )
+      throw Error('Слишком близко к соседнему объекту · отступи немного');
     if ((groundMap(map).get(cell(p)) === 'water') !== ['reeds', 'boat'].includes(p.kind))
       throw Error(['reeds', 'boat'].includes(p.kind) ? 'Поставь на воду' : 'Нужна суша или мост');
   }

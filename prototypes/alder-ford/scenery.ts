@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { clock, gust } from './weather';
 import { Kit, piece } from './art';
 import { attachSight } from './sight';
 import {
@@ -44,13 +45,30 @@ const faces = [0, 1, 2, 3].map((i) => {
   attachSight(material);
   return material;
 });
+const stoneImage = surface(384);
+stoneImage.drawImage(
+  tiles,
+  tiles.width / 2 + 4,
+  tiles.height / 2 + 4,
+  tiles.width / 2 - 8,
+  tiles.height / 2 - 8,
+  0,
+  0,
+  384,
+  384,
+);
+const bricks = new T.CanvasTexture(stoneImage.canvas);
+bricks.colorSpace = T.SRGBColorSpace;
+bricks.repeat.set(0.22, 0.53);
+const masonry = new T.MeshStandardMaterial({ map: bricks, color: '#c4bcb0' });
+attachSight(masonry);
 const box = new T.BoxGeometry();
 function pitched(x: number, z: number, w: number, h: number) {
   const group = new T.Group(),
     kit = new Kit();
   for (const sign of [-1, 1]) {
     const panel = new T.Mesh(box, faces[3]);
-    panel.scale.set(w, 0.15, h * 0.61);
+    panel.scale.set(w, 0.137, h * 0.604);
     panel.position.set(x, 2.38 + h * 0.17, z + sign * h * 0.25);
     panel.rotation.x = sign * Math.atan(0.68) + (sign < 0 ? Math.PI : 0);
     panel.castShadow = true;
@@ -64,7 +82,7 @@ function pitched(x: number, z: number, w: number, h: number) {
         2.27 + (0.34 * h * i) / 16,
         z,
         0.12,
-        (0.34 * h) / 16 + 0.02,
+        (0.34 * h) / 16,
         h * 0.94 * (1 - i / 16),
         '#794529',
       );
@@ -91,9 +109,9 @@ const icons: Kind[] = [
   ...extras,
 ];
 const sizes = [
-  3.35, 3.8, 1.42, 1.14, 5, 4, 2.4, 1.94, 1.55, 1.6, 1.46, 1.74, 1.02, 1.05, 1.68, 1.17, 1, 1.35, 1.35, 2.1,
-  1.9, 1.85, 1.65, 1, 2.1, 1.4, 1.15, 1.7, 1.92, 1.25, 1.56, 1.35, 3.8, 3.4, 3.7, 3.1, 2.5, 2.4, 1.6, 1.8,
-  2.7, 1.4, 1.9, 4.6, 1.85, 1, 1.22, 2.3,
+  3.35, 3.8, 1.42, 1.14, 4.45, 3.55, 2.1, 1.94, 1.55, 1.6, 1.46, 1.74, 1.02, 1.05, 1.68, 1.17, 1, 1.35, 1.35,
+  2.1, 1.9, 1.85, 1.65, 1, 2.1, 1.4, 1.15, 1.7, 1.92, 1.25, 1.56, 1.35, 3.8, 3.4, 3.7, 3.1, 2.5, 2.4, 1.6,
+  1.8, 2.7, 1.4, 1.9, 4.6, 1.85, 1, 1.22, 2.3,
 ];
 const textures = icons.map((_, i) => {
   const atlas = [original, indoor, outdoor][Math.floor(i / 16)];
@@ -152,9 +170,10 @@ const flipped = spriteMats.map((mat) => {
   return m;
 });
 spriteMats.concat(flipped).forEach(attachSight);
-export function tint(night: boolean) {
+export function tint(night: boolean, weather: number) {
+  const daylight = ['#ffffff', '#b2c4d6', '#dee6fc', '#ced4da', '#ffffff'][weather];
   for (const [i, mat] of spriteMats.entries())
-    flipped[i].color.copy(mat.color.set(night ? (i >= 8 && i <= 11 ? '#ffdab1' : '#aabbdf') : '#ffffff'));
+    flipped[i].color.copy(mat.color.set(night ? (i >= 8 && i <= 11 ? '#ffdab1' : '#aabbdf') : daylight));
 }
 export function icon(kind: Kind) {
   const i = icons.indexOf(kind);
@@ -168,8 +187,11 @@ const thumbs = textures.map((t) => {
 export function model(p: Piece, open = false, low = false) {
   if (edge(p.kind) && !low && !open) {
     const group = new T.Group();
-    const mesh = new T.Mesh(box, faces[p.kind === 'door' ? 1 : p.kind === 'window' ? 2 : 0]);
-    mesh.scale.set(1.002, 2.3, 0.175);
+    const mesh = new T.Mesh(
+      box,
+      p.kind === 'wall' && p.stone ? masonry : faces[p.kind === 'door' ? 1 : p.kind === 'window' ? 2 : 0],
+    );
+    mesh.scale.set(0.999, p.side ? 2.296 : 2.3, 0.175);
     mesh.position.y = 1.15;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
@@ -208,7 +230,7 @@ export function model(p: Piece, open = false, low = false) {
   sh.position.y = 0.026;
   sh.raycast = () => {};
   group.add(sprite, sh);
-  group.position.set(p.x + 0.5, 0, p.z + 0.5);
+  group.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));
   return group;
 }
 
@@ -220,6 +242,24 @@ map.colorSpace = T.SRGBColorSpace;
 map.anisotropy = 4;
 const material = new T.MeshStandardMaterial({ map, roughness: 1 });
 attachSight(material);
+const coverage = new Uint8Array(30 * 30 * 4);
+const terrainMask = new T.DataTexture(coverage, 30, 30);
+terrainMask.minFilter = terrainMask.magFilter = T.LinearFilter;
+const riverCanvas = surface(512);
+riverCanvas.drawImage(
+  tiles,
+  3,
+  tiles.height / 2 + 3,
+  tiles.width / 2 - 6,
+  tiles.height / 2 - 6,
+  0,
+  0,
+  512,
+  512,
+);
+const river = new T.CanvasTexture(riverCanvas.canvas);
+river.wrapS = river.wrapT = T.MirroredRepeatWrapping;
+river.colorSpace = T.SRGBColorSpace;
 const gridOn = { value: 0 };
 export function showGrid(on: boolean) {
   gridOn.value = Number(on);
@@ -227,18 +267,42 @@ export function showGrid(on: boolean) {
 const sightHook = material.onBeforeCompile;
 material.onBeforeCompile = (shader, renderer) => {
   sightHook.call(material, shader, renderer);
-  shader.uniforms.gridOn = gridOn;
+  Object.assign(shader.uniforms, {
+    gridOn,
+    clock,
+    gust,
+    terrainMask: { value: terrainMask },
+    river: { value: river },
+  });
   shader.fragmentShader =
-    'uniform float gridOn;\n' +
-    shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
+    'uniform float gridOn,clock,gust; uniform sampler2D terrainMask,river;\n' +
+    shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+    vec2 g=worldXZ;
+    vec2 bank=g+.068*vec2(sin(g.y*3.1)+.56*sin(g.x*9.+g.y*11.),sin(g.x*4.3)+.48*cos(g.y*8.-g.x*12.));
+    vec4 cover=texture2D(terrainMask,bank/30.+.5);
+    float water=smoothstep(.435,.49,cover.r)*(1.-smoothstep(.38,.5,cover.b));
+    vec2 wobble=vec2(sin(g.y*7.-clock*1.1)+cos(g.x*5.+g.y*4.+clock),sin(g.x*7.+clock*1.6)+cos(g.y*13.-clock*3.));
+    vec2 flow=g*.148+wobble*.006*gust;
+    vec3 current=mix(texture2D(river,flow-vec2(0.,clock*.028)).rgb,texture2D(river,flow.yx*1.26-vec2(clock*.051,0.)).rgb,.39);
+    current*=vec3(.55,.93,1.22);
+    current+=vec3(.28,.44,.49)*pow(max(0.,.5*wobble.x),7.)*.6;
+    current+=vec3(.12,.22,.21)*(1.-smoothstep(.46,.59,cover.r))*(.8+.2*sin(clock*3.+g.x*7.));
+    vec4 groundTex=texture2D(map,vMapUv);
+    diffuseColor*=mix(groundTex,vec4(current,1.),water);
+    `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
  vec2 distGrid=abs(fract(worldXZ+.5)-.5)/max(fwidth(worldXZ),vec2(.0001));
  float line=1.-smoothstep(.0,.85,min(distGrid.x,distGrid.y));
  if(diffuseColor.a<.5)outgoingLight=vec3(.012,.018,.032)+.017*exp(-length(worldXZ)*.18);
- outgoingLight=mix(outgoingLight,vec3(.95,.83,.5),line*.34*gridOn);
+ outgoingLight=mix(outgoingLight,vec3(.95,.83,.5),line*.18*gridOn);
  #include <opaque_fragment>`,
-    );
+      );
 };
 export const field = new T.Mesh(new T.PlaneGeometry(30, 30, 120, 120), material);
 field.rotation.x = -Math.PI / 2;
@@ -261,6 +325,15 @@ const swatches = ['grass', 'road', 'water', 'paving'].map((_, i) => {
 });
 export function paint(pieces: Piece[], interior = false) {
   const ground = groundMap(pieces);
+  coverage.fill(0);
+  for (const p of pieces)
+    if (terrainType(p.kind)) {
+      const id = ((p.z + 15) * 30 + p.x + 15) * 4;
+      if (p.kind === 'water') coverage[id] = 255;
+      if (p.kind === 'bridge') coverage[id + 2] = 255;
+    }
+  terrainMask.needsUpdate = true;
+
   const k = new Kit();
   ctx.clearRect(0, 0, 1920, 1920);
   if (!interior) {
@@ -273,15 +346,35 @@ export function paint(pieces: Piece[], interior = false) {
       const x = (p.x + 15) * unit,
         z = (p.z + 15) * unit;
       ctx.fillStyle = swatches[kind === 'road' ? 1 : kind === 'water' ? 2 : 3];
-      if (kind === 'road') {
+      if (kind === 'water') {
+        ctx.fillStyle = swatches[0];
+        ctx.fillRect(x, z, 64, 64);
+      } else if (kind === 'road') {
         ctx.beginPath();
-        ctx.roundRect(x - 6, z - 6, 76, 76, 26);
+        ctx.arc(x + 32, z + 32, 3, 0, 2 * Math.PI);
+        for (const [dx, dz] of [
+          [1, 0],
+          [0, 1],
+          [-1, 0],
+          [0, -1],
+          [1, 1],
+          [1, -1],
+        ]) {
+          if (ground.get(cell(p) + dx + dz * 32) !== 'road') continue;
+          ctx.moveTo(x + 32, z + 32);
+          ctx.lineTo(x + 32 + dx * 64, z + 32 + dz * 64);
+        }
+        ctx.lineWidth = 66;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = swatches[1];
+        ctx.stroke();
+        ctx.lineWidth = 1;
         ctx.fill();
         for (let n = 0; n < 100; n++) ctx.fillRect(x + k.rand() * 82 - 9, z + k.rand() * 82 - 9, 3, 3);
       } else if (kind === 'wood') {
         for (let j = 0; j < 5; j++) {
           ctx.fillStyle = k.pick(['#845335', '#996342', '#935c3b', '#a77148']);
-          ctx.fillRect(x, z + j * 13, 64, 13);
+          ctx.fillRect(x, z + j * 13, 64, j === 4 ? 12 : 13);
           ctx.fillStyle = '#452b20';
           ctx.fillRect(x, z + j * 13, 64, 1);
           ctx.fillRect(x, z + j * 13, 1, 13);
@@ -348,7 +441,53 @@ export function paint(pieces: Piece[], interior = false) {
   return k.build();
 }
 
-// Connected rectangular plank floors receive a roof only when fully enclosed.
+// One shared ridge surface for concave and courtyard footprints.
+function hipRoof(floor: Point[], ids: Set<number>) {
+  const pos: number[] = [],
+    uv: number[] = [];
+  const kit = new Kit();
+  const distance = (x: number, z: number) => {
+    for (let r = 0; r <= 5; r++)
+      for (let dx = -r - 1; dx <= r; dx++)
+        for (let dz = -r - 1; dz <= r; dz++) {
+          if (!ids.has(cell({ x: x + dx, z: z + dz }))) return r * 0.49;
+        }
+    return 3;
+  };
+  const heights = new Map<number, number>();
+  function vertex(x: number, z: number) {
+    const id = cell({ x, z });
+    if (!heights.has(id)) heights.set(id, distance(x, z));
+    pos.push(x, 2.38 + heights.get(id)!, z);
+    uv.push(x / 6, -z / 3);
+  }
+  for (const { x, z } of floor) {
+    vertex(x, z);
+    vertex(x, z + 1);
+    vertex(x + 1, z);
+    vertex(x + 1, z);
+    vertex(x, z + 1);
+    vertex(x + 1, z + 1);
+    for (const [a, b] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ])
+      if (!ids.has(cell({ x: x + a, z: z + b })))
+        kit.add(x + 0.5 + a * 0.5, 2.31, z + 0.5 + b * 0.5, a ? 0.22 : 1, 0.16, a ? 1 : 0.22, '#67412b');
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  const mesh = new T.Mesh(geo, faces[3]);
+  mesh.castShadow = true;
+  mesh.userData.unique = true;
+  const g = kit.build();
+  g.add(mesh);
+  return g;
+}
 export function rooms(map: Piece[]) {
   const floors = new Set(map.filter((p) => p.kind === 'wood').map(cell));
   const walls = new Set(map.filter((p) => edge(p.kind)).map(key));
@@ -372,15 +511,19 @@ export function rooms(map: Piece[]) {
       z = Math.min(...zs),
       w = Math.max(...xs) + 1 - x,
       h = Math.max(...zs) + 1 - z;
-    if (w * h !== q.length) continue;
-    const border = new Set<string>();
-    for (let i = x; i < x + w; i++) for (const a of [z, z + h]) border.add(i + ':' + a + ':h');
-    for (let j = z; j < z + h; j++) for (const a of [x, x + w]) border.add(a + ':' + j + ':v');
+    const ids = new Set(q.map(cell)),
+      border = new Set<string>();
+    for (const p of q) {
+      if (!ids.has(cell(p) - 1)) border.add(p.x + ':' + p.z + ':v');
+      if (!ids.has(cell(p) + 1)) border.add(p.x + 1 + ':' + p.z + ':v');
+      if (!ids.has(cell(p) - 32)) border.add(p.x + ':' + p.z + ':h');
+      if (!ids.has(cell(p) + 32)) border.add(p.x + ':' + (p.z + 1) + ':h');
+    }
     if ([...border].some((k) => !walls.has(k))) continue;
     result.push({
       tiles: new Set(q.map(cell)),
       border,
-      roof: pitched(x + w / 2, z + h / 2, w + 0.5, h + 0.5),
+      roof: w * h !== q.length ? hipRoof(q, ids) : pitched(x + w / 2, z + h / 2, w + 0.5, h + 0.5),
     });
   }
   return result;

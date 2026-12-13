@@ -552,3 +552,38 @@ footer button {
 .editing footer button {
   white-space: normal;
 }
+
+#weather,
+#motion {
+  min-height: 40px;
+  padding: 5px 10px;
+  color: #ffe7b0;
+  border: 1px solid #977749;
+  border-radius: 8px;
+  background: #1a1c24;
+  font: 600 14px 'Segoe UI';
+  cursor: pointer;
+}
+#motion {
+  width: 37px;
+}
+#weather:hover,
+#motion:hover {
+  background: #3d342d;
+}
+@media (max-width: 980px) {
+  #actions button {
+    padding: 3px 6px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+  #weather,
+  #motion {
+    min-height: 33px;
+    padding: 4px;
+  }
+  #motion {
+    width: 30px;
+  }
+}

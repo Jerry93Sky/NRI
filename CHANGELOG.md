@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford in motion
+
+- В локальной мастерской появились походка и дыхание героев, течение, ветер, осадки, дым и искры. Камера сглаживает движение. Стены можно протягивать, объединять пристройки и менять отделку.
+- The standalone workshop adds animated figures, flowing water, wind, precipitation, smoke, sparks and camera easing. Drag walls, join wings and choose wood or masonry.
+
 ## 2026-12-13 · Alder Ford levels
 
 Added sculpting, linked stair landings, a cutaway view, a searchable object library and local three-level JSON maps. The v3 prototype can import v2 layouts.
