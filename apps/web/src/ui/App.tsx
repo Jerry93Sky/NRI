@@ -363,6 +363,24 @@ export function App() {
   const displayState = !atTable ? 'loading' : fog.image?.failed || rendered === 'error' ? 'error'
     : fogSceneId ? rendered === 'rendered' ? fog.image?.hasVisibleArea === false ? 'no-sight' : 'rendered' : 'loading'
       : !backgroundUrl ? 'no-map' : rendered ?? 'loading';
+  // Pixi reports only a failed texture. Keep manual retry available, and
+  // retry the same authorized scene twice, including after a full quota window.
+  const backgroundAttempts = useRef(0);
+  useEffect(() => {
+    backgroundAttempts.current = 0;
+    setBackgroundResult(undefined);
+  }, [currentCharacterStudioScope, scene?.id, scene?.backgroundAssetId, fogSceneId, atTable]);
+  useEffect(() => {
+    if (rendered === 'rendered') backgroundAttempts.current = 0;
+    if (!atTable || !connected || fogSceneId || !backgroundUrl || rendered !== 'error') return;
+    const delay = [4000, 60_000][backgroundAttempts.current];
+    if (!delay) return;
+    const timer = window.setTimeout(() => {
+      backgroundAttempts.current++;
+      setBackgroundRetry(value => value + 1);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [atTable, connected, fogSceneId, backgroundUrl, rendered, scene?.id, currentCharacterStudioScope]);
   const assignedScene = scenes.find(item => item.isActive) ?? null;
   const sceneDelivery = useSceneDelivery(socket, connected && atTable, campaign?.campaign.id, canManage,
     canManage ? assignedScene : scene, displayState);

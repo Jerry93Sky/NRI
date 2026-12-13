@@ -500,9 +500,16 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await upload(gm, 'Bridge', bridge, 'jpeg', true);
     await Promise.all([assertMap(one, 'Bridge', bridge), assertMap(two, 'Bridge', bridge)]);
     await gm.getByText('Scenes', { exact: true }).click();
+    // A temporary texture failure on return must recover without a page reload.
+    let limited = false;
+    await two.route(mapRoute, route => {
+      limited = true;
+      return route.fulfill({ status: 429, headers: { 'Retry-After': '1' } });
+    }, { times: 1 });
     await select(gm, 'Open · Harbour').click();
     await select(gm, 'Show to players').click();
     await Promise.all([assertMap(one, 'Harbour', harbour), assertMap(two, 'Harbour', harbour)]);
+    expect(limited).toBe(true);
     // On the production loopback proxy all three browsers share one HTTP quota.
     if (sharedProxy) await new Promise(resolve => setTimeout(resolve, 61_000));
     await two.reload();

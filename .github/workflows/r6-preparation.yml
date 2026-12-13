@@ -92,7 +92,11 @@ jobs:
         run: |
           source scripts/ci-browser-api.sh
           start_api
-          pnpm --filter @nri/web e2e first-table-session.spec.ts
+          # Each journey drives three profiles through the same loopback IP.
+          pnpm --filter @nri/web e2e first-table-session.spec.ts --grep '^.*Alpha GM'
+          stop_api
+          start_api
+          pnpm --filter @nri/web e2e first-table-session.spec.ts --grep-invert '^.*Alpha GM'
           stop_api
       - name: Verify the R6.2 canvas and player isolation
         if: matrix.suite == 'multi-floor'
