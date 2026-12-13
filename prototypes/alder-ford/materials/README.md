@@ -1,6 +1,10 @@
 # Alder Ford asset provenance
 
-These assets use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). This record applies only to the listed assets. See [SHA256SUMS](SHA256SUMS) for the runtime files.
+The third-party assets below use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). This record applies only to the listed assets. See [SHA256SUMS](SHA256SUMS) for the runtime files.
+
+## Original animal studies
+
+`herd.json` contains original horse, sheep and wolf geometry. Run [sculpt.py](../sculpt.py) with the Python package versions in its header to rebuild these indexed surfaces from the authored volumes. The offline tools are not bundled. Coat maps, colours and details are generated locally in [herd.ts](../herd.ts). The CC0 notices below concern the external assets only.
 
 ## Anatomy
 

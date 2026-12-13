@@ -1,3 +1,4 @@
+import { details, pelt } from './herd';
 import * as T from 'three';
 import { Kit } from './art';
 import { attachSight, sightline } from './sight';
@@ -443,138 +444,10 @@ function build(kind: Kind) {
     case 'wolf':
     case 'horse':
     case 'sheep': {
-      const horse = kind === 'horse',
-        sheep = kind === 'sheep',
-        fur = horse ? '#6a3721' : sheep ? '#d8c6a3' : '#796e61',
-        mane = horse ? '#2d1f1b' : sheep ? '#9b7954' : '#46423c';
-      // Quadruped spine along Z. Offset the hocks and fetlocks from the hip and knee.
-      const h = horse ? 1.27 : sheep ? 0.585 : 0.57,
-        r = horse ? 0.568 : sheep ? 0.348 : 0.386;
-      const ell = (x: number, y: number, z: number, w: number, t: number, d: number, c: string, rx = 0) =>
-        b(x, y, z, w, t, d, c, orb, rx);
-      ell(0, h, 0, horse ? 0.641 : sheep ? 0.572 : 0.349, horse ? 0.88 : sheep ? 0.62 : 0.436, r * 2.85, fur);
-      for (const s of [-1, 1]) {
-        const z = r * s,
-          x = horse ? 0.205 : 0.12;
-        ell(
-          0,
-          h + 0.062,
-          z,
-          horse ? 0.59 : sheep ? 0.505 : 0.336,
-          horse ? 0.846 : 0.452,
-          horse ? 0.637 : 0.448,
-          fur,
-        );
-        for (const t of [-1, 1]) {
-          const side = x * t,
-            step = 0.107 * t * s;
-          const knee = v(side, h * 0.527, z + step - 0.1 * s),
-            ankle = v(side, 0.144, z + step + 0.018);
-          ell(
-            side * 0.78,
-            h * 0.86,
-            z,
-            horse ? 0.282 : 0.141,
-            h * 0.68,
-            horse ? 0.445 : 0.229,
-            fur,
-            -s * 0.13,
-          );
-          beam(v(side, h * 0.84, z), knee, horse ? 0.128 : 0.076, fur);
-          beam(knee, ankle, horse ? 0.082 : 0.057, mane);
-          ell(side, knee.y, knee.z, horse ? 0.156 : 0.087, horse ? 0.201 : 0.109, horse ? 0.147 : 0.094, fur);
-          ell(side, 0.083, ankle.z + 0.032, horse ? 0.164 : 0.093, 0.151, horse ? 0.207 : 0.135, dark);
-        }
-      }
-      const top = h + (horse ? 0.65 : sheep ? 0.16 : 0.232),
-        snout = r + (horse ? 0.482 : sheep ? 0.25 : 0.31);
-      ell(
-        0,
-        (h + top) / 2,
-        r + 0.146,
-        horse ? 0.397 : 0.268,
-        horse ? 1.041 : 0.535,
-        horse ? 0.518 : 0.338,
-        fur,
-        0.451,
-      );
-      ell(0, top, snout, horse ? 0.324 : 0.255, horse ? 0.475 : 0.271, horse ? 0.439 : 0.279, fur);
-      ell(
-        0,
-        top - (horse ? 0.187 : 0.055),
-        snout + (horse ? 0.169 : 0.145),
-        horse ? 0.235 : 0.158,
-        horse ? 0.288 : 0.139,
-        horse ? 0.483 : 0.284,
-        fur,
-        horse ? 0.777 : 0.22,
-      );
-      ell(
-        0,
-        top - (horse ? 0.309 : 0.083),
-        snout + (horse ? 0.295 : 0.251),
-        horse ? 0.217 : 0.141,
-        horse ? 0.222 : 0.088,
-        horse ? 0.235 : 0.099,
-        mane,
-      );
-      for (const t of [-1, 1]) {
-        const dx = t * (horse ? 0.141 : 0.109);
-        ell(dx, top + 0.036, snout + 0.093, 0.046, 0.054, 0.047, '#181410');
-        b(
-          t * 0.093,
-          top + (sheep ? 0.048 : horse ? 0.247 : 0.151),
-          snout - 0.061,
-          0.108,
-          sheep ? 0.197 : 0.213,
-          0.113,
-          mane,
-          sheep ? orb : cone,
-          -0.253,
-          0,
-          -t * (sheep ? 1.35 : 0.195),
-        );
-      }
-      if (sheep) {
-        for (let j = 0; j < 45; j++) {
-          const a = j * 2.4;
-          ell(
-            0.211 * Math.sin(a),
-            h + 0.211 * Math.cos(a),
-            0.795 * (rand() - 0.5),
-            0.221,
-            0.243,
-            0.23,
-            k.pick(['#d5c6a6', '#f3e7d2', '#bbac8c']),
-          );
-        }
-      } else {
-        for (let j = 0; j < 12; j++)
-          ell(
-            0.022 * Math.sin(j),
-            h + 0.215 + j * (horse ? 0.056 : 0.018),
-            r - 0.05 + j * 0.021,
-            0.147,
-            0.212,
-            0.201,
-            mane,
-          );
-        ell(
-          0,
-          h - (horse ? 0.231 : 0.052),
-          -r - (horse ? 0.33 : 0.31),
-          0.176,
-          horse ? 1.22 : 0.73,
-          0.22,
-          mane,
-          horse ? 0.255 : 0.78,
-        );
-        if (horse) {
-          ell(0, h + 0.387, 0, 0.806, 0.334, 0.767, '#542c22');
-          for (const t of [-1, 1]) b(0.345 * t, h, 0.017, 0.041, 0.72, 0.167, dark);
-        }
-      }
-      break;
+      details(k, kind);
+      const animal = bake(k, false);
+      animal.add(pelt(kind));
+      return animal;
     }
     default:
       throw Error('Missing model ' + kind);
@@ -589,7 +462,7 @@ export function prop(p: Piece, mineral?: T.Material) {
     library.set(p.kind, template);
   }
   const g = template.clone();
-  if (mineral)
+  if (mineral && (p.kind === 'rock' || p.kind === 'cliff' || p.kind === 'cave'))
     for (const child of g.children)
       if (child instanceof T.Mesh && child.geometry.attributes.uv) child.material = mineral;
   g.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));

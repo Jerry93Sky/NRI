@@ -124,6 +124,8 @@ export function traveller(i: number) {
     0.022,
     64,
   );
+  // Inside roll conceals the gap between the moving neck and the draped outer cowl.
+  dress.add(0, 0.542, -0.012, 0.272, 0.125, 0.239, cloak, oval);
   const v = cowl.attributes.position;
   for (let n = 0; n < v.count; n++) {
     const x = v.getX(n),
@@ -134,6 +136,34 @@ export function traveller(i: number) {
     );
   }
   cowl.computeVertexNormals();
+  // Sewn border follows the drape, including the dip below the brooch.
+  const seam = new T.CatmullRomCurve3(
+    Array.from({ length: 64 }, (_, j) => {
+      const p = new T.Vector3().fromBufferAttribute(v, 128 + j);
+      return p.set(p.x * 1.013, p.y, p.z * 1.013);
+    }),
+    true,
+  );
+  dress.add(0, 0, 0, 1, 1, 1, i === 1 ? '#182932' : '#42201b', new T.TubeGeometry(seam, 96, 0.005, 6, true));
+  const stitch = new T.SphereGeometry(0.5, 6, 4);
+  for (let j = 0; j < 90; j++) {
+    const t = j / 90,
+      p = seam.getPointAt(t),
+      axis = seam.getTangentAt(t);
+    dress.add(
+      p.x * 1.022,
+      p.y,
+      p.z * 1.028,
+      0.009,
+      0.002,
+      0.002,
+      trim,
+      stitch,
+      0,
+      -Math.atan2(axis.z, axis.x),
+      Math.asin(axis.y),
+    );
+  }
   dress.add(0, 0, 0, 1, 1, 1, cloak, cowl);
   if (i === 2) {
     dress.add(0, 0.141, 0, 0.419, 0.107, 0.342, '#823523', tube);
@@ -200,6 +230,41 @@ export function traveller(i: number) {
     dress.add(0.169, 0.429, 0.186, 0.063, 0.063, 0.026, trim, oval);
     dress.add(0.169, 0.429, 0.203, 0.045, 0.045, 0.02, boot, oval);
     dress.add(0.169, 0.429, 0.213, 0.023, 0.023, 0.018, trim, oval);
+  }
+  for (const s of [-1, 1]) {
+    dress.add(0.158 * s, 0.433, 0, 0.235, 0.149, 0.242, cloak, oval, 0, 0, -0.13 * s);
+    if (i !== 2) {
+      for (let n = 0; n < 19; n++) {
+        const d = (n - 9) * 0.019;
+        dress.add(
+          0.018 + s * 0.014 + d * 0.755,
+          0.314 - s * 0.016 + d * 0.655,
+          0.196,
+          0.0026,
+          0.009,
+          0.0025,
+          '#c29b6d',
+          oval,
+          0,
+          0,
+          -0.856,
+        );
+      }
+      if (s === 1)
+        for (let n = 0; n < 12; n++) {
+          const a = (n * Math.PI) / 6;
+          dress.add(
+            0.169 + 0.025 * Math.cos(a),
+            0.429 + 0.025 * Math.sin(a),
+            0.197,
+            0.0045,
+            0.0045,
+            0.0045,
+            trim,
+            oval,
+          );
+        }
+    }
   }
   parts.set(body, dress);
   head.scale.set(0.88, 0.7, 0.779);
@@ -330,15 +395,22 @@ export function traveller(i: number) {
     parts.set(fore, d);
     return { thigh, shin, arm, fore, side };
   });
-  bindFigure(root, parts, i === 1, figure.body, [
-    pelvis,
-    body,
-    head,
-    ...limbs
-      .slice()
-      .reverse()
-      .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
-  ]);
+  bindFigure(
+    root,
+    parts,
+    i === 1,
+    figure.body,
+    [
+      pelvis,
+      body,
+      head,
+      ...limbs
+        .slice()
+        .reverse()
+        .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
+    ],
+    i === 2,
+  );
   root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
   root.rotation.y = i === 1 ? -0.65 : -0.17;
   root.add(contact(0.99, 0.74));

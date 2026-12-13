@@ -29,20 +29,21 @@ export const anatomy = (male: boolean) => (male ? man : woman);
 export function features(face: Kit, male: boolean, keeper: boolean) {
   const { orbit } = anatomy(male);
   const eye = new T.SphereGeometry(1, 36, 24);
+  eye.userData.eye = true;
   const pigment: number[] = [];
   const a = eye.attributes.position;
   for (let i = 0; i < a.count; i++) {
     const x = a.getX(i),
       y = a.getY(i),
-      r = Math.hypot(x, y - 0.04);
-    const iris = new T.Color(male ? '#583321' : keeper ? '#59768a' : '#476558').multiplyScalar(
+      r = Math.hypot(x, y - 0.02);
+    const iris = new T.Color(male ? '#49301f' : keeper ? '#465970' : '#395145').multiplyScalar(
       1 + 0.22 * Math.sin(29 * Math.atan2(x, y)),
     );
-    const color = new T.Color('#bda693').lerp(iris, 1 - T.MathUtils.smoothstep(r, 0.41, 0.54));
-    color.lerp(new T.Color('#160f0c'), 1 - T.MathUtils.smoothstep(r, 0.14, 0.23));
+    const color = new T.Color('#cebaaa').lerp(iris, 1 - T.MathUtils.smoothstep(r, 0.48, 0.56));
+    color.lerp(new T.Color('#160f0c'), 1 - T.MathUtils.smoothstep(r, 0.2, 0.3));
     color.lerp(
       new T.Color('#fff7df'),
-      1 - T.MathUtils.smoothstep(Math.hypot(x + 0.13, y - 0.16), 0.055, 0.15),
+      1 - T.MathUtils.smoothstep(Math.hypot(x + 0.172, y - 0.12), 0.07, 0.172),
     );
     pigment.push(...color.toArray());
   }

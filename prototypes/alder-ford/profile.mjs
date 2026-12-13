@@ -115,6 +115,32 @@ try {
     await report(i ? 'turnsAndDoor' : 'firstTurns');
     await wait(1100);
   }
+  // This throwaway context has its own local storage. Exercise all three coats at portrait scale.
+  await p.evaluate(() => {
+    const pieces = ['mira', 'yan', 'wolf', 'sheep', 'horse'].map((kind, i) => ({
+      kind,
+      x: [0, 1, -1, 0, 1][i],
+      z: [0, 1, 0, -1, 0][i],
+      side: false,
+    }));
+    localStorage.clear();
+    localStorage.setItem('everdoor.ford.v3', JSON.stringify(pieces));
+  });
+  await p.reload();
+  await p.locator('#party button').first().click();
+  for (let i = 0; i < 2; i++) await p.locator('#plus').click();
+  await sample('herd');
+  assert.equal(
+    await p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3.run')).actors[0].x),
+    0,
+  );
+  if (process.argv[3]) await p.screenshot({ path: process.argv[3] });
+  await reset();
+  for (let i = 0; i < 4; i++) {
+    await p.locator('#rot').click();
+    await wait(1150);
+  }
+  await report('herdTurns');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

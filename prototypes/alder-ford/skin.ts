@@ -102,6 +102,7 @@ export function bindFigure(
   male: boolean,
   baseMesh: Body,
   rig: T.Bone[],
+  keeper: boolean,
 ) {
   root.updateMatrixWorld(true);
   const bones: T.Bone[] = [];
@@ -127,8 +128,22 @@ export function bindFigure(
       weights.push(baseMesh.weights[k] / sum);
       indices.push(joints[baseMesh.slots[k]]);
     }
-    if (skinMask[i]) colors.push(1, 1, 1);
-    else colors.push(...(pos[i * 3 + 1] > 0.8 ? shirt : fabric).toArray());
+    if (skinMask[i]) {
+      if (keeper && pos[i * 3 + 1] > 1.31) {
+        const jaw = 1 - T.MathUtils.smoothstep(pos[i * 3 + 1], 1.39, 1.46);
+        pos[i * 3] *= 1 + 0.13 * jaw;
+        pos[i * 3 + 1] += 0.008 * jaw;
+        pos[i * 3 + 2] -= 0.003 * jaw;
+      }
+      colors.push(1, keeper ? 0.86 : 1, keeper ? 0.78 : 1);
+    } else colors.push(...(pos[i * 3 + 1] > 0.8 ? shirt : fabric).toArray());
+  }
+  if (keeper) {
+    const altered = new T.BufferGeometry();
+    altered.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    altered.setIndex(ix);
+    altered.computeVertexNormals();
+    altered.attributes.normal.array.forEach((value, i) => (normal[i] = value));
   }
   const x = new T.Vector3(),
     m = new T.Matrix4(),
@@ -150,7 +165,7 @@ export function bindFigure(
             x.fromBufferAttribute(g.attributes.normal, j).applyNormalMatrix(nm);
             normal.push(x.x, x.y, x.z);
             const shade = 0.84 + 0.24 * x.y;
-            skinMask.push(g.userData.skin ? 1 : g.userData.hair ? -1 : 0);
+            skinMask.push(g.userData.eye ? 2 : g.userData.hair ? -1 : 0);
             const uv = g.attributes.uv;
             surfaceUV.push(uv?.getX(j) ?? 0, uv?.getY(j) ?? 0);
             const pigment = g.attributes.color;
@@ -202,20 +217,36 @@ export function bindFigure(
         `
    #include <color_fragment>
    vec2 weaveUV=vec2(restPoint.x+.75*restPoint.z,restPoint.y-.38*restPoint.z)*3.69;
-   float wool=1.-abs(skinLight);
-   float skin=max(0.,skinLight);
+   float wool=max(0.,1.-abs(skinLight));
+   float eye=step(1.5,skinLight);
+   float skin=clamp(skinLight,0.,1.)*(1.-eye);
+   float hair=max(0.,-skinLight);
    vec3 albedo=texture2D(complexionMap,uvDetail).rgb;
    vec2 face=vec2(abs(restPoint.x)/.88,(restPoint.y-1.438)/.70);
-   float browLine=.068+.006*sin(face.x*39.-.74);
+   float browLine=.077+.006*sin(face.x*39.-.74);
    float brow=1.-smoothstep(.42,1.,length(vec2((face.x-.047)/.038,(face.y-browLine)/(.006+beard*.002))));
    float stubble=1.-smoothstep(-.072,-.02,face.y-.066*smoothstep(.04,.11,face.x));
    float mouth=1.-smoothstep(.53,1.,length(vec2(face.x/.045,(face.y+.055)/.026)));
    float whisker=texture2D(yarn,face*vec2(4.,2.)).r;
-   albedo*=vec3(.87,.75,.66);
-   albedo=mix(albedo,vec3(.063,.029,.019)*(.64+.82*whisker),brow*.77);
-   albedo=mix(albedo,vec3(.061,.033,.021)*(.49+whisker),beard*stubble*(1.-mouth)*smoothstep(1.265,1.35,restPoint.y)*.92);
+   vec2 local=vec2(restPoint.x/.88,face.y);
+   float frontal=smoothstep(.03,.086,restPoint.z);
+   float cheek=exp(-dot((face-vec2(.064,-.002))*vec2(23.,38.),(face-vec2(.064,-.002))*vec2(23.,38.)));
+   float socket=1.-smoothstep(.29,1.,length((face-vec2(.044,.045))*vec2(23.,42.)));
+   float grain=fract(52.982*fract(dot(floor(local*1060.),vec2(.06711,.005837))));
+   float closeup=1.-smoothstep(.0012,.004,length(fwidth(local)));
+   albedo*=vec3(.81,.698,.642)*(1.+.128*(grain-.5)*closeup);
+   albedo*=mix(vec3(1.),vec3(1.08,.835,.79),cheek*frontal);
+   albedo*=1.-.39*socket*frontal;
+   albedo*=mix(vec3(1.),vec3(1.,.75,.76),mouth*frontal);
+   albedo*=1.-.39*smoothstep(.87,.99,grain)*cheek*closeup;
+   float hairline=smoothstep(.143,.161,face.y+.016*cos(face.x*46.));
+   albedo=mix(albedo,vec3(.043,.024,.016),hairline);
+   albedo=mix(albedo,vec3(.063,.029,.019)*(.64+.82*whisker),brow*.49);
+   albedo=mix(albedo,vec3(.061,.033,.021)*(.49+whisker),beard*stubble*(1.-mouth)*smoothstep(1.265,1.35,restPoint.y)*(.59+.25*grain*closeup));
    diffuseColor.rgb*=mix(vec3(1.),albedo,skin);
-   diffuseColor.rgb*=1.+wool*(texture2D(clothMap,weaveUV).g-.67)*2.;
+   float linenGrain=texture2D(clothMap,weaveUV).g;
+   diffuseColor.rgb*=1.+wool*clamp((linenGrain-.67)*2.65,-.53,.61);
+   diffuseColor.rgb*=1.+eye*.12;
    diffuseColor.rgb*=1.+max(0.,-skinLight)*(texture2D(yarn,uvDetail).r-.52)*1.6;
    vec3 cloth=restPoint*vec3(57.,78.,61.);
    vec3 detail=sin(cloth+sin(cloth.zxy*0.68));
@@ -232,17 +263,28 @@ export function bindFigure(
     shade.call(mat, shader, renderer);
     shader.fragmentShader = shader.fragmentShader
       .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+      roughnessFactor=clamp(.86-.33*skin-.41*hair-.68*eye+.16*wool*(linenGrain-.5),.17,.98);`,
+      )
+      .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
        vec2 thread=texture2D(clothN,weaveUV).xy-.5;
-       normal=normalize(normal+vec3(thread*.55*wool,0.));`,
+       vec3 tangent=dFdx(-vViewPosition),bitangent=dFdy(-vViewPosition);
+       vec2 du=dFdx(weaveUV),dv=dFdy(weaveUV);
+       vec3 warp=tangent*dv.y-bitangent*du.y;
+       vec3 weft=bitangent*du.x-tangent*dv.x;
+       float invLen=inversesqrt(max(1.e-19,max(dot(warp,warp),dot(weft,weft))));
+       normal=normalize(normal+(warp*thread.x+weft*thread.y)*invLen*wool*.8);`,
       )
       .replace(
         'float sight=texture2D',
         `
       float edgeGlow=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
       outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.85+.24*length(irradiance)),.12*skin);
-      outgoingLight+=edgeGlow*.32*reflectedLight.indirectDiffuse;
+      outgoingLight+=edgeGlow*(.29+hair*.68+wool*.19)*reflectedLight.indirectDiffuse;
+      outgoingLight+=skin*edgeGlow*diffuseColor.rgb*vec3(.12,.046,.031);
       float sight=texture2D`,
       );
   };
