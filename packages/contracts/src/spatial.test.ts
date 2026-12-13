@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spatialScale, spatialSceneSchema, isFordScene } from './spatial';
+import { spatialScale, spatialSceneSchema, isFordScene } from './spatial.js';
 
 describe('public spatial view', () => {
   it('uses the same cell and terrain coordinates at distinct grid sizes', () => {

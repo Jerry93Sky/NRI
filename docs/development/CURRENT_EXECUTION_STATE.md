@@ -1,5 +1,9 @@
 # Current execution state
 
+## Spatial integration · IN_PROGRESS
+
+[Draft #11](https://github.com/Jerry93Sky/NRI/pull/11) targets codex/gameplay-first. [Evidence](../releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · [run locally](../architecture/SPATIAL_INTEGRATION.md). Current scope is an isolated open campaign and portable graphics study. Protected floors remain in Classic. Integrated GPU testing and human play are pending. No owner deployment.
+
 ## Gameplay First 2.1 · MANUAL_ACCEPTANCE_PENDING
 
 [Восстановление карты](../playtest/GF19.md) · [Отзыв](../playtest/MANUAL_PLAYTEST_FEEDBACK.md). GF18 остаётся REGRESSION_PASSED. Причина задержки двух исходных чтений GF19 не доказана. Следующее решение по разработке после настоящей партии. Предыдущие записи ниже относятся к своим ревизиям.

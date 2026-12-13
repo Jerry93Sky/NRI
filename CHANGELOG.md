@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-14 · Spatial integration · IN_PROGRESS
+
+- Added an opt-in open-scene Three.js view, shared coordinates, isolated server verification and Classic fallback. No schema migration.
+- Added six bestiary appearances, terrain-aware movement and falls, local detail levels, context recovery and the [offline GPU test](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md).
+
 ## 2026-12-14 · Постановка боя в Ольховом броде
 
 - Волк получил отдельный скелет. У героев появились боевые стойки, замах, уклонение, падение и подъём.
