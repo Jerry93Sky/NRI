@@ -9,6 +9,7 @@ import { auditEvents, sceneGeometry, sceneObstacles, tokens } from '../../db/sch
 import { digest, parseBody } from '../../security/access.js';
 import { commandSessionIsActive, lockCampaignSceneActor, type Transaction } from '../../security/commandAccess.js';
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
+import { publicSegments } from './spatial.js';
 import { reachableDoor } from './doorReach.js';
 import { obstacleSegment, readGeometrySettings } from './service.js';
 
@@ -41,7 +42,7 @@ async function listNearbyDoors(tokenHash: string, sceneId: string): Promise<{ do
     if ('error' in actor) return actor.error === 'UNAUTHENTICATED' ? unauthenticated : notFound;
     const { userId, role, scene } = actor;
     if (role !== 'PLAYER' || !scene.isActive) return notFound;
-    if (!(await readGeometrySettings(tx, sceneId)).tacticalVisibilityEnabled) return { doors: [] };
+    if (!(await readGeometrySettings(tx, sceneId)).tacticalVisibilityEnabled && !(await publicSegments(tx, scene))) return { doors: [] };
     const sources = await readSources(tx, sceneId, userId);
     if (!sources.length) return { doors: [] };
 
@@ -65,7 +66,8 @@ async function changePlayerDoor(tokenHash: string, sceneId: string, doorId: stri
     const actor = await lockCampaignSceneActor(tx, tokenHash, sceneId, { sceneStrength: 'update' });
     if ('error' in actor) return actor.error === 'UNAUTHENTICATED' ? unauthenticated : notFound;
     const { userId, role, scene } = actor;
-    if (role !== 'PLAYER' || !scene.isActive || !(await readGeometrySettings(tx, sceneId)).tacticalVisibilityEnabled) return notFound;
+    if (role !== 'PLAYER' || !scene.isActive) return notFound;
+    if (!(await readGeometrySettings(tx, sceneId)).tacticalVisibilityEnabled && !(await publicSegments(tx, scene))) return notFound;
     const sources = await readSources(tx, sceneId, userId, input.tokenId);
     if (!sources.length) return notFound;
     const scope = and(eq(sceneObstacles.id, doorId), eq(sceneObstacles.sceneId, sceneId));

@@ -5,6 +5,9 @@ config({ path: '../../.env' });
 
 export const port = Number(process.env.PORT ?? 3000);
 export const isProduction = process.env.NODE_ENV === 'production';
+const demoId = process.env.SPATIAL_DEMO_CAMPAIGN_ID;
+if (demoId && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(demoId)) throw new Error('SPATIAL_DEMO_CAMPAIGN_ID must be a UUID');
+export const spatialDemoCampaignId = isProduction ? undefined : demoId?.toLowerCase();
 export const sessionSecret = process.env.SESSION_SECRET ?? '';
 export const httpRequestsPerMinute = Number(process.env.NRI_HTTP_REQUESTS_PER_MINUTE ?? (process.env.NODE_ENV === 'test' ? 500 : 120));
 if (!Number.isInteger(httpRequestsPerMinute) || httpRequestsPerMinute < 1 || httpRequestsPerMinute > 500) {

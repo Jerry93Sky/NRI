@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { idSchema } from '@nri/contracts';
 import { createObstacleCommandSchema, cutWallOpeningSchema, deleteObstacleSchema, geometryHistorySchema, moveWallGroupSchema,
   updateMovementPolicySchema, updateObstacleSchema, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
-import { cookieName } from '../../config/runtime.js';
+import { readSpatial } from './spatial.js';
+import { cookieName, spatialDemoCampaignId } from '../../config/runtime.js';
 import { withSceneAudience } from '../../realtime/campaignAudience.js';
 import { digest, parseBody } from '../../security/access.js';
 import { operationRequestId } from '../../security/operationReceipts.js';
@@ -23,6 +24,9 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     void withSceneAudience(io, campaignId, sceneId, async (_tx, { recipients, canSend, tacticalVisibilityEnabled, isActive }) => {
       for (const recipient of recipients) {
         if (!canSend(recipient)) continue;
+        if (campaignId === spatialDemoCampaignId && isActive && !tacticalVisibilityEnabled) {
+          recipient.socket.emit('spatial:invalidated', { sceneId });
+        }
         if (recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });
         else if (isActive && (tacticalVisibilityEnabled || forceVisibilityRefresh)) recipient.socket.emit('scene:visibility:invalidated',
           { sceneId, refreshSceneMetadata: forceVisibilityRefresh });
@@ -44,6 +48,15 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     return reply.code(created && !result.replayed ? 201 : 200).send({ obstacle: result.obstacle });
   }
 
+  app.get('/api/scenes/:sceneId/spatial', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const cookie = request.cookies[cookieName];
+    if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });
+    const { sceneId } = parseBody(sceneParams, request.params);
+    const result = spatialDemoCampaignId && await readSpatial(digest(cookie), sceneId);
+    if (!result) return reply.code(404).send({ error: 'NOT_FOUND' });
+    return result;
+  });
   app.get(base, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const cookie = request.cookies[cookieName];
