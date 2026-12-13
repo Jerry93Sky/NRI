@@ -4,15 +4,15 @@ import * as T from 'three';
 import { Kit } from './art';
 
 // Small articulated figures. Local +Z is forward. Phase advances by travelled distance.
-const oval = new T.SphereGeometry(0.5, 8, 6),
-  tube = new T.CylinderGeometry(0.5, 0.5, 1, 12),
+const oval = new T.SphereGeometry(0.5, 12, 9),
+  tube = new T.CylinderGeometry(0.5, 0.5, 1, 20),
   coat = new T.CylinderGeometry(0.29, 0.5, 1, 18);
 const leather = '#502d20',
-  gold = '#e7ae54',
+  gold = '#b68852',
   boot = '#392521',
   skin = '#d69b72';
 export function traveller(i: number) {
-  const cloak = ['#ac2930', '#284b53', '#556f43'][i],
+  const cloak = ['#84252a', '#253e48', '#495636'][i],
     hair = ['#89341c', '#392417', '#983d18'][i],
     linen = i === 2 ? '#f8ddaf' : '#b17f52';
   const root = new T.Group();
@@ -25,7 +25,7 @@ export function traveller(i: number) {
   };
   const pelvis = joint(root, 0, 0.79, 0),
     body = joint(pelvis, 0, 0, 0),
-    head = joint(body, 0, 0.615, 0);
+    head = joint(body, 0, 0.625, 0.009);
   const cape = joint(body, 0, 0.5, -0.14);
   const dress = new Kit();
   dress.add(
@@ -85,7 +85,7 @@ export function traveller(i: number) {
   }
   // Overlapping doublet panels, tied sash and a travelling satchel.
   const metal = i === 1 ? '#98a9af' : '#a15e35',
-    trim = i === 0 ? '#ffbf63' : i === 1 ? '#dca95e' : '#f3d9b4';
+    trim = i === 0 ? '#cc995e' : i === 1 ? '#b49565' : '#c6b499';
   dress.add(
     0,
     0,
@@ -120,9 +120,13 @@ export function traveller(i: number) {
   if (i === 1) {
     dress.add(0, 0.34, -0.245, 0.49, 0.59, 0.22, leather, oval);
     for (const s of [-1, 1]) dress.add(s * 0.126, 0.34, -0.333, 0.047, 0.54, 0.055, boot, oval);
-    dress.add(0, 0.555, -0.27, 0.68, 0.138, 0.146, '#85775c', tube, 0, 0, Math.PI / 2);
+    dress.add(0, 0.555, -0.27, 0.138, 0.62, 0.146, '#76684d', tube, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      dress.add(0.308 * s, 0.555, -0.27, 0.101, 0.008, 0.102, '#504637', tube, 0, 0, Math.PI / 2);
+      dress.add(0.314 * s, 0.555, -0.27, 0.066, 0.008, 0.068, '#a79172', tube, 0, 0, Math.PI / 2);
+    }
     for (const s of [-1, 1])
-      dress.add(0.209 * s, 0.555, -0.27, 0.15, 0.049, 0.153, leather, tube, 0, 0, Math.PI / 2);
+      dress.add(0.209 * s, 0.555, -0.27, 0.15, 0.039, 0.153, leather, tube, 0, 0, Math.PI / 2);
   }
   // Layered travelling collar, asymmetric scarf and a jewelled clasp.
   for (const s of [-1, 1]) {
@@ -135,7 +139,7 @@ export function traveller(i: number) {
         0.16,
         0.069,
         0.094,
-        i === 1 ? (j % 2 ? '#a79378' : '#c3b397') : j % 2 ? cloak : i === 0 ? '#d43829' : '#7a9045',
+        i === 1 ? (j % 2 ? '#a79378' : '#c3b397') : j % 2 ? cloak : i === 0 ? '#902b29' : '#7a9045',
         oval,
         0.1,
         0.51 * s,
@@ -147,6 +151,45 @@ export function traveller(i: number) {
   if (i === 2) {
     dress.add(0, 0.141, 0, 0.419, 0.107, 0.342, '#823523', tube);
     dress.add(0.084, -0.095, 0.203, 0.121, 0.511, 0.047, '#a0452d', oval, -0.16, 0, 0.17);
+  }
+  // Overlapping padded skirt with leather binding follows the hips.
+  if (i !== 2) {
+    dress.add(
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      i === 1 ? '#354552' : '#572d27',
+      form(
+        [
+          [-0.17, 0.251, 0.19],
+          [-0.13, 0.249, 0.184],
+          [0.04, 0.218, 0.173],
+          [0.1, 0.207, 0.158],
+        ],
+        0.038,
+      ),
+    );
+    dress.add(
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      '#36261e',
+      form(
+        [
+          [-0.174, 0.254, 0.192],
+          [-0.151, 0.255, 0.193],
+        ],
+        0.038,
+      ),
+    );
+    for (const s of [-1, 1])
+      dress.add(0.089 * s, -0.034, 0.176, 0.022, 0.253, 0.023, boot, undefined, -0.06, 0, s * 0.14);
   }
   parts.set(body, dress);
   const face = new Kit();
@@ -184,7 +227,7 @@ export function traveller(i: number) {
       [0.214, 0.062, 0.083],
     ],
     0,
-    40,
+    64,
   );
   // Shape the bridge, orbits and cheekbones directly in the facial surface.
   const a = portrait.attributes.position;
@@ -299,7 +342,7 @@ export function traveller(i: number) {
           0.061,
           0.064,
           0.117,
-          '#85202a',
+          '#70202a',
           oval,
         );
         face.add(
@@ -356,6 +399,10 @@ export function traveller(i: number) {
           oval,
         );
   }
+  // Scale the complete portrait about the jaw, including hair, hood and jewellery.
+  const proportion = new T.Matrix4().makeScale(0.77, 0.8, 0.82);
+  for (const batch of face.batches.values())
+    for (const pieces of batch.values()) for (const [matrix] of pieces) matrix.premultiply(proportion);
   parts.set(head, face);
   if (i !== 2) parts.set(cape, mantle(cloak, trim));
   const limbs = [-1, 1].map((side) => {
@@ -497,7 +544,7 @@ export function traveller(i: number) {
     return { thigh, shin, arm, fore, side };
   });
   bindFigure(root, parts);
-  root.scale.set(i === 1 ? 0.93 : 0.845, i === 1 ? 1.075 : 1.02, 0.91);
+  root.scale.set(i === 1 ? 0.854 : 0.763, i === 1 ? 1.134 : 1.069, 0.822);
   root.rotation.y = i === 1 ? -0.16 : 0.93;
   root.add(contact(0.99, 0.74));
   let phase = 0,
@@ -517,7 +564,7 @@ export function traveller(i: number) {
       body.rotation.x = 0.055 * walk + 0.016 * breath;
       body.rotation.y = 0.097 * Math.sin(phase) * walk;
       body.rotation.z = (1 - walk) * (0.018 * Math.sin(time * 1.12 + i) + 0.021 * (i - 1));
-      head.rotation.x = -0.117 + 0.022 * breath;
+      head.rotation.x = -0.192 + 0.022 * breath;
       head.rotation.y = 0.13 * Math.sin(time * 0.85 + i);
       cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
       cape.rotation.y = -body.rotation.y * 0.65;
@@ -529,8 +576,8 @@ export function traveller(i: number) {
         thigh.rotation.z = side * 0.095 * (1 - walk);
         shin.rotation.x = bend;
         arm.rotation.x = 0.48 * stride + 0.04 * breath + side * 0.105 * (1 - walk);
-        arm.rotation.z = side * (0.117 + 0.022 * breath);
-        fore.rotation.x = -0.37 - 0.24 * walk - 0.09 * side;
+        arm.rotation.z = side * (0.066 + 0.022 * breath);
+        fore.rotation.x = -0.28 - 0.24 * walk - 0.09 * side;
       }
     },
   };

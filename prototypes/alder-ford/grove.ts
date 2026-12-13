@@ -3,12 +3,12 @@ import { Kit } from './art';
 import { attachSight, sightline } from './sight';
 import type { Piece } from './world';
 
-const bark = new T.MeshStandardMaterial({ roughness: 0.92, flatShading: true });
+const bark = new T.MeshStandardMaterial({ roughness: 0.92, flatShading: false });
 attachSight(bark);
 sightline(bark);
 
 // Paint a spray of leaflets on a curved branch. Many sprays point outwards in a crown.
-const twig = new T.CylinderGeometry(0.27, 0.53, 1, 6, 1, true);
+const twig = new T.CylinderGeometry(0.27, 0.53, 1, 10, 1, true);
 const spray = new T.PlaneGeometry(1, 1, 2, 2);
 const positions = spray.attributes.position;
 for (let i = 0; i < positions.count; i++) {
@@ -22,13 +22,13 @@ function foliage(needle: boolean) {
   c.width = c.height = 256;
   const g = c.getContext('2d')!,
     k = new Kit();
-  for (let n = 0; n < 330; n++) {
+  for (let n = 0; n < 425; n++) {
     const a = k.rand() * Math.PI * 2,
       r = Math.sqrt(k.rand()),
       x = 128 + 106 * r * Math.cos(a),
       y = 128 + 105 * r * Math.sin(a);
     if (needle && Math.abs(x - 128) > (240 - y) * 0.57) continue;
-    const l = 4 + 9 * k.rand();
+    const l = 3 + 8 * k.rand();
     g.save();
     g.translate(x, y);
     g.rotate(needle ? Math.sign(128 - x) * 0.85 : a + k.rand());
@@ -38,8 +38,17 @@ function foliage(needle: boolean) {
     g.fill();
     g.fillStyle = k.pick(['#b9bd87', '#edebb9', '#ffffff', '#b0c499', '#e5ebc5']);
     g.beginPath();
-    g.ellipse(-1, -1, needle ? 1.7 : 4, l, 0, 0, 7);
+    g.moveTo(-1, -l);
+    const breadth = needle ? 1.4 : 5;
+    g.quadraticCurveTo(breadth, -0.28 * l, 0, l);
+    g.quadraticCurveTo(-breadth * 1.35, 0.17 * l, -1, -l);
     g.fill();
+    g.strokeStyle = '#657153a6';
+    g.lineWidth = 0.85;
+    g.beginPath();
+    g.moveTo(-1, -l);
+    g.lineTo(0, l * 0.72);
+    g.stroke();
     g.restore();
   }
   const map = new T.CanvasTexture(c);
@@ -88,8 +97,8 @@ export function grove(p: Piece, size: number) {
       : apple
         ? ['#879435', '#90a349', '#547333']
         : rand() > 0.32
-          ? ['#ceb13a', '#e8aa26', '#ae7622', '#a49723']
-          : ['#96a32e', '#6b912f', '#506d23', '#bbc43e'];
+          ? ['#ba963c', '#c18e35', '#936125', '#8e8232']
+          : ['#88913a', '#608044', '#435a2a', '#acb257'];
   const limb = (a: T.Vector3, b: T.Vector3, width: number) => {
     const d = b.clone().sub(a),
       center = a.clone().lerp(b, 0.5),

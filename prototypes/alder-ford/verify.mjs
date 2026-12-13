@@ -15,6 +15,15 @@ try {
   const long = { x: 0, z: 0, kind: 'house', side: false, bays: [0, 3] };
   assert.equal(apply([long], { ...long, x: 3 }, false).length, 2);
   assert.throws(() => apply([long], { ...long, x: 2, z: 4 }, false), /Слишком близко/);
+  const { outline } = await source.ssrLoadModule('/outline.ts');
+  const poly = (...points) => points.map(([x, z]) => ({ x, z }));
+  const box = poly([0, 0], [4, 0], [4, 4], [0, 4]);
+  assert.throws(() => outline([], poly([0, 0], [4, 4], [4, 0], [0, 4]), false), /пересекает/);
+  for (const kind of ['house', 'water', 'bridge', 'oak', 'wood'])
+    assert.throws(() => outline([{ x: 1, z: 1, kind, side: false }], box, false));
+  const stone = outline([], box, true);
+  assert.ok(stone.some((o) => o.kind === 'wall' && o.stone));
+  assert.equal(parse(JSON.stringify(stone)).length, stone.length);
   let checked = 0;
   for (const kind of ['house', 'chapel'])
     for (const scale of [0.75, 1, 1.25, 1.5])
@@ -43,7 +52,7 @@ try {
     args: process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : [],
   });
   const errors = [];
-  for (const scenario of [solo, layouts, interiors, author, bridge]) {
+  for (const scenario of [polygon, solo, layouts, interiors, author, bridge]) {
     const p = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => {
@@ -63,6 +72,53 @@ try {
 } finally {
   await browser?.close();
   await server.close();
+}
+async function polygon(p, click, wait) {
+  const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3')).layers[1]);
+  await click('Мастерская');
+  await click('Новая карта');
+  await click('Стены');
+  await click('Контур');
+  await wait(550);
+  const mark = ([x, z]) =>
+    p.mouse.click(
+      600 + (1200 / 28) * ((x + 0.6) * Math.cos(0.48) - (z + 3.1) * Math.sin(0.48)),
+      375 + (1200 / 28) * 0.624695 * ((x + 0.6) * Math.sin(0.48) + (z + 3.1) * Math.cos(0.48)),
+    );
+  const vertices = [
+    [-6, -7],
+    [4, -7],
+    [4, -4],
+    [-1, -4],
+    [-1, 1],
+    [-6, 1],
+  ];
+  for (const v of vertices) await mark(v);
+  await click('Убрать угол');
+  await mark(vertices[5]);
+  await click('Построить · 6');
+  const built = await read();
+  assert.equal(built.filter((o) => o.kind === 'wood').length, 55);
+  assert.equal(built.filter((o) => o.kind === 'door').length, 1);
+  assert.ok(built.some((o) => o.kind === 'window'));
+  assert.ok(!built.some((o) => o.kind === 'wood' && o.x === 2 && o.z === 0));
+  await click('↶');
+  assert.equal((await read()).length, 0);
+  await click('↷');
+  assert.deepEqual(await read(), built);
+  await p.reload();
+  await wait(700);
+  assert.deepEqual(await read(), built);
+  await click('Мастерская');
+  await click('Люди');
+  await click('Мира');
+  await wait(550);
+  await mark([-3.5, 3.5]);
+  await click('Игра');
+  await click('К двери');
+  await p.getByRole('button', { name: 'Закрыть дверь', exact: true }).waitFor();
+  await p.reload();
+  await p.getByRole('button', { name: 'Закрыть дверь', exact: true }).waitFor();
 }
 async function author(p, click, wait) {
   await click('Мастерская');

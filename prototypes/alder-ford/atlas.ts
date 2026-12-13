@@ -207,6 +207,16 @@ export function heightSampler(world: Atlas, level: number, riverbed = false) {
       b = Math.floor(z - 0.5),
       u = x - 0.5 - a,
       v = z - 0.5 - b;
-    return mix(mix(sample(a, b), sample(a + 1, b), u), mix(sample(a, b + 1), sample(a + 1, b + 1), u), v);
+    // Keep level pads and shore edges pinned. Avoid horizontal terraces at every sample on hills.
+    const corners = [sample(a, b), sample(a + 1, b), sample(a, b + 1), sample(a + 1, b + 1)];
+    if (corners.every((n) => n === corners[0])) return corners[0];
+    if ([0, 1, 32, 33].some((d) => fixed.has(cell({ x: a, z: b }) + d)))
+      return mix(mix(corners[0], corners[1], u), mix(corners[2], corners[3], u), v);
+    const curve = (l: number, p: number, q: number, r: number, t: number) => {
+      const slope = (a: number, b: number) => (a * b > 0 ? (2 * a * b) / (a + b) : 0);
+      return mix(p, q, t) + t * (1 - t) * ((1 - t) * slope(p - l, q - p) - t * slope(q - p, r - q));
+    };
+    const row = (j: number) => curve(sample(a - 1, j), sample(a, j), sample(a + 1, j), sample(a + 2, j), u);
+    return curve(row(b - 1), row(b), row(b + 1), row(b + 2), v);
   };
 }

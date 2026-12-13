@@ -17,6 +17,7 @@ import {
   lighting,
 } from './interior';
 import { deckHeight } from './spans';
+import { fillOutline, outline } from './outline';
 import { clearView } from './sight';
 import { batchStatic } from './batches';
 import { windowLight } from './architecture';
@@ -136,14 +137,60 @@ grid.position.y = 0.069;
 grid.material.transparent = true;
 grid.material.opacity = 0.3;
 const active = new T.Mesh(
-  new T.RingGeometry(0.353, 0.381, 48),
-  new T.MeshBasicMaterial({ color: '#ffdf52', side: T.DoubleSide }),
+  new T.RingGeometry(0.348, 0.36, 80),
+  new T.MeshBasicMaterial({ color: '#efc77a', side: T.DoubleSide, transparent: true, opacity: 0.78 }),
 );
 active.rotation.x = -Math.PI / 2;
 const hint = new T.Mesh(
   new T.BoxGeometry(1, 0.03, 1),
   new T.MeshBasicMaterial({ color: '#ffda56', transparent: true, opacity: 0.6 }),
 );
+let drafting = false;
+const corners: Point[] = [];
+const planGhost = new T.InstancedMesh(
+  hint.geometry,
+  new T.MeshBasicMaterial({ transparent: true, opacity: 0.74, depthTest: false, depthWrite: false }),
+  970,
+);
+planGhost.frustumCulled = false;
+planGhost.renderOrder = 40;
+planGhost.count = 0;
+planGhost.visible = false;
+scene.add(planGhost);
+function previewOutline(cursor?: Point) {
+  const points = cursor ? [...corners, cursor] : corners;
+  let count = 0;
+  const matrix = new T.Matrix4(),
+    color = new T.Color();
+  function mark(x: number, z: number, size: number, tint: string) {
+    planGhost.setMatrixAt(count, matrix.makeScale(size, 1, size).setPosition(x, height(x, z) + 0.12, z));
+    planGhost.setColorAt(count++, color.set(tint));
+  }
+  for (const p of fillOutline(points)) mark(p.x + 0.5, p.z + 0.5, 0.94, '#569d88');
+  points.forEach((p, i) => mark(p.x, p.z, 0.28, i ? '#ffe1a3' : '#ff823a'));
+  planGhost.count = count;
+  planGhost.visible = count > 0;
+  planGhost.instanceMatrix.needsUpdate = true;
+  if (planGhost.instanceColor) planGhost.instanceColor.needsUpdate = true;
+  dirty = true;
+}
+function stopOutline() {
+  drafting = false;
+  tool = 'wall';
+  corners.length = 0;
+  planGhost.count = 0;
+  planGhost.visible = false;
+  dirty = true;
+}
+function buildOutline() {
+  try {
+    const next = outline(map, corners, stone);
+    stopOutline();
+    commit(next);
+  } catch (e) {
+    say((e as Error).message);
+  }
+}
 const cast = roles.map((_, i) => traveller(i));
 const air = climate(scene);
 const models = cast.map((a) => a.root),
@@ -252,7 +299,7 @@ function rebuild() {
     }
   }
   bridge = bridgeModel(map);
-  buildings.add(bridge, paint(map, level !== 1), ...houses.map((h) => h.roof));
+  buildings.add(bridge, paint(map, level !== 1, height), ...houses.map((h) => h.roof));
 }
 rebuild();
 const land = (p: Point) =>
@@ -1088,45 +1135,51 @@ function hud() {
     : '';
   const has = (k: Kind) => map.some((p) => p.kind === k && (!delta(k) || exposed(p)));
   el('footer').innerHTML = edit
-    ? roofBrush >= 0
-      ? ['Скатная', 'Вальмовая', 'Парапет'].map((t, i) => button('roof' + i, t, roofBrush === i)).join('') +
-        button('roofClose', 'Готово')
-      : mode
-        ? stamp
-          ? (stamp && foundation(stamp)
-              ? button('arrange', 'Интерьер') +
-                button('baysW', 'Ширина ' + bounds(stamp).width) +
-                button('baysD', 'Глубина ' + bounds(stamp).depth) +
-                (stamp.kind === 'house'
-                  ? button('pitch', 'Крыша · ' + ['пологая', 'обычная', 'крутая'][stamp.pitch ?? 1]) +
-                    button('canopy', 'Навес · ' + ['нет', 'винный', 'морской'][stamp.canopy ?? 0]) +
-                    button('garden', 'Сад · ' + ['нет', 'лаванда', 'маки'][stamp.garden ?? 0])
-                  : '')
-              : '') +
-            button('relocate', 'Перенести', mode === 'move') +
-            button('duplicate', 'Копия', mode === 'copy') +
-            button('flip', 'Отразить') +
-            button('scale', 'Размер ' + Math.round((stamp.scale ?? 1) * 100) + '%') +
-            button('removePiece', 'Убрать')
-          : 'Нажми на предмет на карте'
-        : sculpt
-          ? ['Поднять', 'Опустить', 'Сгладить', 'Выровнять']
-              .map((mode) => button(mode, mode, sculpt === mode))
-              .join('')
-          : groups[category]
-              .filter((k) => level === 1 || !terrain(k) || k === 'wood' || k === 'paving')
-              .map((k) =>
-                button(k, icon(k) || '<i class="sample ' + k + '"></i>', k === tool && !roomTool).replace(
-                  '</button>',
-                  labels[k] + '</button>',
-                ),
-              )
-              .join('') +
-            (category === 'Стены'
-              ? button('room', '<i class="sample room"></i>Комната', roomTool && !wing) +
-                button('wing', 'Пристройка', roomTool && wing) +
-                button('finish', stone ? 'Камень' : 'Дерево', stone)
-              : '')
+    ? drafting
+      ? button('buildOutline', 'Построить · ' + corners.length) +
+        button('backCorner', 'Убрать угол') +
+        button('finish', stone ? 'Камень' : 'Дерево') +
+        button('cancelOutline', 'Отмена')
+      : roofBrush >= 0
+        ? ['Скатная', 'Вальмовая', 'Парапет'].map((t, i) => button('roof' + i, t, roofBrush === i)).join('') +
+          button('roofClose', 'Готово')
+        : mode
+          ? stamp
+            ? (stamp && foundation(stamp)
+                ? button('arrange', 'Интерьер') +
+                  button('baysW', 'Ширина ' + bounds(stamp).width) +
+                  button('baysD', 'Глубина ' + bounds(stamp).depth) +
+                  (stamp.kind === 'house'
+                    ? button('pitch', 'Крыша · ' + ['пологая', 'обычная', 'крутая'][stamp.pitch ?? 1]) +
+                      button('canopy', 'Навес · ' + ['нет', 'винный', 'морской'][stamp.canopy ?? 0]) +
+                      button('garden', 'Сад · ' + ['нет', 'лаванда', 'маки'][stamp.garden ?? 0])
+                    : '')
+                : '') +
+              button('relocate', 'Перенести', mode === 'move') +
+              button('duplicate', 'Копия', mode === 'copy') +
+              button('flip', 'Отразить') +
+              button('scale', 'Размер ' + Math.round((stamp.scale ?? 1) * 100) + '%') +
+              button('removePiece', 'Убрать')
+            : 'Нажми на предмет на карте'
+          : sculpt
+            ? ['Поднять', 'Опустить', 'Сгладить', 'Выровнять']
+                .map((mode) => button(mode, mode, sculpt === mode))
+                .join('')
+            : groups[category]
+                .filter((k) => level === 1 || !terrain(k) || k === 'wood' || k === 'paving')
+                .map((k) =>
+                  button(k, icon(k) || '<i class="sample ' + k + '"></i>', k === tool && !roomTool).replace(
+                    '</button>',
+                    labels[k] + '</button>',
+                  ),
+                )
+                .join('') +
+              (category === 'Стены'
+                ? button('outline', 'Контур') +
+                  button('room', '<i class="sample room"></i>Комната', roomTool && !wing) +
+                  button('wing', 'Пристройка', roomTool && wing) +
+                  button('finish', stone ? 'Камень' : 'Дерево', stone)
+                : '')
     : (has('stairs') ? button('stairs', '↑ Наверх') : '') +
       (has('hatch') ? button('hatch', '↓ Вниз') : '') +
       (has('door')
@@ -1202,6 +1255,23 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
   const id = b.dataset.id || b.id;
+  if (drafting) {
+    if (id === 'buildOutline') {
+      buildOutline();
+      return;
+    }
+    if (id === 'backCorner' || id === 'undo') {
+      corners.pop();
+      previewOutline();
+      hud();
+      return;
+    }
+    if (!['home', 'plus', 'minus', 'rot', 'grid', 'finish', 'help', 'motion'].includes(id)) {
+      stopOutline();
+      hud();
+      if (id === 'cancelOutline') return;
+    }
+  }
   if (id === 'motion') {
     motion = !motion;
     dirty = true;
@@ -1461,6 +1531,14 @@ document.addEventListener('click', (e) => {
       const prev = a.pop()!;
       install(prev.world, prev.level, false);
     }
+  } else if (id === 'outline') {
+    drafting = true;
+    roomTool = false;
+    tool = 'wall';
+    sculpt = '';
+    hint.visible = false;
+    hud();
+    say('Отметь углы и нажми на первую точку или «Построить»');
   } else if (id === 'room' || id === 'wing') {
     wing = id === 'wing';
     sculpt = '';
@@ -1663,6 +1741,26 @@ canvas.onpointerdown = (e) => {
     down = { v: floor(e), x: e.clientX, y: e.clientY, drag: false };
     return;
   }
+  if (drafting && e.button === 0) {
+    const v = floor(e),
+      q = { x: Math.round(v.x), z: Math.round(v.z) };
+    if (Math.max(Math.abs(q.x), Math.abs(q.z)) > 15) {
+      say('Выбери угол на карте');
+      return;
+    }
+    if (corners.length >= 3 && same(corners[0], q)) {
+      buildOutline();
+      return;
+    }
+    if (corners.length >= 64 || corners.some((p) => same(p, q))) {
+      say('Выбери другой угол или заверши контур');
+      return;
+    }
+    corners.push(q);
+    previewOutline();
+    hud();
+    return;
+  }
   if (edit && e.button === 0 && roomTool) {
     const v = floor(e);
     corner = { x: Math.floor(v.x), z: Math.floor(v.z) };
@@ -1678,6 +1776,9 @@ canvas.onpointerdown = (e) => {
     return;
   }
   down = { v: floor(e), x: e.clientX, y: e.clientY, drag: false };
+};
+canvas.onpointerleave = () => {
+  if (drafting) previewOutline();
 };
 canvas.onpointermove = (e) => {
   hint.material.color.set('#ffda56');
@@ -1714,6 +1815,11 @@ canvas.onpointermove = (e) => {
     target.z = T.MathUtils.clamp(target.z, -15, 15);
     view();
     hint.visible = false;
+    return;
+  }
+  if (drafting) {
+    const q = { x: Math.round(v.x), z: Math.round(v.z) };
+    previewOutline(Math.max(Math.abs(q.x), Math.abs(q.z)) <= 15 ? q : undefined);
     return;
   }
   const p = candidate(v);

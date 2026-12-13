@@ -276,7 +276,53 @@ export function model(p: Piece, open = false, low = false) {
   return group;
 }
 
-const shoreStone = new T.DodecahedronGeometry(1, 0);
+const shoreStone = new T.SphereGeometry(1, 16, 10);
+const rockVertices = shoreStone.attributes.position;
+for (let i = 0; i < rockVertices.count; i++) {
+  const x = rockVertices.getX(i),
+    y = rockVertices.getY(i),
+    z = rockVertices.getZ(i);
+  const r = 1 + 0.13 * Math.sin(7 * x + 1.6 * y) * Math.cos(5 * z - 2 * y);
+  rockVertices.setXYZ(i, x * r, Math.tanh(y * 1.7) * r * 0.83, z * r);
+}
+shoreStone.computeVertexNormals();
+// A shared mottled albedo and height map breaks up the repeated bank stones.
+const mineral = surface(256),
+  seedStone = new Kit();
+for (let y = 0; y < 256; y++)
+  for (let x = 0; x < 256; x++) {
+    const band = Math.sin(0.21 * y + Math.sin(0.085 * x) * 1.8 + Math.sin(y * 0.19 + x * 0.034));
+    const lichen = Math.sin(x * 0.13 + y * 0.37) + Math.sin(y * 0.09 - x * 0.08) + seedStone.rand();
+    const c = Math.floor(143 + band * 23 + seedStone.rand() * 77);
+    mineral.fillStyle = lichen > 2.02 ? '#899257' : 'rgb(' + c + ',' + c + ',' + Math.floor(c * 0.97) + ')';
+    mineral.fillRect(x, y, 1, 1);
+  }
+const mineralMap = new T.CanvasTexture(mineral.canvas);
+mineralMap.colorSpace = T.SRGBColorSpace;
+const bankRock = new T.MeshStandardMaterial({
+  map: mineralMap,
+  bumpMap: mineralMap,
+  bumpScale: 0.043,
+  roughness: 0.72,
+});
+attachSight(bankRock);
+const tuft = new T.BufferGeometry();
+const blades: number[] = [];
+for (let i = 0; i < 9; i++) {
+  const a = i * 2.4,
+    s = Math.sin(a),
+    c = Math.cos(a),
+    r = 0.04 + i * 0.009,
+    h = 0.13 + 0.072 * Math.sin(5 * i);
+  const x = s * r,
+    z = c * r,
+    u = 0.014 * c,
+    v = -0.014 * s;
+  const tip = [x * 1.74, h, z * 1.74];
+  blades.push(x - u, 0, z - v, x + u, 0, z + v, ...tip, x + u, 0, z + v, x - u, 0, z - v, ...tip);
+}
+tuft.setAttribute('position', new T.Float32BufferAttribute(blades, 3));
+tuft.computeVertexNormals();
 const unit = 64,
   ctx = surface(30 * unit);
 const map = new T.CanvasTexture(ctx.canvas);
@@ -335,7 +381,15 @@ material.onBeforeCompile = (shader, renderer) => {
     vec2 wobble=vec2(sin(g.y*7.-clock*1.1)+cos(g.x*5.+g.y*4.+clock),sin(g.x*7.+clock*1.6)+cos(g.y*13.-clock*3.));
     vec2 flow=g*.148+wobble*.006*gust;
     vec3 current=mix(texture2D(river,flow-vec2(0.,clock*.028)).rgb,texture2D(river,flow.yx*1.26-vec2(clock*.051,0.)).rgb,.39);
-    current*=vec3(.38,.75,1.03);
+    vec2 ripple=texture2D(river,flow*3.25+vec2(.02,-.09)*clock).rg;
+    vec2 eddy=texture2D(river,flow.yx*5.7+vec2(-.14,.036)*clock+wobble*.02).gb;
+    float shoal=1.-smoothstep(.45,.98,cover.r);
+    float crest=smoothstep(.11,.37,length(eddy-ripple));
+    current*=vec3(.33,.69,.86);
+    current+=vec3(.013,.072,.077)*shoal;
+    current+=vec3(.16,.29,.31)*crest*crest*(.25+.75*shoal);
+    float foam=1.-smoothstep(.014,.092,abs(cover.r-.505+eddy.x*.12));
+    current+=vec3(.35,.47,.42)*foam*(.18+.82*crest);
     current+=vec3(.28,.44,.49)*pow(max(0.,.5*wobble.x),7.)*.6;
     current+=vec3(.12,.22,.21)*(1.-smoothstep(.46,.59,cover.r))*(.8+.2*sin(clock*3.+g.x*7.));
     vec4 groundTex=texture2D(map,vMapUv);
@@ -352,9 +406,33 @@ material.onBeforeCompile = (shader, renderer) => {
     float lane=mix(pair.x,pair.y,smoothstep(-.35,.35,axis.y-axis.x));
     float rut=(1.-smoothstep(.008,.11,abs(lane-.265)+.04*grit))*smoothstep(.12,.49,length(axis));
     dirt*=vec3(.86,.95,1.08)*(.88+.27*grit-.23*rut);
+    vec3 scree=texture2D(track,g*.95+bank*.44).rgb;
+    float slope=1.-abs(inverseTransformDirection(normalize(vNormal),viewMatrix).y);
+    float exposed=smoothstep(.045,.31,slope+.08*grit)*turf;
     groundTex.rgb=mix(groundTex.rgb,dirt,verge);
+    float grain=dot(scree,vec3(.25,.55,.2));
+    float fleck=texture2D(track,g*5.2).r;
+    groundTex.rgb*=.69+.55*grain+.39*fleck;
+    groundTex.rgb*=1.-.27*smoothstep(.49,.74,fleck);
+    groundTex.rgb=mix(groundTex.rgb,vec3(.42,.39,.35)*(.11+grain)*(.81+.34*variation),exposed);
+    groundTex.rgb=mix(groundTex.rgb,vec3(dot(groundTex.rgb,vec3(.21,.72,.07))),.21*turf);
+    groundTex.rgb*=1.-.52*cover.b;
     diffuseColor*=mix(groundTex,vec4(current,1.),water);
     `,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `
+      #include <normal_fragment_maps>
+      vec3 flowNormal=normalize(vec3(.33*(eddy.x-ripple.x),1.,.51*(eddy.y-ripple.y)));
+      normal=normalize(mix(normal,mat3(viewMatrix)*flowNormal,water));
+      `,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,.24+.19*shoal,water);`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -385,7 +463,7 @@ const swatches = ['grass', 'road', 'water', 'paving'].map((_, i) => {
   );
   return ctx.createPattern(c.canvas, 'repeat')!;
 });
-export function paint(pieces: Piece[], interior = false) {
+export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: number, z: number) => number) {
   const ground = groundMap(pieces);
   coverage.fill(0);
   for (const p of pieces)
@@ -395,6 +473,9 @@ export function paint(pieces: Piece[], interior = false) {
       if (p.kind === 'water' || p.kind === 'bridge') coverage[id] = 255;
       if (p.kind === 'paving' || p.kind === 'wood' || p.kind === 'road') coverage[id + 3] = 255;
     }
+  for (const p of pieces)
+    if (['oak', 'pine', 'willow', 'apple', 'rock', 'house', 'chapel'].includes(p.kind))
+      coverage[((p.z + 15) * 30 + p.x + 15) * 4 + 2] = 255;
   terrainMask.needsUpdate = true;
 
   const k = new Kit();
@@ -473,13 +554,13 @@ export function paint(pieces: Piece[], interior = false) {
               );
           } else if (kind === 'water' && neighbor !== 'water' && neighbor !== 'bridge') {
             for (let j = 0; j < 5; j++) {
-              const r = 0.068 + k.rand() * 0.167,
-                offset = 0.45 + k.rand() * 0.19;
+              const r = 0.044 + k.rand() ** 1.6 * 0.229,
+                offset = 0.407 + k.rand() * 0.238;
               k.add(
                 p.x + 0.5 + dx * offset + dz * (j - 2) * 0.2,
-                -0.206,
+                -0.242 + k.rand() * 0.097,
                 p.z + 0.5 + dz * offset + dx * (j - 2) * 0.2,
-                r * 1.35,
+                r * (1.1 + k.rand() * 0.47),
                 r,
                 r,
                 k.pick(['#67645e', '#9d8a70', '#777560', '#b8a881']),
@@ -522,9 +603,37 @@ export function paint(pieces: Piece[], interior = false) {
       }
     }
   }
+  if (surfaceHeight && !interior) {
+    const grass = new Kit();
+    for (let z = -15; z < 15; z++)
+      for (let x = -15; x < 15; x++) {
+        if (ground.has(cell({ x, z }))) continue;
+        const count = 3 + Math.floor(4 * (1 + Math.sin(1.7 * x + Math.sin(z)) * Math.cos(z * 1.13)));
+        for (let j = 0; j < count; j++) {
+          const a = x + grass.rand(),
+            b = z + grass.rand(),
+            size = 0.51 + 0.73 * grass.rand();
+          k.add(
+            a,
+            surfaceHeight(a, b) - 0.025,
+            b,
+            size,
+            size,
+            size,
+            grass.pick(['#696e34', '#596834', '#897f43', '#727c42']),
+            tuft,
+            0,
+            grass.rand() * 6.28,
+          );
+        }
+      }
+  }
   if (interior) floorShading(ctx, pieces);
   map.needsUpdate = true;
-  return dressed(k);
+  const group = dressed(k);
+  for (const o of group.children)
+    if (o instanceof T.InstancedMesh && o.geometry === shoreStone) o.material = bankRock;
+  return group;
 }
 
 // One shared ridge surface for concave and courtyard footprints.
@@ -532,28 +641,58 @@ function hipRoof(floor: Point[], ids: Set<number>) {
   const pos: number[] = [],
     uv: number[] = [];
   const kit = new Kit();
-  const distance = (x: number, z: number) => {
-    for (let r = 0; r <= 5; r++)
-      for (let dx = -r - 1; dx <= r; dx++)
-        for (let dz = -r - 1; dz <= r; dz++) {
-          if (!ids.has(cell({ x: x + dx, z: z + dz }))) return r * 0.49;
-        }
-    return 3;
-  };
-  const heights = new Map<number, number>();
-  function vertex(x: number, z: number) {
-    const id = cell({ x, z });
-    if (!heights.has(id)) heights.set(id, distance(x, z));
-    pos.push(x, 2.38 + heights.get(id)!, z);
-    uv.push(x / 6, -z / 3);
+
+  // Sample a half-cell distance field from the eaves. Adjacent odd-width bays
+  // now share their ridge vertices instead of producing one pyramid per tile.
+  const nodes = new Set<number>(),
+    depth = new Map<number, number>();
+  const address = (x: number, z: number) => 2 * x + 128 * z;
+  const queue: number[] = [];
+  for (const { x, z } of floor)
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) {
+        const u = x + i / 2,
+          v = z + j / 2,
+          id = address(u, v);
+        if (nodes.has(id)) continue;
+        nodes.add(id);
+        for (const a of [Math.ceil(u) - 1, Math.floor(u)])
+          for (const b of [Math.ceil(v) - 1, Math.floor(v)])
+            if (!ids.has(cell({ x: a, z: b })) && !depth.has(id)) {
+              depth.set(id, 0);
+              queue.push(id);
+            }
+      }
+  for (const id of queue)
+    for (const d of [-65, -64, -63, -1, 1, 63, 64, 65]) {
+      if (nodes.has(id + d) && !depth.has(id + d)) {
+        depth.set(id + d, depth.get(id)! + 1);
+        queue.push(id + d);
+      }
+    }
+  const corner = (x: number, z: number) => new T.Vector3(x, 2.38 + 0.64 * depth.get(address(x, z))!, z);
+  function face(a: T.Vector3, b: T.Vector3, c: T.Vector3) {
+    const normal = new T.Triangle(a, b, c).getNormal(new T.Vector3());
+    for (const v of [a, b, c]) {
+      pos.push(v.x, v.y, v.z);
+      uv.push((Math.abs(normal.x) > Math.abs(normal.z) ? v.z : v.x) / 7.2, v.y / 3.9);
+    }
   }
   for (const { x, z } of floor) {
-    vertex(x, z);
-    vertex(x, z + 1);
-    vertex(x + 1, z);
-    vertex(x + 1, z);
-    vertex(x, z + 1);
-    vertex(x + 1, z + 1);
+    for (const u of [x, x + 0.5])
+      for (const v of [z, z + 0.5]) {
+        const a = corner(u, v),
+          b = corner(u, v + 0.5),
+          c = corner(u + 0.5, v + 0.5),
+          d = corner(u + 0.5, v);
+        if (a.y + c.y > b.y + d.y) {
+          face(a, b, c);
+          face(a, c, d);
+        } else {
+          face(a, b, d);
+          face(b, c, d);
+        }
+      }
     for (const [a, b] of [
       [1, 0],
       [0, 1],
@@ -568,6 +707,7 @@ function hipRoof(floor: Point[], ids: Set<number>) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, faces[3]);
+  mesh.receiveShadow = true;
   mesh.castShadow = true;
   mesh.userData.unique = true;
   const g = kit.build();

@@ -4,7 +4,7 @@ import { attachSight } from './sight';
 
 // Cross-sections from bottom to top: height, half-width, depth, forward offset.
 type Ring = [number, number, number, number?];
-export function form(rings: Ring[], folds = 0, n = 16) {
+export function form(rings: Ring[], folds = 0, n = 24) {
   const v: number[] = [],
     ix: number[] = [];
   rings.forEach(([y, w, d, z = 0], r) => {
@@ -127,8 +127,10 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
    vec3 cloth=restPoint*vec3(57.,78.,61.);
    vec3 detail=sin(cloth+sin(cloth.zxy*0.68));
    float weave=sin(cloth.x*3.+cloth.z*2.)*cos(cloth.y*3.);
+   float seam=sin(17.*restPoint.y+2.*sin(restPoint.x*22.));
+   diffuseColor.rgb*=.91+.09*seam;
    float fade=1.-smoothstep(.3,1.4,length(fwidth(cloth)));
-   diffuseColor.rgb*=1.+dot(detail,vec3(.047,.035,.041))*fade+.13*weave*fade*fade;
+   diffuseColor.rgb*=1.+dot(detail,vec3( .079,.056,.067))*fade+.13*weave*fade*fade;
    `,
       );
   };

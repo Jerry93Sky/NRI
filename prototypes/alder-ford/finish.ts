@@ -20,7 +20,7 @@ const finish = new T.MeshStandardMaterial({
   bumpMap: grain,
   bumpScale: 0.018,
   roughness: 0.8,
-  flatShading: true,
+  flatShading: false,
 });
 attachSight(finish);
 sightline(finish);
