@@ -41,15 +41,25 @@ try {
   }
   async function floor(name) { await click(name, floors); results.floorChanges++; }
   async function projection(name) { await click(name); results.projectionChanges++; }
+  // Switching material views can replace the canvas between two assertions.
+  // Wait for a measurable frame without accepting a blank or stale colour.
+  async function drawingBounds() {
+    let bounds;
+    await expect.poll(async () => {
+      bounds = await drawing.boundingBox();
+      return Boolean(bounds && bounds.width > 0 && bounds.height > 0);
+    }, { message: 'Map canvas should have a visible drawing area' }).toBe(true);
+    return bounds;
+  }
   async function boardPoint(x, y, view = 'top', level = 0) {
-    const bounds = await drawing.boundingBox();
+    const bounds = await drawingBounds();
     const point = camera(bounds.width, bounds.height, view).project({ x, y }, floorElevation(level));
     await page.mouse.click(bounds.x + point.x, bounds.y + point.y);
     results.canvasClicks++;
   }
   async function screenshot(name, fullPage = false) { await page.screenshot({ path: resolve(evidence, `${name}.png`), animations: 'disabled', fullPage }); }
   async function canvasColor(x, y, view = 'top') {
-    const bounds = await drawing.boundingBox();
+    const bounds = await drawingBounds();
     const point = camera(bounds.width, bounds.height, view).project({ x, y });
     return drawing.evaluate((canvas, { x, y }) => {
       const ratio = canvas.width / canvas.getBoundingClientRect().width;
