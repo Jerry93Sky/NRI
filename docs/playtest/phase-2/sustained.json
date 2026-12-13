@@ -1,0 +1,92 @@
+[
+  {
+    "name": "long-first-table-session",
+    "requests": 559,
+    "ms": 1846195,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 138,
+    "maxHttpMs": 2385.6,
+    "passed": true
+  },
+  {
+    "name": "four-first-table-session",
+    "requests": 680,
+    "ms": 1841945,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 137,
+    "maxHttpMs": 1573.3,
+    "passed": false
+  },
+  {
+    "name": "sustained-first-table-session",
+    "requests": 862,
+    "ms": 1845018,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 136,
+    "maxHttpMs": 2785.8,
+    "passed": true
+  },
+  {
+    "name": "duo-first-table-session",
+    "requests": 561,
+    "ms": 1843841,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 137,
+    "maxHttpMs": 1569.7,
+    "passed": true
+  },
+  {
+    "name": "group-first-table-session",
+    "requests": 871,
+    "ms": 1864998,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 137,
+    "maxHttpMs": 1740.1,
+    "passed": true
+  },
+  {
+    "name": "final2-first-table-session",
+    "requests": 126,
+    "ms": 113827,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 7,
+    "maxHttpMs": 2073.4,
+    "passed": false
+  },
+  {
+    "name": "final4-first-table-session",
+    "requests": 163,
+    "ms": 115006,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 9,
+    "maxHttpMs": 2173.9,
+    "passed": false
+  },
+  {
+    "name": "live2-first-table-session",
+    "requests": 558,
+    "ms": 1845920,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 140,
+    "maxHttpMs": 1720.0,
+    "passed": true
+  },
+  {
+    "name": "live4-first-table-session",
+    "requests": 877,
+    "ms": 1851648,
+    "limited": 0,
+    "serverErrors": 0,
+    "completedRounds": 139,
+    "maxHttpMs": 885.4,
+    "passed": true
+  }
+]

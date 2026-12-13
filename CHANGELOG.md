@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-13 · Gameplay First Phase 2
+
+- Split shared-IP traffic into bounded gameplay budgets with independent session checks. Consume authorized initiative events directly. Stop loading hidden adventure panels and refreshing personal catalogs on party edits.
+- Bring player status, token selection, quick NPCs, trash and turn tracking to the simple table. Give the player more room for the map. Warn about background aspect changes and explain the next step after publication.
+- Space new tokens near the edge of multi-floor maps. Disable dice retries until the table reconnects after a role change.
+- [Rehearsal, limitations and owner checks](docs/playtest/GAMEPLAY_FIRST_PHASE_2.md).
+
 ## 2026-12-13 · Gameplay First
 
 [Gameplay First](docs/playtest/GAMEPLAY_FIRST.md) · локальная игра по HTTP, простой стол, материалы и время суток. [Третий удар](docs/playtest/THIRD_BELL.md) для 2–3 игроков. Живая проверка открыта.

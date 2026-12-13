@@ -1,0 +1,106 @@
+{
+  "/api/campaigns": {
+    "count": 7,
+    "identical": 0
+  },
+  "/api/campaigns/:id/members": {
+    "count": 16,
+    "identical": 7
+  },
+  "/api/campaigns/:id/scenes": {
+    "count": 35,
+    "identical": 12
+  },
+  "/api/campaigns/:id/messages": {
+    "count": 8,
+    "identical": 0
+  },
+  "/api/campaigns/:id/initiative": {
+    "count": 87,
+    "identical": 77
+  },
+  "/api/campaigns/:id/lobby": {
+    "count": 7,
+    "identical": 2
+  },
+  "/api/campaigns/:id/adventure": {
+    "count": 11,
+    "identical": 6
+  },
+  "/api/campaigns/:id/rules-lock": {
+    "count": 1,
+    "identical": 0
+  },
+  "/api/campaigns/:id/character-admissions": {
+    "count": 1,
+    "identical": 0
+  },
+  "/api/campaigns/:id/character-starters": {
+    "count": 1,
+    "identical": 0
+  },
+  "/api/scenes/:id/tokens": {
+    "count": 78,
+    "identical": 45
+  },
+  "/api/scenes/:id/layers": {
+    "count": 83,
+    "identical": 67
+  },
+  "/api/scenes/:id/objects": {
+    "count": 83,
+    "identical": 57
+  },
+  "/api/scenes/:id/geometry": {
+    "count": 12,
+    "identical": 7
+  },
+  "/api/campaigns/:id/characters": {
+    "count": 6,
+    "identical": 1
+  },
+  "/api/item-studio/definitions": {
+    "count": 1,
+    "identical": 0
+  },
+  "/api/campaigns/:id/adventure/session-items": {
+    "count": 4,
+    "identical": 2
+  },
+  "/api/map-studio/projects": {
+    "count": 2,
+    "identical": 1
+  },
+  "/api/master-studio/materials": {
+    "count": 1,
+    "identical": 0
+  },
+  "/api/campaigns/:id/assets": {
+    "count": 3,
+    "identical": 1
+  },
+  "/api/map-studio/projects/:id": {
+    "count": 1,
+    "identical": 0
+  },
+  "/api/map-studio/media": {
+    "count": 1,
+    "identical": 0
+  },
+  "/api/map-studio/projects/:id/publications": {
+    "count": 2,
+    "identical": 0
+  },
+  "/api/scenes/:id/doors": {
+    "count": 61,
+    "identical": 56
+  },
+  "/api/scenes/:id/stairs": {
+    "count": 23,
+    "identical": 13
+  },
+  "/api/auth/me": {
+    "count": 2,
+    "identical": 0
+  }
+}

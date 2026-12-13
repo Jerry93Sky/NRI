@@ -1,5 +1,9 @@
 # Current execution state
 
+## Gameplay First Phase 2 · MANUAL_ACCEPTANCE_PENDING
+
+[Локальный стол, ограничения и проверка](../playtest/GAMEPLAY_FIRST_PHASE_2.md). Рабочая ветка codex/gameplay-first. После проверки остановиться до обратной связи владельца. Старый основной стенд 35443 не обновляется. P95 тумана ≤ 350 мс остаётся открытой целью.
+
 ## 13.12.2026 · Gameplay First · IN_PROGRESS
 
 [Локальный стол](../playtest/GAMEPLAY_FIRST.md). До игры заморожены расширения правил, транспорта и графики. Приёмка только после игры владельца.
