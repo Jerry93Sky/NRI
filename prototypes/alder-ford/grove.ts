@@ -1,0 +1,157 @@
+import * as T from 'three';
+import { Kit } from './art';
+import { attachSight } from './sight';
+import type { Piece } from './world';
+
+// Paint a spray of leaflets on a curved branch. Many sprays point outwards in a crown.
+const twig = new T.CylinderGeometry(0.27, 0.53, 1, 6, 1, true);
+const spray = new T.PlaneGeometry(1, 1, 2, 2);
+const positions = spray.attributes.position;
+for (let i = 0; i < positions.count; i++) {
+  const x = positions.getX(i),
+    y = positions.getY(i);
+  positions.setZ(i, 0.17 - 0.48 * x * x - 0.38 * y * y);
+}
+spray.computeVertexNormals();
+function foliage(needle: boolean) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!,
+    k = new Kit();
+  for (let n = 0; n < 330; n++) {
+    const a = k.rand() * Math.PI * 2,
+      r = Math.sqrt(k.rand()),
+      x = 128 + 106 * r * Math.cos(a),
+      y = 128 + 105 * r * Math.sin(a);
+    if (needle && Math.abs(x - 128) > (240 - y) * 0.57) continue;
+    const l = 4 + 9 * k.rand();
+    g.save();
+    g.translate(x, y);
+    g.rotate(needle ? Math.sign(128 - x) * 0.85 : a + k.rand());
+    g.fillStyle = k.pick(['#657151', '#485237', '#96a47c', '#404933']);
+    g.beginPath();
+    g.ellipse(0, 2, needle ? 2 : 5, l + 1, 0, 0, 7);
+    g.fill();
+    g.fillStyle = k.pick(['#b9bd87', '#edebb9', '#ffffff', '#b0c499', '#e5ebc5']);
+    g.beginPath();
+    g.ellipse(-1, -1, needle ? 1.7 : 4, l, 0, 0, 7);
+    g.fill();
+    g.restore();
+  }
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  const m = new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide });
+  attachSight(m);
+  return m;
+}
+const broad = foliage(false),
+  needles = foliage(true);
+export function foliageLight(night: boolean, dusk: boolean, wet: boolean) {
+  for (const mat of [broad, needles])
+    mat.color.set(night ? '#657ab2' : dusk ? '#ffbc78' : wet ? '#bdc9df' : '#fff8df');
+}
+const fruit = new T.IcosahedronGeometry(0.5);
+export function grove(p: Piece, size: number) {
+  const pine = p.kind === 'pine',
+    willow = p.kind === 'willow',
+    apple = p.kind === 'apple';
+  const wood = new Kit(),
+    leaves = new Kit();
+  wood.seed = 1 + Math.abs(7919 * p.x + 1931 * p.z + 13);
+  const rand = () => wood.rand();
+  rand();
+  const palette = pine
+    ? ['#40643e', '#58784b', '#305139', '#788543']
+    : willow
+      ? ['#a1a33f', '#879137', '#657e27']
+      : apple
+        ? ['#879435', '#90a349', '#547333']
+        : rand() > 0.32
+          ? ['#ceb13a', '#e8aa26', '#ae7622', '#a49723']
+          : ['#96a32e', '#6b912f', '#506d23', '#bbc43e'];
+  const limb = (a: T.Vector3, b: T.Vector3, width: number) => {
+    const d = b.clone().sub(a),
+      center = a.clone().lerp(b, 0.5),
+      e = new T.Euler().setFromQuaternion(
+        new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()),
+      );
+    wood.add(
+      ...center.toArray(),
+      width,
+      a.distanceTo(b) * 1.07,
+      width,
+      wood.pick(['#533723', '#765033', '#49301f']),
+      twig,
+      e.x,
+      e.y,
+      e.z,
+    );
+  };
+  const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+  const trunk = v(0.018, 0.38, 0);
+  limb(v(0, -0.02, 0), trunk, pine ? 0.075 : 0.125);
+  limb(trunk, v(-0.016, pine ? 0.99 : 0.83, 0.01), 0.067);
+  for (let j = 0; j < 7; j++)
+    limb(v(0, 0.15, 0), v(Math.sin(j * 2.4) * 0.13, -0.023, Math.cos(j * 2.4) * 0.13), 0.054);
+  const count = pine ? 34 : 20;
+  for (let j = 0; j < count; j++) {
+    const t = j / count,
+      a = j * 2.4 + rand() * 0.45,
+      s = Math.sin(a),
+      c = Math.cos(a),
+      r = pine ? 0.28 * (1 - t) + 0.014 : (0.2 + rand() * 0.15) * Math.sqrt(1 - t),
+      y = (pine ? 0.24 : 0.43) + t * (pine ? 0.75 : 0.51);
+    const tip = v(s * r, y, c * r);
+    limb(v(0, pine ? y + 0.067 : y - 0.21, 0), tip, pine ? 0.021 : 0.033);
+    for (let m = 0; m < (pine ? 2 : 4); m++) {
+      const angle = a + (m - 1) * 1.19;
+      const w = pine ? 0.32 * (1 - t) + 0.065 : 0.195 + rand() * 0.113;
+      const color =
+        '#' + new T.Color(wood.pick(palette)).multiplyScalar(0.42 + 1.24 * t + 0.35 * rand()).getHexString();
+      leaves.add(
+        tip.x + 0.055 * Math.sin(angle),
+        y + 0.08 * rand(),
+        tip.z + 0.055 * Math.cos(angle),
+        w,
+        pine ? w * 1.35 : w,
+        w,
+        color,
+        spray,
+        0,
+        angle,
+        rand() - 0.5,
+      );
+      leaves.add(tip.x, y, tip.z, w, w, w, color, spray, -1.17, angle, rand() * 3);
+    }
+    if (willow && r > 0.18)
+      for (let m = 0; m < 4; m++)
+        leaves.add(
+          s * (r + 0.09),
+          y - m * 0.11,
+          c * (r + 0.09),
+          0.11,
+          0.32,
+          0.11,
+          wood.pick(palette),
+          spray,
+          0,
+          a,
+          0.05,
+        );
+    if (apple) wood.add(s * (r + 0.08), y - 0.058, c * (r + 0.08), 0.035, 0.037, 0.035, '#c7411d', fruit);
+  }
+  const root = wood.build(),
+    crown = leaves.build();
+  crown.traverse((o) => {
+    if (o instanceof T.InstancedMesh) {
+      o.material = pine ? needles : broad;
+      o.receiveShadow = false;
+    }
+  });
+  root.add(crown);
+  root.userData.crown = crown;
+  root.scale.setScalar(size * (pine ? 0.97 : 0.82));
+  root.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));
+  root.rotation.y = p.flip ? Math.PI : 0;
+  return root;
+}

@@ -553,6 +553,7 @@ footer button {
   white-space: normal;
 }
 
+#sun,
 #weather,
 #motion {
   min-height: 40px;
@@ -567,6 +568,7 @@ footer button {
 #motion {
   width: 37px;
 }
+#sun:hover,
 #weather:hover,
 #motion:hover {
   background: #3d342d;
@@ -578,6 +580,7 @@ footer button {
   .brand {
     font-size: 17px;
   }
+  #sun,
   #weather,
   #motion {
     min-height: 33px;
@@ -586,4 +589,19 @@ footer button {
   #motion {
     width: 30px;
   }
+}
+#world:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 49%, transparent 51%, #07111d66 100%);
+}
+body[data-light='dusk'] #world:after {
+  background:
+    radial-gradient(ellipse at 8% 11%, #ffd1733d, transparent 58%),
+    radial-gradient(ellipse at center, transparent 47%, #30163073);
+}
+body[data-light='night'] #world:after {
+  background: radial-gradient(ellipse at center, transparent 42%, #0411249e);
 }

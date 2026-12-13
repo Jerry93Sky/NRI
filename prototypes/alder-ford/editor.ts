@@ -106,6 +106,7 @@ export function parse(text: string): Piece[] {
       throw Error();
     keys.add(key(p));
     if (p.scale !== undefined && ![0.75, 1, 1.25, 1.5].includes(p.scale)) throw Error();
+    if (p.roof !== undefined && (p.kind !== 'wood' || ![1, 2].includes(p.roof))) throw Error();
     if (p.stone !== undefined && typeof p.stone !== 'boolean') throw Error();
     if ([p.dx, p.dz].some((v) => v !== undefined && (!Number.isFinite(v) || Math.abs(v) > 0.49)))
       throw Error();
@@ -115,6 +116,7 @@ export function parse(text: string): Piece[] {
       z: p.z,
       kind: p.kind,
       side: p.side,
+      ...(p.roof ? { roof: p.roof } : {}),
       ...(p.stone ? { stone: true } : {}),
       ...(p.dx !== undefined ? { dx: p.dx } : {}),
       ...(p.dz !== undefined ? { dz: p.dz } : {}),

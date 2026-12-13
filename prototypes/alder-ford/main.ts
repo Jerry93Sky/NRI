@@ -1,3 +1,4 @@
+import { windowLight } from './architecture';
 import { extend, line, wallRun } from './construction';
 import * as T from 'three';
 import { traveller } from './actors';
@@ -48,7 +49,7 @@ renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 scene.background = new T.Color('#243846');
-const target = new T.Vector3(-0.6, 0, -0.8);
+const target = new T.Vector3(-0.6, 0, -3.1);
 let width = 28,
   angle = 0.48;
 let shownAngle = angle,
@@ -204,7 +205,9 @@ function switchTo(to: number) {
 let actors = start(),
   hero = exists(0) ? 0 : 1,
   edit = !(exists(0) || exists(1)),
+  dusk = false,
   night = false,
+  roofBrush = -1,
   tool: Kind | 'erase' = 'road',
   hasKey = false,
   hasBell = false,
@@ -229,6 +232,7 @@ function saveGame() {
         actors,
         hero,
         night,
+        dusk,
         weather,
         hasKey,
         hasBell,
@@ -284,6 +288,7 @@ function restoreGame() {
     actors = s.actors;
     hero = s.hero;
     night = !!s.night;
+    dusk = !night && s.dusk === true;
     weather = Number.isInteger(s.weather) && weatherNames[s.weather] ? s.weather : 0;
     forecast.value = String(weather);
     hasKey = !!s.hasKey;
@@ -336,8 +341,9 @@ function refresh() {
   saveGame();
   invalidate();
   cut = contents();
-  tint(night, level === 1 ? weather : 0);
-  for (const h of houses) h.roof.visible = !revealed(h);
+  tint(night, level === 1 ? weather : 0, dusk);
+  windowLight(night, dusk);
+  for (const h of houses) h.roof.visible = (edit && roofBrush >= 0 && !overview) || !revealed(h);
   grid.visible = false;
   showGrid(edit && gridEnabled && !overview);
   models.forEach(
@@ -371,13 +377,30 @@ function refresh() {
   sky.intensity = night ? 0.48 : 1.55;
   sky.color.set(night ? '#638ada' : '#fff3dc');
   sun.color.set(night ? '#8aaaff' : '#ffe0ae');
-  sun.intensity = night ? 0.5 : 2.55;
+  sun.intensity = night ? 0.61 : 2.4;
+  sun.position.set(dusk ? -14 : -10, dusk ? 8 : 17, 9);
+  if (dusk) {
+    sky.color.set('#abb5e7');
+    sky.intensity = 1.09;
+    sun.color.set('#ff9f4f');
+    sun.intensity = 3.12;
+  }
+  scene.fog = new T.Fog(night ? '#152036' : dusk ? '#c8805f' : '#a4b9b1', 46, night ? 83 : 99);
+  document.body.dataset.light = night ? 'night' : dusk ? 'dusk' : 'day';
+
   if (level === 1 && weather > 0 && weather < 4) {
     sun.intensity *= 0.54;
     sky.color.set(night ? '#6684b8' : '#dceaff');
     sun.color.set('#ceddfc');
   }
-  air.bind(objects, map);
+  const chimneys: T.Object3D[] = [];
+  for (const h of houses)
+    if (h.roof.visible && h.roof.userData.outlet) {
+      const source = new T.Object3D();
+      source.position.copy(h.roof.userData.outlet.position).add(h.roof.position);
+      chimneys.push(source);
+    }
+  air.bind(objects, map, chimneys);
   for (const l of lights.slice(0, 2)) l.intensity = night ? 13 : 0;
   hud();
 }
@@ -512,7 +535,10 @@ function ring(bell: Piece) {
       return;
     }
     tolls++;
-    if (tolls === 3) night = true;
+    if (tolls === 3) {
+      night = true;
+      dusk = false;
+    }
     say(tolls === 3 ? 'Третий удар · над бродом опустилась ночь' : 'Удар ' + tolls + ' из 3');
     chime();
     refresh();
@@ -546,7 +572,10 @@ function reset() {
   points.count = 0;
   hasBell = hasKey = false;
   tolls = 0;
-  night = false;
+  if (!edit) {
+    night = false;
+    dusk = false;
+  }
   place();
   vision(true);
   refresh();
@@ -669,7 +698,7 @@ function hud() {
 
   el('#motion').innerText = motion ? 'Ⅱ' : '▶';
   el('#motion').title = motion ? 'Остановить фоновые эффекты' : 'Включить фоновые эффекты';
-  el('#sun').innerText = night ? '☀ День' : '☾ Ночь';
+  (el('#sun') as HTMLSelectElement).selectedIndex = night ? 2 : dusk ? 1 : 0;
   el('#play').classList.toggle('on', !edit);
   el('#edit').classList.toggle('on', edit);
   document.body.classList.toggle('editing', edit);
@@ -697,38 +726,42 @@ function hud() {
         .filter((g) => !['Мебель', 'Жизнь', 'Окрестности', 'Очаг'].includes(g))
         .map((c) => button(c, c, !sculpt && category === c && tool !== 'erase'))
         .join('') +
+      (level === 1 ? button('roofs', 'Крыши', roofBrush >= 0) : '') +
       button('selectPiece', 'Выбрать', !!mode) +
-      button('erase', 'Ластик', tool === 'erase' && !mode) +
+      button('erase', 'Ластик', tool === 'erase' && !mode && roofBrush < 0) +
       (terrain(tool) || sculpt ? button('size', 'Кисть ×' + brushSize) : '')
     : '';
   const has = (k: Kind) => map.some((p) => p.kind === k && (!delta(k) || exposed(p)));
   el('footer').innerHTML = edit
-    ? mode
-      ? stamp
-        ? button('relocate', 'Перенести', mode === 'move') +
-          button('duplicate', 'Копия', mode === 'copy') +
-          button('flip', 'Отразить') +
-          button('scale', 'Размер ' + Math.round((stamp.scale ?? 1) * 100) + '%') +
-          button('removePiece', 'Убрать')
-        : 'Нажми на предмет на карте'
-      : sculpt
-        ? ['Поднять', 'Опустить', 'Сгладить', 'Выровнять']
-            .map((mode) => button(mode, mode, sculpt === mode))
-            .join('')
-        : groups[category]
-            .filter((k) => level === 1 || !terrain(k) || k === 'wood' || k === 'paving')
-            .map((k) =>
-              button(k, icon(k) || '<i class="sample ' + k + '"></i>', k === tool && !roomTool).replace(
-                '</button>',
-                labels[k] + '</button>',
-              ),
-            )
-            .join('') +
-          (category === 'Стены'
-            ? button('room', '<i class="sample room"></i>Комната', roomTool && !wing) +
-              button('wing', 'Пристройка', roomTool && wing) +
-              button('finish', stone ? 'Камень' : 'Дерево', stone)
-            : '')
+    ? roofBrush >= 0
+      ? ['Скатная', 'Вальмовая', 'Парапет'].map((t, i) => button('roof' + i, t, roofBrush === i)).join('') +
+        button('roofClose', 'Готово')
+      : mode
+        ? stamp
+          ? button('relocate', 'Перенести', mode === 'move') +
+            button('duplicate', 'Копия', mode === 'copy') +
+            button('flip', 'Отразить') +
+            button('scale', 'Размер ' + Math.round((stamp.scale ?? 1) * 100) + '%') +
+            button('removePiece', 'Убрать')
+          : 'Нажми на предмет на карте'
+        : sculpt
+          ? ['Поднять', 'Опустить', 'Сгладить', 'Выровнять']
+              .map((mode) => button(mode, mode, sculpt === mode))
+              .join('')
+          : groups[category]
+              .filter((k) => level === 1 || !terrain(k) || k === 'wood' || k === 'paving')
+              .map((k) =>
+                button(k, icon(k) || '<i class="sample ' + k + '"></i>', k === tool && !roomTool).replace(
+                  '</button>',
+                  labels[k] + '</button>',
+                ),
+              )
+              .join('') +
+            (category === 'Стены'
+              ? button('room', '<i class="sample room"></i>Комната', roomTool && !wing) +
+                button('wing', 'Пристройка', roomTool && wing) +
+                button('finish', stone ? 'Камень' : 'Дерево', stone)
+              : '')
     : (has('stairs') ? button('stairs', '↑ Наверх') : '') +
       (has('hatch') ? button('hatch', '↓ Вниз') : '') +
       (has('door')
@@ -758,7 +791,7 @@ file.onchange = async () => {
     const loaded = readAtlas(await f.text());
     if (edit) {
       install(loaded);
-      target.set(-0.6, 0, -0.8);
+      target.set(-0.6, 0, -3.1);
       width = 28;
       view();
     }
@@ -766,7 +799,7 @@ file.onchange = async () => {
     say('Не удалось открыть карту. Проверь файл JSON.');
   }
 };
-function select(i: number) {
+function select(i: number, center = false) {
   if (!path.length) {
     hero = i;
     switchTo(actorLevels[i]);
@@ -774,14 +807,20 @@ function select(i: number) {
     saveGame();
     dirty = true;
     const p = models[i].position.clone().project(camera);
-    if (Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.6) {
+    if (center || Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.6) {
       target.copy(models[i].position);
-      target.y = 0;
+      target.y = center ? 0.7 : 0;
       view();
     }
     hud();
   }
 }
+const daylight = document.querySelector<HTMLSelectElement>('#sun')!;
+daylight.onchange = () => {
+  night = daylight.selectedIndex === 2;
+  dusk = daylight.selectedIndex === 1;
+  refresh();
+};
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
@@ -804,6 +843,28 @@ document.addEventListener('click', (e) => {
   }
   if (edit) {
     if (id === 'edit') return;
+    if (id === 'roofs' || /^roof[0-2]$/.test(id)) {
+      if (overview) inspectBuilding();
+      roofBrush = id === 'roofs' ? 0 : Number(id.slice(-1));
+      stamp = undefined;
+      mode = '';
+      tool = 'erase';
+      roomTool = false;
+      sculpt = '';
+      sheet = false;
+      hint.visible = false;
+      refresh();
+      say('Выбери форму и нажми на крышу здания');
+      return;
+    }
+    if (roofBrush >= 0 && !['plus', 'minus', 'rot', 'home', 'undo', 'redo', 'download'].includes(id)) {
+      roofBrush = -1;
+      tool = 'wall';
+      category = 'Стены';
+      refresh();
+      if (id === 'roofClose') return;
+    }
+
     if (id === 'stack') {
       mode = '';
       stamp = undefined;
@@ -927,7 +988,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (id === 'home') {
-    target.set(-0.6, 0, -0.8);
+    target.set(-0.6, 0, -3.1);
     width = 28;
     angle = 0.48 + Math.round((shownAngle - 0.48) / (2 * Math.PI)) * Math.PI * 2;
     view();
@@ -937,10 +998,7 @@ document.addEventListener('click', (e) => {
     view();
     refresh();
   } else if (id === 'plus' || id === 'minus') zoom(id === 'plus' ? 0.8 : 1.25);
-  else if (id === 'sun') {
-    night = !night;
-    refresh();
-  } else if (id === 'play' || id === 'edit') {
+  else if (id === 'play' || id === 'edit') {
     if (path.length) return;
     if (id === 'play' && !exists(0) && !exists(1)) {
       say('Люди → поставь Миру или Яна на карту');
@@ -953,7 +1011,7 @@ document.addEventListener('click', (e) => {
     hint.visible = false;
     refresh();
     say(edit ? 'Левая кнопка — строить · правая — двигать карту' : 'Выбери героя и место на карте');
-  } else if (id === 'p0' || id === 'p1') select(Number(id[1]));
+  } else if (id === 'p0' || id === 'p1') select(Number(id[1]), true);
   else if (!edit) {
     if (id === 'reset') reset();
     else task(id);
@@ -996,7 +1054,7 @@ document.addEventListener('click', (e) => {
 });
 const ray = new T.Raycaster(),
   plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
-function floor(e: PointerEvent) {
+function floor(e: MouseEvent) {
   ray.setFromCamera(
     new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
     camera,
@@ -1227,7 +1285,7 @@ canvas.onpointermove = (e) => {
   }
   const p = candidate(v);
   dirty = edit || dirty;
-  hint.visible = edit && !overview;
+  hint.visible = edit && !overview && roofBrush < 0;
   if (terrain(tool)) hint.scale.set(brushSize, 1, brushSize);
   else hint.scale.set(p.side ? 0.19 : 1, 1, edge(p.kind) && !p.side ? 0.19 : 1);
   hint.position.set(
@@ -1272,6 +1330,26 @@ canvas.onpointerup = (e) => {
   const v = floor(e);
   if (edit) {
     if (overview) return;
+    if (roofBrush >= 0) {
+      const under = houses
+        .map((h) => ({ h, d: hit(h.roof)?.distance ?? Infinity }))
+        .filter((o) => isFinite(o.d))
+        .sort((a, b) => a.d - b.d);
+      const house =
+        under[0]?.h ?? houses.find((h) => h.tiles.has(cell({ x: Math.floor(v.x), z: Math.floor(v.z) })));
+      if (!house) {
+        say('Нужен деревянный пол с замкнутыми стенами');
+        return;
+      }
+      commit(
+        map.map((p) =>
+          p.kind === 'wood' && house.tiles.has(cell(p))
+            ? { ...p, roof: roofBrush === 2 ? 2 : roofBrush === 1 ? 1 : undefined }
+            : p,
+        ),
+      );
+      return;
+    }
     if (mode) {
       if (mode === 'select' || !stamp) {
         const o = hitPiece();
@@ -1339,7 +1417,14 @@ function zoom(s: number) {
 }
 canvas.onwheel = (e) => {
   e.preventDefault();
+  const before = width;
+  const aim = floor(e);
   zoom(Math.exp(0.001 * e.deltaY));
+  if (!overview) {
+    const shift = aim.sub(focus).multiplyScalar(1 - width / before);
+    target.x = T.MathUtils.clamp(target.x + shift.x, -15, 15);
+    target.z = T.MathUtils.clamp(target.z + shift.z, -15, 15);
+  }
 };
 function place() {
   actors.forEach((p, i) => models[i].position.set(p.x + 0.5, altitude(p) + 0.06, p.z + 0.5));

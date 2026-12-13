@@ -18,7 +18,7 @@ function hazeTexture() {
   c.fillRect(0, 0, 64, 64);
   return new T.CanvasTexture(canvas);
 }
-const soft = hazeTexture();
+export const soft = hazeTexture();
 const green = new Set(['oak', 'pine', 'willow', 'apple', 'flowers', 'reeds']);
 const fireKinds = new Set(['fire', 'hearth', 'lamp', 'candles', 'chandelier']);
 export function climate(scene: T.Scene) {
@@ -96,7 +96,7 @@ export function climate(scene: T.Scene) {
     y: wrap(i * 0.61803, 1),
     z: wrap(Math.cos(i * 29) * 487, 30),
   }));
-  function bind(objects: T.Group, map: Piece[]) {
+  function bind(objects: T.Group, map: Piece[], chimneys: T.Object3D[]) {
     effects.clear();
     flames = [];
     trees = [];
@@ -113,6 +113,13 @@ export function climate(scene: T.Scene) {
         : [];
       for (const s of plume) effects.add(s);
       flames.push({ o, kind, light, plume });
+    }
+    for (const o of chimneys) {
+      const plume = Array.from({ length: 6 }, () => new T.Sprite(smokeMat));
+      effects.add(...plume);
+      const light = new T.Sprite(blaze);
+      light.visible = false;
+      flames.push({ o, kind: 'chimney', light, plume });
     }
     for (let j = 0; j < Math.min(trees.length * 14, leaves.instanceMatrix.count); j++)
       leaves.setColorAt(j, new T.Color(['#b2ac31', '#54762e', '#e7c84c', '#88a63b'][j % 4]));
@@ -160,9 +167,12 @@ export function climate(scene: T.Scene) {
       const a = o.position.x * 0.56 + o.position.z * 0.47,
         sw = Math.sin(air * 1.9 + a) + 0.43 * Math.sin(air * 3.2 + a);
       // A rigid pivot at the roots; the separate leaf canopy responds to gusts.
-      sprite.material.rotation = 0.017 * wind * Math.sin(air * 2.15 + sprite.scale.y);
-      const size = sprite.scale.y;
-      sprite.position.x = 0;
+      const crown = o.userData.crown as T.Group | undefined;
+      const size = crown ? o.scale.y : sprite.scale.y;
+      if (crown) {
+        crown.rotation.z = 0.017 * wind * sw;
+        crown.rotation.x = 0.014 * wind * Math.cos(air * 1.3 + a);
+      } else sprite.material.rotation = 0.017 * wind * Math.sin(air * 2.15 + size);
       if (size < 2) continue;
       for (let k = 0; k < 14 && n < leaves.instanceMatrix.count; k++) {
         const r = seed[(j * 14 + k) % seed.length],
@@ -186,7 +196,7 @@ export function climate(scene: T.Scene) {
       const f = 0.9 + 0.12 * Math.sin(t * 13 + i) + 0.09 * Math.sin(t * 21 + i);
       const lamp = kind === 'lamp',
         fire = kind === 'fire' || kind === 'hearth';
-      const scale = o.userData.p.scale ?? 1;
+      const scale = o.userData.p?.scale ?? 1;
       const offset = lamp ? 1.23 : kind === 'chandelier' ? 1.63 : kind === 'candles' ? 0.9 : 0.46;
       light.position.copy(o.position).addScaledVector(front, 0.12 * scale);
       light.position.addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), offset * scale);
@@ -208,7 +218,7 @@ export function climate(scene: T.Scene) {
       plume.forEach((s, j) => {
         const age = wrap(t * 0.32 + j / 6, 1);
         s.position.copy(o.position);
-        s.position.y += (kind === 'house' ? 3.76 : 0.76) * scale + age * 1.75;
+        s.position.y += (kind === 'chimney' ? 0 : kind === 'house' ? 3.76 : 0.76) * scale + age * 1.75;
         s.position.x += age * wind * 0.8 + Math.sin(j + t * 2) * 0.1;
         s.scale.setScalar(0.23 + Math.sin(age * Math.PI) * 0.83);
       });

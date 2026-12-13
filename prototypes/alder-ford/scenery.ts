@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { frontage, roofJoinery, terrace } from './architecture';
+import { grove, foliageLight } from './grove';
 import { clock, gust } from './weather';
 import { Kit, piece } from './art';
 import { attachSight } from './sight';
@@ -58,6 +60,7 @@ stoneImage.drawImage(
   384,
 );
 const bricks = new T.CanvasTexture(stoneImage.canvas);
+bricks.wrapS = bricks.wrapT = T.RepeatWrapping;
 bricks.colorSpace = T.SRGBColorSpace;
 bricks.repeat.set(0.22, 0.53);
 const masonry = new T.MeshStandardMaterial({ map: bricks, color: '#c4bcb0' });
@@ -86,6 +89,7 @@ function pitched(x: number, z: number, w: number, h: number) {
         h * 0.94 * (1 - i / 16),
         '#794529',
       );
+  roofJoinery(group, kit, x, z, w, h, faces[3]);
   group.add(kit.build());
   return group;
 }
@@ -170,10 +174,13 @@ const flipped = spriteMats.map((mat) => {
   return m;
 });
 spriteMats.concat(flipped).forEach(attachSight);
-export function tint(night: boolean, weather: number) {
+export function tint(night: boolean, weather: number, dusk: boolean) {
+  foliageLight(night, dusk, weather > 0 && weather < 4);
   const daylight = ['#ffffff', '#b2c4d6', '#dee6fc', '#ced4da', '#ffffff'][weather];
   for (const [i, mat] of spriteMats.entries())
-    flipped[i].color.copy(mat.color.set(night ? (i >= 8 && i <= 11 ? '#ffdab1' : '#aabbdf') : daylight));
+    flipped[i].color.copy(
+      mat.color.set(night ? (i >= 8 && i <= 11 ? '#ffdab1' : '#aabbdf') : dusk ? '#ffbf90' : daylight),
+    );
 }
 export function icon(kind: Kind) {
   const i = icons.indexOf(kind);
@@ -195,6 +202,7 @@ export function model(p: Piece, open = false, low = false) {
     mesh.position.y = 1.15;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
+    if (p.kind !== 'wall') frontage(group, p.kind === 'door');
     group.position.set(p.x + (p.side ? 0 : 0.5), 0, p.z + (p.side ? 0.5 : 0));
     group.rotation.y = p.side ? Math.PI / 2 : 0;
     return group;
@@ -203,6 +211,7 @@ export function model(p: Piece, open = false, low = false) {
   if (index < 0 || (p.kind === 'chest' && open)) return piece(p, open, low);
   const group = new T.Group(),
     s = (p.scale ?? 1) * sizes[index] * (index < 4 ? 1 + 0.13 * Math.sin(p.x * 87 + p.z * 333) : 1);
+  if (['oak', 'pine', 'apple', 'willow'].includes(p.kind)) return grove(p, s);
   const sprite = new T.Sprite(spriteMats[index]);
   sprite.raycast = function (ray, hits) {
     const candidates: T.Intersection[] = [];
@@ -245,6 +254,11 @@ attachSight(material);
 const coverage = new Uint8Array(30 * 30 * 4);
 const terrainMask = new T.DataTexture(coverage, 30, 30);
 terrainMask.minFilter = terrainMask.magFilter = T.LinearFilter;
+const dirt = surface(512);
+dirt.drawImage(tiles, tiles.width / 2 + 3, 3, tiles.width / 2 - 6, tiles.height / 2 - 6, 0, 0, 512, 512);
+const track = new T.CanvasTexture(dirt.canvas);
+track.wrapS = track.wrapT = T.MirroredRepeatWrapping;
+track.colorSpace = T.SRGBColorSpace;
 const riverCanvas = surface(512);
 riverCanvas.drawImage(
   tiles,
@@ -273,9 +287,10 @@ material.onBeforeCompile = (shader, renderer) => {
     gust,
     terrainMask: { value: terrainMask },
     river: { value: river },
+    track: { value: track },
   });
   shader.fragmentShader =
-    'uniform float gridOn,clock,gust; uniform sampler2D terrainMask,river;\n' +
+    'uniform float gridOn,clock,gust; uniform sampler2D terrainMask,river,track;\n' +
     shader.fragmentShader
       .replace(
         '#include <map_fragment>',
@@ -287,10 +302,21 @@ material.onBeforeCompile = (shader, renderer) => {
     vec2 wobble=vec2(sin(g.y*7.-clock*1.1)+cos(g.x*5.+g.y*4.+clock),sin(g.x*7.+clock*1.6)+cos(g.y*13.-clock*3.));
     vec2 flow=g*.148+wobble*.006*gust;
     vec3 current=mix(texture2D(river,flow-vec2(0.,clock*.028)).rgb,texture2D(river,flow.yx*1.26-vec2(clock*.051,0.)).rgb,.39);
-    current*=vec3(.55,.93,1.22);
+    current*=vec3(.38,.75,1.03);
     current+=vec3(.28,.44,.49)*pow(max(0.,.5*wobble.x),7.)*.6;
     current+=vec3(.12,.22,.21)*(1.-smoothstep(.46,.59,cover.r))*(.8+.2*sin(clock*3.+g.x*7.));
     vec4 groundTex=texture2D(map,vMapUv);
+    vec2 pathUV=g+.19*vec2(sin(g.y*1.04)+.35*sin(g.y*2.7),sin(g.x*.81)+.28*cos(g.x*2.9));
+    vec3 dirt=texture2D(track,pathUV*.176).rgb;
+    float grit=texture2D(track,g*.77).r-.5;
+    float worn=texture2D(terrainMask,(pathUV+grit*.33)/30.+.5).g;
+    float verge=smoothstep(.22,.74,worn+grit*.46);
+    vec2 pair=abs(fract(pathUV)-.5);
+    vec2 axis=abs(vec2(texture2D(terrainMask,(g+vec2(1.,0.))/30.+.5).g-texture2D(terrainMask,(g-vec2(1.,0.))/30.+.5).g,texture2D(terrainMask,(g+vec2(0.,1.))/30.+.5).g-texture2D(terrainMask,(g-vec2(0.,1.))/30.+.5).g));
+    float lane=mix(pair.x,pair.y,smoothstep(-.35,.35,axis.y-axis.x));
+    float rut=(1.-smoothstep(.008,.11,abs(lane-.265)+.04*grit))*smoothstep(.12,.49,length(axis));
+    dirt*=vec3(.86,.95,1.08)*(.88+.27*grit-.23*rut);
+    groundTex.rgb=mix(groundTex.rgb,dirt,verge);
     diffuseColor*=mix(groundTex,vec4(current,1.),water);
     `,
       )
@@ -329,6 +355,7 @@ export function paint(pieces: Piece[], interior = false) {
   for (const p of pieces)
     if (terrainType(p.kind)) {
       const id = ((p.z + 15) * 30 + p.x + 15) * 4;
+      if (p.kind === 'road') coverage[id + 1] = 255;
       if (p.kind === 'water') coverage[id] = 255;
       if (p.kind === 'bridge') coverage[id + 2] = 255;
     }
@@ -340,37 +367,15 @@ export function paint(pieces: Piece[], interior = false) {
     ctx.fillStyle = swatches[0];
     ctx.fillRect(0, 0, 1920, 1920);
   }
-  for (const kind of ['road', 'water', 'paving', 'wood', 'bridge'] as const) {
+  for (const kind of ['water', 'paving', 'wood', 'bridge'] as const) {
     for (const p of pieces) {
       if (p.kind !== kind) continue;
       const x = (p.x + 15) * unit,
         z = (p.z + 15) * unit;
-      ctx.fillStyle = swatches[kind === 'road' ? 1 : kind === 'water' ? 2 : 3];
+      ctx.fillStyle = swatches[3];
       if (kind === 'water') {
         ctx.fillStyle = swatches[0];
         ctx.fillRect(x, z, 64, 64);
-      } else if (kind === 'road') {
-        ctx.beginPath();
-        ctx.arc(x + 32, z + 32, 3, 0, 2 * Math.PI);
-        for (const [dx, dz] of [
-          [1, 0],
-          [0, 1],
-          [-1, 0],
-          [0, -1],
-          [1, 1],
-          [1, -1],
-        ]) {
-          if (ground.get(cell(p) + dx + dz * 32) !== 'road') continue;
-          ctx.moveTo(x + 32, z + 32);
-          ctx.lineTo(x + 32 + dx * 64, z + 32 + dz * 64);
-        }
-        ctx.lineWidth = 66;
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = swatches[1];
-        ctx.stroke();
-        ctx.lineWidth = 1;
-        ctx.fill();
-        for (let n = 0; n < 100; n++) ctx.fillRect(x + k.rand() * 82 - 9, z + k.rand() * 82 - 9, 3, 3);
       } else if (kind === 'wood') {
         for (let j = 0; j < 5; j++) {
           ctx.fillStyle = k.pick(['#845335', '#996342', '#935c3b', '#a77148']);
@@ -393,6 +398,25 @@ export function paint(pieces: Piece[], interior = false) {
         ]) {
           const neighbor = ground.get(cell(p) + dx + dz * 32);
           if (kind === 'bridge' && neighbor === 'water') {
+            const bx = p.x + 0.5 + dx * 0.44,
+              bz = p.z + 0.5 + dz * 0.44;
+            const along = (t: number, y: number, width: number, h: number, depth: number, color: string) =>
+              k.add(bx + dz * t, y, bz + dx * t, dx ? depth : width, h, dx ? width : depth, color);
+            for (let j = 0; j < 4; j++)
+              along(-0.375 + j * 0.25, 0.345, 0.245, 0.113, 0.265, k.pick(['#d0b790', '#b19373', '#c4a684']));
+            along(0, -0.076, 0.995, 0.18, 0.38, '#92755a');
+            for (const sign of [-1, 1]) {
+              const near = ground.get(cell(p) + sign * (dz + dx * 32));
+              if (near === 'bridge') continue;
+              along(sign * 0.335, 0.12, 0.33, 1.14, 0.4, '#987454');
+              along(sign * 0.335, 0.691, 0.405, 0.12, 0.47, '#d7bd99');
+              along(sign * 0.335, 1.13, 0.061, 0.89, 0.06, '#553221');
+              along(sign * 0.335, 1.09, 0.34, 0.58, 0.055, '#862a17');
+              along(sign * 0.335, 1.14, 0.072, 0.296, 0.066, '#ffb74c');
+              along(sign * 0.335, 1.185, 0.211, 0.061, 0.068, '#ffb74c');
+              along(sign * 0.335, 1.5, 0.406, 0.05, 0.083, '#ba8542');
+            }
+
             for (let j = -1; j <= 1; j++)
               k.add(
                 p.x + 0.5 + dx * 0.44 + dz * j * 0.33,
@@ -405,7 +429,7 @@ export function paint(pieces: Piece[], interior = false) {
               );
           } else if (kind === 'water' && neighbor !== 'water' && neighbor !== 'bridge') {
             for (let j = 0; j < 5; j++) {
-              const r = 0.055 + k.rand() * 0.14,
+              const r = 0.068 + k.rand() * 0.167,
                 offset = 0.45 + k.rand() * 0.19;
               k.add(
                 p.x + 0.5 + dx * offset + dz * (j - 2) * 0.2,
@@ -414,11 +438,28 @@ export function paint(pieces: Piece[], interior = false) {
                 r * 1.35,
                 r,
                 r,
-                k.pick(['#796e60', '#98917d', '#797864', '#a79c83']),
+                k.pick(['#67645e', '#9d8a70', '#777560', '#b8a881']),
                 shoreStone,
                 k.rand(),
                 k.rand(),
               );
+              if (j % 2 === 0)
+                for (let t = 0; t < 6; t++) {
+                  const angle = t * 2.39;
+                  k.add(
+                    p.x + 0.5 + dx * (offset + 0.12) + dz * ((j - 2) * 0.2 + 0.12 * Math.sin(angle)),
+                    0.035 + k.rand() * 0.061,
+                    p.z + 0.5 + dz * (offset + 0.12) + dx * ((j - 2) * 0.2 + 0.12 * Math.cos(angle)),
+                    0.024,
+                    0.12 + k.rand() * 0.17,
+                    0.026,
+                    k.pick(['#8d9f36', '#8a912c', '#777122', '#cec665']),
+                    undefined,
+                    0.45 * Math.sin(angle),
+                    0,
+                    0.47 * Math.cos(angle),
+                  );
+                }
               ctx.fillStyle = k.pick(['#897857', '#878364', '#696956']);
               ctx.beginPath();
               ctx.arc(
@@ -520,10 +561,16 @@ export function rooms(map: Piece[]) {
       if (!ids.has(cell(p) + 32)) border.add(p.x + ':' + (p.z + 1) + ':h');
     }
     if ([...border].some((k) => !walls.has(k))) continue;
+    const style = map.find((p) => p.kind === 'wood' && p.roof && ids.has(cell(p)))?.roof;
     result.push({
       tiles: new Set(q.map(cell)),
       border,
-      roof: w * h !== q.length ? hipRoof(q, ids) : pitched(x + w / 2, z + h / 2, w + 0.5, h + 0.5),
+      roof:
+        style === 2
+          ? terrace(q, ids, masonry)
+          : style === 1 || w * h !== q.length
+            ? hipRoof(q, ids)
+            : pitched(x + w / 2, z + h / 2, w + 0.5, h + 0.5),
     });
   }
   return result;

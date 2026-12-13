@@ -58,6 +58,7 @@ export type Kind =
   | 'lamp';
 export type Piece = Point & {
   stone?: boolean;
+  roof?: 1 | 2;
   dx?: number;
   dz?: number;
   flip?: boolean;

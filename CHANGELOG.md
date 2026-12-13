@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford light and silhouettes
+
+- В мастерской обновлены персонажи, деревья, дороги, берега, мост и фасады. Выбор крыши хранится в карте. Добавлены закат, подсветка окон и приближение к курсору.
+- The map workshop updates characters, trees, roads, banks, bridges and facades. Roof choices persist with each map. Added sunset, warm windows and pointer-relative zoom.
+
 ## 2026-12-13 · Alder Ford in motion
 
 - В локальной мастерской появились походка и дыхание героев, течение, ветер, осадки, дым и искры. Камера сглаживает движение. Стены можно протягивать, объединять пристройки и менять отделку.

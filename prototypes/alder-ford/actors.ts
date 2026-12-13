@@ -38,6 +38,39 @@ export function traveller(i: number) {
     dress.add(0, -0.3, 0, 0.59, 0.78, 0.45, cloak, coat);
     dress.add(0, -0.245, 0.164, 0.34, 0.68, 0.092, linen, coat, -0.15);
   }
+  // Overlapping doublet panels, tied sash and a travelling satchel.
+  const metal = i === 1 ? '#98a9af' : '#a15e35',
+    trim = i === 0 ? '#ffbf63' : i === 1 ? '#dca95e' : '#f3d9b4';
+  for (let n = 0; n < 4; n++) {
+    const y = 0.215 + n * 0.059;
+    dress.add(
+      0,
+      y,
+      0.009,
+      0.438 + n * 0.012,
+      0.094,
+      0.325,
+      i === 1 ? (n % 2 ? '#435564' : '#516171') : n % 2 ? '#673421' : '#7b4127',
+      oval,
+    );
+    for (const s of [-1, 1]) dress.add(s * 0.113, y, 0.148, 0.023, 0.023, 0.018, trim, oval);
+  }
+  for (const s of [-1, 1]) {
+    dress.add(0.132 * s, 0.404, 0.132, 0.029, 0.254, 0.026, trim, oval, 0, 0, -0.96 * s);
+    dress.add(s * 0.155, 0.125, 0.11, 0.056, 0.084, 0.049, metal, tube);
+  }
+  dress.add(0.214, 0.107, 0.041, 0.134, 0.139, 0.142, '#8e4d27', oval);
+  dress.add(0.214, 0.136, 0.047, 0.142, 0.054, 0.157, boot, oval);
+  dress.add(0.21, 0.117, 0.117, 0.036, 0.047, 0.015, trim);
+  dress.add(0, 0.433, 0.196, 0.091, 0.092, 0.032, trim, oval);
+  dress.add(0, 0.432, 0.21, 0.057, 0.061, 0.024, i === 1 ? '#6bbabb' : '#72ac91', oval);
+  if (i === 1) {
+    dress.add(0, 0.34, -0.245, 0.49, 0.59, 0.22, leather, oval);
+    for (const s of [-1, 1]) dress.add(s * 0.126, 0.34, -0.333, 0.047, 0.54, 0.055, boot, oval);
+    dress.add(0, 0.555, -0.27, 0.68, 0.138, 0.146, '#85775c', tube, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1])
+      dress.add(0.209 * s, 0.555, -0.27, 0.15, 0.049, 0.153, leather, tube, 0, 0, Math.PI / 2);
+  }
   body.add(dress.build());
   const face = new Kit();
   face.add(0, 0.045, 0.02, 0.254, 0.33, 0.265, skin, oval);
@@ -64,6 +97,79 @@ export function traveller(i: number) {
         0.19,
       );
     face.add(0.142 * side, -0.036, 0.042, 0.024, 0.044, 0.031, gold, oval);
+  }
+  face.add(0, -0.034, 0.137, 0.078, 0.011, 0.014, '#834739', oval);
+  for (const s of [-1, 1]) {
+    face.add(0.052 * s, 0.047, 0.148, 0.04, 0.019, 0.012, '#f8dec8', oval);
+    face.add(0.052 * s, 0.047, 0.156, 0.016, 0.018, 0.009, '#352423', oval);
+    face.add(0.052 * s, 0.06, 0.147, 0.05, 0.009, 0.013, hair, oval);
+    face.add(s * 0.126, 0.003, 0, 0.043, 0.085, 0.064, skin, oval);
+    if (i === 0) {
+      for (let j = 0; j <= 9; j++) {
+        const a = j * 0.185;
+        face.add(
+          s * 0.158 * Math.sin(a),
+          0.037 + 0.186 * Math.cos(a),
+          0.1 - 0.023 * Math.sin(a),
+          0.061,
+          0.064,
+          0.117,
+          '#85202a',
+          oval,
+        );
+        face.add(
+          s * 0.158 * Math.sin(a),
+          0.037 + 0.186 * Math.cos(a),
+          0.156 - 0.023 * Math.sin(a),
+          0.037,
+          0.038,
+          0.014,
+          trim,
+          oval,
+        );
+      }
+    } else {
+      for (let j = 0; j < 7; j++) {
+        const a = j * 0.44;
+        face.add(
+          s * 0.129 * Math.sin(a),
+          0.166 + 0.024 * Math.cos(3 * a),
+          0.118 * Math.cos(a),
+          0.072,
+          0.166,
+          0.089,
+          j % 2 ? hair : i === 1 ? '#4c2b17' : '#b95129',
+          oval,
+          0.22,
+          0,
+          -s * 0.44,
+        );
+      }
+    }
+    if (i === 1)
+      for (let j = 0; j < 5; j++)
+        face.add(
+          s * j * 0.023,
+          -0.067 + j * 0.012,
+          0.142 - j * 0.006,
+          0.049,
+          0.158 - 0.014 * j,
+          0.066,
+          j % 2 ? hair : '#502e1f',
+          oval,
+        );
+    if (i === 2)
+      for (let j = 0; j < 8; j++)
+        face.add(
+          s * (0.139 + 0.012 * Math.sin(3 * j)),
+          0.066 - j * 0.052,
+          0.102 + j * 0.009,
+          0.062,
+          0.083,
+          0.061,
+          j % 2 ? hair : '#be672f',
+          oval,
+        );
   }
   head.add(face.build());
   if (i !== 2) {
@@ -106,6 +212,26 @@ export function traveller(i: number) {
     d.add(0, -0.122, 0, 0.116, 0.242, 0.131, leather, tube);
     d.add(0, -0.226, 0, 0.123, 0.032, 0.136, gold, tube);
     d.add(0, -0.281, 0.008, 0.099, 0.149, 0.124, skin, oval);
+    for (let n = 0; n < 3; n++) {
+      c.add(
+        side * 0.014,
+        -0.017 - n * 0.049,
+        0,
+        0.217 - 0.016 * n,
+        0.095,
+        0.244 - 0.014 * n,
+        n === 0 ? metal : i === 1 ? '#465165' : cloak,
+        oval,
+        0,
+        0,
+        side * 0.13,
+      );
+      c.add(side * 0.111, -0.024 - n * 0.046, 0.016, 0.022, 0.023, 0.019, trim, oval);
+      d.add(0, -0.056 - 0.056 * n, 0, 0.127, 0.013, 0.142, n === 1 ? trim : boot, tube);
+    }
+    b.add(0, -0.326, 0.054, 0.167, 0.043, 0.278, '#241918', oval);
+    b.add(0, -0.257, 0.003, 0.15, 0.044, 0.177, boot, tube);
+    b.add(side * 0.075, -0.255, 0.02, 0.025, 0.033, 0.036, trim);
     thigh.add(a.build());
     shin.add(b.build());
     arm.add(c.build());
@@ -113,7 +239,7 @@ export function traveller(i: number) {
     return { thigh, shin, arm, fore, side };
   });
   root.scale.setScalar(i === 1 ? 1.12 : 1.04);
-  root.rotation.y = i === 1 ? -0.3 : 0.7;
+  root.rotation.y = i === 1 ? -0.16 : 0.93;
   root.traverse((o) => {
     if (o instanceof T.InstancedMesh) o.castShadow = false;
   });
@@ -145,11 +271,12 @@ export function traveller(i: number) {
       for (const { thigh, shin, arm, fore, side } of limbs) {
         const stride = Math.sin(phase) * side * walk;
         const bend = 0.56 * Math.max(0, side * Math.cos(phase)) * walk;
-        thigh.rotation.x = -0.52 * stride - bend * 0.42;
+        thigh.rotation.x = -0.52 * stride - bend * 0.42 + side * 0.105 * (1 - walk);
+        thigh.rotation.z = side * 0.067 * (1 - walk);
         shin.rotation.x = bend;
-        arm.rotation.x = 0.52 * stride + 0.04 * breath;
-        arm.rotation.z = side * 0.095;
-        fore.rotation.x = -0.24 - 0.24 * walk;
+        arm.rotation.x = 0.48 * stride + 0.04 * breath;
+        arm.rotation.z = side * (0.117 + 0.022 * breath);
+        fore.rotation.x = -0.37 - 0.24 * walk - 0.09 * side;
       }
     },
   };
