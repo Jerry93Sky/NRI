@@ -1,0 +1,74 @@
+import * as T from 'three';
+import { type Piece, type Point, key } from './world';
+
+// Presentation only. Never use a client texture to authorize a campaign view.
+const size = 160,
+  span = 32;
+const mask = new Uint8Array(size * size);
+const fog = new T.DataTexture(mask, size, size, T.RedFormat);
+fog.magFilter = fog.minFilter = T.LinearFilter;
+export function memory() {
+  return btoa(String.fromCharCode(...mask));
+}
+export function restoreMemory(value: string) {
+  const bytes = atob(value);
+  if (bytes.length === mask.length) for (let i = 0; i < bytes.length; i++) mask[i] = bytes.charCodeAt(i);
+}
+const enabled = { value: 0 };
+export function attachSight(material: T.Material) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.partyFog = { value: fog };
+    shader.uniforms.showFog = enabled;
+    shader.vertexShader =
+      'varying vec2 worldXZ;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+   worldXZ=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;
+   #include <project_vertex>`,
+      );
+    shader.fragmentShader =
+      'varying vec2 worldXZ; uniform sampler2D partyFog; uniform float showFog;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+   float sight=texture2D(partyFog,worldXZ/32.+.5).r;
+   outgoingLight=mix(outgoingLight,mix(vec3(.002,.006,.014),outgoingLight,sight),showFog);
+   #include <opaque_fragment>`,
+      );
+  };
+}
+export function updateSight(
+  heroes: Point[],
+  map: Piece[],
+  open: Set<string>,
+  night: boolean,
+  edit: boolean,
+  clear = false,
+) {
+  const walls = map.filter((p) => p.kind === 'wall' || (p.kind === 'door' && !open.has(key(p))));
+  enabled.value = edit ? 0 : 1;
+  for (let i = 0; i < mask.length; i++) {
+    const x = (((i % size) + 0.5) * span) / size - span / 2,
+      z = ((Math.floor(i / size) + 0.5) * span) / size - span / 2;
+    let value = clear ? 0 : Math.min(mask[i], 64);
+    for (const hero of heroes) {
+      const a = hero.x + 0.5,
+        b = hero.z + 0.5,
+        dx = x - a,
+        dz = z - b;
+      const strength = Math.min(1, ((night ? 6 : 20) - Math.hypot(dx, dz)) / 1.7);
+      if (strength <= value / 255) continue;
+      const blocked = walls.some((w) => {
+        const t = w.side ? (w.x - a) / dx : (w.z - b) / dz;
+        if (!(t > 0 && t < 1)) return false;
+        const cross = w.side ? b + t * dz - w.z : a + t * dx - w.x;
+        return cross >= 0 && cross <= 1;
+      });
+      if (!blocked) value = Math.round(255 * strength);
+      else if (!night && (x < -9 || x > -2 || z < -6 || z > 0)) value = Math.max(value, 135);
+    }
+    mask[i] = value;
+  }
+  fog.needsUpdate = true;
+}

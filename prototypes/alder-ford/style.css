@@ -1,0 +1,207 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  font:
+    15px 'Segoe UI',
+    sans-serif;
+  color: #fff4d2;
+  background: #181920;
+}
+canvas {
+  touch-action: none;
+}
+header,
+nav,
+section,
+footer,
+aside,
+.brand,
+button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  padding: 14px 20px;
+  justify-content: space-between;
+  background: linear-gradient(#130f0ae6, transparent);
+  pointer-events: none;
+}
+header > * {
+  pointer-events: auto;
+}
+.brand {
+  font: 23px Georgia;
+  text-shadow: 1px 2px 3px #000;
+  gap: 14px;
+}
+small {
+  display: block;
+  color: #ffdc91;
+  font: 600 10px 'Segoe UI';
+  letter-spacing: 2px;
+}
+.brand b {
+  font-size: 38px;
+  color: #edc681;
+}
+button,
+nav,
+footer,
+dialog,
+#toast:not(:empty) {
+  border-radius: 8px;
+  color: inherit;
+  background: linear-gradient(#262527f7, #111317fc);
+  border: 1px solid #aa8555;
+  box-shadow: 0 4px 14px #11090765;
+}
+button {
+  font: 600 14px 'Segoe UI';
+  cursor: pointer;
+  min-height: 40px;
+  padding: 7px 14px;
+  justify-content: center;
+}
+button:hover,
+button.on {
+  color: #241204;
+  background: linear-gradient(#ffe49c, #c69145);
+  border-color: #ffe4a9;
+}
+footer,
+nav,
+#toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px;
+  width: max-content;
+  max-width: 96vw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+nav {
+  top: 14px;
+}
+footer {
+  bottom: 18px;
+  padding: 8px;
+  border-radius: 12px;
+}
+nav button,
+footer button {
+  border-color: transparent;
+  box-shadow: none;
+  background: #ffffff06;
+}
+aside {
+  position: fixed;
+  flex-direction: column;
+  top: 24%;
+  gap: 10px;
+}
+#party {
+  left: 16px;
+}
+#party button {
+  flex-direction: column;
+  font-size: 12px;
+  padding: 6px;
+}
+#camera {
+  right: 16px;
+}
+#camera button,
+button#help {
+  width: 42px;
+  font-size: 23px;
+}
+#toast {
+  bottom: 103px;
+  padding: 10px 19px;
+  text-align: center;
+  pointer-events: none;
+}
+.face {
+  display: inline-block;
+  width: 36px;
+  height: 36px;
+  background: url('./party.png') 0 0/200% 200%;
+  border: 1px solid #e4b664;
+  border-radius: 50%;
+}
+aside .face {
+  width: 55px;
+  height: 55px;
+}
+.f1 {
+  background-position: 100% 0;
+}
+.f2 {
+  background-position: 0 100%;
+}
+.f3 {
+  background-position: 100% 100%;
+}
+hr {
+  height: 30px;
+  border: 0;
+  border-left: 1px solid #886439;
+  margin: 0 4px;
+}
+dialog {
+  max-width: min(465px, 90vw);
+  padding: 28px;
+  line-height: 1.55;
+}
+dialog::backdrop {
+  background: #09080699;
+}
+dialog h2 {
+  font: 28px Georgia;
+}
+dialog button {
+  margin: auto;
+}
+@media (max-width: 850px) {
+  .brand {
+    font-size: 16px;
+  }
+  .brand b,
+  .brand small {
+    display: none;
+  }
+  header {
+    padding: 9px;
+  }
+  nav {
+    top: 55px;
+  }
+  button {
+    padding: 5px 8px;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  footer {
+    bottom: 6px;
+  }
+  #toast {
+    bottom: 125px;
+  }
+  aside .face {
+    width: 35px;
+    height: 35px;
+  }
+  #party {
+    left: 5px;
+  }
+  #camera {
+    right: 5px;
+  }
+}

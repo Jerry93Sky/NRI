@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford
+
+Added an isolated [isometric editor and play prototype](prototypes/alder-ford/README.md) with local saves. No changes to the deployed tabletop or campaign schema.
+
 ## 2026-12-13 · Gameplay First 2.1
 
 - Keep a newly saved personal prefab selected when an older library response arrives late.

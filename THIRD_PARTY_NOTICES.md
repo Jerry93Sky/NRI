@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Alder Ford
+
+The standalone prototype uses Three.js 0.180.0 under the [MIT license](prototypes/alder-ford/THREE-LICENSE.txt). Its portrait atlas was generated for this prototype. The scene uses original procedural geometry.
+
 Record new third-party dependencies and assets with their source, license and required attribution in this file or the relevant generated license inventory.
 
 ## Map Studio materials

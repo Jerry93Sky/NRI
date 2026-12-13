@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Alder Ford](prototypes/alder-ford/README.md) · standalone isometric prototype with an inn editor and a short adventure for two heroes controlled by one person.
+
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. Fog retries respect the server's requested delay. The advanced table offers a Retry loading button. [Playtest feedback](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
 
 [GF18 · Dice](docs/playtest/GF18.md). Once the server result arrives, a missing acknowledgement no longer turns the next roll into a retry of the previous one.

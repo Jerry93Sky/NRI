@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ольховый брод · EVERDOOR</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="world"></main>
+    <header>
+      <div class="brand">
+        <b>♜</b>
+        <div><small>Т Р Е Т И Й　 У Д А Р</small>Ольховый брод</div>
+      </div>
+      <nav><button id="play">Игра</button><button id="edit">Мастерская</button></nav>
+      <section><button id="sun"></button><button id="help">?</button></section>
+    </header>
+    <aside id="party"></aside>
+    <aside id="camera">
+      <button id="home" title="Вся карта">⌖</button><button id="plus">+</button><button id="minus">−</button
+      ><button id="rot" title="Повернуть">↻</button>
+    </aside>
+    <div id="toast" role="status"></div>
+    <footer></footer>
+    <dialog>
+      <small>EVERDOOR　 /　 ЛОКАЛЬНЫЙ МАКЕТ</small>
+      <h2>Ольховый брод</h2>
+      <p>
+        Выбери Миру или Яна. Щёлкни по дороге, чтобы идти. Нажми на дверь трактира, чтобы подойти и открыть
+        её. Внутри найди сундук и отнеси колокольчик к звоннице за мостом.
+      </p>
+      <p>
+        В мастерской выбери инструмент и щёлкни по сетке. Дверь и окно заменяют участок стены. Повторный выбор
+        того же объекта ничего не меняет. Ластик сначала заделывает проём, затем удаляет стену.
+      </p>
+      <p>
+        Тяни карту мышью. Колесо меняет масштаб, ↻ поворачивает вид. Карта и ход партии хранятся в этом браузере. «Заново» возвращает героев на старт. Правка
+        постройки начинает игру заново.
+      </p>
+      <button onclick="this.parentNode.close()">К карте</button>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
