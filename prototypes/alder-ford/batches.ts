@@ -4,8 +4,10 @@ import * as T from 'three';
 // The editor owns and moves each source separately, including during terrain strokes.
 export function batchStatic(objects: T.Group, output: T.Group) {
   const buckets = new Map<string, T.Mesh[]>();
-  objects.updateMatrixWorld(true);
+  objects.updateWorldMatrix(true, true);
   for (const object of objects.children) {
+    const kind = object.userData.p.kind;
+    if (['house', 'chapel', 'mill', 'stall'].includes(kind)) continue;
     const crown = object.userData.crown;
     const visit = (part: T.Object3D) => {
       if (part === crown || !part.visible) return;

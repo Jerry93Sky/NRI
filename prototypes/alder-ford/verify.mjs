@@ -6,6 +6,8 @@ const require = createRequire(new URL('../../apps/web/package.json', import.meta
 const { chromium } = require('@playwright/test');
 const source = await createServer({ server: { middlewareMode: true, hmr: false } });
 try {
+  const { foundation } = await source.ssrLoadModule('/world.ts');
+  const { metre } = await source.ssrLoadModule('/units.ts');
   const { bounds, validatePlan, plans, interiorMap } = await source.ssrLoadModule('/interior.ts');
   let checked = 0;
   for (const kind of ['house', 'chapel'])
@@ -15,6 +17,9 @@ try {
           const h = { x: 0, z: 0, kind, side: false, bays: [w, d], scale };
           const b = bounds(h);
           validatePlan(h);
+          const pad = foundation(h);
+          assert.ok(Math.abs(2 * pad.w - b.width * metre) < 1e-8);
+          assert.ok(Math.abs(2 * pad.d - b.depth * metre) < 1e-8);
           assert.equal(
             interiorMap(h, plans(h)[0], 0).filter((o) => ['paving', 'wood'].includes(o.kind)).length,
             b.width * b.depth,
@@ -32,7 +37,7 @@ try {
     args: process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : [],
   });
   const errors = [];
-  for (const scenario of [layouts, interiors, author, bridge]) {
+  for (const scenario of [solo, layouts, interiors, author, bridge]) {
     const p = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => {
@@ -282,4 +287,24 @@ async function layouts(p, click, wait) {
   await p.reload();
   await see('↓ Спуститься');
   assert.equal((await run()).visit.storey, 2);
+}
+
+async function solo(p, click, wait) {
+  const run = () => p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3.run')));
+  const before = await run();
+  await click('Войти…');
+  await click('Вся группа');
+  await p.locator('[data-id=visit3]').click();
+  const exit = p.locator('[data-id=exitRoom]');
+  await exit.waitFor();
+  assert.equal((await run()).visit.solo, true);
+  await p.reload();
+  await exit.waitFor();
+  assert.equal(await p.locator('#party button').count(), 1);
+  await p.locator('#rot').click();
+  await wait(300);
+  await click('Выйти на улицу');
+  await p.locator('[data-id=visitList]').waitFor();
+  assert.deepEqual((await run()).actors[1], before.actors[1]);
+  assert.equal(await p.locator('#party button').count(), 2);
 }

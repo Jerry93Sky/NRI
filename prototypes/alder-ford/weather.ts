@@ -96,7 +96,8 @@ export function climate(scene: T.Scene) {
     y: wrap(i * 0.61803, 1),
     z: wrap(Math.cos(i * 29) * 487, 30),
   }));
-  function bind(objects: T.Group, map: Piece[], chimneys: T.Object3D[]) {
+  function bind(objects: T.Group, map: Piece[], chimneys: T.Object3D[], parent: T.Object3D) {
+    if (effects.parent !== parent) parent.add(effects, sparks);
     effects.clear();
     flames = [];
     trees = [];
@@ -197,7 +198,7 @@ export function climate(scene: T.Scene) {
       const f = 0.9 + 0.12 * Math.sin(t * 13 + i) + 0.09 * Math.sin(t * 21 + i);
       const lamp = kind === 'lamp',
         fire = kind === 'fire' || kind === 'hearth';
-      const scale = o.userData.p?.scale ?? 1;
+      const scale = kind === 'house' ? 1 : (o.userData.p?.scale ?? 1) * (o.userData.units ?? 1);
       const offset = lamp ? 1.23 : kind === 'chandelier' ? 1.63 : kind === 'candles' ? 0.9 : 0.46;
       light.position.copy(o.position).addScaledVector(front, 0.12 * scale);
       if (lamp)
@@ -229,7 +230,14 @@ export function climate(scene: T.Scene) {
           s.position.x -= 0.663 * scale * side;
           s.position.z -= 0.438 * scale * side;
         }
-        s.position.y += (kind === 'chimney' ? 0 : kind === 'house' ? 3.76 : 0.76) * scale + age * 1.75;
+        s.position.y +=
+          (kind === 'chimney'
+            ? 0
+            : kind === 'house'
+              ? (3.76 + 1.52 * (o.userData.p.upper?.length ?? 0)) * o.scale.y
+              : 0.76) *
+            scale +
+          age * 1.75;
         s.position.x += age * wind * 0.8 + Math.sin(j + t * 2) * 0.1;
         s.scale.setScalar(0.23 + Math.sin(age * Math.PI) * 0.83);
       });

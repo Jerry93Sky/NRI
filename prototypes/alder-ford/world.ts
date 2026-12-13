@@ -116,14 +116,17 @@ const neighbors = ({ x, z }: Point) => [
   { x, z: z - 1 },
   { x, z: z + 1 },
 ];
+import { metre } from './units';
 export function foundation(p: Piece) {
   if (p.kind !== 'house' && p.kind !== 'chapel') return;
   const scale = p.scale ?? 1;
   return {
     x: p.x + 0.5 + (p.dx ?? 0),
     z: p.z + 0.5 + (p.dz ?? 0),
-    w: (p.kind === 'chapel' ? 1.43 : 1.18) * scale + (p.bays?.[0] ?? 0) * 0.28,
-    d: (p.kind === 'chapel' ? 1.46 : 1.12) * scale + (p.bays?.[1] ?? 0) * 0.28,
+    w:
+      (Math.round(((p.kind === 'chapel' ? 1.43 : 1.18) * scale) / metre - 0.5) + 0.5 + (p.bays?.[0] ?? 0)) *
+      metre,
+    d: (Math.round(((p.kind === 'chapel' ? 2.92 : 2.24) * scale) / metre) / 2 + (p.bays?.[1] ?? 0)) * metre,
   };
 }
 export function footprint(p: Piece): Point[] {

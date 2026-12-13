@@ -1,3 +1,4 @@
+import { facadeScale, sill } from './units';
 import * as T from 'three';
 import { dressed } from './finish';
 import { Kit } from './art';
@@ -176,19 +177,20 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
       b(s * w * 0.5, h + 0.244, 0, 0.174, 0.14, d + 0.2, beam);
     }
     roof(0, h + 0.34, 0, w + 0.41, d + 0.47, chapel ? 1.15 : 1.03);
-    const z = d / 2 + 0.102;
+    const z = d / 2 + 0.046;
+    const door = chapel ? 0.54 : 0.38;
     for (let j = -4; j <= 4; j++) {
       const height = 1.018 + Math.sqrt(0.231 - (j * 0.105) ** 2);
-      b(j * 0.104, 0.32 + height / 2, z, 0.101, height, 0.121, j % 2 ? '#63351a' : '#834821');
+      b(door * j * 0.104, 0.32 + height / 2, z, door * 0.101, height, 0.121, j % 2 ? '#63351a' : '#834821');
     }
     for (const s of [-1, 1]) {
-      b(s * 0.524, 0.84, z, 0.152, 1.09, 0.21, chapel ? stone : beam);
-      for (const y of [0.608, 1.165]) b(s * 0.252, y, z + 0.077, 0.43, 0.048, 0.036, iron);
-      b(s * 0.074, 0.854, z + 0.103, 0.058, 0.072, 0.054, '#dca255', sphere);
+      b(s * door * 0.524, 0.84, z, door * 0.152, 1.09, 0.21, chapel ? stone : beam);
+      for (const y of [0.608, 1.165]) b(s * door * 0.252, y, z + 0.077, door * 0.43, 0.048, 0.036, iron);
+      b(s * door * 0.074, 0.854, z + 0.103, 0.058, 0.072, 0.054, '#dca255', sphere);
     }
-    arch(0, 1.361, z, 0.52, 0.161, chapel ? '#ceb48d' : beam);
+    arch(0, 1.61, z, 0.52 * door, 0.161 * door, chapel ? '#ceb48d' : beam);
     for (let j = 0; j < 3; j++)
-      b(0, 0.053 + j * 0.105, z + 0.341 - j * 0.12, 1.28 - j * 0.055, 0.107, 0.296, stone);
+      b(0, 0.053 + j * 0.105, z + 0.17 - j * 0.06, 0.68 - j * 0.045, 0.107, 0.141, stone);
     if (chapel) {
       // Pierced double belfry with a deep recess and two cast bells.
       const front = z + 0.236;
@@ -245,7 +247,7 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
       b(0, 5.119 + rise, front + 0.18, 0.458, 0.089, 0.092, '#dec590');
     } else {
       for (const s of [-1, 1]) {
-        b(s * 0.5, 1.231, z - 0.045, 0.083, 1.813, 0.115, beam);
+        b(s * 0.27, 1.231, z - 0.045, 0.083, 1.813, 0.115, beam);
         b(0, 2.132 + rise, s * d * 0.5, w + 0.2, 0.128, 0.156, beam);
         b(s * 0.771, 2.409 + rise, z - 0.04, 0.091, 0.81, 0.092, beam, undefined, 0, 0, s * 0.76);
       }
@@ -277,6 +279,8 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
   const model = source.clone();
   model.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));
 
+  model.scale.y = facadeScale;
+  model.position.y = sill - 0.32 * facadeScale;
   if (p.flip) model.rotation.y = Math.PI;
   return model;
 }

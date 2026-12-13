@@ -1,6 +1,6 @@
 # NRI Platform
 
-[Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype with footprint-based home and chapel layouts, up to three storeys, paired stairs and two-character party travel.
+[Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype with in-place house and chapel cutaways, up to three editable storeys and solo or party entry.
 
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. Fog retries respect the server's requested delay. The advanced table offers a Retry loading button. [Playtest feedback](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
 

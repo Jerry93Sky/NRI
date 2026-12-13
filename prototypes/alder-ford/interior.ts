@@ -1,3 +1,4 @@
+import { metre } from './units';
 import { cell, edge, key, foundation, solid, sides, same, type Kind, type Point, type Piece } from './world';
 
 export const furniture: Kind[] = [
@@ -23,8 +24,8 @@ export const lighting: Kind[] = ['hearth', 'candles', 'chandelier'];
 // Exterior map is a compressed village view. One interior bay spans 0.28 outdoor units.
 export function bounds(host: Piece) {
   const f = foundation(host)!;
-  const rx = Math.round(f.w / 0.28 - 0.5),
-    depth = Math.round((2 * f.d) / 0.28);
+  const rx = Math.round(f.w / metre - 0.5),
+    depth = Math.round((2 * f.d) / metre);
   const top = -Math.floor(depth / 2),
     bottom = top + depth - 1;
   return { rx, top, bottom, width: rx * 2 + 1, depth };

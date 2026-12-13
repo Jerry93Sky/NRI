@@ -1,3 +1,5 @@
+import { Site } from './site';
+import { metre, sill } from './units';
 import { gate, panelDetails, stairs } from './hall';
 import {
   interiorMap,
@@ -67,10 +69,13 @@ function invalidate() {
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
+const site = new Site();
+
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 scene.background = new T.Color('#243846');
 const target = new T.Vector3(-0.6, 0, -3.1);
+let initialFraming = true;
 let width = 28,
   angle = 0.48;
 let shownAngle = angle,
@@ -89,15 +94,17 @@ forecast.onchange = () => {
 };
 function view() {
   dirty = true;
-  const w = shownWidth;
+  const w = site.visible ? shownWidth * metre : shownWidth;
 
   const half = w / 2;
   camera.left = -half;
   camera.right = half;
   camera.top = (half * innerHeight) / innerWidth;
   camera.bottom = -camera.top;
-  camera.position.set(Math.sin(shownAngle) * 35, 28, Math.cos(shownAngle) * 35).add(focus);
-  camera.lookAt(focus);
+  const center = site.visible ? site.toMap(focus) : focus;
+  const turn = shownAngle + (site.visible ? site.yaw : 0);
+  camera.position.set(Math.sin(turn) * 35, 28, Math.cos(turn) * 35).add(center);
+  camera.lookAt(center);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 }
@@ -140,7 +147,8 @@ const cast = roles.map((_, i) => traveller(i));
 const air = climate(scene);
 const models = cast.map((a) => a.root),
   lights = [0, 1, 2, 3].map(() => new T.PointLight('#ffae52', 0, 6));
-const objects = new T.Group(),
+const modelScales = models.map((m) => m.scale.clone());
+let objects = new T.Group(),
   staticParts = new T.Group();
 scene.add(staticParts);
 const points = new T.InstancedMesh(
@@ -151,13 +159,15 @@ const points = new T.InstancedMesh(
 points.count = 0;
 points.frustumCulled = false;
 scene.add(points);
-scene.add(field, objects, sun, sky, buildings, grid, active, hint, ...models, ...lights);
+scene.add(site, sun.target, field, objects, sun, sky, buildings, grid, active, hint, ...models, ...lights);
 type Blueprint = { floors: Piece[][]; storey: number };
 type Interior = Blueprint & {
+  framed?: boolean;
   host: Piece;
   outside: Point[];
   levels: number[];
   leader: number;
+  arrival?: number;
   past: Blueprint[];
   future: Blueprint[];
   view: T.Vector3;
@@ -165,6 +175,7 @@ type Interior = Blueprint & {
   angle: number;
 };
 let inside: Interior | undefined;
+let solo = false;
 let roomStates = new Map<string, Set<string>>();
 const slot = 'everdoor.ford.v3';
 let world = demo(),
@@ -184,13 +195,10 @@ function walkingSurface(x: number, z: number) {
   let y = height(x, z);
   for (const building of entrances) {
     const f = foundation(building)!,
-      scale = building.scale ?? 1;
+      scale = 0.42;
     const offset = (z - f.z) * (building.flip ? -1 : 1) - f.d;
     if (Math.abs(x - f.x) < 0.63 * scale && offset >= 0 && offset < 0.58 * scale)
-      y = Math.max(
-        y,
-        height(f.x, f.z) + scale * (offset < 0.32 * scale ? 0.315 : offset < 0.45 * scale ? 0.21 : 0.105),
-      );
+      y = Math.max(y, height(f.x, f.z) + sill * (offset < 0.13 ? 1 : offset < 0.19 ? 0.667 : 0.333));
   }
   return y;
 }
@@ -207,23 +215,38 @@ function deform() {
 }
 let ground = groundMap(map),
   houses: ReturnType<typeof rooms> = [];
+let streetHouses: ReturnType<typeof rooms> = [];
 let bridge: T.Group;
 function rebuild() {
+  if (inside) {
+    height = () => 0;
+    ground = groundMap(map);
+    houses = [];
+    entrances = [];
+    const before = inside.framed ? site.toMap(focus) : focus.clone();
+    inside.framed = true;
+    site.draw(map, inside.storey, edit && gridEnabled);
+    focus.copy(site.toPlan(before));
+    view();
+    return;
+  }
   dispose(buildings);
   deform();
   ground = groundMap(map);
   entrances = map.filter((p) => foundation(p));
   houses = inside ? [] : rooms(map);
   if (level === 1) {
+    streetHouses = houses;
     const upper = groundMap(world.layers[2]);
     for (const house of houses) {
+      house.roof.scale.y = 0.39;
       if (![...house.tiles].every((id) => upper.has(id))) continue;
       const facade = new T.Group();
       for (const p of world.layers[2]) {
         if (edge(p.kind) && house.border.has(key(p))) facade.add(model(p));
       }
       if (!facade.children.length) continue;
-      house.roof.position.y = 2.3;
+      house.roof.position.y = 2.3 * 0.39;
       house.roof.add(facade);
     }
   }
@@ -303,6 +326,7 @@ function saveGame() {
               positions: actors,
               storey: inside.storey,
               leader: inside.leader,
+              solo: actorLevels[1 - inside.leader] !== 3,
             }
           : undefined,
         rooms: [...roomStates].map(([address, values]) => [address, [...values]]),
@@ -383,6 +407,7 @@ function restoreGame() {
     const host = world.layers[1].find((o) => foundation(o) && key(o) === s.visit?.address);
     const leader = [0, 1].includes(s.visit?.leader) ? s.visit.leader : hero;
     if (host && level === 1 && approaches(host).some((q) => same(q, actors[leader]))) {
+      solo = s.visit.solo === true;
       enterRoom(host, leader, s.visit.storey, s.visit.positions ?? { [hero]: s.visit.at });
       return;
     }
@@ -416,6 +441,7 @@ const revealed = (h: (typeof houses)[number]) =>
 const contents = () => houses.some(revealed);
 const exposed = (p: Point) => !houses.some((h) => h.tiles.has(cell(p)) && !revealed(h));
 function vision(clear = false) {
+  if (inside) return;
   updateSight(
     actors.slice(0, 2).filter((_, i) => exists(i) && actorLevels[i] === level),
     map,
@@ -436,10 +462,33 @@ function refresh() {
   windowLight(night, dusk);
   for (const h of houses) h.roof.visible = (edit && roofBrush >= 0 && !overview) || !revealed(h);
   grid.visible = false;
-  showGrid(edit && gridEnabled && !overview);
+  showGrid(edit && gridEnabled && !overview && !inside);
+  if (inside) {
+    site.orient(angle);
+    for (const h of streetHouses) {
+      const f = foundation(inside.host)!;
+      const x = Math.sin(angle + site.yaw),
+        z = Math.cos(angle + site.yaw);
+      h.roof.visible =
+        !h.tiles.has(cell(inside.host)) &&
+        ![...h.tiles].some((id) => {
+          const tx = ((((id + 16) % 32) + 32) % 32) - 16,
+            tz = (id - tx) / 32;
+          const dx = tx + 0.5 - f.x,
+            dz = tz + 0.5 - f.z;
+          return (
+            dx * x + dz * z > 0 &&
+            dx * x + dz * z < 6 &&
+            Math.abs(dx * z - dz * x) < Math.abs(f.w * z) + Math.abs(f.d * x) + 1
+          );
+        });
+    }
+  }
   models.forEach(
     (g, i) => (g.visible = !overview && exists(i) && actorLevels[i] === level && exposed(actors[i])),
   );
+  if (inside)
+    for (let i = 0; i < 2; i++) if (actorLevels[i] === 1 && exists(i) && !edit) models[i].visible = true;
   dispose(staticParts);
   // Preserve the tree buffers while moving, changing light or opening a door.
   const reuse = new Map<Piece, T.Object3D>();
@@ -477,8 +526,35 @@ function refresh() {
       if (!(partition(p, inside.host) && p.kind === 'door'))
         g.add(panelDetails(p, !inside.storey && inside.host.kind === 'chapel', low, bounds(inside.host).top));
     }
-    g.position.y = height(g.position.x, g.position.z);
+    if (level === 1) {
+      if (furniture.includes(p.kind)) g.scale.multiplyScalar(metre);
+      if (edge(p.kind)) g.scale.y = 0.39;
+
+      if (
+        [
+          'horse',
+          'cart',
+          'stall',
+          'tent',
+          'well',
+          'lamp',
+          'sheep',
+          'wolf',
+          'fire',
+          'flowers',
+          'rock',
+          'sign',
+          'hay',
+          'stairs',
+          'hatch',
+        ].includes(p.kind)
+      )
+        g.scale.multiplyScalar(0.47);
+    }
+    g.position.y = height(g.position.x, g.position.z) + (foundation(p) ? sill - 0.32 * g.scale.y : 0);
     g.userData.p = p;
+    g.userData.units =
+      level === 1 ? (furniture.includes(p.kind) ? metre : ['lamp', 'fire'].includes(p.kind) ? 0.47 : 1) : 1;
     g.userData.unlit = lighting.includes(p.kind) && open.has(key(p));
     objects.add(g);
     if (
@@ -488,8 +564,9 @@ function refresh() {
     ) {
       lights[n].position.copy(g.position);
       const light = lights[n++];
-      light.position.y += (p.kind === 'hearth' ? 0.62 : p.kind === 'chandelier' ? 2 : 1.28) * (p.scale ?? 1);
-      if (p.kind === 'hearth') light.position.z += (p.flip ? -1 : 1) * 0.52;
+      light.position.y +=
+        (p.kind === 'hearth' ? 0.62 : p.kind === 'chandelier' ? 2 : 1.28) * (p.scale ?? 1) * g.userData.units;
+      if (p.kind === 'hearth') light.position.z += (p.flip ? -1 : 1) * 0.52 * g.userData.units;
       light.color.set(p.kind === 'hearth' ? '#ff8b38' : '#ffb35a');
       light.userData.power = p.kind === 'hearth' ? 5.4 : inside ? 2.36 : 4.7;
       light.intensity = light.userData.power;
@@ -513,7 +590,7 @@ function refresh() {
     sky.intensity = night ? 0.48 : dusk ? 0.84 : 1.04;
     sky.color.set(night ? '#95ade4' : '#ffead3');
     sun.intensity = night ? 0.4 : dusk ? 1.27 : 2.06;
-    sun.position.set(-11, 9, -7);
+    sun.position.set(-11, 9, -7).applyQuaternion(site.quaternion);
   }
   if (level === 1 && weather > 0 && weather < 4) {
     sun.intensity *= 0.54;
@@ -527,24 +604,33 @@ function refresh() {
       source.position.copy(h.roof.userData.outlet.position).add(h.roof.position);
       chimneys.push(source);
     }
+  if (inside) {
+    sun.target.position.copy(site.toMap(target));
+    sun.position.add(sun.target.position);
+  } else sun.target.position.set(0, 0, 0);
   if (!edit) batchStatic(objects, staticParts);
-  air.bind(objects, map, chimneys);
+  air.bind(objects, map, chimneys, inside ? site : scene);
+  for (const light of lights) light.distance = inside ? 6 * metre : 6;
   if (!inside)
     for (const l of lights.slice(0, 2)) {
       l.color.set('#ffbc75');
       l.intensity = night ? 6.5 : 0;
     }
   const extent = inside
-    ? Math.max(7, bounds(inside.host).width * 0.78, bounds(inside.host).depth * 0.78)
+    ? metre * Math.max(7, bounds(inside.host).width * 0.78, bounds(inside.host).depth * 0.78)
     : 17;
   Object.assign(sun.shadow.camera, { left: -extent, right: extent, bottom: -extent, top: extent });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = inside ? 0.009 : 0.024;
+  sun.shadow.normalBias = inside ? 0.003 : 0.015;
   sun.shadow.bias = inside ? -0.00012 : -0.0002;
   hud();
 }
 function move(goal: Point[], action = () => {}) {
   if (path.length) return;
+  if (inside?.arrival !== undefined) {
+    inside.arrival = undefined;
+    place();
+  }
   const trail = route(
     actors[hero],
     goal,
@@ -693,6 +779,11 @@ function task(id: string) {
     say('Герой уже в пути');
     return;
   }
+  if (id === 'toggleParty') {
+    solo = !solo;
+    task('visitList');
+    return;
+  }
   if (id === 'visitList') {
     el('footer').innerHTML =
       entrances
@@ -705,7 +796,9 @@ function task(id: string) {
               (o.upper?.length ? ' · ' + (o.upper.length + 1) + ' эт.' : ''),
           ),
         )
-        .join('') + button('cancelVisit', 'Назад');
+        .join('') +
+      (exists(1 - hero) ? button('toggleParty', solo ? 'Один герой' : 'Вся группа', !solo) : '') +
+      button('cancelVisit', 'Назад');
     return;
   }
   if (id === 'cancelVisit') {
@@ -1073,6 +1166,8 @@ function select(i: number, center = false) {
     saveGame();
     dirty = true;
     const p = models[i].position.clone().project(camera);
+    if (center) initialFraming = false;
+    if (!inside && center && level === 1) width = Math.min(width, 6.8);
     if (!inside && (center || Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.6)) {
       target.copy(models[i].position);
       target.y = center ? 0.7 : 0;
@@ -1104,6 +1199,7 @@ document.addEventListener('click', (e) => {
   }
   if (id === 'grid') {
     gridEnabled = !gridEnabled;
+    if (inside) site.draw(map, inside.storey, gridEnabled);
     refresh();
     return;
   }
@@ -1302,6 +1398,11 @@ document.addEventListener('click', (e) => {
       return;
     }
     if (id === 'play' && edit) switchTo(actorLevels[hero]);
+    if (id === 'edit' && !edit && level === 1 && initialFraming) {
+      width = 28;
+      target.set(-0.6, 0, -3.1);
+      view();
+    }
     if (id === 'edit') fogs[level] = memory();
     edit = id === 'edit';
     if (!edit) select(hero);
@@ -1356,6 +1457,11 @@ function floor(e: MouseEvent) {
     new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
     camera,
   );
+  if (inside) {
+    const origin = site.toPlan(ray.ray.origin);
+    const dir = ray.ray.direction.clone().transformDirection(site.matrixWorld.clone().invert());
+    return origin.addScaledVector(dir, -origin.y / dir.y);
+  }
   const surface = ray.intersectObject(field, false)[0];
   const deck = bridge.userData.deck && ray.intersectObject(bridge.userData.deck, false)[0];
   if (deck && (!surface || deck.distance < surface.distance)) return deck.point as T.Vector3;
@@ -1576,6 +1682,7 @@ canvas.onpointermove = (e) => {
     return;
   }
   if (down && (down.drag || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5)) {
+    initialFraming = false;
     down.drag = true;
     target.copy(focus).add(down.v.clone().sub(v));
     target.x = T.MathUtils.clamp(target.x, -15, 15);
@@ -1706,7 +1813,7 @@ canvas.onpointerup = (e) => {
     change(candidate(v));
     return;
   }
-  const i = models.findIndex((m) => m.visible && hit(m));
+  const i = models.findIndex((m, i) => actorLevels[i] === level && m.visible && hit(m));
   if (i === 2) {
     task('ruta');
     return;
@@ -1736,7 +1843,8 @@ canvas.onpointerup = (e) => {
   else say('Здесь не пройти');
 };
 function zoom(s: number) {
-  width = T.MathUtils.clamp(width * s, 4.5, 54);
+  initialFraming = false;
+  width = T.MathUtils.clamp(width * s, level === 1 ? 1.6 : 4.5, 54);
   view();
 }
 canvas.onwheel = (e) => {
@@ -1751,13 +1859,34 @@ canvas.onwheel = (e) => {
   }
 };
 function place() {
-  actors.forEach((p, i) =>
-    models[i].position.set(p.x + 0.5, walkingSurface(p.x + 0.5, p.z + 0.5) + 0.06, p.z + 0.5),
-  );
+  actors.forEach((p, i) => {
+    const local = inside && actorLevels[i] === 3;
+    const parent = local ? site : scene;
+    const m = models[i];
+    if (m.parent !== parent) parent.add(m);
+    m.scale.copy(modelScales[i]).multiplyScalar(actorLevels[i] === 1 ? metre : 1);
+    if (!inside || local)
+      m.position.set(
+        p.x + 0.5,
+        walkingSurface(p.x + 0.5, p.z + 0.5) + (level === 1 ? 0.018 : 0.06),
+        p.z + 0.5,
+      );
+  });
+  active.scale.setScalar(level === 1 ? 0.47 : 1);
+}
+if (!edit && world.layers[1].some((o) => o.kind === 'mira' && o.x === -3 && o.z === 2)) {
+  width = shownWidth = 11;
+  target.set(-2.2, 0.35, 1.7);
+  focus.copy(target);
+  view();
 }
 restoreGame();
 place();
 refresh();
+if (!inside)
+  void renderer.compileAsync(site, camera, scene).catch(() => {
+    /* First draw can still compile lazily. */
+  });
 hint.visible = false;
 let elapsed = 0,
   last = 0;
@@ -1769,6 +1898,7 @@ canvas.onpointerleave = () => {
 let shadowAt = -1;
 renderer.setAnimationLoop((time) => {
   if (document.hidden) return;
+  if (site.animate(Math.min(0.05, 0.001 * (time - last)), motion)) invalidate();
   const moving =
     focus.distanceToSquared(target) > 0.000001 ||
     Math.abs(shownAngle - angle) > 0.0001 ||
@@ -1788,12 +1918,16 @@ renderer.setAnimationLoop((time) => {
   const from = m.position.clone();
   let direction: number | undefined;
   if (p) {
-    const to = new T.Vector3(p.x + 0.5, walkingSurface(p.x + 0.5, p.z + 0.5) + 0.06, p.z + 0.5);
+    const to = new T.Vector3(
+      p.x + 0.5,
+      walkingSurface(p.x + 0.5, p.z + 0.5) + (level === 1 ? 0.018 : 0.06),
+      p.z + 0.5,
+    );
     direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     const remaining = Math.hypot(to.x - m.position.x, to.z - m.position.z);
     m.position.lerp(to, Math.min(1, (dt * 4) / Math.max(remaining, 0.0001)));
-    m.position.y = walkingSurface(m.position.x, m.position.z) + 0.06;
-    const screen = m.position.clone().project(camera);
+    m.position.y = walkingSurface(m.position.x, m.position.z) + (level === 1 ? 0.018 : 0.06);
+    const screen = (inside ? site.toMap(m.position) : m.position.clone()).project(camera);
     if (Math.abs(screen.x) > 0.77 || Math.abs(screen.y) > 0.62) {
       target.lerp(new T.Vector3(m.position.x, 0, m.position.z), 0.14);
       view();
@@ -1818,21 +1952,50 @@ renderer.setAnimationLoop((time) => {
       }
     }
   }
+  const entering = inside && inside.arrival !== undefined ? inside : undefined;
+  if (entering) {
+    const r = entering;
+    r.arrival = motion ? r.arrival! + Math.min(dt, 0.045) : 1;
+    const door = entry(r.host);
+    for (let i = 0; i < 2; i++) {
+      if (actorLevels[i] !== 3) continue;
+      const t = T.MathUtils.smoothstep(r.arrival - (i === r.leader ? 0 : 0.24), 0.14, 0.65);
+      const a = actors[i];
+      const lateral = T.MathUtils.smoothstep(t, 0.66, 1);
+      const d = (1 - t) * (i === r.leader ? 1.95 : 2.9);
+      models[i].position.set(
+        0.5 + a.x * lateral,
+        0.06 - Math.min(0.45, Math.max(0, d - 0.5) * 0.51),
+        door.z + 0.5 + d + (a.z - door.z) * lateral,
+      );
+    }
+    if (r.arrival >= 0.9) {
+      r.arrival = undefined;
+      place();
+    }
+    invalidate();
+  }
   active.position.copy(m.position);
   active.position.y += 0.04;
   active.visible = !edit;
   if (!inside)
     for (let i = 0; i < 2; i++) {
       lights[i].position.copy(models[i].position);
-      lights[i].position.y += 1.65;
+      lights[i].position.y += level === 1 ? 0.5 : 1.65;
       lights[i].intensity = night && actorLevels[i] === level && exists(i) ? 6.5 : 0;
     }
   cast.forEach((rig, i) =>
     rig.update(
       elapsed,
       dt,
-      i === hero && p ? from.distanceTo(m.position) : 0,
-      i === hero ? direction : undefined,
+      entering && actorLevels[i] === 3
+        ? dt * 3.4
+        : i === hero && p && !inside
+          ? Math.min(0.25, from.distanceTo(m.position) / (level === 1 ? metre : 1))
+          : i === hero && p
+            ? Math.min(0.25, from.distanceTo(m.position))
+            : 0,
+      entering && actorLevels[i] === 3 ? Math.PI : i === hero ? direction : undefined,
     ),
   );
   air.update(elapsed, motion ? dt : 0, weather, level === 1 && !overview, night, camera);
@@ -1840,9 +2003,31 @@ renderer.setAnimationLoop((time) => {
     if (lights[i].intensity)
       lights[i].intensity =
         lights[i].userData.power + 0.29 * Math.sin(elapsed * 12 + i) + 0.21 * Math.cos(elapsed * 17);
-  if (p && time - shadowAt > 90) {
+  if ((p || entering) && time - shadowAt > 90) {
     renderer.shadowMap.needsUpdate = true;
     shadowAt = time;
+  }
+  if (inside) for (const l of lights) l.intensity *= metre * metre;
+  // Hide crowns in front of party members without changing trunk collisions.
+  if (level === 1 && !edit) {
+    const x = Math.sin(shownAngle),
+      z = Math.cos(shownAngle);
+    for (const o of objects.children) {
+      const crown = o.userData.crown;
+      if (!crown) continue;
+      crown.visible = !models.some((m, i) => {
+        if (i === 2 || !m.visible) return false;
+        const dx = o.position.x - m.position.x,
+          dz = o.position.z - m.position.z,
+          depth = dx * x + dz * z;
+        return (
+          depth > 0 &&
+          depth < 6.2 &&
+          Math.abs(dx * z - dz * x) < 1.17 &&
+          depth * 0.8 < o.position.y - m.position.y + o.scale.y + 0.65
+        );
+      });
+    }
   }
   renderer.render(scene, camera);
 });
@@ -1852,7 +2037,7 @@ function roomCamera() {
   const b = bounds(inside.host);
   target.set(0.5, 0.79, (b.top + b.bottom + 1) / 2);
   width = Math.max(b.width + 5, (innerWidth / innerHeight) * (b.depth * 0.62 + b.width * 0.29 + 3.45));
-  angle = 0.42;
+  angle = 0.42 + Math.round((shownAngle - 0.42) / (2 * Math.PI)) * Math.PI * 2;
   view();
 }
 function together(closing?: string) {
@@ -1912,6 +2097,20 @@ function enterRoom(host: Piece, leader = hero, storey = 0, positions?: Point[]) 
     say('Группа разделена');
     return;
   }
+  if (!objects.children.length) {
+    place();
+    refresh();
+  }
+  const pad = foundation(host)!;
+  const origin = height(pad.x, pad.z);
+  site.start(host, origin, objects, staticParts);
+  objects = new T.Group();
+  staticParts = new T.Group();
+  site.add(objects, points, hint, active, ...lights);
+  scene.add(staticParts);
+  shownWidth /= metre;
+  shownAngle -= site.yaw;
+
   inside = {
     host,
     storey,
@@ -1928,7 +2127,7 @@ function enterRoom(host: Piece, leader = hero, storey = 0, positions?: Point[]) 
   if (!edit) {
     fogs[level] = memory();
     actorLevels[hero] = 3;
-    if (join) actorLevels[other] = 3;
+    if (join && !solo) actorLevels[other] = 3;
   }
   level = 3;
   roomTool = false;
@@ -1937,7 +2136,8 @@ function enterRoom(host: Piece, leader = hero, storey = 0, positions?: Point[]) 
   roofBrush = -1;
   roomCamera();
   showRoom(storey, undefined, positions);
-  if (!edit && exists(other) && !join) say('Спутник остался снаружи · путь закрыт');
+  if (inside && motion && !edit && !positions && !storey) inside.arrival = 0;
+  if (!edit && !solo && exists(other) && !join) say('Спутник остался снаружи · путь закрыт');
 }
 function travel(step: Piece) {
   if (!inside || !together()) return;
@@ -2015,6 +2215,15 @@ function leaveRoom(save = false) {
       return;
     }
   }
+  focus.copy(site.toMap(focus));
+  shownWidth *= metre;
+  shownAngle += site.yaw;
+  dispose(objects);
+  dispose(staticParts);
+  objects.removeFromParent();
+  staticParts.removeFromParent();
+  ({ objects, staticParts } = site.end());
+  scene.add(points, hint, active, ...lights);
   inside = undefined;
   if (!edit) {
     actors = prev.outside;
@@ -2025,13 +2234,15 @@ function leaveRoom(save = false) {
   level = 1;
   map = world.layers[1];
   open = doors[1];
+  height = heightSampler(world, 1);
   target.copy(prev.view);
   if (!edit) {
     const a = actors[hero];
     target.set(a.x + 0.5, altitude(a) + 0.9, a.z - 0.6);
   }
-  width = edit ? prev.width : Math.min(prev.width, 18);
+  width = edit ? prev.width : Math.min(prev.width, 10);
   angle = edit ? prev.angle : prev.host.flip ? Math.PI + 0.36 : 0.36;
+  angle += Math.round((shownAngle - angle) / (2 * Math.PI)) * Math.PI * 2;
   view();
   mode = '';
   stamp = undefined;
@@ -2039,7 +2250,9 @@ function leaveRoom(save = false) {
   hint.visible = false;
   if (save && edit) commit(map.map((o) => (o === prev.host ? changed : o)));
   else {
-    rebuild();
+    ground = groundMap(map);
+    entrances = map.filter((o) => foundation(o));
+    houses = streetHouses;
     place();
     refresh();
   }

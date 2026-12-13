@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford cutaways
+
+- Готовые дома и часовня раскрываются на фундаменте в деревне. Изменены масштаб, движение камеры, видимость крон, переходы через порог и выбор состава группы. Добавлен замер интервалов между кадрами в Chromium.
+- Houses and chapel now open on their original foundations in the village. Updated scale, camera, canopy occlusion, threshold movement and solo entry. Added a Chromium frame pacing probe.
+
 ## 2026-12-13 · Alder Ford floor plans
 
 - Ширина и глубина готовых зданий определяют план. Добавлены перегородки с дверями, два верхних этажа, переходы группы и проверка доступности. Обновлены пропорции, окна, текстиль и лестницы.
