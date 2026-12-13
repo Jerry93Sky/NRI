@@ -11,7 +11,7 @@ try {
     args: process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : [],
   });
   const errors = [];
-  for (const scenario of [author, bridge]) {
+  for (const scenario of [interiors, author, bridge]) {
     const p = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => {
@@ -122,4 +122,51 @@ async function bridge(p, click, wait) {
   await p.locator('footer').getByText('Звонница　1/3', { exact: true }).waitFor({ timeout: 60000 });
   await wait(700);
   console.log(await p.locator('footer').innerText());
+}
+
+async function interiors(p, click, wait) {
+  const see = (s) => p.getByRole('button', { name: s, exact: true }).waitFor({ timeout: 30000 });
+  const enter = async (i) => {
+    await click('Войти…');
+    await p.locator('[data-id=visit' + i + ']').click();
+    await see('Выйти на улицу');
+  };
+  await enter(4);
+  await click('Погасить камин');
+  await see('Зажечь камин');
+  await click('Открыть сундук');
+  await see('Закрыть сундук');
+  await p.reload();
+  await see('Закрыть сундук');
+  await see('Зажечь камин');
+  await click('Мастерская');
+  await click('Мебель');
+  await click('Стул');
+  await wait(600);
+  await p.mouse.click(634, 477);
+  await p.locator('[data-id=roomUndo]').click();
+  await p.locator('[data-id=roomRedo]').click();
+  await click('Сохранить интерьер');
+  const download = async () => {
+    const dl = p.waitForEvent('download');
+    await click('Скачать');
+    const f = await (await dl).path();
+    const house = JSON.parse(require('fs').readFileSync(f, 'utf8')).layers[1].find((o) => o.fittings);
+    assert.equal(house?.fittings.length, 14);
+    assert.ok(house.fittings.some((o) => o.kind === 'chair' && o.x === 1 && o.z === 0));
+    return f;
+  };
+  const file = await download();
+  await click('Новая карта');
+  await p.locator('#file').setInputFiles(file);
+  await wait(800);
+  await download();
+  await click('Игра');
+  await enter(0);
+  await click('Ударить в колокол · 0/3');
+  await see('Ударить в колокол · 1/3');
+  await p.reload();
+  await see('Ударить в колокол · 1/3');
+  await click('Выйти на улицу');
+  await see('Войти…');
 }

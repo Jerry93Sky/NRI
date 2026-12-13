@@ -1,3 +1,6 @@
+import { floorShading } from './hall';
+import { furnishing } from './furniture';
+import { furniture } from './interior';
 import { stonework, dressed } from './finish';
 import { crossing, deckHeight } from './spans';
 import { building } from './village';
@@ -219,6 +222,7 @@ const thumbs = textures.map((t) => {
   return c.canvas.toDataURL();
 });
 export function model(p: Piece, open = false, low = false) {
+  if (furniture.includes(p.kind)) return furnishing(p, open);
   if (edge(p.kind) && !low && !open) {
     const group = new T.Group();
     const mesh = new T.Mesh(
@@ -517,6 +521,7 @@ export function paint(pieces: Piece[], interior = false) {
       }
     }
   }
+  if (interior) floorShading(ctx, pieces);
   map.needsUpdate = true;
   return dressed(k);
 }

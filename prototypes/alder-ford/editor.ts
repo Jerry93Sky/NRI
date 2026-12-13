@@ -98,7 +98,8 @@ export const groups: Record<string, Kind[]> = {
 export function fits(p: Piece) {
   return !outside(p) || (edge(p.kind) && !outside({ x: p.x - Number(p.side), z: p.z - Number(!p.side) }));
 }
-export function parse(text: string): Piece[] {
+import { checkFittings } from './interior';
+export function parse(text: string, nested = false): Piece[] {
   const data = JSON.parse(text);
   if (!Array.isArray(data) || data.length > 3660) throw Error();
   const keys = new Set<string>();
@@ -117,6 +118,15 @@ export function parse(text: string): Piece[] {
     )
       throw Error();
     keys.add(key(p));
+    if (
+      p.fittings !== undefined &&
+      (nested ||
+        !['house', 'chapel'].includes(p.kind) ||
+        !Array.isArray(p.fittings) ||
+        p.fittings.length > 62)
+    )
+      throw Error();
+
     if (p.scale !== undefined && ![0.75, 1, 1.25, 1.5].includes(p.scale)) throw Error();
     if (p.roof !== undefined && (p.kind !== 'wood' || ![1, 2].includes(p.roof))) throw Error();
     if (p.stone !== undefined && typeof p.stone !== 'boolean') throw Error();
@@ -128,6 +138,7 @@ export function parse(text: string): Piece[] {
       z: p.z,
       kind: p.kind,
       side: p.side,
+      ...(p.fittings ? { fittings: checkFittings(parse(JSON.stringify(p.fittings), true)) } : {}),
       ...(p.roof ? { roof: p.roof } : {}),
       ...(p.stone ? { stone: true } : {}),
       ...(p.dx !== undefined ? { dx: p.dx } : {}),

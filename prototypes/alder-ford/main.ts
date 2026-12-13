@@ -1,3 +1,14 @@
+import { panelDetails } from './hall';
+import {
+  interiorMap,
+  insideName,
+  furniture,
+  checkFittings,
+  furnish,
+  entry,
+  floorCell,
+  lighting,
+} from './interior';
 import { deckHeight } from './spans';
 import { batchStatic } from './batches';
 import { windowLight } from './architecture';
@@ -22,6 +33,7 @@ import {
   key,
   edge,
   route,
+  solid,
   sides,
   same,
   type Kind,
@@ -135,6 +147,18 @@ points.count = 0;
 points.frustumCulled = false;
 scene.add(points);
 scene.add(field, objects, sun, sky, buildings, grid, active, hint, ...models, ...lights);
+type Interior = {
+  host: Piece;
+  outside: Point;
+  items: Piece[];
+  past: Piece[][];
+  future: Piece[][];
+  view: T.Vector3;
+  width: number;
+  angle: number;
+};
+let inside: Interior | undefined;
+let roomStates = new Map<string, Set<string>>();
 const slot = 'everdoor.ford.v3';
 let world = demo(),
   level = 1;
@@ -182,7 +206,7 @@ function rebuild() {
   deform();
   ground = groundMap(map);
   entrances = map.filter((p) => foundation(p));
-  houses = rooms(map);
+  houses = inside ? [] : rooms(map);
   if (level === 1) {
     const upper = groundMap(world.layers[2]);
     for (const house of houses) {
@@ -256,7 +280,9 @@ function saveGame() {
       slot + '.run',
       JSON.stringify({
         version: signature(),
-        actors,
+        actors: inside ? actors.map((a, i) => (i === hero ? inside!.outside : a)) : actors,
+        visit: inside ? { address: key(inside.host), at: actors[hero] } : undefined,
+        rooms: [...roomStates].map(([address, values]) => [address, [...values]]),
         hero,
         night,
         dusk,
@@ -264,7 +290,7 @@ function saveGame() {
         hasKey,
         hasBell,
         tolls,
-        actorLevels,
+        actorLevels: inside ? actorLevels.map((n, i) => (i === hero ? 1 : n)) : actorLevels,
         doors: doors.map((set) => [...set]),
         fogs: fogs.map((f, i) => (i === level ? memory() : f)),
       }),
@@ -322,6 +348,35 @@ function restoreGame() {
     hasBell = !!s.hasBell;
     tolls = s.tolls;
     switchTo(actorLevels[hero]);
+    for (const host of world.layers[1].filter((o) => foundation(o))) {
+      const values = Array.isArray(s.rooms)
+        ? s.rooms.find((v: unknown) => Array.isArray(v) && v[0] === key(host))?.[1]
+        : null;
+      if (Array.isArray(values))
+        roomStates.set(
+          key(host),
+          new Set(
+            furnish(host)
+              .filter((o) => values.includes(key(o)))
+              .map(key),
+          ),
+        );
+    }
+    const host = world.layers[1].find((o) => foundation(o) && key(o) === s.visit?.address);
+    if (host && level === 1 && approaches(host).some((q) => same(q, actors[hero]))) {
+      const at = s.visit.at;
+      enterRoom(
+        host,
+        at &&
+          Number.isInteger(at.x) &&
+          Number.isInteger(at.z) &&
+          floorCell(at) &&
+          !furnish(host).some((o) => same(o, at) && solid(o))
+          ? at
+          : entry,
+      );
+      return;
+    }
     if (level !== 1) {
       target.set(actors[hero].x + 0.5, 0, actors[hero].z + 0.5);
       const floor = map.filter((p) => terrain(p.kind));
@@ -357,7 +412,7 @@ function vision(clear = false) {
     map,
     open,
     night,
-    edit,
+    edit || !!inside,
     clear,
   );
 }
@@ -389,27 +444,41 @@ function refresh() {
   }
   dispose(objects);
   lights.forEach((l) => (l.intensity = 0));
-  let n = 2;
+  let n = inside ? 0 : 2;
   for (const p of map) {
     if (terrain(p.kind) || role(p.kind) || (!edge(p.kind) && !exposed(p))) continue;
     if (overview && (edge(p.kind) || ground.get(cell(p)) === 'wood')) continue;
-    const low =
-      !edit &&
-      p.kind === 'wall' &&
-      houses.some(
-        (h) =>
-          revealed(h) &&
-          h.border.has(key(p)) &&
-          (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
-      );
+    const low = inside
+      ? edge(p.kind) && (p.side ? p.x : p.z) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0
+      : !edit &&
+        p.kind === 'wall' &&
+        houses.some(
+          (h) =>
+            revealed(h) &&
+            h.border.has(key(p)) &&
+            (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
+        );
     const g = reuse.get(p) ?? model(p, open.has(key(p)), low);
+    if (inside && edge(p.kind)) {
+      if (low && p.kind === 'door') g.clear();
+      g.add(panelDetails(p, inside.host.kind === 'chapel', low));
+    }
     g.position.y = height(g.position.x, g.position.z);
     g.userData.p = p;
+    g.userData.unlit = lighting.includes(p.kind) && open.has(key(p));
     objects.add(g);
-    if (['lamp', 'hearth', 'fire', 'candles', 'chandelier'].includes(p.kind) && n < lights.length) {
+    if (
+      !g.userData.unlit &&
+      ['lamp', 'hearth', 'fire', 'candles', 'chandelier'].includes(p.kind) &&
+      n < lights.length
+    ) {
       lights[n].position.copy(g.position);
-      lights[n].position.y += 1.35;
-      lights[n++].intensity = 6;
+      const light = lights[n++];
+      light.position.y += (p.kind === 'hearth' ? 0.62 : p.kind === 'chandelier' ? 2 : 1.28) * (p.scale ?? 1);
+      if (p.kind === 'hearth') light.position.z += (p.flip ? -1 : 1) * 0.52;
+      light.color.set(p.kind === 'hearth' ? '#ff8b38' : '#ffb35a');
+      light.userData.power = p.kind === 'hearth' ? 5.4 : inside ? 2.36 : 4.7;
+      light.intensity = light.userData.power;
     }
   }
   sky.intensity = night ? 0.48 : 1.55;
@@ -426,6 +495,12 @@ function refresh() {
   scene.fog = new T.Fog(night ? '#152036' : dusk ? '#c8805f' : '#a4b9b1', 46, night ? 83 : 99);
   document.body.dataset.light = night ? 'night' : dusk ? 'dusk' : 'day';
 
+  if (inside) {
+    sky.intensity = night ? 0.48 : dusk ? 0.84 : 1.04;
+    sky.color.set(night ? '#95ade4' : '#ffead3');
+    sun.intensity = night ? 0.4 : dusk ? 1.27 : 2.06;
+    sun.position.set(-11, 9, -7);
+  }
   if (level === 1 && weather > 0 && weather < 4) {
     sun.intensity *= 0.54;
     sky.color.set(night ? '#6684b8' : '#dceaff');
@@ -440,7 +515,16 @@ function refresh() {
     }
   if (!edit) batchStatic(objects, staticParts);
   air.bind(objects, map, chimneys);
-  for (const l of lights.slice(0, 2)) l.intensity = night ? 13 : 0;
+  if (!inside)
+    for (const l of lights.slice(0, 2)) {
+      l.color.set('#ffbc75');
+      l.intensity = night ? 6.5 : 0;
+    }
+  const extent = inside ? 7 : 17;
+  Object.assign(sun.shadow.camera, { left: -extent, right: extent, bottom: -extent, top: extent });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = inside ? 0.009 : 0.024;
+  sun.shadow.bias = inside ? -0.00012 : -0.0002;
   hud();
 }
 function move(goal: Point[], action = () => {}) {
@@ -499,6 +583,41 @@ function approaches(p: Piece) {
   );
 }
 function interact(p: Piece) {
+  if (inside) {
+    if (p.kind === 'door') {
+      move([entry], () => leaveRoom());
+      return;
+    }
+    if (p.kind === 'round' && inside.host.kind === 'chapel') {
+      ring(p);
+      return;
+    }
+    if (!furniture.includes(p.kind)) return;
+    move(solid(p) ? approaches(p) : [p], () => {
+      const id = key(p);
+      if (lighting.includes(p.kind) || p.kind === 'chest') {
+        if (open.has(id)) open.delete(id);
+        else open.add(id);
+        say(
+          p.kind === 'chest'
+            ? open.has(id)
+              ? 'Внутри старые монеты'
+              : 'Сундук закрыт'
+            : open.has(id)
+              ? 'Огонь погас'
+              : 'Огонь зажжён',
+        );
+        refresh();
+      } else if (p.kind === 'books')
+        say(
+          inside?.host.kind === 'chapel'
+            ? '«Два колокола зовут. Третий приносит путник».'
+            : '«Рута хранит ключ от сундука в трактире».',
+        );
+      else say(labels[p.kind]);
+    });
+    return;
+  }
   const d = delta(p.kind);
   if (d) {
     const dest = level + d;
@@ -543,6 +662,23 @@ function task(id: string) {
     say('Герой уже в пути');
     return;
   }
+  if (id === 'visitList') {
+    el('footer').innerHTML =
+      entrances
+        .map((o, i) => button('visit' + i, (o.kind === 'house' ? 'Дом' : 'Часовня') + ' · ' + (i + 1)))
+        .join('') + button('cancelVisit', 'Назад');
+    return;
+  }
+  if (id === 'cancelVisit') {
+    hud();
+    return;
+  }
+  if (/^visit[0-9]+$/.test(id)) {
+    const o = entrances[Number(id.slice(5))];
+    hud();
+    if (o) move(approaches(o), () => enterRoom(o));
+    return;
+  }
   if (id === 'stairs' || id === 'hatch') {
     const stair = map.find((p) => p.kind === id && exposed(p));
     if (stair) interact(stair);
@@ -577,7 +713,7 @@ function task(id: string) {
 }
 function ring(bell: Piece) {
   move(approaches(bell), () => {
-    if (tolls === 2 && !hasBell && map.some((o) => o.kind === 'chest')) {
+    if (tolls === 2 && !hasBell && world.layers[1].some((o) => o.kind === 'chest')) {
       say('Здесь только два колокола. Загляни к Руте.');
       return;
     }
@@ -612,6 +748,7 @@ function chime() {
   } catch {}
 }
 function reset() {
+  roomStates.clear();
   actorLevels = [1, 1, 1];
   if (!edit) switchTo(1);
   doors.forEach((s) => s.clear());
@@ -633,6 +770,14 @@ function reset() {
 }
 function commit(next: Piece[]) {
   try {
+    if (inside) {
+      const items = checkFittings(next.filter((o) => furniture.includes(o.kind)));
+      inside.past.push(inside.items);
+      if (inside.past.length > 80) inside.past.shift();
+      inside.future = [];
+      updateRoom(items);
+      return;
+    }
     install(revise(world, level, next), level);
   } catch (e) {
     say((e as Error).message);
@@ -667,6 +812,10 @@ function install(data: Atlas, to = 1, record = true) {
 }
 function change(p: Piece) {
   try {
+    if (inside && (!floorCell(p) || (tool === 'erase' && !furniture.includes(p.kind)))) {
+      say('Выбери мебель внутри зала');
+      return;
+    }
     const next = apply(map, p, tool === 'erase');
     if (next !== map) commit(next);
   } catch (e) {
@@ -789,7 +938,8 @@ function hud() {
         button('roofClose', 'Готово')
       : mode
         ? stamp
-          ? button('relocate', 'Перенести', mode === 'move') +
+          ? (stamp && foundation(stamp) ? button('arrange', 'Интерьер') : '') +
+            button('relocate', 'Перенести', mode === 'move') +
             button('duplicate', 'Копия', mode === 'copy') +
             button('flip', 'Отразить') +
             button('scale', 'Размер ' + Math.round((stamp.scale ?? 1) * 100) + '%') +
@@ -830,7 +980,9 @@ function hud() {
           )
         : '') +
       (has('chapel') ? button('bell', '<i class="face f3"></i>Звонница　' + tolls + '/3') : '') +
+      (entrances.length ? button('visitList', 'Войти…') : '') +
       button('reset', 'Заново');
+  if (inside) roomHud();
 }
 const file = document.querySelector<HTMLInputElement>('#file')!;
 file.onchange = async () => {
@@ -890,6 +1042,11 @@ document.addEventListener('click', (e) => {
   if (id === 'grid') {
     gridEnabled = !gridEnabled;
     refresh();
+    return;
+  }
+  if (inside && roomAction(id)) return;
+  if (edit && id === 'arrange' && stamp && foundation(stamp)) {
+    enterRoom(stamp);
     return;
   }
   if (edit) {
@@ -1050,17 +1207,22 @@ document.addEventListener('click', (e) => {
     document.querySelector('dialog')!.showModal();
     return;
   }
+  if (id === 'home' && inside) {
+    roomCamera();
+    refresh();
+    return;
+  }
   if (id === 'home') {
     target.set(-0.6, 0, -3.1);
     width = 28;
     angle = 0.48 + Math.round((shownAngle - 0.48) / (2 * Math.PI)) * Math.PI * 2;
     view();
-    if (!edit && contents()) refresh();
+    if (inside || (!edit && contents())) refresh();
   } else if (id === 'rot') {
     angle += Math.PI / 2;
     view();
     // Only the cutaway changes geometry with camera orientation.
-    if (!edit && contents()) refresh();
+    if (inside || (!edit && contents())) refresh();
   } else if (id === 'plus' || id === 'minus') zoom(id === 'plus' ? 0.8 : 1.25);
   else if (id === 'play' || id === 'edit') {
     if (path.length) return;
@@ -1443,6 +1605,15 @@ canvas.onpointerup = (e) => {
       }
       try {
         const updated = apply(mode === 'move' ? map.filter((o) => o !== stamp) : map, next, false);
+        if (inside) {
+          checkFittings(updated.filter((o) => furniture.includes(o.kind)));
+          if (mode === 'move') {
+            stamp = next;
+            mode = 'select';
+          }
+          commit(updated);
+          return;
+        }
         const result = revise(world, level, updated);
         if (mode === 'move') {
           stamp = next;
@@ -1474,8 +1645,8 @@ canvas.onpointerup = (e) => {
     else say('Нет двери');
     return;
   }
-  if (p && p.kind === 'chapel') {
-    ring(p);
+  if (p && foundation(p)) {
+    move(approaches(p), () => enterRoom(p));
     return;
   }
   if (p && p.kind !== 'flowers') {
@@ -1487,7 +1658,7 @@ canvas.onpointerup = (e) => {
   else say('Здесь не пройти');
 };
 function zoom(s: number) {
-  width = T.MathUtils.clamp(width * s, 7, 54);
+  width = T.MathUtils.clamp(width * s, 4.5, 54);
   view();
 }
 canvas.onwheel = (e) => {
@@ -1517,6 +1688,7 @@ canvas.onpointerleave = () => {
   dirty = true;
 };
 
+let shadowAt = -1;
 renderer.setAnimationLoop((time) => {
   if (document.hidden) return;
   const moving =
@@ -1563,11 +1735,12 @@ renderer.setAnimationLoop((time) => {
   active.position.copy(m.position);
   active.position.y += 0.04;
   active.visible = !edit;
-  for (let i = 0; i < 2; i++) {
-    lights[i].position.copy(models[i].position);
-    lights[i].position.y += 1.65;
-    lights[i].intensity = night && actorLevels[i] === level && exists(i) ? 13 : 0;
-  }
+  if (!inside)
+    for (let i = 0; i < 2; i++) {
+      lights[i].position.copy(models[i].position);
+      lights[i].position.y += 1.65;
+      lights[i].intensity = night && actorLevels[i] === level && exists(i) ? 6.5 : 0;
+    }
   cast.forEach((rig, i) =>
     rig.update(
       elapsed,
@@ -1577,8 +1750,180 @@ renderer.setAnimationLoop((time) => {
     ),
   );
   air.update(elapsed, motion ? dt : 0, weather, level === 1 && !overview, night, camera);
-  for (let i = 2; i < lights.length; i++)
+  for (let i = inside ? 0 : 2; i < lights.length; i++)
     if (lights[i].intensity)
-      lights[i].intensity = 6 + 0.55 * Math.sin(elapsed * 12 + i) + 0.42 * Math.cos(elapsed * 17);
+      lights[i].intensity =
+        lights[i].userData.power + 0.29 * Math.sin(elapsed * 12 + i) + 0.21 * Math.cos(elapsed * 17);
+  if (p && time - shadowAt > 90) {
+    renderer.shadowMap.needsUpdate = true;
+    shadowAt = time;
+  }
   renderer.render(scene, camera);
 });
+
+function roomCamera() {
+  target.set(0.5, 0.79, -0.55);
+  width = Math.max(14.1, (innerWidth / innerHeight) * 10.8);
+  angle = 0.42;
+  view();
+}
+function enterRoom(host: Piece, at: Point = entry) {
+  if (inside || level !== 1) return;
+  inside = {
+    host,
+    items: furnish(host),
+    past: [],
+    future: [],
+    outside: actors[hero],
+    view: target.clone(),
+    width,
+    angle,
+  };
+  if (!edit) {
+    fogs[level] = memory();
+    actors[hero] = { ...at };
+    actorLevels[hero] = 3;
+  }
+  level = 3;
+  category = 'Мебель';
+  roomTool = false;
+  tool = 'erase';
+  mode = '';
+  stamp = undefined;
+  sculpt = '';
+  sheet = false;
+  roofBrush = -1;
+  open = edit ? new Set() : (roomStates.get(key(host)) ?? new Set());
+  if (!edit) roomStates.set(key(host), open);
+  roomCamera();
+  updateRoom(inside.items);
+}
+function updateRoom(items: Piece[]) {
+  if (!inside) return;
+  inside.items = items;
+  map = interiorMap(inside.host, items);
+  rebuild();
+  place();
+  refresh();
+}
+function leaveRoom(save = false) {
+  if (!inside) return;
+  const prev = inside;
+  inside = undefined;
+  if (!edit) {
+    actors[hero] = prev.outside;
+    actorLevels[hero] = 1;
+    if (fogs[1]) restoreMemory(fogs[1]);
+  }
+  level = 1;
+  map = world.layers[1];
+  open = doors[1];
+  target.copy(prev.view);
+  width = prev.width;
+  angle = prev.angle;
+  view();
+  mode = '';
+  stamp = undefined;
+  tool = 'erase';
+  hint.visible = false;
+  if (save && edit) {
+    commit(map.map((o) => (o === prev.host ? { ...o, fittings: prev.items } : o)));
+  } else {
+    rebuild();
+    place();
+    refresh();
+  }
+}
+function roomHud() {
+  if (!inside) return;
+  const chapel = inside.host.kind === 'chapel';
+  el('#levels').innerHTML = '<span>' + insideName(inside.host) + '</span>';
+  el('#party').innerHTML = '';
+  el('#tools').innerHTML = '';
+  el('#actions').innerHTML = '';
+  const bar = el('footer');
+  if (edit) {
+    el('#actions').innerHTML =
+      button('roomSave', 'Сохранить интерьер') +
+      button('roomCancel', 'Отмена') +
+      button('roomUndo', '↶') +
+      button('roomRedo', '↷') +
+      button('grid', 'Сетка', gridEnabled);
+    el('#tools').innerHTML =
+      button('roomSet0', 'Мебель', category === 'Мебель') +
+      button('roomSet1', 'Утварь', category !== 'Мебель') +
+      button('selectPiece', 'Выбрать', !!mode) +
+      button('erase', 'Ластик', tool === 'erase' && !mode);
+    if (!mode)
+      bar.innerHTML = (category === 'Мебель' ? furniture.slice(0, 9) : furniture.slice(9))
+        .map((k) => button(k, icon(k) + labels[k], tool === k))
+        .join('');
+    return;
+  }
+  const actions = [button('exitRoom', 'Выйти на улицу')];
+  for (const k of ['hearth', 'candles', 'chest', 'books', 'chandelier'] as const) {
+    const p = map.find((o) => o.kind === k);
+    if (!p) continue;
+    const on = open.has(key(p));
+    actions.push(
+      button(
+        'use-' + k,
+        k === 'chest'
+          ? on
+            ? 'Закрыть сундук'
+            : 'Открыть сундук'
+          : k === 'books'
+            ? 'Читать книгу'
+            : (on ? 'Зажечь' : 'Погасить') + ' ' + (k === 'chandelier' ? 'люстру' : labels[k].toLowerCase()),
+      ),
+    );
+  }
+  if (chapel) actions.push(button('ringInside', 'Ударить в колокол · ' + tolls + '/3'));
+  bar.innerHTML = actions.join('');
+}
+function roomAction(id: string) {
+  if (!inside) return false;
+  if (['plus', 'minus', 'rot', 'home', 'help'].includes(id)) return false;
+  if (path.length) return true;
+  if (!edit) {
+    if (id === 'exitRoom') move([entry], () => leaveRoom());
+    else if (id === 'edit') {
+      const host = inside.host;
+      leaveRoom();
+      edit = true;
+      enterRoom(host);
+    } else if (id === 'ringInside') {
+      const altar = map.find((p) => p.kind === 'round');
+      if (altar) ring(altar);
+      else ring(map.find((p) => p.kind === 'door')!);
+    } else if (id.startsWith('use-')) {
+      const item = map.find((o) => o.kind === id.slice(4));
+      if (item) interact(item);
+    }
+    return true;
+  }
+  if (id === 'roomSave' || id === 'roomCancel' || id === 'play') {
+    leaveRoom(id !== 'roomCancel');
+    return id !== 'play';
+  }
+  if (id === 'roomUndo' || id === 'roomRedo') {
+    const past = id === 'roomUndo' ? inside.past : inside.future;
+    const items = past.pop();
+    if (items) {
+      (id === 'roomUndo' ? inside.future : inside.past).push(inside.items);
+      stamp = undefined;
+      mode = '';
+      updateRoom(items);
+    }
+    return true;
+  }
+  if (id === 'roomSet0' || id === 'roomSet1') {
+    category = id === 'roomSet0' ? 'Мебель' : 'Очаг';
+    tool = furniture[id === 'roomSet0' ? 0 : 9];
+    stamp = undefined;
+    mode = '';
+    hud();
+    return true;
+  }
+  return false;
+}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford interiors
+
+- В локальной мастерской можно обставить дома и часовню, войти героем, управлять светом, читать книги и открывать сундуки. Обновлены лица, пропорции, фактура одежды и тени.
+- The standalone workshop supports furnishing and entering houses and the chapel, switching lights, reading books and opening chests. Updated faces, proportions, fabric and shadows.
+
 ## 2026-12-13 · Alder Ford vaults
 
 - Мастерская получила скелетные модели героев, объёмные дома и часовню, арки под настилом моста, подгонку основания к склону и группировку неподвижной геометрии. Добавлены два браузерных сценария.

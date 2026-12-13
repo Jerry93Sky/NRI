@@ -26,7 +26,12 @@ attachSight(finish);
 export function dressed(k: Kit) {
   const g = k.build();
   g.traverse((o) => {
-    if (o instanceof T.InstancedMesh && o.geometry.attributes.uv) o.material = finish;
+    if (
+      o instanceof T.InstancedMesh &&
+      o.geometry.attributes.uv &&
+      !(o.material instanceof T.MeshBasicMaterial)
+    )
+      o.material = finish;
   });
   return g;
 }

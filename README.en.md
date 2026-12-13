@@ -1,6 +1,6 @@
 # NRI Platform
 
-[Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype with skeletal character animation, 3D houses and chapel, arched bridges, sculpted terrain, weather and three floors.
+[Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype with editable houses and chapel interiors, 3D furniture, animated characters, sculpted terrain and weather.
 
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. Fog retries respect the server's requested delay. The advanced table offers a Retry loading button. [Playtest feedback](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
 

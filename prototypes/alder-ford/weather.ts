@@ -104,6 +104,7 @@ export function climate(scene: T.Scene) {
     for (const o of objects.children) {
       const kind = o.userData.p.kind;
       if (green.has(kind)) trees.push(o);
+      if (o.userData.unlit) continue;
       if (!fireKinds.has(kind) && kind !== 'house') continue;
       const light = new T.Sprite(blaze);
       light.visible = kind !== 'house';
@@ -199,7 +200,12 @@ export function climate(scene: T.Scene) {
       const scale = o.userData.p?.scale ?? 1;
       const offset = lamp ? 1.23 : kind === 'chandelier' ? 1.63 : kind === 'candles' ? 0.9 : 0.46;
       light.position.copy(o.position).addScaledVector(front, 0.12 * scale);
-      light.position.addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), offset * scale);
+      if (lamp)
+        light.position.addScaledVector(
+          new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion),
+          offset * scale,
+        );
+      else light.position.y += (kind === 'chandelier' ? 2.08 : kind === 'candles' ? 1.11 : offset) * scale;
       if (lamp)
         light.position.addScaledVector(new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), -0.22 * scale);
       light.scale.setScalar((night ? 1.65 : 1.1) * f * scale * (fire ? 1.1 : 0.67));

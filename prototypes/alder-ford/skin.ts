@@ -87,7 +87,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
             pos.push(x.x, x.y, x.z);
             x.fromBufferAttribute(g.attributes.normal, j).applyNormalMatrix(nm);
             normal.push(x.x, x.y, x.z);
-            const shade = 0.91 + 0.09 * x.y;
+            const shade = 0.86 + 0.19 * x.y;
             colors.push(color.r * shade, color.g * shade, color.b * shade);
             indices.push(id, parent, 0, 0);
             weights.push(1 - blend, blend, 0, 0);
@@ -108,7 +108,29 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
   geometry.setIndex(ix);
   const mat = new T.MeshStandardMaterial({ roughness: 0.71, vertexColors: true, side: T.DoubleSide });
   attachSight(mat);
+  const sight = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    sight.call(mat, shader, renderer);
+    // Bind-space grain follows the bones. Fade subpixel weave to avoid shimmer.
+    shader.vertexShader =
+      'varying vec3 restPoint;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n restPoint=position;');
+    shader.fragmentShader =
+      'varying vec3 restPoint;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+   #include <color_fragment>
+   vec3 cloth=restPoint*vec3(57.,78.,61.);
+   vec3 detail=sin(cloth+sin(cloth.zxy*0.68));
+   float weave=sin(cloth.x*3.+cloth.z*2.)*cos(cloth.y*3.);
+   float fade=1.-smoothstep(.3,1.4,length(fwidth(cloth)));
+   diffuseColor.rgb*=1.+dot(detail,vec3(.047,.035,.041))*fade+.13*weave*fade*fade;
+   `,
+      );
+  };
   const mesh = new T.SkinnedMesh(geometry, mat);
+  mesh.receiveShadow = mesh.castShadow = true;
   mesh.bind(new T.Skeleton(bones));
   mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 0.84, 0), 1.2);
   root.add(mesh);

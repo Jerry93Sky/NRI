@@ -57,6 +57,7 @@ export type Kind =
   | 'chest'
   | 'lamp';
 export type Piece = Point & {
+  fittings?: Piece[];
   stone?: boolean;
   roof?: 1 | 2;
   dx?: number;
