@@ -1,13 +1,26 @@
 import * as T from 'three';
 import { soft } from './weather';
 import { Kit } from './art';
-import { attachSight } from './sight';
+import { attachSight, sightline } from './sight';
 
 const oak = '#53301d',
   gold = '#ba7943',
   beam = '#704025';
-export const glass = new T.MeshBasicMaterial({ color: '#ffce69' });
+// Light falls off towards the lead and lintel on each face of the glass.
+const paneCanvas = document.createElement('canvas');
+paneCanvas.width = paneCanvas.height = 64;
+const ctx = paneCanvas.getContext('2d')!;
+const lightFalloff = ctx.createRadialGradient(32, 43, 3, 32, 38, 44);
+lightFalloff.addColorStop(0, '#fffbe1');
+lightFalloff.addColorStop(0.55, '#ffcf84');
+lightFalloff.addColorStop(1, '#9b4e23');
+ctx.fillStyle = lightFalloff;
+ctx.fillRect(0, 0, 64, 64);
+const amber = new T.CanvasTexture(paneCanvas);
+amber.colorSpace = T.SRGBColorSpace;
+export const glass = new T.MeshBasicMaterial({ color: '#fff4bf', map: amber });
 attachSight(glass);
+sightline(glass);
 const halo = new T.SpriteMaterial({
   map: soft,
   color: '#ff9328',
@@ -18,7 +31,7 @@ const halo = new T.SpriteMaterial({
 attachSight(halo);
 export function windowLight(night: boolean, dusk: boolean) {
   halo.opacity = night ? 0.53 : dusk ? 0.42 : 0.14;
-  glass.color.set(night ? '#ffb537' : dusk ? '#ffda74' : '#ffce77');
+  glass.color.set(night ? '#fff1aa' : dusk ? '#fff4bd' : '#fffadd');
 }
 const sprig = new T.IcosahedronGeometry(0.5);
 const pane = new T.BoxGeometry();

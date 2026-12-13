@@ -9,6 +9,12 @@ try {
   const { foundation } = await source.ssrLoadModule('/world.ts');
   const { metre } = await source.ssrLoadModule('/units.ts');
   const { bounds, validatePlan, plans, interiorMap } = await source.ssrLoadModule('/interior.ts');
+  const { parse, apply } = await source.ssrLoadModule('/editor.ts');
+  for (const bad of [{ pitch: -1 }, { canopy: 3 }, { garden: '1' }, { kind: 'lamp', pitch: 1 }])
+    assert.throws(() => parse(JSON.stringify([{ x: 0, z: 0, side: false, kind: 'house', ...bad }])));
+  const long = { x: 0, z: 0, kind: 'house', side: false, bays: [0, 3] };
+  assert.equal(apply([long], { ...long, x: 3 }, false).length, 2);
+  assert.throws(() => apply([long], { ...long, x: 2, z: 4 }, false), /Слишком близко/);
   let checked = 0;
   for (const kind of ['house', 'chapel'])
     for (const scale of [0.75, 1, 1.25, 1.5])
@@ -71,6 +77,10 @@ async function author(p, click, wait) {
   await wait(600);
   await click('Выбрать');
   await p.mouse.click(478, 291);
+  await click('Крыша · обычная');
+  await click('Навес · нет');
+  await click('Навес · винный');
+  await click('Сад · нет');
   await click('Ширина 9');
   await click('Глубина 8');
   await click('Интерьер');
@@ -97,7 +107,13 @@ async function author(p, click, wait) {
   const f = await (await dl).path();
   const read = async (f) => JSON.parse(require('fs').readFileSync(f, 'utf8'));
   const source = await read(f);
-  assert.equal(source.layers[1].filter((o) => o.kind === 'house' && o.flip && o.scale === 1.25).length, 2);
+  assert.equal(
+    source.layers[1].filter(
+      (o) =>
+        o.kind === 'house' && o.flip && o.scale === 1.25 && o.pitch === 2 && o.canopy === 2 && o.garden === 1,
+    ).length,
+    2,
+  );
   await click('Новая карта');
   await p.locator('#file').setInputFiles(f);
   await wait(650);

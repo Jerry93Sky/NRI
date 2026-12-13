@@ -251,6 +251,12 @@ dialog button {
   padding: 7px;
   flex-wrap: nowrap;
 }
+.editing footer:has([data-id='pitch']) {
+  flex-wrap: wrap;
+  justify-content: center;
+  width: min(94vw, 760px);
+  max-height: 28vh;
+}
 .editing footer button {
   flex-direction: column;
   width: clamp(74px, 10vw, 112px);

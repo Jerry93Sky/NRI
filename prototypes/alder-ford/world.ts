@@ -59,6 +59,9 @@ export type Kind =
 export type Piece = Point & {
   fittings?: Piece[];
   upper?: Piece[][];
+  pitch?: 0 | 1 | 2;
+  canopy?: 0 | 1 | 2;
+  garden?: 0 | 1 | 2;
   bays?: [number, number];
   stone?: boolean;
   roof?: 1 | 2;
@@ -279,6 +282,13 @@ export function village() {
     ],
   };
   for (const [k, list] of Object.entries(spots)) for (const [x, z] of list) put(x, z, k as Kind);
+  out
+    .filter((p) => p.kind === 'house')
+    .forEach((p, i) => {
+      p.pitch = ([2, 0, 1] as const)[i % 3];
+      p.canopy = ([1, 2, 0] as const)[i % 3];
+      p.garden = i % 2 ? 1 : 2;
+    });
   const used = new Set(out.map(cell));
   let seed = 33;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

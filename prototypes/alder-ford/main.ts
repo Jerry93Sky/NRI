@@ -17,6 +17,7 @@ import {
   lighting,
 } from './interior';
 import { deckHeight } from './spans';
+import { clearView } from './sight';
 import { batchStatic } from './batches';
 import { windowLight } from './architecture';
 import { extend, line, wallRun } from './construction';
@@ -451,6 +452,10 @@ function vision(clear = false) {
     clear,
   );
 }
+// Match light falloff to the village scale and keep the source above the hood.
+function heroLight() {
+  return level === 1 ? 6.5 * metre * metre : 6.5;
+}
 function refresh() {
   objects.visible = true;
   buildings.visible = true;
@@ -572,11 +577,11 @@ function refresh() {
       light.intensity = light.userData.power;
     }
   }
-  sky.intensity = night ? 0.48 : 1.55;
-  sky.color.set(night ? '#638ada' : '#fff3dc');
+  sky.intensity = night ? 0.55 : 1.27;
+  sky.color.set(night ? '#789de4' : '#d8e6ff');
   sun.color.set(night ? '#8aaaff' : '#ffe0ae');
-  sun.intensity = night ? 0.61 : 2.4;
-  sun.position.set(dusk ? -14 : -10, dusk ? 8 : 17, 9);
+  sun.intensity = night ? 0.74 : 2.85;
+  sun.position.set(dusk ? -14 : -10, dusk ? 8 : 13, 9);
   if (dusk) {
     sky.color.set('#abb5e7');
     sky.intensity = 1.09;
@@ -614,7 +619,7 @@ function refresh() {
   if (!inside)
     for (const l of lights.slice(0, 2)) {
       l.color.set('#ffbc75');
-      l.intensity = night ? 6.5 : 0;
+      l.intensity = night ? heroLight() : 0;
     }
   const extent = inside
     ? metre * Math.max(7, bounds(inside.host).width * 0.78, bounds(inside.host).depth * 0.78)
@@ -1091,7 +1096,12 @@ function hud() {
           ? (stamp && foundation(stamp)
               ? button('arrange', 'Интерьер') +
                 button('baysW', 'Ширина ' + bounds(stamp).width) +
-                button('baysD', 'Глубина ' + bounds(stamp).depth)
+                button('baysD', 'Глубина ' + bounds(stamp).depth) +
+                (stamp.kind === 'house'
+                  ? button('pitch', 'Крыша · ' + ['пологая', 'обычная', 'крутая'][stamp.pitch ?? 1]) +
+                    button('canopy', 'Навес · ' + ['нет', 'винный', 'морской'][stamp.canopy ?? 0]) +
+                    button('garden', 'Сад · ' + ['нет', 'лаванда', 'маки'][stamp.garden ?? 0])
+                  : '')
               : '') +
             button('relocate', 'Перенести', mode === 'move') +
             button('duplicate', 'Копия', mode === 'copy') +
@@ -1170,11 +1180,17 @@ function select(i: number, center = false) {
     if (!inside && center && level === 1) width = Math.min(width, 6.8);
     if (!inside && (center || Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.6)) {
       target.copy(models[i].position);
-      target.y = center ? 0.7 : 0;
+      target.y = center ? (level === 1 ? 0.26 : 0.7) : 0;
       view();
     }
     hud();
   }
+}
+function frameVillage() {
+  target.set(-0.6, 0, -3.1);
+  width = 28;
+  angle = 0.48 + Math.round((shownAngle - 0.48) / (2 * Math.PI)) * Math.PI * 2;
+  view();
 }
 const daylight = document.querySelector<HTMLSelectElement>('#sun')!;
 daylight.onchange = () => {
@@ -1254,6 +1270,15 @@ document.addEventListener('click', (e) => {
       tool = 'erase';
       sculpt = '';
       hud();
+      return;
+    }
+    if (stamp?.kind === 'house' && (id === 'pitch' || id === 'canopy' || id === 'garden')) {
+      const old = stamp;
+      const next = { ...old };
+      const current = old[id] ?? (id === 'pitch' ? 1 : 0);
+      next[id] = current === 2 ? 0 : current === 1 ? 2 : 1;
+      stamp = next;
+      commit(map.map((o) => (o === old ? next : o)));
       return;
     }
     if (stamp && ['relocate', 'duplicate', 'flip', 'scale', 'removePiece', 'baysW', 'baysD'].includes(id)) {
@@ -1380,10 +1405,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (id === 'home') {
-    target.set(-0.6, 0, -3.1);
-    width = 28;
-    angle = 0.48 + Math.round((shownAngle - 0.48) / (2 * Math.PI)) * Math.PI * 2;
-    view();
+    frameVillage();
     if (inside || (!edit && contents())) refresh();
   } else if (id === 'rot') {
     angle += Math.PI / 2;
@@ -1413,8 +1435,10 @@ document.addEventListener('click', (e) => {
   else if (!edit) {
     if (id === 'reset') reset();
     else task(id);
-  } else if (id === 'clear') install(flat());
-  else if (id === 'inn') install(demo());
+  } else if (id === 'clear') {
+    install(flat());
+    frameVillage();
+  } else if (id === 'inn') install(demo());
   else if (id === 'size') {
     brushSize = brushSize === 1 ? 3 : brushSize === 3 ? 5 : 1;
     hud();
@@ -1656,6 +1680,7 @@ canvas.onpointerdown = (e) => {
   down = { v: floor(e), x: e.clientX, y: e.clientY, drag: false };
 };
 canvas.onpointermove = (e) => {
+  hint.material.color.set('#ffda56');
   const v = floor(e);
   if (wallStart) {
     const stroke = line(wallStart, v, stone),
@@ -1703,8 +1728,16 @@ canvas.onpointermove = (e) => {
   );
   if (edit && roofBrush < 0) {
     const moving = stamp && (mode === 'move' || mode === 'copy');
-    const pad = foundation(moving ? { ...stamp!, x: Math.floor(v.x), z: Math.floor(v.z), ...offset(v) } : p);
+    const proposed = moving ? { ...stamp!, x: Math.floor(v.x), z: Math.floor(v.z), ...offset(v) } : p;
+    const pad = foundation(proposed);
     if (pad && (moving || (!mode && tool !== 'erase'))) {
+      const base = mode === 'move' ? map.filter((o) => o !== stamp) : map;
+      try {
+        const valid = apply(base, proposed, false) !== base;
+        hint.material.color.set(valid ? '#95e8a8' : '#ef654b');
+      } catch {
+        hint.material.color.set('#ef654b');
+      }
       hint.scale.set(pad.w * 2, 1, pad.d * 2);
       hint.position.set(pad.x, height(pad.x, pad.z) + 0.094, pad.z);
     }
@@ -1981,8 +2014,8 @@ renderer.setAnimationLoop((time) => {
   if (!inside)
     for (let i = 0; i < 2; i++) {
       lights[i].position.copy(models[i].position);
-      lights[i].position.y += level === 1 ? 0.5 : 1.65;
-      lights[i].intensity = night && actorLevels[i] === level && exists(i) ? 6.5 : 0;
+      lights[i].position.y += level === 1 ? 0.79 : 1.65;
+      lights[i].intensity = night && actorLevels[i] === level && exists(i) ? heroLight() : 0;
     }
   cast.forEach((rig, i) =>
     rig.update(
@@ -2008,27 +2041,7 @@ renderer.setAnimationLoop((time) => {
     shadowAt = time;
   }
   if (inside) for (const l of lights) l.intensity *= metre * metre;
-  // Hide crowns in front of party members without changing trunk collisions.
-  if (level === 1 && !edit) {
-    const x = Math.sin(shownAngle),
-      z = Math.cos(shownAngle);
-    for (const o of objects.children) {
-      const crown = o.userData.crown;
-      if (!crown) continue;
-      crown.visible = !models.some((m, i) => {
-        if (i === 2 || !m.visible) return false;
-        const dx = o.position.x - m.position.x,
-          dz = o.position.z - m.position.z,
-          depth = dx * x + dz * z;
-        return (
-          depth > 0 &&
-          depth < 6.2 &&
-          Math.abs(dx * z - dz * x) < 1.17 &&
-          depth * 0.8 < o.position.y - m.position.y + o.scale.y + 0.65
-        );
-      });
-    }
-  }
+  clearView(camera, models, level === 1 && !edit);
   renderer.render(scene, camera);
 });
 

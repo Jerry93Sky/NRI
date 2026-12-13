@@ -118,6 +118,10 @@ export function parse(text: string, nested = false): Piece[] {
     )
       throw Error();
     keys.add(key(p));
+    for (const field of ['pitch', 'canopy', 'garden'] as const) {
+      if (p[field] !== undefined && (nested || p.kind !== 'house' || ![0, 1, 2].includes(p[field])))
+        throw Error();
+    }
     if (
       p.fittings !== undefined &&
       (nested ||
@@ -161,6 +165,9 @@ export function parse(text: string, nested = false): Piece[] {
             upper: (p.upper ?? []).map((a: unknown) => parse(JSON.stringify(a), true)),
           }
         : {}),
+      ...(p.pitch !== undefined ? { pitch: p.pitch } : {}),
+      ...(p.canopy !== undefined ? { canopy: p.canopy } : {}),
+      ...(p.garden !== undefined ? { garden: p.garden } : {}),
       ...(p.bays ? { bays: p.bays } : {}),
       ...(p.roof ? { roof: p.roof } : {}),
       ...(p.stone ? { stone: true } : {}),
@@ -200,6 +207,19 @@ function clearance(p: Piece) {
   if (['stall', 'tent', 'well', 'fountain', 'cart'].includes(p.kind)) return 0.66 * (p.scale ?? 1);
   return 0;
 }
+// A long narrow home can share a street with another. Reserve the eaves on all sides.
+function conflicts(p: Piece, o: Piece, radius: number) {
+  const a = foundation(p),
+    b = foundation(o);
+  if (a && b) {
+    return Math.abs(a.x - b.x) < a.w + b.w + 0.42 && Math.abs(a.z - b.z) < a.d + b.d + 0.49;
+  }
+  const other = clearance(o);
+  return (
+    other > 0 &&
+    Math.hypot(o.x + (o.dx ?? 0) - p.x - (p.dx ?? 0), o.z + (o.dz ?? 0) - p.z - (p.dz ?? 0)) < radius + other
+  );
+}
 export function apply(map: Piece[], p: Piece, erase: boolean) {
   if (!fits(p)) throw Error('Край карты');
   const prev = map.find((o) => key(o) === key(p));
@@ -236,15 +256,7 @@ export function apply(map: Piece[], p: Piece, erase: boolean) {
       )
         throw Error('Для основания нужно свободное место на суше');
     }
-    if (
-      radius &&
-      map.some(
-        (o) =>
-          clearance(o) > 0 &&
-          Math.hypot(o.x + (o.dx ?? 0) - p.x - (p.dx ?? 0), o.z + (o.dz ?? 0) - p.z - (p.dz ?? 0)) <
-            radius + clearance(o),
-      )
-    )
+    if (radius && map.some((o) => conflicts(p, o, radius)))
       throw Error('Слишком близко к соседнему объекту · отступи немного');
     if ((groundMap(map).get(cell(p)) === 'water') !== ['reeds', 'boat'].includes(p.kind))
       throw Error(['reeds', 'boat'].includes(p.kind) ? 'Поставь на воду' : 'Нужна суша или мост');

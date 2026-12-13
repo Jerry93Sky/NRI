@@ -26,7 +26,7 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
     w = pad.w * 2,
     d = pad.d * 2,
     extra = p.upper?.length ?? 0;
-  const cacheKey = [p.kind, w, d, extra].join(':');
+  const cacheKey = [p.kind, w, d, extra, p.pitch ?? 1, p.canopy ?? 0, p.garden ?? 0].join(':');
   let source = prototypes.get(cacheKey);
   if (!source) {
     const root = new T.Group(),
@@ -176,9 +176,10 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
       window(s * w * 0.27, 1.23, -d / 2);
       b(s * w * 0.5, h + 0.244, 0, 0.174, 0.14, d + 0.2, beam);
     }
-    roof(0, h + 0.34, 0, w + 0.41, d + 0.47, chapel ? 1.15 : 1.03);
+    const peak = chapel ? 1.15 : [0.69, 1.03, 1.49][p.pitch ?? 1];
+    roof(0, h + 0.34, 0, w + 0.41, d + 0.47, peak);
     const z = d / 2 + 0.046;
-    const door = chapel ? 0.54 : 0.38;
+    const door = chapel ? 0.69 : 0.54;
     for (let j = -4; j <= 4; j++) {
       const height = 1.018 + Math.sqrt(0.231 - (j * 0.105) ** 2);
       b(door * j * 0.104, 0.32 + height / 2, z, door * 0.101, height, 0.121, j % 2 ? '#63351a' : '#834821');
@@ -247,13 +248,79 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
       b(0, 5.119 + rise, front + 0.18, 0.458, 0.089, 0.092, '#dec590');
     } else {
       for (const s of [-1, 1]) {
-        b(s * 0.27, 1.231, z - 0.045, 0.083, 1.813, 0.115, beam);
+        b(s * 0.36, 1.231, z - 0.045, 0.083, 1.813, 0.115, beam);
         b(0, 2.132 + rise, s * d * 0.5, w + 0.2, 0.128, 0.156, beam);
-        b(s * 0.771, 2.409 + rise, z - 0.04, 0.091, 0.81, 0.092, beam, undefined, 0, 0, s * 0.76);
+        // Brace each gable from the sill to the rafters.
+        const span = w * 0.31,
+          climb = peak * 0.55;
+        b(
+          s * span * 0.61,
+          2.2 + rise + climb / 2,
+          z - 0.015,
+          0.078,
+          Math.hypot(span, climb),
+          0.101,
+          beam,
+          undefined,
+          0,
+          0,
+          s * Math.atan2(span, climb),
+        );
+        const lampX = s * 0.46;
+        b(lampX, 1.58, z + 0.112, 0.048, 0.045, 0.294, iron);
+        panel(glass, lampX, 1.4, z + 0.219, 0.104, 0.222, 0.102);
+        for (const y of [1.27, 1.535]) b(lampX, y, z + 0.218, 0.152, 0.051, 0.157, iron);
+        for (const t of [-1, 1]) b(lampX + t * 0.056, 1.4, z + 0.27, 0.013, 0.235, 0.018, iron);
+        if (p.canopy) b(s * 0.535, 1.791, z + 0.225, 0.05, 0.058, 0.536, beam, undefined, -0.62);
+        if (p.garden) {
+          const x = s * w * 0.35;
+          b(x, 0.64, z + 0.114, 0.707, 0.16, 0.22, '#744225');
+          b(x, 0.706, z + 0.114, 0.738, 0.05, 0.248, edge);
+          for (let j = 0; j < 20; j++) {
+            const u = x + (k.rand() - 0.5) * 0.615,
+              v = z + 0.11 + k.rand() * 0.13;
+            b(u, 0.775, v, 0.153, 0.131, 0.15, k.pick(['#567527', '#91a34b', '#395420']), sphere);
+            b(
+              u,
+              0.81 + k.rand() * 0.099,
+              v + 0.028,
+              0.075,
+              p.garden === 1 ? 0.176 : 0.081,
+              0.079,
+              k.pick(p.garden === 1 ? ['#aa8bd9', '#7655ac', '#dacaf3'] : ['#ffc14b', '#da4229', '#fb6136']),
+              sphere,
+            );
+          }
+          // Climbing stems stay on the corner post, clear of the doorway.
+          for (let j = 0; j < 32; j++) {
+            const y = 0.32 + j * 0.055;
+            b(
+              s * (w / 2 + 0.065 * Math.sin(j * 0.52)),
+              y,
+              z + 0.06 + k.rand() * 0.051,
+              0.118 + k.rand() * 0.132,
+              0.164,
+              0.143,
+              k.pick(['#5e742b', '#819433', '#3e5629']),
+              sphere,
+              0,
+              0,
+              j,
+            );
+          }
+        }
       }
-      panel(masonry, -0.663, 2.94 + rise, -0.438, 0.427, 1.32, 0.469);
-      b(-0.663, 3.612 + rise, -0.438, 0.515, 0.117, 0.557, '#a76040');
-      b(-0.663, 3.684 + rise, -0.438, 0.379, 0.042, 0.411, iron);
+      if (p.canopy)
+        for (let j = -4; j <= 4; j++) {
+          const color = j % 2 ? '#f0ca88' : p.canopy === 1 ? '#a93024' : '#207171';
+          b(j * 0.144, 1.978, z + 0.292, 0.144, 0.049, 0.677, color, undefined, 0.31);
+          b(j * 0.144, 1.831, z + 0.607, 0.144, 0.115, 0.044, color);
+          b(j * 0.144, 1.777, z + 0.607, 0.145, 0.108, 0.045, color, sphere);
+        }
+      const lift = peak - 1.03;
+      panel(masonry, -0.663, 2.94 + rise + lift * 0.5, -0.438, 0.427, 1.32 + lift, 0.469);
+      b(-0.663, 3.612 + rise + lift, -0.438, 0.515, 0.117, 0.557, '#a76040');
+      b(-0.663, 3.684 + rise + lift, -0.438, 0.379, 0.042, 0.411, iron);
     }
     // One draw for all panels sharing a finish.
     const batches = new Map<T.Material, T.Matrix4[]>();
@@ -274,6 +341,7 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
     }
     root.add(dressed(k));
     source = root;
+    if (prototypes.size >= 48) prototypes.delete(prototypes.keys().next().value!);
     prototypes.set(cacheKey, root);
   }
   const model = source.clone();

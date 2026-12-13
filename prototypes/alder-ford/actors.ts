@@ -124,6 +124,30 @@ export function traveller(i: number) {
     for (const s of [-1, 1])
       dress.add(0.209 * s, 0.555, -0.27, 0.15, 0.049, 0.153, leather, tube, 0, 0, Math.PI / 2);
   }
+  // Layered travelling collar, asymmetric scarf and a jewelled clasp.
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      const u = j / 3;
+      dress.add(
+        s * (0.055 + 0.133 * u),
+        0.465 + 0.033 * u,
+        0.171 - 0.061 * u,
+        0.16,
+        0.069,
+        0.094,
+        i === 1 ? (j % 2 ? '#a79378' : '#c3b397') : j % 2 ? cloak : i === 0 ? '#d43829' : '#7a9045',
+        oval,
+        0.1,
+        0.51 * s,
+        0.27 * s,
+      );
+    }
+    dress.add(0.053 * s, 0.438, 0.205, 0.023, 0.023, 0.019, trim, oval);
+  }
+  if (i === 2) {
+    dress.add(0, 0.141, 0, 0.419, 0.107, 0.342, '#823523', tube);
+    dress.add(0.084, -0.095, 0.203, 0.121, 0.511, 0.047, '#a0452d', oval, -0.16, 0, 0.17);
+  }
   parts.set(body, dress);
   const face = new Kit();
   const lock = form(
@@ -495,6 +519,8 @@ export function traveller(i: number) {
       body.rotation.z = (1 - walk) * (0.018 * Math.sin(time * 1.12 + i) + 0.021 * (i - 1));
       head.rotation.x = -0.117 + 0.022 * breath;
       head.rotation.y = 0.13 * Math.sin(time * 0.85 + i);
+      cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
+      cape.rotation.y = -body.rotation.y * 0.65;
       cape.rotation.x = walk * (0.31 + 0.075 * Math.cos(2 * phase)) + 0.035 * breath;
       for (const { thigh, shin, arm, fore, side } of limbs) {
         const stride = Math.sin(phase) * side * walk;

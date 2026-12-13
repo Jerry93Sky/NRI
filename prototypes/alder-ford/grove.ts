@@ -1,7 +1,11 @@
 import * as T from 'three';
 import { Kit } from './art';
-import { attachSight } from './sight';
+import { attachSight, sightline } from './sight';
 import type { Piece } from './world';
+
+const bark = new T.MeshStandardMaterial({ roughness: 0.92, flatShading: true });
+attachSight(bark);
+sightline(bark);
 
 // Paint a spray of leaflets on a curved branch. Many sprays point outwards in a crown.
 const twig = new T.CylinderGeometry(0.27, 0.53, 1, 6, 1, true);
@@ -42,6 +46,23 @@ function foliage(needle: boolean) {
   map.colorSpace = T.SRGBColorSpace;
   const m = new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide });
   attachSight(m);
+  // One lighting direction per crown. Leaves on the far side retain transmitted skylight.
+  const sight = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    sight.call(m, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `
+    #include <color_vertex>
+    #ifdef USE_INSTANCING_COLOR
+      vec3 branch=instanceMatrix[3].xyz-vec3(0.,.61,0.);
+      vec3 direction=normalize(mat3(modelMatrix)*branch+vec3(0.,.001,0.));
+      float key=dot(direction,normalize(vec3(-10.,13.,9.)));
+      vColor.rgb*=mix(vec3(.48,.57,.67),vec3(1.42,1.34,1.12),smoothstep(-.65,.95,key));
+    #endif`,
+    );
+  };
+  sightline(m);
   return m;
 }
 const broad = foliage(false),
@@ -140,6 +161,24 @@ export function grove(p: Piece, size: number) {
         );
     if (apple) wood.add(s * (r + 0.08), y - 0.058, c * (r + 0.08), 0.035, 0.037, 0.035, '#c7411d', fruit);
   }
+  // Low growing fern whorls share the crown material and the tree's draw calls.
+  for (let n = 0; n < 12; n++) {
+    const a = 2.4 * n,
+      r = 0.088 + 0.068 * rand();
+    leaves.add(
+      r * Math.sin(a),
+      0.045,
+      r * Math.cos(a),
+      0.097,
+      0.142,
+      0.118,
+      wood.pick(['#899433', '#546929', '#758430']),
+      spray,
+      -0.91,
+      a,
+      0.27 * rand(),
+    );
+  }
   const root = wood.build(),
     crown = leaves.build();
   crown.traverse((o) => {
@@ -147,6 +186,9 @@ export function grove(p: Piece, size: number) {
       o.material = pine ? needles : broad;
       o.receiveShadow = false;
     }
+  });
+  root.traverse((o) => {
+    if (o instanceof T.InstancedMesh) o.material = bark;
   });
   root.add(crown);
   root.userData.crown = crown;

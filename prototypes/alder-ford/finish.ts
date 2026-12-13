@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { attachSight } from './sight';
+import { attachSight, sightline } from './sight';
 import { Kit } from './art';
 
 // Fine surface variation on the repeated stonework and timbers, independent of atlas UVs.
@@ -23,6 +23,7 @@ const finish = new T.MeshStandardMaterial({
   flatShading: true,
 });
 attachSight(finish);
+sightline(finish);
 export function dressed(k: Kit) {
   const g = k.build();
   g.traverse((o) => {
@@ -53,5 +54,6 @@ export function stonework(source: T.MeshStandardMaterial) {
  #endif`,
     );
   };
+  sightline(mat);
   return mat;
 }

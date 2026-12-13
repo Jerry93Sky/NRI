@@ -10,7 +10,7 @@ import { frontage, roofJoinery, terrace } from './architecture';
 import { grove, foliageLight } from './grove';
 import { clock, gust } from './weather';
 import { Kit, piece } from './art';
-import { attachSight } from './sight';
+import { attachSight, sightline } from './sight';
 import {
   terrain as terrainType,
   extras,
@@ -57,6 +57,7 @@ const faces = [0, 1, 2, 3].map((i) => {
     color: i === 3 ? '#d4c8bd' : '#eeeeee',
   });
   attachSight(material);
+  sightline(material);
   return material;
 });
 const stoneImage = surface(384);

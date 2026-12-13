@@ -29,8 +29,8 @@ export function mantle(color: string, trim: string) {
   const k = new Kit(),
     v: number[] = [],
     ix: number[] = [];
-  const rows = 12,
-    cols = 26;
+  const rows = 32,
+    cols = 40;
   for (let r = 0; r <= rows; r++) {
     const t = r / rows;
     for (let j = 0; j <= cols; j++) {
@@ -42,8 +42,11 @@ export function mantle(color: string, trim: string) {
       v.push(x, y, z);
       const a = r * (cols + 1) + j;
       if (j && r) ix.push(a - cols - 2, a - cols - 1, a, a - cols - 2, a, a - 1);
-      if (r === rows || !j || j === cols)
-        k.add(x, y, z, 0.033, 0.026, 0.014, trim, undefined, 0, 0, r === rows ? 0 : Math.PI / 2);
+      // Inlaid border and diamond motif follow the folds and skin weights.
+      const border = r === rows - 1 || j === 1 || j === cols - 1;
+      const motif = Math.abs(j - cols / 2) + Math.abs(r - 14) === 6 || (r === rows - 4 && j % 4 === 0);
+      if (border || motif)
+        k.add(x, y, z - 0.007, 0.018, 0.026, 0.014, trim, undefined, 0, 0, motif ? 0.785 : 0);
     }
   }
   const g = new T.BufferGeometry();
@@ -128,6 +131,17 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
    diffuseColor.rgb*=1.+dot(detail,vec3(.047,.035,.041))*fade+.13*weave*fade*fade;
    `,
       );
+  };
+  const shade = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    shade.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'float sight=texture2D',
+      `
+      float edgeGlow=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+      outgoingLight+=edgeGlow*.32*reflectedLight.indirectDiffuse;
+      float sight=texture2D`,
+    );
   };
   const mesh = new T.SkinnedMesh(geometry, mat);
   mesh.receiveShadow = mesh.castShadow = true;

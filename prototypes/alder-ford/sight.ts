@@ -85,3 +85,48 @@ export function updateSight(
   }
   fog.needsUpdate = true;
 }
+
+// Camera-space openings through nearby foliage and buildings, in world units at any zoom.
+const party = [new T.Vector3(), new T.Vector3()];
+export function clearView(camera: T.Camera, models: T.Object3D[], enabled: boolean) {
+  for (const [i, center] of party.entries()) {
+    if (!enabled || !models[i].visible) center.set(1000, 1000, 1000);
+    else {
+      center.copy(models[i].position);
+      center.y += 0.25;
+      center.applyMatrix4(camera.matrixWorldInverse);
+    }
+  }
+}
+export function sightline(m: T.Material) {
+  const base = m.onBeforeCompile;
+  const cacheKey = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => cacheKey + '-party';
+  m.onBeforeCompile = (shader, renderer) => {
+    base.call(m, shader, renderer);
+    shader.uniforms.fordParty = { value: party };
+    shader.vertexShader =
+      'varying vec3 obstacleView;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+    #include <project_vertex>
+    obstacleView=mvPosition.xyz;`,
+      );
+    shader.fragmentShader =
+      'varying vec3 obstacleView; uniform vec3 fordParty[2];\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `
+    #include <clipping_planes_fragment>
+    for(int i=0;i<2;i++){
+      vec3 delta=obstacleView-fordParty[i];
+      float d=dot(delta.xy,delta.xy);
+      if(delta.z>.12 && d<.19){
+        float pattern=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+        if(pattern>=smoothstep(.082,.19,d)) discard;
+      }
+    }`,
+      );
+  };
+}
