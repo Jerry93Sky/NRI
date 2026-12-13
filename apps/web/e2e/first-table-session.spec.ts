@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -125,27 +126,43 @@ async function assertMap(page: Page, title: string, color: Color) {
 type BoardSize = { width: number; height: number; gridSize: number };
 
 test('Alpha GM and two players play an illustrated encounter and a published tavern floor', async ({ browser, baseURL }, info) => {
-  const sharedProxy = process.env.NRI_FIRST_SESSION_SHARED_PROXY === '1';
-  test.setTimeout(sharedProxy ? 360_000 : 180_000);
-  const nextProxyWindow = async () => {
-    // The local production review sees all three browser contexts as one IP.
-    if (sharedProxy) await new Promise(resolve => setTimeout(resolve, 61_000));
-  };
-  const contexts = await Promise.all(['guide', 'first', 'second'].map(() => browser.newContext({
+  const sustain = process.env.NRI_GAMEPLAY_SOAK === '1';
+  const extraSeats = process.env.NRI_GAMEPLAY_FOUR === '1';
+  test.setTimeout(sustain ? 2_400_000 : 180_000);
+  const contexts = await Promise.all(['guide', 'first', 'second', ...(extraSeats ? ['third','fourth'] : [])].map(() => browser.newContext({
     baseURL: baseURL!, locale: 'en-US', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 },
   })));
   const [gm, first, second] = await Promise.all(contexts.map(context => context.newPage())) as [Page, Page, Page];
   for (const page of [gm, first, second]) page.setDefaultTimeout(15_000);
+  const extra = await Promise.all(contexts.slice(3).map(context => context.newPage()));
+  const party = [first, second, ...extra];
+  const limited: string[] = [];
+  const profiling = process.env.NRI_GAMEPLAY_PROFILE === '1';
+  const reads = new Map<string, {count:number; identical:number}>();
+  const last = new Map<string, string>();
+  const samples: Promise<void>[] = [];
+  if (profiling) [gm, ...party].forEach((page, seat) => page.on('response', response => {
+    const url = new URL(response.url());
+    if (response.request().method() !== 'GET' || !response.ok() || !url.pathname.startsWith('/api/')) return;
+    if (!response.headers()['content-type']?.includes('application/json')) return;
+    const route = url.pathname.replace(/[a-f0-9-]{36}/gi, ':id');
+    const key = seat + ':' + url.pathname + url.search;
+    samples.push(response.body().then(body => {
+      const digest = createHash('sha256').update(body).digest('hex');
+      const stats = reads.get(route) ?? {count:0, identical:0};
+      stats.count++;
+      if (last.get(key) === digest) stats.identical++;
+      last.set(key, digest);
+      reads.set(route, stats);
+    }).catch(() => { /* An interrupted navigation has no readable body. */ }));
+  }));
+  for (const page of [gm, ...party]) page.on('response', r => {
+    if (r.status() === 429 && !r.headers()['x-test-outage']) limited.push(r.request().resourceType());
+  });
   const campaign = 'Третий удар ' + crypto.randomUUID().slice(0, 7);
   const art = (name: string) => new URL('../../server/assets/caravan/' + name + '.webp', import.meta.url);
   const tableTitle = (page: Page) => page.locator('.first-table-header h2');
   const simpleTab = (name: string) => gm.getByRole('navigation', { name: 'Tabletop tools' }).getByText(name, { exact: true });
-  const switchToAdvanced = async () => {
-    await gm.locator('.first-table-header summary').getByText('Settings', { exact: true }).click();
-    await select(gm, 'Advanced tabletop').click();
-    const expand = select(gm, 'Expand panel');
-    if (await expand.isVisible()) await expand.click();
-  };
   const makeToken = async () => {
     const created = gm.waitForResponse(item => new URL(item.url()).pathname === '/api/tokens' && item.status() === 201);
     await simpleTab('Tokens').click();
@@ -168,41 +185,46 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
   const share = () => select(gm, 'Show to players').click();
 
   try {
-    await test.step('Create a fresh campaign and share the uploaded ford with two invited players', async () => {
-      await signup(gm, 'Alpha Guide');
+    const board = await test.step('Create a fresh campaign and share the uploaded ford with two invited players', async () => {
+      await signup(gm, 'Ведущий');
       await createCampaign(gm, campaign);
       await useExpandedDnd(gm);
       await enter(gm);
       const scene = gm.waitForResponse(item => item.url().endsWith('/api/scenes') && item.status() === 201);
-      await upload(gm, 'Alder Ford', art('alder-ford'), 'webp');
-      await expect(tableTitle(gm)).toHaveText('Alder Ford');
+      await upload(gm, 'Ольховый брод', art('alder-ford'), 'webp');
+      await expect(tableTitle(gm)).toHaveText('Ольховый брод');
       const { scene: board } = await (await scene).json() as { scene: BoardSize & { id: string } };
 
       await gm.locator('.first-table-back').click();
       const join = await invite(gm);
-      await Promise.all([signup(first, 'Player One', join), signup(second, 'Player Two', join)]);
-      await Promise.all([gm, first, second].map(enter));
+      await Promise.all([signup(first, 'Лада', join), signup(second, 'Илья', join)]);
+      await Promise.all(extra.map((page,i) => signup(page, ['Ева','Лев'][i]!, join)));
+      await select(gm,'Start session').click();
+      await expect(gm.locator('.live-status')).toHaveText('Live');
+      await Promise.all(party.map(enter));
       await share();
-      await Promise.all([first, second].map(page => expectPlayerMap(page, 'Alder Ford')));
+      await Promise.all(party.map(page => expectPlayerMap(page, 'Ольховый брод')));
       await gm.getByText(/^Player displays/).click();
-      await expect(gm.getByText('Player One · Map rendered')).toBeVisible();
-      await expect(gm.getByText('Player Two · Map rendered')).toBeVisible();
+      await expect(gm.getByText('Лада · Map rendered')).toBeVisible();
+      await expect(gm.getByText('Илья · Map rendered')).toBeVisible();
       await gm.getByText(/^Player displays/).click();
       await makeToken();
       await makeToken();
       await expect(select(gm, 'Shared with players')).toBeDisabled();
-      await switchToAdvanced();
-      await giveControl('Token 1', 'Player One');
-      await giveControl('Token 2', 'Player Two');
+      await simpleTab('Tokens').click();
+      await simpleTab('Token properties').click();
+      await simpleTab('Tokens').click();
+      await giveControl('Token 1', 'Лада');
+      await giveControl('Token 2', 'Илья');
       for (const [oldName, newName] of [['Token 1', 'Мира'], ['Token 2', 'Ян']] as const) {
         const card = gm.locator('.token-property-card').filter({ hasText: oldName });
+        if (!(await card.locator('input[maxlength="48"]').first().isVisible())) await card.locator('summary').click();
         const field = card.getByLabel('Name', { exact: true });
-        if (!(await field.isVisible())) await card.locator('summary').click();
         await field.fill(newName);
         await field.blur();
         await expect(gm.locator('.token-owners summary').getByText(newName)).toBeVisible();
       }
-      await select(gm, 'Simple tabletop').click();
+      await select(gm,'Collapse panel').click();
       await expect(select(first, 'Live Library')).toHaveCount(0);
       await select(gm, 'Live Library').click();
       const library = gm.getByRole('complementary', { name: 'Live session library' });
@@ -235,26 +257,50 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await canvas(gm).click();
       await placed;
       await expect(library).toBeHidden();
+      await simpleTab('Tokens').click();
+      await select(gm, 'Quick NPC').click();
+      await npc.getByLabel('NPC name').fill('Тень');
+      await npc.locator('summary').click();
+      await npc.getByLabel('GM note').fill('Подражает Сборщику');
+      await select(gm, 'Choose map position').click();
+      const shadow = gm.waitForResponse(r => r.url().endsWith('/api/tokens') && r.status() === 201);
+      const bounds = (await canvas(gm).boundingBox())!;
+      await canvas(gm).click({ position: {x: bounds.width / 2 + 65, y: bounds.height / 2} });
+      await shadow;
+      if (process.env.NRI_GAMEPLAY_LAYOUT === '1') await checkViewports(gm, first, info);
+      await gm.getByText(/^Player displays/).click();
+      await expect(select(gm,'Sheet · Мира')).toBeVisible();
+      await gm.screenshot({path:info.outputPath('delivery.png')});
+      await select(gm,'Select · Мира').click();
+      await expect(gm.getByLabel('Owner Мира')).toBeVisible();
+      await select(gm,'Collapse panel').click();
       await dragOnBoard(first, board, [3, 3], [3, 5]);
       await expect.poll(async () => {
         const response = await gm.request.get('/api/scenes/' + board.id + '/tokens');
         const tokens = await response.json() as { name: string; x: number; y: number }[];
         return tokens.find(token => token.name === 'Мира')?.y;
       }).toBe(5);
+      return board;
     });
 
     await test.step('Use the compact tabletop and run an encounter with live dice and turns', async () => {
       for (const page of [gm, first]) await page.setViewportSize({ width: 1024, height: 576 });
       await select(first, 'Dice').click();
       await expect(first.locator('.roll-button')).toBeInViewport();
+      await first.getByText('Custom roll',{exact:true}).click();
+      await first.getByLabel('Die type').selectOption('20');
+      await first.getByLabel('Modifier').fill('3');
+      await select(first,'Roll selected dice').click();
+      await expect(first.locator('.roll-row').first()).toContainText('1d20+3');
+      await first.getByText('Custom roll',{exact:true}).click();
       await first.locator('.roll-button').click();
-      await expect(first.locator('.roll-row').first()).toContainText('Player One');
+      await expect(first.locator('.roll-row').first()).toContainText('Лада');
       await select(first, 'Table chat').click();
       await expect(first.locator('.chat-compose input')).toBeInViewport();
-      await first.locator('.chat-compose input').fill('Scouts at the ford.');
+      await first.locator('.chat-compose input').fill('Мира: Проверяю следы на отмели.');
       await select(first, 'Send').click();
       await simpleTab('Scenes').click();
-      await expect(select(gm, 'Open · Alder Ford')).toBeInViewport();
+      await expect(select(gm, 'Open · Ольховый брод')).toBeInViewport();
       await simpleTab('Scenes').click();
       await gm.screenshot({ path: info.outputPath('guide-1280-at-125-percent.png') });
       await first.screenshot({ path: info.outputPath('player-1280-at-125-percent.png') });
@@ -265,6 +311,48 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await select(gm, 'Send').click();
       await expect(first.getByText(/^Рута:/)).toBeVisible();
       await simpleTab('Table chat').click();
+      if (sustain) {
+        const start = Date.now();
+        const actors = ['Лада','Илья','Ева','Лев'];
+        await select(first,'Table chat').click();
+        for (const page of party) await select(page,'Dice').click();
+        let round = 0;
+        while (Date.now() - start < 1_800_000) {
+          const seat = round % party.length;
+          const actor = party[seat]!;
+          await actor.locator('.roll-button').click();
+          await Promise.all(party.map(page=>expect(page.locator('.roll-row').first()).toContainText(actors[seat]!)));
+          if (round % 4 === 0) {
+            const message = 'След на отмели · ' + (round+1);
+            await simpleTab('Table chat').click();
+            await gm.locator('.chat-compose input').fill(message);
+            await select(gm,'Send').click();
+            await expect(gm.getByText(message,{exact:true})).toBeVisible();
+            await simpleTab('Table chat').click();
+          }
+          if (round % 4 === 2) {
+            await simpleTab('Board tools').click();
+            const name = round%8===2?'Night':'Day';
+            await select(gm,name).click();
+            await expect(select(gm,name)).toHaveAttribute('aria-pressed','true');
+            await simpleTab('Board tools').click();
+          }
+          if (round % 4 === 1) {
+            await select(first, 'Dice').click();
+            const [from, to] = round % 8 === 1 ? [5, 6] : [6, 5];
+            await dragOnBoard(first, board, [3, from!], [3, to!]);
+            await expect.poll(async () => {
+              const response = await gm.request.get('/api/scenes/' + board.id + '/tokens');
+              return (await response.json() as {name:string; y:number}[]).find(t => t.name === 'Мира')?.y;
+            }).toBe(to);
+            await select(first, 'Dice').click();
+          }
+          console.log('Round',++round,'elapsed',Date.now()-start);
+          await new Promise(resolve=>setTimeout(resolve,12500));
+        }
+        for (const page of party) await select(page,'Dice').click();
+        await select(first,'Table chat').click();
+      }
       await simpleTab('Board tools').click();
       for (const name of ['Night', 'Day']) {
         await select(gm, name).click();
@@ -276,15 +364,25 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await initiative.getByLabel('Мира', { exact: true }).fill('15');
       await initiative.getByLabel('Ян', { exact: true }).fill('9');
       await initiative.getByLabel('Сборщик', { exact: true }).fill('5');
+      await initiative.getByLabel('Тень', { exact: true }).fill('2');
       await select(gm, 'Start initiative').click();
       await expect(initiative.locator('.initiative-row.active')).toContainText('Мира');
+      await expect(first.locator('.first-turn')).toContainText('Мира');
       await gm.getByRole('button', { name: /Next turn/ }).click();
       await expect(initiative.locator('.initiative-row.active')).toContainText('Ян');
+      await initiative.getByText('Edit initiative', {exact:true}).click();
+      const shadowEntry = initiative.locator('form').filter({ hasText: 'Тень' }).first();
+      await shadowEntry.getByRole('spinbutton').fill('4');
+      await shadowEntry.getByRole('button',{name:'Save',exact:true}).click();
+      await expect(initiative.locator('.initiative-row').filter({hasText:'Тень'})).toContainText('4');
+      await initiative.getByText('Edit initiative', {exact:true}).click();
       await select(second, 'Dice').click();
       await second.locator('.roll-button').click();
-      await expect(second.locator('.roll-row').first()).toContainText('Player Two');
+      await expect(second.locator('.roll-row').first()).toContainText('Илья');
       await gm.getByRole('button', { name: /Next turn/ }).click();
       await expect(initiative.locator('.initiative-row.active')).toContainText('Сборщик');
+      await gm.getByRole('button', { name: /Next turn/ }).click();
+      await expect(initiative.locator('.initiative-row.active')).toContainText('Тень');
       await gm.getByRole('button', { name: /Next turn/ }).click();
       await expect(initiative.locator('.initiative-row.active')).toContainText('Мира');
       await second.getByText('Custom roll', { exact: true }).click();
@@ -292,31 +390,32 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await select(second, 'Roll selected dice').click();
       await expect(second.locator('.roll-row').first()).toContainText('1d6');
       await gm.screenshot({ path: info.outputPath('encounter.png') });
-      await initiative.getByRole('button', { name: 'Stop', exact: true }).click();
-      await simpleTab('Initiative').click();
       await simpleTab('Tokens').click();
-      await gm.locator('.first-table-tools details[open] button').last().click();
+      await simpleTab('Token properties').click();
       await simpleTab('Tokens').click();
       const hp = gm.locator('.owned-token-resources').filter({ hasText: 'Сборщик' })
         .locator('.token-resource-quick').filter({ hasText: 'HP' });
       await hp.getByRole('button', { name: '−' }).click();
       await expect(hp.locator('output')).toHaveText('3 / 4');
+      await hp.getByRole('button', { name: '＋' }).click();
+      await expect(hp.locator('output')).toHaveText('4 / 4');
+      await simpleTab('Initiative').click();
+      await initiative.getByRole('button', { name: 'Stop', exact: true }).click();
+      await simpleTab('Initiative').click();
     });
 
     await test.step('Share a story illustration and switch to the next uploaded scene', async () => {
-      await nextProxyWindow();
-      const image = await upload(gm, 'Copper Cup', art('copper-cup'), 'webp', false, true);
+      const image = await upload(gm, 'Медная чаша', art('copper-cup'), 'webp', false, true);
       expect(await status(first, '/api/assets/' + image)).toBe(404);
       const imageReceived = first.waitForResponse(item => new URL(item.url()).pathname === '/api/assets/' + image && item.ok());
       await select(gm, 'Show illustration').click();
       await imageReceived;
       await first.screenshot({ path: info.outputPath('story-illustration.png') });
-      await upload(gm, 'Salt Vault', art('salt-vault'), 'webp', true);
-      await Promise.all([first, second].map(page => expectPlayerMap(page, 'Salt Vault')));
+      await upload(gm, 'Соляной склад', art('salt-vault'), 'webp', true);
+      await Promise.all(party.map(page => expectPlayerMap(page, 'Соляной склад')));
     });
 
     await test.step('Import and publish an editable tavern in Map Studio, then play both levels', async () => {
-      await nextProxyWindow();
       await gm.getByRole('link', { name: 'Campaigns', exact: true }).click();
       await select(gm, 'Map Studio').click();
       const chooser = gm.waitForEvent('filechooser');
@@ -346,8 +445,6 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       const upper = scenes.find(scene => scene.interiorFloor)!;
       await select(gm, 'Open GM scene').click();
       await expect(tableTitle(gm)).toHaveText(tavern.title);
-      await expect(gm.getByLabel('Building view')).toBeVisible();
-      await gm.locator('.geometry-tools > button').first().click({ trial: true });
       await share();
       await expect(tableTitle(first)).toHaveText(tavern.title);
       await expect(tableTitle(second)).toHaveText(tavern.title);
@@ -355,7 +452,15 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await makeToken();
       await makeToken();
       const setup = gm.locator('form').filter({ has: gm.getByRole('heading', { name: 'Assign a sight source' }) });
-      for (const [player, token] of [['Player One', 'Token 1'], ['Player Two', 'Token 2']]) {
+      for (const [index, player] of extra.entries()) {
+        await expect(player.getByText('No character or sight source is assigned to you')).toBeVisible();
+        await makeToken();
+        // This building's northern wall crosses the third and fourth spawn
+        // positions. Place the scouts outside before assigning sight.
+        await dragOnBoard(gm, tavern, [5 + index, 3], [2, 8 + 2 * index]);
+      }
+      for (const [index, player] of ['Лада','Илья','Ева','Лев'].slice(0,party.length).entries()) {
+        const token = 'Token ' + (index + 1);
         await simpleTab('Board tools').click();
         await select(gm, 'Assign a sight source').click();
         await setup.getByRole('combobox', { name: 'Player', exact: true }).selectOption({ label: player });
@@ -364,29 +469,51 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
         await expect(setup).toBeHidden();
       }
       await dragOnBoard(second, tavern, [4, 3], [2, 6]);
-      await Promise.all([first, second].map(page => expectPlayerMap(page, tavern.title)));
+      await Promise.all(party.map(page => expectPlayerMap(page, tavern.title)));
       await dragOnBoard(first, tavern, [3, 3], [480 / tavern.gridSize, 432 / tavern.gridSize]);
       await select(first, 'Go upstairs · Token 1').click();
       await expectPlayerMap(first, upper.title);
       await expectPlayerMap(second, tavern.title);
+      await expect(gm.getByLabel('Building view')).toBeVisible();
+      await gm.locator('.geometry-tools > button').first().click({ trial: true });
       await expect(select(first, 'Go downstairs · Token 1')).toBeVisible();
       await first.screenshot({ path: info.outputPath('player-upstairs.png') });
       await second.screenshot({ path: info.outputPath('player-ground-floor.png') });
-      await nextProxyWindow();
-      await first.route('**/api/scenes/*/fog', route => route.fulfill({
-        status: 429, headers: { 'Retry-After': '1' }, json: { error: 'RATE_LIMITED' },
-      }), { times: 1 });
-      await first.route('**/api/scenes/*/stairs', route => route.fulfill({
-        status: 429, headers: { 'Retry-After': '2' }, json: { error: 'RATE_LIMITED' },
-      }), { times: 1 });
+      // Keep fault recovery separate from the unmodified shared-IP profile.
+      if (!sustain && !extraSeats) {
+        expect(limited).toEqual([]);
+        for (const [resource, delay] of [['fog', '1'], ['stairs', '2']] as const) {
+          await first.route('**/api/scenes/*/' + resource, route => route.fulfill({
+            status: 429, headers: { 'Retry-After': delay, 'X-Test-Outage': 'injected' }, json: { error: 'RATE_LIMITED' },
+          }), { times: 1 });
+        }
+      }
       await first.reload();
-      await expect(first.getByText('Checking stairs. Retrying automatically.')).toBeVisible();
+      if (!sustain && !extraSeats) await expect(first.getByText('Checking stairs. Retrying automatically.')).toBeVisible();
       await expect(first.locator('.live-status')).toHaveText('Live');
       await expectPlayerMap(first, upper.title);
       await select(first, 'Go downstairs · Token 1').click();
       await expectPlayerMap(first, tavern.title);
       await select(second, 'Table chat').click();
-      await expect(second.getByText('Scouts at the ford.')).toBeVisible();
+      await expect(second.getByText('Мира: Проверяю следы на отмели.')).toBeVisible();
+      const end='Ян: Отдыхаем у огня. Записываю три имени на вывеске. Третий удар — тишина.';
+      await second.locator('.chat-compose input').fill(end);
+      await select(second,'Send').click();
+      await expect(second.getByText(end)).toBeVisible();
+      await gm.locator('.first-table-back').click();
+      await select(gm,'End session').click();
+      await expect(select(gm,'Start session')).toBeVisible();
+      await gm.reload();
+      await enter(gm);
+      await simpleTab('Table chat').click();
+      await expect(gm.getByText(end)).toBeVisible();
+      await gm.screenshot({path:info.outputPath('ending.png')});
+      expect(limited).toEqual([]);
+      if (profiling) {
+        await Promise.all(samples);
+        // Emit aggregate counters only, never URL parameters, response bodies or hashes.
+        console.log('Gameplay reads', JSON.stringify(Object.fromEntries(reads)));
+      }
     });
   } finally {
     await Promise.all(contexts.map(context => context.close()));
@@ -435,8 +562,6 @@ async function checkViewports(gm: Page, player: Page, info: TestInfo) {
 }
 
 test('first-session GM shows an uploaded map to two new players, who receive, play and reconnect', async ({ browser, baseURL }, info) => {
-  const sharedProxy = process.env.NRI_FIRST_SESSION_SHARED_PROXY === '1';
-  if (sharedProxy) test.setTimeout(270_000);
   const contexts = await Promise.all(['guide', 'one', 'two'].map(() => browser.newContext({
     baseURL: baseURL!, locale: 'en-US', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 },
   })));
@@ -520,8 +645,6 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await select(gm, 'Show to players').click();
     await Promise.all([assertMap(one, 'Harbour', harbour), assertMap(two, 'Harbour', harbour)]);
     expect(limited).toBe(true);
-    // On the production loopback proxy all three browsers share one HTTP quota.
-    if (sharedProxy) await new Promise(resolve => setTimeout(resolve, 61_000));
     await two.reload();
     await assertMap(two, 'Harbour', harbour);
     if (await select(two, 'Table chat').getAttribute('aria-pressed') !== 'true') await select(two, 'Table chat').click();
@@ -537,7 +660,6 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await setup.getByRole('button', { name: 'Assign', exact: true }).click();
     await expect(setup).toBeHidden();
 
-    if (sharedProxy) await new Promise(resolve => setTimeout(resolve, 61_000));
     await gm.getByRole('button', { name: /Campaign lobby/ }).click();
     await gm.getByRole('button', { name: /Campaigns/ }).last().click();
     await createCampaign(gm, campaign + ' · protected', true);
@@ -584,4 +706,43 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await select(gm, 'Restore').click();
     await expect(copy).toBeVisible();
   } finally { await Promise.all(contexts.map(context => context.close())); }
+});
+
+test('GM replaces a square background, keeps the grid and adds transparent artwork', async ({page: gm, browser, baseURL}, info) => {
+  const player = await browser.newPage({baseURL: baseURL!});
+  try {
+    await signup(gm, 'Keeper');
+    await createCampaign(gm, 'Marsh ' + crypto.randomUUID().slice(0,7));
+    await signup(player, 'Poet', await invite(gm));
+    await Promise.all([gm,player].map(enter));
+    const art = (path: string) => new URL('../../../' + path + '.webp', import.meta.url);
+    await upload(gm, 'Ford', art('apps/server/assets/caravan/alder-ford'), 'webp', true);
+    await expect(player.getByText('Map rendered',{exact:true})).toBeVisible();
+    const form = gm.getByRole('dialog',{name:'Add image'});
+    async function add(path: string, kind: string) {
+      await select(gm, 'Add image').click();
+      const input = form.locator('input[type=file]');
+      if (kind === 'replace') {
+        await input.setInputFiles({name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('test')});
+        await expect(form.getByRole('alert')).toContainText('PNG');
+      }
+      await input.setInputFiles(fileURLToPath(art(path)));
+      await expect(form.getByRole('img')).toBeVisible();
+      if (kind === 'replace') {
+        await form.getByLabel('Add map to').selectOption('replace');
+        await expect(form.locator('.first-image-warning')).toContainText('stretch');
+        await expect(form.getByRole('status')).toContainText('48 px/cell');
+        await gm.screenshot({path:info.outputPath('ratio.png')});
+      } else await form.getByLabel('Use this image for').selectOption(kind);
+      await select(gm,'Add').click();
+      await expect(form).toBeHidden();
+    }
+    await add('prototypes/map-studio-rebuild/art/village','replace');
+    await add('apps/server/assets/map-media/brass-lantern.top','token');
+    await add('apps/server/assets/map-media/broad-oak.top','decoration');
+    await add('apps/server/assets/caravan/ada','library');
+    await player.reload();
+    await expect(player.getByText('Map rendered',{exact:true})).toBeVisible();
+    await player.screenshot({path:info.outputPath('media-player.png')});
+  } finally { await player.close(); }
 });
