@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Тактические встречи](prototypes/alder-ford/README.md) · в локальном режиме «Бой D&D» мастер расставляет противников и управляет ими в порядке инициативы. Поддерживаются действия, реакции и выбор области заклинания по части правил SRD 5.1. Один браузер, отдельные сохранения встреч.
+
 [Встреча у переправы](prototypes/alder-ford/README.md) · локальная пошаговая встреча с волком, броски d20, лёд, лечение, вспышка фонаря и проверка ловкости у сундука. Чередование героев на одном устройстве. Серверные кампании не подключены.
 
 [Мастерская карт](prototypes/alder-ford/README.md) · локальный изометрический прототип с видом [«У переправы»](prototypes/alder-ford/screens/volume-start.png), [детализированной травой](prototypes/alder-ford/screens/detail-new-grass.png), [портретами персонажей](prototypes/alder-ford/screens/study-head.png), [моделями животных](prototypes/alder-ford/screens/study-side.png), [21 новой 3D-декорацией](prototypes/alder-ford/screens/volume-catalog.png), [таблицей размеров 57 позиций](prototypes/alder-ford/SCALE.md), [лодкой в масштабе персонажей](prototypes/alder-ford/screens/scale-after.png), построением по контуру, настройкой крыш, навесов и цветников, раскрытием домов и часовни прямо на карте, планировкой трёх этажей и одиночным или групповым входом.

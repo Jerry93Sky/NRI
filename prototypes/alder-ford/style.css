@@ -726,3 +726,136 @@ body:has(#encounter:not([hidden])) #levels {
     bottom: 150px;
   }
 }
+
+.tactical :is(#journey, #levels, #party, footer, nav, #home, #fordView) {
+  display: none !important;
+}
+#battle,
+#orders {
+  position: fixed;
+  color: #efe2c7;
+  background: linear-gradient(135deg, #242221f7, #12141af7);
+  border: 1px solid #977a50;
+  border-radius: 12px;
+  padding: 13px;
+  box-shadow: 0 12px 40px #120b0880;
+  font: 14px 'Segoe UI';
+}
+#battle {
+  left: 16px;
+  top: 80px;
+  width: 280px;
+  max-height: calc(100vh - 242px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#battle h3 {
+  margin: 8px 0;
+  font: 19px Georgia;
+  color: #ffdfa9;
+}
+#battle p {
+  color: #e5cbaa;
+  margin: 9px 0 0;
+  line-height: 1.55;
+}
+#battle label {
+  font-size: 12px;
+  color: #d4be98;
+}
+#battle input,
+#battle select {
+  display: block;
+  color: #ffefd6;
+  background: #141517;
+  width: 100%;
+  margin: 4px 0 7px;
+  border: 1px solid #796144;
+  border-radius: 5px;
+  padding: 6px;
+  font-size: 14px;
+}
+#battle .stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+#battle .stats input {
+  padding: 5px;
+}
+#battle .strip,
+#orders:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#battle .roster {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 9px 0;
+}
+#battle button,
+#orders button {
+  min-height: 32px;
+  padding: 6px 8px;
+  box-shadow: none;
+  font-size: 13px;
+}
+#battle button {
+  font-size: 12px;
+  flex: auto;
+}
+#battle .roster button {
+  justify-content: flex-start;
+}
+#battle button b {
+  font: 17px Georgia;
+  min-width: 24px;
+}
+#battle .chronicle {
+  border-top: 1px solid #aa855557;
+  font: 13px/1.5 'Segoe UI';
+  margin: 12px 0 0;
+  padding-top: 8px;
+  color: #c5bca9;
+}
+#battle .chronicle div:last-child {
+  color: #ffdc91;
+}
+#orders {
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96vw;
+  justify-content: center;
+  max-height: 32vh;
+  overflow: auto;
+}
+#orders .intent {
+  width: 100%;
+  text-align: center;
+  padding: 0 0 6px;
+  color: #ffe4a9;
+}
+#orders button:disabled,
+#battle button:disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+.tactical #toast {
+  bottom: 155px;
+}
+@media (max-width: 900px) {
+  #battle {
+    width: 225px;
+    left: 6px;
+    padding: 9px;
+    top: 70px;
+    max-height: calc(100vh - 235px);
+  }
+  #battle .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

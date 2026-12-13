@@ -14,6 +14,7 @@ import {
 } from './encounter';
 import { magic } from './magic';
 import { dist } from './world';
+import { table } from './table';
 import { porch } from './porch';
 import { Site } from './site';
 import { metre, sill } from './units';
@@ -453,6 +454,28 @@ const board = (): Board => ({
   present: actors.map((_, i) => exists(i) && actorLevels[i] === 1),
   pass: (a, b) => land(b) && exposed(b) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
 });
+const tactics = table({
+  scene,
+  heroes: models,
+  board,
+  spot,
+  warn: say,
+  draw: invalidate,
+  save: saveGame,
+  animate: () => motion,
+  pace: () => (fast ? 5.4 : 3.25),
+  focus(p) {
+    initialFraming = false;
+    target.copy(spot(p));
+    width = 8.4;
+    view();
+  },
+  leave() {
+    place();
+    refresh();
+    select(hero, true);
+  },
+});
 function focusFight() {
   if (!fight) return;
   initialFraming = false;
@@ -469,7 +492,7 @@ function encounterHud() {
     tools.innerHTML =
       button('pace', fast ? 'Бег' : 'Шаг', fast) +
       button('check', 'd20') +
-      (outdoor && !fight ? button('tracks', 'Следы зверя') : '');
+      (outdoor && !fight ? button('tactics', 'Бой D&D') + button('tracks', 'Следы зверя') : '');
   reachable.count = 0;
   panel.hidden = !fight || !outdoor;
   beast.visible = !!(fight && outdoor && (!fight.result || effects.busy));
@@ -647,6 +670,7 @@ function saveGame() {
       slot + '.run',
       JSON.stringify({
         version: signature(),
+        tactics: tactics.saved,
         fight,
         fast,
         dark: [...dark],
@@ -739,6 +763,7 @@ function restoreGame() {
     switchTo(actorLevels[hero]);
     if (level === 1 && !s.visit) fight = recover(s.fight, board(), hero);
     if (fight) focusFight();
+    else if (level === 1 && !s.visit) tactics.restore(s.tactics);
     for (const h of world.layers[1].filter((o) => foundation(o)))
       plans(h).forEach((items, i) => {
         const id = address(h, i);
@@ -1549,6 +1574,7 @@ function hud() {
       button('dex', 'Ловкость · d20 + ' + (hero === 0 ? 5 : 2) + ' ≥ 14'),
     );
   encounterHud();
+  tactics.refresh();
 }
 const file = document.querySelector<HTMLInputElement>('#file')!;
 file.onchange = async () => {
@@ -1614,12 +1640,18 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
   const id = b.dataset.id || b.id;
+  if (tactics.active && !['motion', 'help', 'plus', 'minus', 'rot', 'home'].includes(id)) return;
   if (!edit) {
+    if (id === 'tactics' && !fight && !inside && level === 1) {
+      if (path.length) say('Герой в пути');
+      else tactics.open();
+      return;
+    }
     if (id === 'pace') {
       fast = !fast;
       saveGame();
       encounterHud();
-      say(fast ? 'Бег · 3,6 м/с' : 'Шаг · 1,65 м/с');
+      say(fast ? 'Бег · 5,4 м/с' : 'Шаг · 3,25 м/с');
       return;
     }
     if (id === 'check') {
@@ -2346,6 +2378,10 @@ canvas.onpointerup = (e) => {
     change(candidate(v));
     return;
   }
+  if (tactics.active) {
+    tactics.click(v, hit);
+    return;
+  }
   if (fight) {
     if (fight.result || effects.busy || path.length) return;
     const o = hitPiece();
@@ -2449,10 +2485,12 @@ renderer.setAnimationLoop((time) => {
     focus.distanceToSquared(target) > 0.000001 ||
     Math.abs(shownAngle - angle) > 0.0001 ||
     Math.abs(shownWidth - width) > 0.001;
-  if (!dirty && !path.length && !effects.busy && !moving && (!motion || time - last < 32)) return;
+  if (!dirty && !path.length && !tactics.busy && !effects.busy && !moving && (!motion || time - last < 32))
+    return;
   dirty = false;
   const dt = Math.min(0.12, (time - last) / 1000);
   if (motion) elapsed += dt;
+  tactics.frame(dt);
   if (effects.busy) {
     effects.frame(dt);
     if (!effects.busy) {
@@ -2478,7 +2516,7 @@ renderer.setAnimationLoop((time) => {
     );
     direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     const remaining = Math.hypot(to.x - m.position.x, to.z - m.position.z);
-    const speed = (fast ? 3.6 : 1.65) * (level === 1 ? metre : 1);
+    const speed = (fast ? 5.4 : 3.25) * (level === 1 ? metre : 1);
     m.position.lerp(to, !reducedMotion ? Math.min(1, (dt * speed) / Math.max(remaining, 0.0001)) : 1);
     m.position.y = walkingSurface(m.position.x, m.position.z) + (level === 1 ? 0.018 : 0.06);
     const screen = (inside ? site.toMap(m.position) : m.position.clone()).project(camera);
@@ -2515,7 +2553,7 @@ renderer.setAnimationLoop((time) => {
   const entering = inside && inside.arrival !== undefined ? inside : undefined;
   if (entering) {
     const r = entering;
-    r.arrival = motion ? r.arrival! + Math.min(dt, 0.045) * (fast ? 0.7 : 0.34) : 1;
+    r.arrival = motion ? r.arrival! + Math.min(dt, 0.045) * (fast ? 1 : 0.65) : 1;
     const door = entry(r.host);
     for (let i = 0; i < 2; i++) {
       if (actorLevels[i] !== 3) continue;
@@ -2537,7 +2575,7 @@ renderer.setAnimationLoop((time) => {
   }
   active.position.copy(m.position);
   active.position.y += 0.04;
-  active.visible = !edit;
+  active.visible = !edit && !tactics.active;
   if (!inside)
     for (let i = 0; i < 2; i++) {
       lights[i].position.copy(models[i].position);
@@ -2552,14 +2590,22 @@ renderer.setAnimationLoop((time) => {
     rig.update(
       elapsed,
       dt,
-      entering && actorLevels[i] === 3
-        ? dt * (fast ? 3.6 : 1.65)
-        : i === hero && p && !inside
-          ? Math.min(0.25, from.distanceTo(m.position) / (level === 1 ? metre : 1))
-          : i === hero && p
-            ? Math.min(0.25, from.distanceTo(m.position))
-            : 0,
-      entering && actorLevels[i] === 3 ? Math.PI : i === hero ? direction : undefined,
+      tactics.active
+        ? tactics.step(rig.root)
+        : entering && actorLevels[i] === 3
+          ? dt * (fast ? 5.4 : 3.25)
+          : i === hero && p && !inside
+            ? Math.min(0.25, from.distanceTo(m.position) / (level === 1 ? metre : 1))
+            : i === hero && p
+              ? Math.min(0.25, from.distanceTo(m.position))
+              : 0,
+      tactics.active
+        ? tactics.facing(rig.root)
+        : entering && actorLevels[i] === 3
+          ? Math.PI
+          : i === hero
+            ? direction
+            : undefined,
     ),
   );
   air.update(elapsed, motion ? dt : 0, weather, level === 1 && !overview, night, camera);

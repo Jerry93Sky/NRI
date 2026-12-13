@@ -94,39 +94,44 @@ export function recover(raw: unknown, b: Board, hero: number): Fight | undefined
 }
 // Traverse each grid boundary. A diagonal may not slip between two closed corners.
 export function clear(b: Board, a: Point, z: Point) {
+  return sightTest(b)(a, z);
+}
+export function sightTest(b: Board) {
   const walls = new Set(b.map.filter((o) => edge(o.kind) && !b.open.has(key(o))).map(key));
   const occupied = new Set(b.map.filter(solid).flatMap(footprint).map(cell));
-  const crosses = (u: Point, v: Point) =>
-    !walls.has(key({ kind: 'wall', side: u.x !== v.x, x: Math.max(u.x, v.x), z: Math.max(u.z, v.z) })) &&
-    (same(v, z) || !occupied.has(cell(v)));
-  const dx = z.x - a.x,
-    dz = z.z - a.z,
-    nx = Math.abs(dx),
-    nz = Math.abs(dz);
-  let p = a,
-    i = 0,
-    j = 0;
-  while (i < nx || j < nz) {
-    const x = { x: p.x + Math.sign(dx), z: p.z },
-      y = { x: p.x, z: p.z + Math.sign(dz) };
-    const d = (1 + 2 * i) * nz - (1 + 2 * j) * nx;
-    if (!d) {
-      const q = { x: x.x, z: y.z };
-      if (!crosses(p, x) || !crosses(p, y) || !crosses(x, q) || !crosses(y, q)) return false;
-      p = q;
-      i++;
-      j++;
-    } else if (d < 0) {
-      if (!crosses(p, x)) return false;
-      p = x;
-      i++;
-    } else {
-      if (!crosses(p, y)) return false;
-      p = y;
-      j++;
+  return (a: Point, z: Point) => {
+    const crosses = (u: Point, v: Point) =>
+      !walls.has(key({ kind: 'wall', side: u.x !== v.x, x: Math.max(u.x, v.x), z: Math.max(u.z, v.z) })) &&
+      (same(v, z) || !occupied.has(cell(v)));
+    const dx = z.x - a.x,
+      dz = z.z - a.z,
+      nx = Math.abs(dx),
+      nz = Math.abs(dz);
+    let p = a,
+      i = 0,
+      j = 0;
+    while (i < nx || j < nz) {
+      const x = { x: p.x + Math.sign(dx), z: p.z },
+        y = { x: p.x, z: p.z + Math.sign(dz) };
+      const d = (1 + 2 * i) * nz - (1 + 2 * j) * nx;
+      if (!d) {
+        const q = { x: x.x, z: y.z };
+        if (!crosses(p, x) || !crosses(p, y) || !crosses(x, q) || !crosses(y, q)) return false;
+        p = q;
+        i++;
+        j++;
+      } else if (d < 0) {
+        if (!crosses(p, x)) return false;
+        p = x;
+        i++;
+      } else {
+        if (!crosses(p, y)) return false;
+        p = y;
+        j++;
+      }
     }
-  }
-  return true;
+    return true;
+  };
 }
 export function tracks(b: Board, hero: number) {
   const a = b.party[hero];

@@ -40,6 +40,8 @@
       ><button id="home" title="Вся карта">⌖</button><button id="plus">+</button><button id="minus">−</button
       ><button id="rot" title="Повернуть">↻</button>
     </aside>
+    <div id="battle" hidden></div>
+    <div id="orders" hidden></div>
     <div id="journey" hidden></div>
     <div id="encounter" aria-live="polite" hidden></div>
     <div id="toast" role="status"></div>
@@ -47,6 +49,13 @@
     <dialog>
       <small>EVERDOOR　 /　 ЛОКАЛЬНЫЙ МАКЕТ</small>
       <h2>Ольховый брод</h2>
+      <p>
+        «Бой D&D» открывает подготовку встречи по SRD 5.1. Добавь врагов, поставь их щелчком по карте и
+        сохрани состав. После инициативы мастер управляет противниками в их ход. Нажми действие, выбери цель
+        или точку на земле, проверь область и подтверди. Знак ⚠ отмечает своих под ударом. Реакцию можно
+        применить или пропустить. Игровая сессия локальная. После завершения фигуры вернутся на исходные
+        места.
+      </p>
       <p>
         «Шаг» переключает ходьбу и бег. d20 даёт свободный бросок. «Следы зверя» на улице запускают локальную
         встречу. В свой ход выбери место в двух шагах и одно действие. Удар требует соседства. Лёд и вспышка
@@ -81,6 +90,28 @@
         перед заменой. Колесо меняет масштаб, ↻ поворачивает вид. Карта и ход партии хранятся в этом браузере.
         «Заново» возвращает героев на старт. Правка постройки начинает игру заново.
       </p>
+      <details>
+        <summary>Правила и лицензия SRD 5.1</summary>
+        <p>
+          Локальная адаптация части правил. This work includes material taken from the System Reference
+          Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC.
+          <a
+            style="color: #ffdc91"
+            href="https://dnd.wizards.com/resources/systems-reference-document"
+            target="_blank"
+            rel="noopener"
+            >SRD 5.1</a
+          >
+          ·
+          <a
+            style="color: #ffdc91"
+            href="https://creativecommons.org/licenses/by/4.0/legalcode"
+            target="_blank"
+            rel="noopener"
+            >Creative Commons Attribution 4.0 International</a
+          >
+        </p>
+      </details>
       <button onclick="this.parentNode.close()">К карте</button>
     </dialog>
     <script type="module" src="./main.ts"></script>
