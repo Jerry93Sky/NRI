@@ -24,8 +24,17 @@ export function attachSight(material: T.Material) {
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
+   #ifdef USE_INSTANCING
    worldXZ=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;
+   #else
+   worldXZ=(modelMatrix*vec4(transformed,1.)).xz;
+   #endif
    #include <project_vertex>`,
+      );
+    if (material instanceof T.SpriteMaterial)
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        '#include <uv_vertex>\n worldXZ=modelMatrix[3].xz;',
       );
     shader.fragmentShader =
       'varying vec2 worldXZ; uniform sampler2D partyFog; uniform float showFog;\n' +
@@ -48,6 +57,10 @@ export function updateSight(
 ) {
   const walls = map.filter((p) => p.kind === 'wall' || (p.kind === 'door' && !open.has(key(p))));
   enabled.value = edit ? 0 : 1;
+  if (edit) {
+    if (clear) mask.fill(0);
+    return;
+  }
   for (let i = 0; i < mask.length; i++) {
     const x = (((i % size) + 0.5) * span) / size - span / 2,
       z = ((Math.floor(i / size) + 0.5) * span) / size - span / 2;
@@ -66,7 +79,7 @@ export function updateSight(
         return cross >= 0 && cross <= 1;
       });
       if (!blocked) value = Math.round(255 * strength);
-      else if (!night && (x < -9 || x > -2 || z < -6 || z > 0)) value = Math.max(value, 135);
+      else if (!night) value = Math.max(value, 155);
     }
     mask[i] = value;
   }

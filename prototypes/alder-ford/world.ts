@@ -1,8 +1,37 @@
 export type Point = { x: number; z: number };
-export type Kind = 'wall' | 'door' | 'window' | 'table' | 'barrel' | 'chest' | 'lamp';
+export const grounds = ['grass', 'road', 'water', 'bridge', 'paving', 'wood'] as const;
+export type Ground = (typeof grounds)[number];
+export const roles = ['mira', 'yan', 'ruta'] as const;
+export type Kind =
+  | Ground
+  | (typeof roles)[number]
+  | 'oak'
+  | 'pine'
+  | 'rock'
+  | 'flowers'
+  | 'chapel'
+  | 'house'
+  | 'stall'
+  | 'well'
+  | 'reeds'
+  | 'wall'
+  | 'door'
+  | 'window'
+  | 'table'
+  | 'barrel'
+  | 'chest'
+  | 'lamp';
 export type Piece = Point & { kind: Kind; side: boolean };
 export const edge = (k: string) => ['wall', 'door', 'window'].includes(k);
-export const key = (p: Piece) => p.x + ':' + p.z + ':' + (edge(p.kind) ? (p.side ? 'v' : 'h') : 'p');
+export const terrain = (k: string): k is Ground => grounds.some((g) => g === k);
+export const role = (k: string) => roles.some((r) => r === k);
+export const outside = ({ x, z }: Point) => x < -15 || x >= 15 || z < -15 || z >= 15;
+export const cell = ({ x, z }: Point) => x + z * 32;
+export const groundMap = (pieces: Piece[]) =>
+  new Map(pieces.filter((p) => terrain(p.kind)).map((p) => [cell(p), p.kind]));
+export const solid = (p: Piece) => !edge(p.kind) && !terrain(p.kind) && !role(p.kind) && p.kind !== 'flowers';
+export const key = (p: Piece) =>
+  p.x + ':' + p.z + ':' + (edge(p.kind) ? (p.side ? 'v' : 'h') : terrain(p.kind) ? 'g' : 'p');
 export function inn() {
   const out: Piece[] = [];
   function put(x: number, z: number, kind: Kind, side = false) {
@@ -22,7 +51,6 @@ export function inn() {
   return out;
 }
 export const same = (a: Point, b: Point) => a.x === b.x && a.z === b.z;
-export const inside = ({ x, z }: Point) => x >= -9 && x < -2 && z >= -6 && z < 0;
 export const dist = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
 export const sides = (p: Piece) =>
   edge(p.kind)
@@ -37,14 +65,9 @@ const neighbors = ({ x, z }: Point) => [
   { x, z: z - 1 },
   { x, z: z + 1 },
 ];
-export const land = ({ x, z }: Point) =>
-  x >= -11 &&
-  x < 11 &&
-  z >= -7 &&
-  z < 7 &&
-  (x < 1 || x >= 5 || (z >= 1 && z < 4)) &&
-  !(x >= 6 && x < 10 && z >= -6 && z < 0);
 export function route(start: Point, goals: Point[], pieces: Piece[], open: Set<string>, blocked: Point[]) {
+  const occupied = new Set([...blocked, ...pieces.filter(solid)].map(cell));
+  const ground = groundMap(pieces);
   const walls = new Set(pieces.filter((p) => edge(p.kind) && !open.has(key(p))).map(key));
   const queue = [[start]],
     seen = new Set([start.x + ',' + start.z]);
@@ -53,13 +76,7 @@ export function route(start: Point, goals: Point[], pieces: Piece[], open: Set<s
     if (goals.some((p) => same(p, cur))) return trail.slice(1);
     for (const p of neighbors(cur)) {
       const id = p.x + ',' + p.z;
-      if (
-        seen.has(id) ||
-        !land(p) ||
-        blocked.some((b) => same(b, p)) ||
-        pieces.some((b) => !edge(b.kind) && same(b, p))
-      )
-        continue;
+      if (seen.has(id) || outside(p) || ground.get(cell(p)) === 'water' || occupied.has(cell(p))) continue;
       if (
         walls.has(
           key({ kind: 'wall', x: Math.max(p.x, cur.x), z: Math.max(p.z, cur.z), side: p.x !== cur.x }),
@@ -71,4 +88,120 @@ export function route(start: Point, goals: Point[], pieces: Piece[], open: Set<s
     }
   }
   return null;
+}
+
+export function village() {
+  const out = inn();
+  const put = (x: number, z: number, kind: Kind) => out.push({ x, z, kind, side: false });
+  for (let z = -15; z < 15; z++)
+    for (let x = -15; x < 15; x++) {
+      const bank = z < -6 ? Math.floor((-z - 5) / 3) : z > 5 ? -Math.floor((z - 4) / 3) : 0;
+      if (x >= 1 + bank && x < 5 + bank) put(x, z, z >= 1 && z <= 3 ? 'bridge' : 'water');
+      else if (x >= -9 && x < -2 && z >= -6 && z < 0) put(x, z, 'wood');
+      else if (x >= 5 && x < 12 && z >= -3 && z < 5) put(x, z, 'paving');
+      else if (
+        (z >= 1 && z <= 3) ||
+        x === -11 ||
+        x === -10 ||
+        x === 7 ||
+        x === 8 ||
+        ((x === -5 || x === -6) && z >= 0)
+      )
+        put(x, z, 'road');
+    }
+  const spots: Partial<Record<Kind, number[][]>> = {
+    mira: [[-3, 2]],
+    yan: [[-2, 3]],
+    ruta: [[-7, -5]],
+    chapel: [[8, -3]],
+    house: [
+      [12, -4],
+      [12, 7],
+      [-12, 8],
+      [-6, 10],
+      [-12, -5],
+      [-5, -10],
+    ],
+    stall: [
+      [6, 0],
+      [11, 0],
+      [10, 5],
+    ],
+    well: [[8, 2]],
+    lamp: [
+      [0, 0],
+      [0, 4],
+      [5, 0],
+      [5, 4],
+      [-9, 0],
+      [-2, 0],
+      [7, -2],
+      [9, -2],
+    ],
+    flowers: [
+      [-8, 0],
+      [-7, 0],
+      [-3, 0],
+      [-10, 0],
+      [10, -3],
+      [6, -3],
+      [-1, -1],
+      [-1, 5],
+      [-5, 5],
+      [6, 6],
+    ],
+    reeds: [
+      [1, -2],
+      [4, -4],
+      [1, 5],
+      [3, 7],
+      [4, -1],
+      [2, -7],
+    ],
+    rock: [
+      [0, -3],
+      [0, -4],
+      [5, -5],
+      [5, 5],
+      [-1, 7],
+      [0, 6],
+      [0, -7],
+      [-1, -6],
+    ],
+    oak: [
+      [-1, -4],
+      [-12, -1],
+      [-8, 6],
+      [6, -6],
+      [13, 1],
+      [12, 4],
+      [-4, 7],
+      [-11, 5],
+      [5, 8],
+      [0, -9],
+      [-8, -8],
+    ],
+    pine: [
+      [-13, 0],
+      [-13, 5],
+      [-3, -8],
+      [13, -1],
+      [6, -8],
+      [-2, 8],
+      [13, -8],
+    ],
+  };
+  for (const [k, list] of Object.entries(spots)) for (const [x, z] of list) put(x, z, k as Kind);
+  const used = new Set(out.map(cell));
+  let seed = 33;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let z = -15; z < 15; z++)
+    for (let x = -15; x < 15; x++) {
+      if (used.has(cell({ x, z }))) continue;
+      const outer = Math.abs(x) > 11 || Math.abs(z) > 8;
+      if (outer && rand() < 0.31) put(x, z, rand() < 0.48 ? 'pine' : 'oak');
+      else if ((outer || z > 4 || x < -10 || z < -6) && rand() < 0.16)
+        put(x, z, rand() < 0.73 ? 'flowers' : 'rock');
+    }
+  return out;
 }

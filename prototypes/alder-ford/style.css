@@ -205,3 +205,168 @@ dialog button {
     right: 5px;
   }
 }
+
+#actions,
+#tools {
+  position: fixed;
+  display: flex;
+  gap: 4px;
+}
+#tools {
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+#actions {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 72px;
+  width: max-content;
+}
+.editing #tools,
+.editing #actions,
+.editing footer,
+.editing header {
+  background: linear-gradient(115deg, #222632fa, #151820fa);
+  border: 1px solid #65616a;
+  border-radius: 6px;
+  padding: 5px;
+  box-shadow: 0 6px 20px #0006;
+}
+.editing header {
+  border-radius: 0;
+  padding: 9px 16px;
+}
+.editing nav {
+  top: 9px;
+  padding: 0;
+  border: none;
+}
+.editing #toast {
+  bottom: 134px;
+}
+.editing footer {
+  bottom: 10px;
+  padding: 7px;
+  flex-wrap: nowrap;
+}
+.editing footer button {
+  flex-direction: column;
+  width: clamp(74px, 10vw, 112px);
+  padding: 4px;
+  border: 1px solid #545866;
+  font-size: 13px;
+}
+.editing footer button.on,
+#tools button.on {
+  background: linear-gradient(#785331, #382b1e);
+  color: #ffdc86;
+  border-color: #ffc254;
+}
+#tools button,
+#actions button {
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+  color: #efe9dc;
+}
+#tools button {
+  padding: 9px;
+  min-height: 48px;
+}
+#actions button {
+  min-height: 30px;
+  font-size: 13px;
+  padding: 3px 10px;
+}
+#tools button:hover,
+#actions button:hover {
+  background: #ffffff24;
+}
+footer img,
+.sample {
+  height: 56px;
+  width: 56px;
+  display: block;
+  object-fit: contain;
+}
+.sample {
+  background: url('./terrain.png') 0 0/200% 200%;
+  border-radius: 4px;
+  box-shadow: inset 0 0 10px #0007;
+}
+.road {
+  background-position: 100% 0;
+}
+.water {
+  background-position: 0 100%;
+}
+.paving,
+.bridge {
+  background-position: 100% 100%;
+}
+.bridge {
+  border-block: 6px ridge #cfb489;
+}
+.wood {
+  background: repeating-linear-gradient(#a56a45, #864930 9px, #462e20 10px);
+}
+.wall,
+.door,
+.window {
+  background: linear-gradient(55deg, transparent 45%, #63361e 46% 52%, transparent 53%), #d3ad79;
+  border: 5px solid #623822;
+}
+.room {
+  border: 6px ridge #865635;
+  background: repeating-linear-gradient(#a56a45, #864930 9px, #462e20 10px);
+}
+.door {
+  background: repeating-linear-gradient(90deg, #92552e, #ae683b 8px, #4c281a 9px);
+  border-bottom: 0;
+}
+.window {
+  background:
+    linear-gradient(90deg, transparent 46%, #573421 46% 54%, transparent 54%),
+    linear-gradient(transparent 46%, #573421 46% 54%, transparent 54%), #558599;
+}
+@media (max-width: 850px) {
+  .editing nav {
+    top: 53px;
+  }
+  #actions {
+    top: 96px;
+    max-width: 98vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #tools button,
+  #actions button {
+    font-size: 11px;
+    min-height: 26px;
+    padding: 4px;
+  }
+  .editing footer button {
+    width: 14vw;
+    font-size: 10px;
+  }
+  footer img,
+  .sample {
+    width: 38px;
+    height: 38px;
+  }
+}
+.sample.wall,
+.sample.door,
+.sample.window {
+  background-image: url('./facade.png');
+  background-size: 200% 200%;
+  border: 0;
+}
+.sample.door {
+  background-position: 100% 0;
+}
+.sample.window {
+  background-position: 0 100%;
+}

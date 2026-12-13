@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford workshop
+
+Full-board terrain brushes, rooms, movable starting positions, JSON map import/export and new original fantasy art in the standalone prototype. The v1 save is left untouched.
+
 ## 2026-12-13 · Alder Ford
 
 Added an isolated [isometric editor and play prototype](prototypes/alder-ford/README.md) with local saves. No changes to the deployed tabletop or campaign schema.

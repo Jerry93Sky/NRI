@@ -1,6 +1,6 @@
 # NRI Platform
 
-[Alder Ford](prototypes/alder-ford/README.md) · standalone isometric prototype with an inn editor and a short adventure for two heroes controlled by one person.
+[Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype. Create a map from scratch, build rooms, place heroes, play and save layouts to files.
 
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. Fog retries respect the server's requested delay. The advanced table offers a Retry loading button. [Playtest feedback](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
 

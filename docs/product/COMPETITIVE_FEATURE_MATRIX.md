@@ -4,7 +4,7 @@ R2.1, R3, R4 и R5.1 · `IN_PROGRESS`. Владелец вернул на дор
 
 | Срез | Доказанная глубина workflow | Открытый контроль |
 | --- | --- | --- |
-| Ольховый брод · MANUAL_ACCEPTANCE_PENDING | L1 · [изометрический прототип](../../prototypes/alder-ford/README.md) | Связь между редактором и игрой, ручная проверка владельцем |
+| Ольховый брод · MANUAL_ACCEPTANCE_PENDING | L1 · [изометрический прототип](../../prototypes/alder-ford/README.md) | Карта с нуля, экспорт и игра локально. Открыты сетевое хранение и приёмка |
 | Gameplay First · MANUAL_ACCEPTANCE_PENDING | L2 · [Phase 2](../playtest/GAMEPLAY_FIRST_PHASE_2.md) · общий IP и игровой стол · [GF18](../playtest/GF18.md) · [GF19](../playtest/GF19.md) | [Проверка у группы](../playtest/GAMEPLAY_FIRST_ISSUE_REGISTER.md) |
 | R2.1 · стол и камера | L3 · единая сессия, пять компоновок, кадрирование, возврат к виду сцены, материалы и прямые команды света | Оценка длительной игры владельцем. [Отчёт](../releases/REBUILD_R2_1_TABLETOP_CLOSURE_REPORT.md) |
 | Первый самостоятельный сеанс | L2 · три браузерных профиля проходят создание, приглашение, загрузку карты, показ, игру и восстановление сцены | `MANUAL_ACCEPTANCE_PENDING` · повторное прохождение владельцем и друзьями без инструктажа. [Аудит](../audits/FIRST_EXTERNAL_USER_FEEDBACK.md) · [Регрессия и снимки](../releases/TABLETOP_FIRST_SESSION_RECOVERY.md) |
