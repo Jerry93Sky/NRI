@@ -12,7 +12,9 @@ import {
   vitality,
   who,
 } from './encounter';
-import { announce, health, pose } from './combat-view';
+import { director } from './battle-stage';
+import { wolfRig } from './wolf-rig';
+import { posture, resetPose, announce, health, pose } from './combat-view';
 import { magic } from './magic';
 import { dist } from './world';
 import { table } from './table';
@@ -116,11 +118,23 @@ forecast.onchange = () => {
   weather = Number(forecast.value);
   refresh();
 };
+const lens = director(),
+  cinema = document.querySelector<HTMLButtonElement>('#cinema')!;
+let cinematic = true,
+  beastMotion: ReturnType<typeof wolfRig> | undefined;
+cinema.onclick = () => {
+  cinematic = !cinematic;
+  cinema.setAttribute('aria-pressed', String(cinematic));
+  cinema.textContent = cinematic ? 'Кино' : 'Обзор';
+  lens.cancel();
+  view();
+};
 function view() {
   dirty = true;
   const w = site.visible ? shownWidth * metre : shownWidth;
 
   const half = w / 2;
+  camera.near = 0.1;
   camera.left = -half;
   camera.right = half;
   camera.top = (half * innerHeight) / innerWidth;
@@ -498,12 +512,14 @@ function encounterHud() {
       (outdoor && !fight ? button('tactics', 'Бой D&D') + button('tracks', 'Следы зверя') : '');
   reachable.count = 0;
   panel.hidden = !fight || !outdoor;
-  beast.visible = !!(fight && outdoor && (!fight.result || effects.busy));
+  beast.visible = !!(fight && outdoor && (!fight.result || !fight.life || effects.busy));
   if (!fight || !outdoor) return;
   if (!beast.children.length) {
     const wolf = model({ kind: 'wolf', side: false, x: 0, z: 0 });
     wolf.position.set(0, 0, 0);
     wolf.rotation.y = 0;
+    wolf.userData = beast.userData;
+    beastMotion = wolfRig(wolf);
     wolf.scale.setScalar(metre * 1.22);
     const mark = new T.Mesh(
       new T.RingGeometry(0.332, 0.361, 64),
@@ -621,8 +637,11 @@ function encounterAction(id: string, lamp?: Piece) {
     fight = begin(foe, hero);
     focusFight();
     say('Щёлкни по дороге, чтобы пройти до двух шагов. Затем выбери действие.');
-  } else if (id === 'resume') fight = undefined;
-  else if (fight && id === 'focusFoe') {
+  } else if (id === 'resume') {
+    fight = undefined;
+    models.forEach(resetPose);
+    resetPose(beast);
+  } else if (fight && id === 'focusFoe') {
     focusFight();
     say('Выбери место на земле. За ход можно пройти до двух шагов.');
     return;
@@ -1907,6 +1926,7 @@ document.addEventListener('click', (e) => {
     frameVillage();
     if (inside || (!edit && contents())) refresh();
   } else if (id === 'rot') {
+    lens.cancel();
     angle += Math.PI / 2;
     view();
     // Only the cutaway changes geometry with camera orientation.
@@ -2241,6 +2261,7 @@ canvas.onpointermove = (e) => {
   if (down && (down.drag || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5)) {
     initialFraming = false;
     down.drag = true;
+    lens.cancel();
     target.copy(focus).add(down.v.clone().sub(v));
     target.x = T.MathUtils.clamp(target.x, -15, 15);
     target.z = T.MathUtils.clamp(target.z, -15, 15);
@@ -2433,6 +2454,7 @@ canvas.onpointerup = (e) => {
   else say('Здесь не пройти');
 };
 function zoom(s: number) {
+  lens.cancel();
   initialFraming = false;
   width = T.MathUtils.clamp(width * s, level === 1 ? 1.14 : 4.5, 54);
   view();
@@ -2497,9 +2519,16 @@ renderer.setAnimationLoop((time) => {
   if (motion) elapsed += dt;
   tactics.frame(dt);
   if (effects.busy) {
+    if (!motion) effects.reset();
     effects.frame(dt);
     models.slice(0, 2).forEach((g, i) => pose(g, actors[i], effects.active, effects.progress, false));
-    if (fight) pose(beast, fight.foe, effects.active, effects.progress, true);
+    if (fight) {
+      pose(beast, fight.foe, effects.active, effects.progress, true);
+      if (beast.userData.face !== undefined) {
+        beast.rotation.y = beast.userData.face;
+        beast.userData.face = undefined;
+      }
+    }
     if (!effects.busy) {
       encounterHud();
       invalidate();
@@ -2509,7 +2538,18 @@ renderer.setAnimationLoop((time) => {
   focus.lerp(target, down?.drag ? 1 : k);
   shownAngle += (angle - shownAngle) * k;
   shownWidth += (width - shownWidth) * k;
-  if (moving) view();
+  const before = lens.active;
+  const shot = tactics.active ? tactics.shot : { effect: effects.active, t: effects.progress, ground: spot };
+  lens.track(shot.effect, shot.t, shot.ground, motion && cinematic && !down?.drag);
+  if (moving || before || lens.active) view();
+  if (lens.active) lens.apply(camera, focus, shownWidth, shownAngle, elevation);
+  if (fight) {
+    const delay = effects.busy && effects.progress < 0.43;
+    for (const i of [0, 1]) posture(models[i], !fight.hp[i], dt, !motion, delay);
+    posture(beast, !fight.life, dt, !motion, delay);
+    beastMotion?.(elapsed, dt, effects.active?.kind === 'run' ? dt * 4 : 0);
+  }
+
   last = time;
   const m = models[hero],
     p = path[0];
@@ -2622,7 +2662,7 @@ renderer.setAnimationLoop((time) => {
     if (lights[i].intensity)
       lights[i].intensity =
         lights[i].userData.power + 0.29 * Math.sin(elapsed * 12 + i) + 0.21 * Math.cos(elapsed * 17);
-  if ((p || entering) && time - shadowAt > 48) {
+  if ((p || entering || tactics.busy || effects.busy) && time - shadowAt > 80) {
     renderer.shadowMap.needsUpdate = true;
     shadowAt = time;
   }

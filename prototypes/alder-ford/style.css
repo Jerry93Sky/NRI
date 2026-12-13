@@ -860,6 +860,12 @@ body:has(#encounter:not([hidden])) #levels {
   }
 }
 
+body:not(.tactical):not(:has(#encounter:not([hidden]))) #cinema {
+  display: none;
+}
+#cinema[aria-pressed='true'] {
+  color: #ffdc91;
+}
 #rollResult {
   position: fixed;
   top: 76px;

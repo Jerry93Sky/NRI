@@ -76,7 +76,9 @@ export type Op =
   | 'skip'
   | 'stand';
 export type Visual = {
-  kind: 'shot' | 'strike' | 'flare' | 'heal' | 'calm' | 'guard' | 'ice';
+  hits?: Point[];
+  miss?: boolean;
+  kind: 'impact' | 'shot' | 'strike' | 'flare' | 'heal' | 'calm' | 'guard' | 'ice';
   from: Point;
   to: Point;
 };
@@ -266,8 +268,9 @@ export function play(
   const a = actor(b),
     units = b.units;
   if (!possible(b, op, index)) return 'Действие недоступно';
-  function emit(kind: Visual['kind'], from: Point, to: Point) {
-    fx({ kind, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z } });
+  const hits: Point[] = [];
+  function emit(kind: Visual['kind'], from: Point, to: Point, miss = false) {
+    fx({ kind, hits: hits.splice(0), miss, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z } });
   }
   function dice(n: number, s: number) {
     let total = 0;
@@ -276,6 +279,7 @@ export function play(
   }
   function damage(u: Unit, n: number, crit = false) {
     if (u.fails >= 3) return;
+    if (n > 0) hits.push({ x: u.x, z: u.z });
     if (n >= u.hp + u.max) u.fails = 3;
     else if (!u.hp && n) {
       u.fails += crit ? 2 : 1;
@@ -346,7 +350,7 @@ export function play(
         ac +
         (offer ? ' · попадание' : hit ? (crit ? ' · крит ' : ' · ') + '−' + dmg : ' · мимо'),
     );
-    emit(spell ? 'flare' : shot ? 'shot' : 'strike', src, v);
+    emit(spell ? 'flare' : shot ? 'shot' : 'strike', src, v, !hit);
   }
   function outcome() {
     if (!units.some((u) => u.side && u.hp)) b.result = 'Противники побеждены';
@@ -415,11 +419,11 @@ export function play(
       target.reaction = false;
       target.ready = false;
       if (a === target) b.leveled = true;
-      emit('guard', target, target);
     }
     const blocked = target.shield && !hit.crit && hit.score < armor(target);
     note(b, target.name + (blocked ? ' · Щит отражает удар' : ' · −' + hit.damage + ' ОЗ'));
     if (!blocked) damage(target, hit.damage, hit.crit);
+    emit(blocked ? 'guard' : 'impact', target, target);
     b.incoming = undefined;
     resume();
   } else if (op === 'blur') {

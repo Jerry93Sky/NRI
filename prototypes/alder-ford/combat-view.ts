@@ -1,23 +1,45 @@
 import * as T from 'three';
 import { same, type Point } from './world';
 import type { Effect } from './encounter';
+const ease = T.MathUtils.smoothstep;
 export function pose(g: T.Group, at: Point, e: Effect | undefined, t: number, wolf: boolean) {
-  const source = e && e.kind !== 'run' && same(e.from, at),
-    target = e && same(e.to, at) && ['flare', 'ice', 'bite', 'shot', 'strike'].includes(e.kind);
-  const swing = source ? Math.sin(Math.PI * Math.min(1, t / 0.8)) : 0;
-  const recoil = target && !source ? Math.sin(Math.PI * Math.max(0, (t - 0.44) / 0.56)) : 0;
+  const source = e && e.kind !== 'run' && e.kind !== 'impact' && same(e.from, at);
+  const target = e && same(e.to, at);
+  const struck = e?.hits
+    ? e.hits.some((p) => same(p, at))
+    : target && !e?.miss && ['flare', 'ice', 'bite', 'shot', 'strike'].includes(e!.kind);
   const u = g.userData;
-  u.recoil = recoil;
-  u.swing = e?.kind === 'strike' ? swing : 0;
-  u.ranged = e?.kind === 'shot' ? swing : 0;
-  u.cast = e?.kind === 'guard' ? 0 : swing - u.swing - u.ranged;
-  u.block = e?.kind === 'guard' ? swing : 0;
+
+  const attack = source ? ease(t, 0.18, 0.46) * (1 - ease(t, 0.5, 0.98)) : 0;
+  u.windup = source ? ease(t, 0, 0.2) * (1 - ease(t, 0.2, 0.4)) : 0;
+  u.recoil = struck ? ease(t, 0.43, 0.58) * (1 - ease(t, 0.58, 0.98)) : 0;
+  u.evade = e?.miss && target ? ease(t, 0.23, 0.48) * (1 - ease(t, 0.49, 0.86)) : 0;
+  u.swing = e?.kind === 'strike' || e?.kind === 'bite' ? attack : 0;
+  u.ranged = e?.kind === 'shot' ? attack : 0;
+  u.block = e?.kind === 'guard' ? attack : 0;
+  u.cast =
+    source && !u.swing && !u.ranged && !u.block && !['strike', 'shot', 'bite', 'guard'].includes(e.kind)
+      ? ease(t, 0, 0.38) * (1 - ease(t, 0.53, 1))
+      : 0;
+  u.healing = e?.kind === 'heal' ? u.cast : 0;
   u.face = source && !same(e.from, e.to) ? Math.atan2(e.to.x - e.from.x, e.to.z - e.from.z) : undefined;
-  if (wolf) {
+  if (wolf && !u.rigged) {
     if (u.face !== undefined) g.rotation.y = u.face;
-    g.rotation.x = 0.24 * swing - 0.28 * recoil;
-    g.rotation.z = 0.14 * recoil;
+    g.rotation.x = 0.24 * u.swing - 0.28 * u.recoil;
+    g.rotation.z = 0.14 * u.recoil;
   }
+}
+export function posture(g: T.Group, down: boolean, dt: number, instant: boolean, delay = false) {
+  const d = g.userData;
+  const end = Number(down);
+  if (instant || d.collapse === undefined) d.collapse = end;
+  else if (!delay) d.collapse = T.MathUtils.clamp(d.collapse + ((down ? 1 : -1) * dt) / 0.55, 0, 1);
+  d.down = ease(d.collapse, 0, 1);
+  return d.collapse !== end;
+}
+export function resetPose(g: T.Group) {
+  pose(g, { x: 0, z: 0 }, undefined, 0, false);
+  Object.assign(g.userData, { collapse: undefined, down: 0, style: 0, combat: false });
 }
 let hide = 0;
 export function announce(log: string[], previous: string[]) {
@@ -58,7 +80,7 @@ export function health(camera: T.Camera) {
     add(g: T.Group, hp: number, max: number, enemy: boolean, wolf = false) {
       if (!g.visible) return;
       v.copy(g.position);
-      v.y += wolf ? 0.38 : 0.62;
+      v.y += g.userData.down > 0.7 ? 0.22 : wolf ? 0.38 : 0.62;
       v.project(camera);
       if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1) return;
       const x = Math.round(((1 + v.x) * innerWidth) / 2);

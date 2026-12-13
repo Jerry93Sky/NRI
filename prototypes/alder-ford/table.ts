@@ -1,4 +1,6 @@
-import { announce, pose, type health } from './combat-view';
+import { wolfRig } from './wolf-rig';
+import { conditions } from './battle-stage';
+import { posture, resetPose, announce, pose, type health } from './combat-view';
 import { fields, numeric, esc, bestiary, validStats } from './bestiary';
 import {
   powers,
@@ -156,7 +158,10 @@ export function table(h: Hooks) {
   group.visible = false;
   h.scene.add(group);
   const ground = (p: Point) => h.spot(world(p));
-  const fx = magic(h.scene, group, ground);
+  const fx = magic(h.scene, group, ground),
+    marks = conditions(group),
+    wolves = new Map<T.Group, ReturnType<typeof wolfRig>>();
+  let falling = false;
   const squares = new T.InstancedMesh(
     new T.PlaneGeometry(unit * 0.88, unit * 0.88),
     new T.MeshBasicMaterial({ transparent: true, opacity: 0.36, depthWrite: false, side: T.DoubleSide }),
@@ -259,6 +264,7 @@ export function table(h: Hooks) {
           const rig = u.form === 'wolf' ? undefined : traveller(u.form === 'mira' ? 0 : 1);
           const item = rig?.root ?? model({ kind: u.form, side: false, x: 0, z: 0 });
           if (rig) rigs.set(item, rig);
+          else wolves.set(item, wolfRig(item));
           item.scale.multiplyScalar(metre);
           item.rotation.y = -1.85;
           list.push(item);
@@ -268,10 +274,21 @@ export function table(h: Hooks) {
         counts.set(u.form, index + 1);
         g = list[index];
       }
-      g.visible = !b || b.units[i].fails < 3;
+      g.visible = true;
+      if (!b) resetPose(g);
+      else {
+        const me = b.units[i];
+        const closest = b.units
+          .filter((v) => v.hp && v.side !== me.side)
+          .sort((a, c) => distance(a, me) - distance(c, me))[0];
+        if (closest && me.hp && !march.length) g.userData.face = Math.atan2(closest.x - u.x, closest.z - u.z);
+        g.userData.combat = true;
+        g.userData.signature = u.profile?.powers[0]?.effect ?? (u.form === 'mira' ? 'ward' : 'blast');
+        g.userData.style = (u.name.split('').reduce((n, c) => n + c.charCodeAt(0), 0) % 17) / 17;
+      }
       if (!march.length || i !== b?.turn) g.position.copy(ground(u));
       const ring = rings[i];
-      ring.visible = g.visible;
+      ring.visible = !b || b.units[i].fails < 3;
       ring.material.color.set(
         !b
           ? i === selected + heroes.length
@@ -583,6 +600,7 @@ export function table(h: Hooks) {
     place();
     paths = b && !b.incoming && !b.pending && !b.result && mode === 'walk' ? routes(b, terrain) : new Map();
     paint();
+    if (!b) marks([], [], 0);
     if (b) fighting(b);
     else prepare(setup!);
     if (march.length || fx.busy)
@@ -595,6 +613,9 @@ export function table(h: Hooks) {
   }
   function close() {
     fx.reset();
+    falling = false;
+    figures.forEach(resetPose);
+    marks([], [], 0);
     march.length = 0;
     setup = undefined;
     b = undefined;
@@ -794,8 +815,11 @@ export function table(h: Hooks) {
     get active() {
       return !!setup;
     },
+    get shot() {
+      return { effect: fx.active, t: fx.progress, ground };
+    },
     get busy() {
-      return !!march.length || fx.busy;
+      return !!march.length || fx.busy || falling;
     },
     get saved() {
       return setup && b ? { setup, b } : undefined;
@@ -836,7 +860,7 @@ export function table(h: Hooks) {
       if (setup) show(false);
     },
     click(v: T.Vector3, hit: (g: T.Group) => unknown) {
-      const i = figures.findIndex((g) => g.visible && hit(g));
+      const i = figures.findIndex((g, i) => g.visible && (!b || b.units[i].fails < 3) && hit(g));
       if (i >= 0 && !placing) choose(units()[i], i);
       else choose(grid(v));
     },
@@ -850,11 +874,23 @@ export function table(h: Hooks) {
       stride = undefined;
       if (!setup) return;
       if (h.animate()) elapsed += dt;
+      falling = false;
       if (b && fx.busy) {
+        if (!h.animate()) fx.reset();
+
         fx.frame(dt);
         b.units.forEach((v, i) => pose(figures[i], v, fx.active, fx.progress, v.form === 'wolf'));
         if (!fx.busy) show(false);
       }
+      if (b) {
+        b.units.forEach((v, i) => {
+          if (posture(figures[i], !v.hp || v.prone, dt, !h.animate(), fx.busy && fx.progress < 0.43))
+            falling = true;
+        });
+        marks(b.units, figures, elapsed);
+      }
+      for (const [g, update] of wolves)
+        if (g.visible) update(elapsed, dt, b && march.length && figures[b.turn] === g ? dt * h.pace() : 0);
       for (const [g, rig] of rigs)
         if (g.visible && (!b || !march.length || figures[b.turn] !== g || fx.busy))
           rig.update(elapsed, dt, 0, undefined);

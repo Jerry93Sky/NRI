@@ -3,6 +3,7 @@ import type { Effect } from './encounter';
 import type { Point } from './world';
 
 const hues = {
+  impact: 0xff8a59,
   ice: 0x198bff,
   heal: 0x0ae76c,
   guard: 0xffdd85,
@@ -73,7 +74,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
       const e = queue[0];
       if (!e) return;
       const walk = e.kind === 'run',
-        duration = walk ? 0.68 : e.kind === 'ice' || e.kind === 'heal' ? 0.94 : 0.67;
+        duration = walk ? 0.68 : 1.16;
       clock += dt;
       const t = Math.min(1, clock / duration),
         a = ground(e.from),
@@ -84,20 +85,33 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         enemy.position.y += Math.sin(t * Math.PI) * 0.052;
       } else {
         batch.visible = true;
+        const melee = e.kind === 'strike' || e.kind === 'bite' || e.kind === 'impact';
+        if (e.miss) {
+          b.x += 0.22;
+          b.z -= 0.14;
+        }
         mat.color.setHex(hues[e.kind]);
-        mat.opacity = Math.min(1, (1 - t) * 3.3);
+        mat.opacity = Math.min(1, (1 - t) * 3.3) * (melee ? 0.48 : 1);
         const hit = Math.max(0, (t - 0.45) / 0.55),
-          fly = Math.min(1, t / 0.49);
+          fly = T.MathUtils.smoothstep(t, melee ? 0.23 : 0.12, 0.48);
+        wave.visible = !e.miss && !melee && e.kind !== 'shot';
+        particles.visible = !melee || (!e.miss && t > 0.39 && t < 0.69);
+        core.visible = !melee;
+        aura.visible = !melee || (!e.miss && hit > 0 && hit < 0.43);
         a.y += e.kind === 'bite' ? 0.21 : e.kind === 'flare' ? 0.46 : 0.39;
         b.y += e.kind === 'bite' || e.kind === 'heal' ? 0.33 : 0.215;
         const path = (p: T.Vector3, u: number) => {
           p.lerpVectors(a, b, u);
+          if (melee) {
+            p.x += 0.1 * Math.sin(Math.PI * u);
+            p.z -= 0.15 * Math.sin(Math.PI * u);
+          }
           p.y += (e.kind === 'shot' ? 0.035 : e.kind === 'strike' ? 0.12 : 0.32) * Math.sin(Math.PI * u);
         };
         path(core.position, fly);
         aura.position.copy(core.position);
         aura.material.color.copy(mat.color);
-        aura.scale.setScalar(0.68 + hit * 0.72);
+        aura.scale.setScalar(melee ? 0.34 : 0.68 + hit * 0.72);
         aura.material.opacity = mat.opacity * 0.83;
         core.lookAt(b);
         core.scale.set(1 - hit, 1 - hit, (e.kind === 'shot' ? 4 : e.kind === 'ice' ? 2.9 : 1) * (1 - hit));
@@ -107,8 +121,8 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         for (let j = 0; j < 54; j++) {
           const h = j * 2.39996,
             u = j / 54,
-            r = 0.016 + u * 0.104 + 0.38 * hit * (0.3 + u);
-          path(pose.position, Math.max(0, fly - u * 0.43 * (1 - hit)));
+            r = 0.016 + u * 0.104 + (e.miss ? 0 : melee ? 0.15 : 0.38) * hit * (0.3 + u);
+          path(pose.position, melee ? fly : Math.max(0, fly - u * 0.43 * (1 - hit)));
           pose.position.x += Math.cos(h) * r;
           pose.position.z += Math.sin(h) * r;
           pose.position.y +=

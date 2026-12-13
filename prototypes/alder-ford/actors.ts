@@ -420,7 +420,20 @@ export function traveller(i: number) {
   return {
     root,
     update(time: number, dt: number, distance: number, dir: number | undefined) {
-      const { ranged = 0, swing = 0, recoil = 0, cast = 0, block = 0, face } = root.userData;
+      const {
+        down = 0,
+        style = 0,
+        combat = false,
+        windup = 0,
+        evade = 0,
+        healing = 0,
+        ranged = 0,
+        swing = 0,
+        recoil = 0,
+        cast = 0,
+        block = 0,
+        face,
+      } = root.userData;
       if (dir !== undefined) heading = dir;
       else if (face !== undefined) heading = face;
       root.rotation.y +=
@@ -428,7 +441,16 @@ export function traveller(i: number) {
         (1 - Math.exp(-dt * 17));
       phase += distance * 4.18;
       walk = T.MathUtils.damp(walk, distance > 0 ? 1 : 0, 15, dt);
-      const breath = Math.sin(time * 2.35 + i * 2);
+      const breath = (1 - down) * Math.sin(time * (2.35 + style * 0.45) + i * 2 + style * 4);
+      const guard = combat && root.userData.signature === 'heal',
+        heavy = combat && root.userData.signature === 'blast';
+      const brace = combat ? (i === 1 ? 0.92 : 0.46) * (1 - down) * (1 - walk) : 0;
+      const bendKnee = Math.sin(Math.PI * down);
+      const lunge = swing * (i === 1 ? 1 : 0.7) * (1 + style * 0.18);
+      pelvis.rotation.x = -down * 1.52;
+      pelvis.rotation.z = down * 0.15 + 0.31 * evade - 0.1 * windup;
+      pelvis.position.x = 0.15 * evade;
+      pelvis.position.z = 0.29 * lunge - 0.13 * windup - 0.1 * recoil - 0.12 * down;
       pelvis.position.y = 0.79 + 0.012 * breath + walk * (0.026 * Math.cos(phase * 2) - 0.024);
       body.rotation.x = 0.055 * walk + 0.016 * breath;
       body.rotation.y = 0.097 * Math.sin(phase) * walk;
@@ -438,10 +460,22 @@ export function traveller(i: number) {
       cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
       cape.rotation.y = -body.rotation.y * 0.65;
       cape.rotation.x = walk * (0.31 + 0.075 * Math.cos(2 * phase)) + 0.035 * breath;
-      body.rotation.x += 0.34 * swing - 0.26 * recoil - 0.1 * cast;
-      body.rotation.y += 0.64 * swing + 0.52 * ranged - 0.24 * block;
+      pelvis.position.y =
+        T.MathUtils.lerp(pelvis.position.y, 0.145, down) -
+        0.09 * bendKnee -
+        0.08 * windup -
+        (heavy ? 0.076 : 0.05) * brace -
+        0.08 * lunge;
+      body.rotation.x +=
+        0.38 * bendKnee - 0.18 * windup + 0.1 * brace + 0.34 * lunge - 0.26 * recoil - 0.1 * cast;
+      body.rotation.y +=
+        -0.62 * windup + 0.22 * cast * (1 - healing) + 0.79 * lunge + 0.52 * ranged - 0.24 * block;
       pelvis.position.y -= 0.09 * block + 0.07 * recoil;
-      head.rotation.x -= 0.19 * recoil;
+      body.rotation.z += cast * (guard ? -0.23 : 0.14) + 0.085 * brace * (style - 0.5);
+      body.rotation.y += brace * (i === 1 ? 0.37 : -0.17);
+      head.rotation.y -= brace * (i === 1 ? 0.31 : -0.1);
+      head.rotation.x += down * 0.4 - 0.19 * recoil - 0.12 * cast + 0.14 * windup;
+      cape.rotation.x -= 0.33 * down;
       for (const { thigh, shin, arm, fore, side } of limbs) {
         const stride = Math.sin(phase) * side * walk;
         const bend = 0.56 * Math.max(0, side * Math.cos(phase)) * walk;
@@ -456,6 +490,22 @@ export function traveller(i: number) {
         arm.rotation.x -= cast * 1.52 + block * 0.76 + swing * (side > 0 ? 1.91 : -0.45);
         arm.rotation.z += side * (cast * 0.54 + recoil * 0.35);
         fore.rotation.x -= block * 1.31 + cast * 0.42;
+        const lead = side > 0;
+        thigh.rotation.x -=
+          0.62 * bendKnee + 0.34 * windup + brace * (lead ? 0.38 : 0.13) + lunge * (lead ? 0.68 : -0.35);
+        shin.rotation.x +=
+          0.93 * bendKnee + 0.54 * windup + brace * 0.29 + lunge * (lead ? 0.66 : 0.18) + down * 0.13;
+        thigh.rotation.z += side * (0.14 * brace + 0.15 * down);
+        arm.rotation.x +=
+          windup * (lead ? 0.69 : -0.55) -
+          brace * 0.31 +
+          down * 0.25 +
+          cast * (lead ? -0.5 : 0.44) -
+          healing * 0.42;
+        arm.rotation.z += side * (down * 0.55 + 0.21 * windup + 0.19 * brace + 0.18 * healing);
+        arm.rotation.x -= brace * (lead ? 0.38 : 0.12) + cast * (guard ? 0.28 : 0);
+        arm.rotation.z += cast * (heavy ? 0.37 : 0) * side;
+        fore.rotation.x -= 0.83 * brace + 0.81 * windup + 0.35 * recoil;
       }
     },
   };

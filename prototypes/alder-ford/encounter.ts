@@ -171,7 +171,13 @@ export function lamps(f: Fight, b: Board) {
     )
     .sort((a, c) => dist(a, f.foe) - dist(c, f.foe));
 }
-export type Effect = { kind: Action | 'shot' | 'bite' | 'run'; from: Point; to: Point };
+export type Effect = {
+  hits?: Point[];
+  miss?: boolean;
+  kind: 'impact' | Action | 'shot' | 'bite' | 'run';
+  from: Point;
+  to: Point;
+};
 export function resolve(
   f: Fight,
   b: Board,
@@ -251,7 +257,7 @@ export function resolve(
       hit = n === 20 || (n > 1 && n + bonus >= 12);
     const damage = hit ? roll(8) + (n === 20 ? roll(8) : 0) + (i ? 3 : 2) : 0;
     f.life = Math.max(0, f.life - damage);
-    emit(action);
+    fx({ kind: action, from: a, to: enemy, miss: !hit });
     log(
       name +
         ' · d20 ' +
@@ -304,7 +310,7 @@ export function resolve(
         const n = roll(20),
           armor = (j ? 14 : 12) + (f.guard[j] ? 5 : 0),
           damage = n + 4 >= armor ? roll(6) + 2 : 0;
-        emit('bite', f.foe, b.party[j]);
+        fx({ kind: 'bite', from: f.foe, to: b.party[j], miss: !damage });
         f.hp[j] = Math.max(0, f.hp[j] - damage);
         log(
           'Волк → ' +

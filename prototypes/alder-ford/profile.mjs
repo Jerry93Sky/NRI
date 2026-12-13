@@ -104,6 +104,19 @@ try {
       await wait(1150);
     }
     await report('turns');
+    // Keep the five actors alive for five identical turns on both versions.
+    await p.evaluate(() => {
+      crypto.getRandomValues = (a) => a.fill(0);
+    });
+    for (let i = 0; i < 5; i++) {
+      await t('bolt');
+      await t('unit-2');
+      await reset();
+      await t('confirm');
+      await wait(1350);
+      await report('bolt-' + i);
+      if (i < 4) for (let j = 0; j < 5; j++) await t('end');
+    }
   } else {
     await p.locator('#home').click();
     await sample('village');
