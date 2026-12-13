@@ -2090,7 +2090,7 @@ export function App() {
           aria-label={language === 'ru' ? 'Личный бросок' : 'Personal roll'}
           onChange={event => { setPrivateRoll(event.target.checked); if (event.target.checked) setHiddenRoll(false); }} />
           {language === 'ru' ? 'Личный бросок · только мне' : 'Personal roll · only me'}
-        </label>}<button className="roll-button" onClick={()=>rollDice()} disabled={pendingRoll?.state === 'sending'} title={pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить тот же запрос' : 'Retry the same request') : undefined}>d20 <span>{pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : t('roll')} ↗</span></button><details className="manual-roll">
+        </label>}<button className="roll-button" onClick={()=>rollDice()} disabled={!connected || pendingRoll?.state === 'sending'} title={pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить тот же запрос' : 'Retry the same request') : undefined}>d20 <span>{pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : t('roll')} ↗</span></button><details className="manual-roll">
           <summary>{language==='ru'?'Свободный бросок':'Custom roll'}</summary>
           <form onSubmit={event=>{
             event.preventDefault();
@@ -2102,7 +2102,7 @@ export function App() {
               <select id="manual-dice-sides" name="diceSides" defaultValue="6">{[4,6,8,10,12,20,100].map(sides=><option key={sides} value={sides}>d{sides}</option>)}</select>
             </label>
             <label>{language==='ru'?'Модификатор':'Modifier'}<input name="modifier" type="number" min={-1000} max={1000} required defaultValue={0}/></label>
-            <button type="submit" className="quiet-button" disabled={Boolean(pendingRoll)}>{language==='ru'?'Бросить кубики':'Roll selected dice'}</button>
+            <button type="submit" className="quiet-button" disabled={!connected || Boolean(pendingRoll)}>{language==='ru'?'Бросить кубики':'Roll selected dice'}</button>
           </form>
         </details>{rolls.slice(-4).reverse().map((roll, i) => <div className="roll-row" key={roll.id ?? i}><span>{roll.displayName} · {roll.expression}
             <small className="r2-roll-breakdown">{roll.rolls.join(' + ')}
