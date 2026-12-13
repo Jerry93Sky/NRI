@@ -29,6 +29,8 @@ export function registerFogRoutes(app: FastifyInstance, io: Server) {
     const cancelled = new AbortController();
     const cancel = () => cancelled.abort();
     reply.raw.once('close', cancel);
+    const started = performance.now();
+    const before = admission.stats();
     const release = await admission.acquire(cancelled.signal);
     profile?.mark('queue');
     const accepted = profile && admission.stats();
@@ -36,7 +38,15 @@ export function registerFogRoutes(app: FastifyInstance, io: Server) {
     let status = 500;
     try {
       if (!release) {
+        if (cancelled.signal.aborted) {
+          status = 499;
+          return reply.code(status).send({ error: 'FOG_CANCELLED' });
+        }
         status = 503;
+        request.log.warn({
+          category: 'FOG_BUSY', waitMs: Math.round(performance.now() - started),
+          before, after: admission.stats(), preview,
+        }, 'Fog admission refused');
         return reply.header('Retry-After', '1').code(status).send({ error: 'FOG_BUSY' });
       }
       const result = await readFogRaster(digest(cookie), params.sceneId, undefined, {

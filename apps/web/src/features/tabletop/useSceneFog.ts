@@ -32,7 +32,8 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
         const response = await fetch(`/api/scenes/${sceneId}/fog`, { cache: 'no-store', signal: controller.signal });
         if (!active || request !== version) return;
         if ([409, 429, 503].includes(response.status) && retries > 0) {
-          const delay = response.status === 429 ? retryAfterMs(response) + 100 : 250;
+          const delay = response.status === 429 || (response.status === 503 && response.headers.has('retry-after'))
+            ? retryAfterMs(response) + 100 : 250;
           timer = setTimeout(() => { void refresh(false, retries - 1); }, delay);
           return;
         }

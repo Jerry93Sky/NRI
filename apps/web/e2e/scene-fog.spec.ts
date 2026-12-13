@@ -122,7 +122,32 @@ test('private fog keeps explored pixels and applies night lighting only to curre
     expect(moved?.[0]).not.toEqual(day?.[0]);
     expect(moved?.[1]).not.toEqual(unseen);
     expect(moved?.[2]).toEqual(unseen);
+    // Exhaust both retries on a fresh view. Never fall back to the original map.
+    const attempts: number[] = [];
+    await player.route('**' + fogPath, async route => {
+      attempts.push(Date.now());
+      await route.fulfill({ status: 503, headers: { 'Retry-After': '1' }, json: { error: 'FOG_BUSY' } });
+    });
     await open(player);
+    const retry = player.getByRole('button', { name: 'Retry loading', exact: true });
+    await expect(retry).toBeVisible();
+    expect(attempts).toHaveLength(3);
+    expect(attempts[1]! - attempts[0]!).toBeGreaterThanOrEqual(1000);
+    expect(attempts[2]! - attempts[1]!).toBeGreaterThanOrEqual(1000);
+    expect((await player.request.get('/api/assets/' + backgroundAssetId)).status()).toBe(404);
+    await player.screenshot({ path: testInfo.outputPath('fog-busy.png') });
+    await player.unroute('**' + fogPath);
+    // A single transient refusal after the manual retry should recover automatically.
+    let refused = false;
+    await player.route('**' + fogPath, async route => {
+      refused = true;
+      await route.fulfill({ status: 503, headers: { 'Retry-After': '1' } });
+    }, { times: 1 });
+    const recovered = player.waitForResponse(response => new URL(response.url()).pathname === fogPath && response.ok());
+    await retry.click();
+    await (await recovered).finished();
+    expect(refused).toBe(true);
+    await expect(retry).toBeHidden();
     expect(await colors()).toEqual(moved);
 
     await gm.getByRole('button', { name: 'Obstacles', exact: true }).click();

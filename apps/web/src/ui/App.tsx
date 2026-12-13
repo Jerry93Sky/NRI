@@ -2061,6 +2061,13 @@ export function App() {
               {simpleTable && sceneLoad === 'error' && <button className="button secondary" onClick={retryScene}>{ru ? 'Повторить загрузку' : 'Retry loading'}</button>}
             </div>
           )}
+          {!simpleTable && fogSceneId && connected && (displayState === 'loading' || displayState === 'error') &&
+            <div className="first-board-notice" role="status">
+              {displayLabel(displayState)}
+              {displayState === 'error' && <button className="quiet-button" style={{ pointerEvents: 'auto' }} onClick={fog.retry}>
+                {ru ? 'Повторить загрузку' : 'Retry loading'}
+              </button>}
+            </div>}
           {simpleTable && !canManage && scene && (displayState === 'no-sight' || displayState === 'no-map') && <div className="first-board-notice" role="status">
             {displayState === 'no-map' ? (ru ? 'Ведущий открыл сцену без изображения.' : 'The GM opened a scene without a map image.')
               : compactHero ? (ru ? 'Туман скрывает всё за пределами обзора токена. Попробуйте приблизиться к свету.' : 'Fog hides the map outside your token’s sight. Try moving closer to a light.')
