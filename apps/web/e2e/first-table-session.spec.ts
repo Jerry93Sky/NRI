@@ -346,6 +346,8 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       const upper = scenes.find(scene => scene.interiorFloor)!;
       await select(gm, 'Open GM scene').click();
       await expect(tableTitle(gm)).toHaveText(tavern.title);
+      await expect(gm.getByLabel('Building view')).toBeVisible();
+      await gm.locator('.geometry-tools > button').first().click({ trial: true });
       await share();
       await expect(tableTitle(first)).toHaveText(tavern.title);
       await expect(tableTitle(second)).toHaveText(tavern.title);
@@ -371,7 +373,14 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await first.screenshot({ path: info.outputPath('player-upstairs.png') });
       await second.screenshot({ path: info.outputPath('player-ground-floor.png') });
       await nextProxyWindow();
+      await first.route('**/api/scenes/*/fog', route => route.fulfill({
+        status: 429, headers: { 'Retry-After': '1' }, json: { error: 'RATE_LIMITED' },
+      }), { times: 1 });
+      await first.route('**/api/scenes/*/stairs', route => route.fulfill({
+        status: 429, headers: { 'Retry-After': '2' }, json: { error: 'RATE_LIMITED' },
+      }), { times: 1 });
       await first.reload();
+      await expect(first.getByText('Checking stairs. Retrying automatically.')).toBeVisible();
       await expect(first.locator('.live-status')).toHaveText('Live');
       await expectPlayerMap(first, upper.title);
       await select(first, 'Go downstairs · Token 1').click();

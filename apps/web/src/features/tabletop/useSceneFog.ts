@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import { retryAfterMs } from '../../services/api';
 import { reportFogPhase } from './fogTiming';
 
 export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: string, connected: boolean) {
@@ -31,7 +32,7 @@ export function useSceneFog(socket: Socket, sceneId: string | undefined, scope: 
         const response = await fetch(`/api/scenes/${sceneId}/fog`, { cache: 'no-store', signal: controller.signal });
         if (!active || request !== version) return;
         if ([409, 429, 503].includes(response.status) && retries > 0) {
-          const delay = response.status === 429 ? 1200 : 250;
+          const delay = response.status === 429 ? retryAfterMs(response) + 100 : 250;
           timer = setTimeout(() => { void refresh(false, retries - 1); }, delay);
           return;
         }

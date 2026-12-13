@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Socket } from 'socket.io-client';
 import type { PublicToken } from '@nri/contracts';
 import type { PlayerDoor, PlayerDoorCommand } from '@nri/contracts/player-doors';
-import { api } from '../../services/api';
+import { api, RequestRateLimited } from '../../services/api';
 
 const en = {
   label: 'Nearby doors', open: 'Open door', close: 'Close door', locked: 'Locked door', token: 'your token',
@@ -41,7 +41,9 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens }: {
   const scope = useRef(0);
   const base = `/api/scenes/${sceneId}/doors`;
 
-  const refresh = useCallback(async () => {
+  const retryTimer = useRef<number | undefined>(undefined);
+  const refresh = useCallback(async function loadDoors(attempts = 2): Promise<void> {
+    window.clearTimeout(retryTimer.current);
     if (!connected) { setDoors([]); return; }
     const request = ++latest.current;
     try {
@@ -51,8 +53,14 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens }: {
       ]);
       const { doors } = playerDoorListSchema.parse(response);
       if (request === latest.current) setDoors(doors);
-    } catch {
-      if (request === latest.current) setDoors([]);
+    } catch (error) {
+      if (request !== latest.current) return;
+      setDoors([]);
+      if (attempts && error instanceof RequestRateLimited) {
+        retryTimer.current = window.setTimeout(() => {
+          if (request === latest.current) void loadDoors(attempts - 1);
+        }, error.retryAfterMs + 100);
+      }
     }
   }, [base, connected]);
 
@@ -64,6 +72,7 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens }: {
     socket.on('scene:visibility:invalidated', onChanged);
     return () => {
       latest.current++;
+      window.clearTimeout(retryTimer.current);
       socket.off('scene:visibility:invalidated', onChanged);
     };
   }, [refresh, sceneId, socket]);

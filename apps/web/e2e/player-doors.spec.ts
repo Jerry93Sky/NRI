@@ -132,6 +132,9 @@ test('Player operates only reachable public doors using a current owned token', 
     for (const player of [near, far]) {
       player.on('websocket', (wire) => wire.on('framereceived', ({ payload }) => frames.push(String(payload))));
     }
+    await near.route('**/api/scenes/*/doors', route => route.fulfill({
+      status: 429, headers: { 'Retry-After': '1' }, json: { error: 'RATE_LIMITED' },
+    }), { times: 1 });
     await Promise.all([openCampaign(near, campaignName), openCampaign(far, campaignName)]);
     const control = near.getByRole('button', { name: 'Nearby doors', exact: true });
     await expect(far.getByRole('button', { name: 'Nearby doors', exact: true })).toHaveCount(0);

@@ -354,3 +354,14 @@
   .rebuild-workspace[data-layout="context"] .table-content { grid-template-columns: minmax(0, 1fr) minmax(220px, 34vw); }
   .rebuild-workspace[data-layout] .table-content.rail-collapsed { grid-template-columns: minmax(0, 1fr) 38px; }
 }
+
+/* Keep the GM's building controls clear of the obstacle editor and camera. */
+.recovery-table.gm-workspace .building-table-tools {
+  inset: auto 10px 46px auto;
+  justify-content: flex-end;
+}
+.building-table-tools .stair-actions [role="status"], .building-table-tools > [role="status"] {
+  padding: 6px 8px;
+  background: var(--panel);
+  border-radius: 6px;
+}
