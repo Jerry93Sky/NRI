@@ -1,3 +1,5 @@
+import { admitFighter } from './helpers/admit-fighter';
+import { dragOnBoard } from './helpers/tabletop';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
 import { dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
@@ -37,6 +39,8 @@ async function openSheet(page: Page, campaignId: string, name: string) {
 for (const [edition, packageVersion] of [['2014', dndFighterProgressionVersion], ['2024', dndFighterSubclassVersion]] as const) {
   test(`D&D ${edition} ${packageVersion} cards recover targets, roll damage and persist spell slots`, async ({ page, browser, baseURL }, info) => {
     const gm = page;
+    const battle = process.env.NRI_GAMEPLAY_ENCOUNTER === '1' && edition === '2024';
+    const ally = battle ? await browser.newPage({ baseURL, locale: 'en-US' }) : null;
     const playerContext = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1440, height: 900 } });
     try {
       const player = await playerContext.newPage();
@@ -47,7 +51,7 @@ for (const [edition, packageVersion] of [['2014', dndFighterProgressionVersion],
       const { campaign } = await write<{ campaign: { id: string } }>(gm.request, '/api/campaigns', 'POST', 201,
         { title: `Card rehearsal ${crypto.randomUUID().slice(-5)}`, rulesPin: pin });
       const campaignPath = `/api/campaigns/${campaign.id}`;
-      const { scene } = await write<{ scene: { id: string } }>(gm.request, '/api/scenes', 'POST', 201,
+      const { scene } = await write<{ scene: { id: string; width: number; height: number; gridSize: number } }>(gm.request, '/api/scenes', 'POST', 201,
         { title: 'Moonlit training hall', campaignId: campaign.id, gridSize: 32 });
       const { invitation } = await write<{ invitation: string }>(gm.request, '/api/invitations', 'POST', 201, { campaignId: campaign.id });
       await write(player.request, `/api/invitations/${invitation}/accept`, 'POST', 200);
@@ -102,6 +106,28 @@ for (const [edition, packageVersion] of [['2014', dndFighterProgressionVersion],
       if (!revised) await write(gm.request, campaignPath + '/rule-policy', 'PUT', 200, {
         expectedRevision: 0, automatic: false, difficulty: 0,
       });
+      let fighter: Awaited<ReturnType<typeof admitFighter>> | undefined;
+      if (ally) {
+        const { user: companion } = await register(ally, 'Fighter player');
+        await write(ally.request, '/api/invitations/' + invitation + '/accept', 'POST', 200);
+        fighter = await admitFighter(gm, ally, campaignPath, edition, packageVersion);
+        await place(fighter.name, 18, fighter.characterId, companion.id);
+        await gm.goto('/#campaigns/' + campaign.id + '/table');
+        await expect(gm.locator('.live-status')).toHaveText('Live');
+        const initiative = gm.locator('.initiative-section');
+        for (const [i, label] of [name, fighter.name, 'Sparring Guard', 'Distant Guard'].entries()) {
+          await initiative.getByLabel(label, { exact: true }).fill(String(20 - i));
+        }
+        await initiative.getByRole('button', { name: 'Start initiative' }).click();
+        await expect(initiative.locator('.initiative-row.active')).toContainText(name);
+        await ally.goto('/#campaigns/' + campaign.id + '/table');
+        await expect(ally.locator('.live-status')).toHaveText('Live');
+        await dragOnBoard(ally, scene, [18, 21], [19, 21]);
+        await expect.poll(async () => {
+          const tokens = await (await gm.request.get('/api/scenes/' + scene.id + '/tokens')).json() as {name:string; x:number}[];
+          return tokens.find(t => t.name === fighter?.name)?.x;
+        }).toBe(19);
+      }
       const dialog = await openSheet(player, campaign.id, name);
       const rules = dialog.getByRole('region', { name: 'Rule actions', exact: true });
       const weapons = rules.getByRole('region', { name: 'Attack cards', exact: true });
@@ -137,13 +163,28 @@ for (const [edition, packageVersion] of [['2014', dndFighterProgressionVersion],
       await rollResponse(422);
       await expect(rules.getByRole('alert')).toContainText('The target is out of range.');
       await target.selectOption(near);
+      if (ally) {
+        await rules.getByLabel('Disadvantage', { exact: true }).check();
+        let missed = false;
+        for (let i = 0; i < 20; i++) {
+          const attempt = ruleRunResponseSchema.parse(await (await rollResponse(201)).json()).run;
+          if (!attempt.hitDamage) {
+            await expect(rules.getByText(attempt.summary, { exact: true }).first()).toBeVisible();
+            expect(attempt.outcomeId).toMatch(/miss|fail/);
+            missed = true;
+            break;
+          }
+        }
+        expect(missed).toBe(true);
+        await rules.getByLabel('Disadvantage', { exact: true }).uncheck();
+      }
       await rules.getByLabel('Advantage', { exact: true }).check();
       let weapon = ruleRunResponseSchema.parse(await (await rollResponse(201)).json()).run;
       for (let attempt = 0; !weapon.hitDamage && attempt < 12; attempt++) {
         weapon = ruleRunResponseSchema.parse(await (await rollResponse(201)).json()).run;
       }
       expect(weapon.hitDamage?.status).toBe('ready');
-      expect(weapon.summary).not.toMatch(/AC\s+\d/);
+      expect(weapon.summary).not.toMatch(/\bAC\s+\d/);
       await expect(rules.getByText(weapon.summary, { exact: true }).first()).toBeVisible();
       if (process.env.NRI_CLOSURE_VISUAL === '1') {
         await weapons.scrollIntoViewIfNeeded();
@@ -189,7 +230,7 @@ for (const [edition, packageVersion] of [['2014', dndFighterProgressionVersion],
       }
       expect(run.status).toBe('applied');
       expect(run.rolls).toHaveLength(1);
-      expect(run.summary).not.toMatch(/AC\s+\d/);
+      expect(run.summary).not.toMatch(/\bAC\s+\d/);
       if (run.hitDamage?.status === 'ready') {
         const path = `${actionsPath}/${run.id}/hit-damage`;
         const proposed = player.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'POST');
@@ -229,6 +270,41 @@ for (const [edition, packageVersion] of [['2014', dndFighterProgressionVersion],
       expect(after.derived['armour-class']).toBe(before.derived['armour-class']! + 2);
       const concentration = dndConcentrationResponseSchema.parse(await (await player.request.get(sheet + '/concentration')).json());
       expect(concentration.active?.spellId).toBe('shield-of-faith');
-    } finally { await playerContext.close(); }
+      if (ally && fighter) {
+        const hand = await openSheet(gm, campaign.id, fighter.name);
+        const actions = (panel: typeof hand) => panel.getByRole('region', { name: 'Rule actions', exact: true });
+        const fighterPath = fighter.sheet;
+        const resource = async (key: string) => Number((await readCharacter(ally, fighterPath)).values[key]);
+        const health = () => resource('hit-points');
+        const uses = await resource('second-wind');
+        const initial = await health();
+        const adjust = actions(hand);
+        await adjust.getByRole('combobox', { name: 'Action', exact: true }).selectOption('adjust-health');
+        await adjust.getByLabel('Health adjustment · negative for damage', {exact:true}).fill('-4');
+        const execute = async (actor: Page, panel: typeof hand) => {
+          const answer = actor.waitForResponse(r => r.url().endsWith('/rule-actions') && r.request().method() === 'POST');
+          await panel.getByRole('button', { name: 'Run action', exact: true }).click();
+          const result = ruleRunResponseSchema.parse(await (await answer).json()).run;
+          if (result.status === 'pending') await panel.getByRole('button', { name: 'Confirm effects', exact: true }).first().click();
+        };
+        await execute(gm, adjust);
+        await expect.poll(health).toBe(initial - 4);
+        await gm.reload();
+        await gm.getByRole('button', { name: /Next turn/ }).click();
+        await expect(gm.locator('.initiative-row.active')).toContainText(fighter.name);
+        const recovery = actions(await openSheet(ally, campaign.id, fighter.name));
+        const picker = recovery.getByRole('combobox', { name: 'Action', exact: true });
+        await picker.selectOption('second-wind');
+        await execute(ally, recovery);
+        await expect.poll(health).toBeGreaterThan(initial - 4);
+        await expect.poll(() => resource('second-wind')).toBe(uses - 1);
+        await gm.getByRole('button', { name: 'Stop', exact: true }).click();
+        await expect(gm.locator('.initiative-row.active')).toHaveCount(0);
+        await picker.selectOption('long-rest');
+        await execute(ally, recovery);
+        await expect.poll(health).toBe(initial);
+        await expect.poll(() => resource('second-wind')).toBe(uses);
+      }
+    } finally { await ally?.close(); await playerContext.close(); }
   });
 }

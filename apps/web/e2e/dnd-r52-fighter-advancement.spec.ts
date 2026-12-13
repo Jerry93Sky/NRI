@@ -1,3 +1,4 @@
+import { admitFighter } from './helpers/admit-fighter';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
 import { dndExecutionVersion, dndFighterProgressionVersion, dndFighterSubclassVersion } from '@nri/contracts/dnd';
@@ -48,31 +49,7 @@ async function seedFighter(page: Page, player: Page, edition: '2014' | '2024', p
   const { invitation } = await write<{ invitation: string }>(page.request, '/api/invitations', 'POST', 201, { campaignId: campaign.id });
   await write(player.request, `/api/invitations/${invitation}/accept`, 'POST', 200);
 
-  const name = 'Rowan Flint';
-  const revised = edition === '2024';
-  const drafts = '/api/character-creation-drafts';
-  const draft = await write<{ id: string; revision: number }>(player.request, drafts, 'POST', 201, {
-    name, edition, packageVersion: packageVersion, step: 13,
-    profile: { biography: '', portrait: null, columns: 1 },
-    choices: {
-      classId: 'fighter', originId: 'human', backgroundId: revised ? 'soldier' : 'acolyte',
-      method: 'standard-array', strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10,
-      classSkills: revised ? ['insight', 'history'] : ['athletics', 'history'], equipment: 'kit',
-      ...(revised && { speciesSkill: 'arcana', 'increase-strength': 2, 'increase-constitution': 1 }),
-    },
-  });
-  const { template } = await write<{ template: { id: string; revision: number } }>(
-    player.request, `${drafts}/${draft.id}/finish`, 'POST', 201, { expectedRevision: draft.revision },
-  );
-  const { admission } = await write<{ admission: { id: string; revision: number } }>(
-    player.request, campaignPath + '/character-admissions', 'POST', 201,
-    { templateId: template.id, expectedTemplateRevision: template.revision },
-  );
-  const { admission: approved } = await write<{ admission: { characterId: string } }>(
-    page.request, campaignPath + '/character-admissions/' + admission.id + '/decision', 'POST', 200,
-    { expectedRevision: admission.revision, decision: 'APPROVE' },
-  );
-  const sheet = campaignPath + '/characters/' + approved.characterId;
+  const { name, revised, template, admission, sheet } = await admitFighter(page, player, campaignPath, edition, packageVersion);
   const advancement = sheet + '/advancement';
   const status = async () => dndAdvancementViewSchema.parse(await (await player.request.get(advancement)).json());
   const character = async () => characterPersistenceResponses.character.parse(await (await player.request.get(sheet)).json()).character;

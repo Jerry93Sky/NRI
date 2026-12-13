@@ -29,3 +29,20 @@ export async function waitForMovableToken(page: Page, target: ScreenPoint | (() 
   }).toBe('grab');
   return point!;
 }
+
+export async function dragOnBoard(page: Page, board: {width: number; height: number; gridSize: number}, from: [number, number], to: [number, number]) {
+  await page.getByRole('button', { name: 'Fit scene', exact: true }).click();
+  const bounds = (await page.locator('.table-canvas canvas').first().boundingBox())!;
+  const scale = Math.min(bounds.width / board.width, bounds.height / board.height) * 0.9;
+  const point = ([x, y]: [number, number]) => ({
+    x: bounds.x + (bounds.width - board.width * scale) / 2 + x * board.gridSize * scale,
+    y: bounds.y + (bounds.height - board.height * scale) / 2 + y * board.gridSize * scale,
+  });
+  const a = point(from);
+  const b = point(to);
+  await waitForMovableToken(page, a);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
+}

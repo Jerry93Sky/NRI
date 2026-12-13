@@ -12,6 +12,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const clue = 'The waybill seal';
 const publicClue = 'The eastern arch bears the same seal.';
 const privateClue = 'The witness secretly works for the ferryman.';
+const updatedNote = 'The witness has changed sides. Ask about the third bell.';
 const entryTitle = 'The crossing is open';
 const title = 'The Vanishing Caravan';
 
@@ -182,6 +183,11 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await gm.getByLabel('Publish to audience').check();
     await command('Save entry');
     await expect(gm.getByTestId('adventure-chronicle')).toContainText(entryTitle);
+    const entry = gm.getByTestId('adventure-chronicle').locator('article.adv-sheet').filter({ hasText: entryTitle });
+    await entry.getByRole('button', { name: 'Edit entry', exact: true }).click();
+    await gm.getByLabel('Private notes').fill(updatedNote);
+    await command('Save entry');
+    await expect(entry).toContainText(updatedNote);
     await shot('adventure-chronicle');
 
     await button(west,'Close adventure panel').click();
@@ -236,6 +242,7 @@ test('Adventure session publishes a prepared route and shares a clue with one of
     await button(west,'Chronicle').click();
     await expect(west.getByTestId('adventure-chronicle')).toContainText(entryTitle);
     await expect(west.getByRole('dialog')).not.toContainText(privateClue);
+    await expect(west.getByRole('dialog')).not.toContainText(updatedNote);
     const afterRestart=await gm.request.get(moved.url);
     expect(afterRestart.ok()).toBe(true);
     expect((await afterRestart.json() as Scout[]).find(t=>t.id===moved.id)).toMatchObject({x:moved.x,y:moved.y});

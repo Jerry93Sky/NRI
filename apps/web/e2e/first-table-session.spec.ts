@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { buildTavern } from './helpers/build-tavern';
-import { waitForMovableToken } from './helpers/tabletop';
+import { dragOnBoard } from './helpers/tabletop';
 
 const select = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const canvas = (page: Page) => page.locator('.table-canvas canvas').first();
@@ -522,23 +522,6 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
     await Promise.all(contexts.map(context => context.close()));
   }
 });
-
-async function dragOnBoard(page: Page, board: BoardSize, from: [number, number], to: [number, number]) {
-  await select(page, 'Fit scene').click();
-  const bounds = (await canvas(page).boundingBox())!;
-  const scale = Math.min(bounds.width / board.width, bounds.height / board.height) * 0.9;
-  const point = ([x, y]: [number, number]) => ({
-    x: bounds.x + (bounds.width - board.width * scale) / 2 + x * board.gridSize * scale,
-    y: bounds.y + (bounds.height - board.height * scale) / 2 + y * board.gridSize * scale,
-  });
-  const a = point(from);
-  const b = point(to);
-  await waitForMovableToken(page, a);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps: 8 });
-  await page.mouse.up();
-}
 
 async function checkViewports(gm: Page, player: Page, info: TestInfo) {
   for (const language of ['EN', 'RU']) {
