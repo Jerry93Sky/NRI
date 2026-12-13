@@ -1,10 +1,15 @@
-import { panelDetails } from './hall';
+import { gate, panelDetails, stairs } from './hall';
 import {
   interiorMap,
   insideName,
   furniture,
   checkFittings,
-  furnish,
+  plans,
+  bounds,
+  partition,
+  validatePlan,
+  landing,
+  address,
   entry,
   floorCell,
   lighting,
@@ -123,7 +128,7 @@ grid.position.y = 0.069;
 grid.material.transparent = true;
 grid.material.opacity = 0.3;
 const active = new T.Mesh(
-  new T.RingGeometry(0.41, 0.47, 48),
+  new T.RingGeometry(0.353, 0.381, 48),
   new T.MeshBasicMaterial({ color: '#ffdf52', side: T.DoubleSide }),
 );
 active.rotation.x = -Math.PI / 2;
@@ -147,12 +152,14 @@ points.count = 0;
 points.frustumCulled = false;
 scene.add(points);
 scene.add(field, objects, sun, sky, buildings, grid, active, hint, ...models, ...lights);
-type Interior = {
+type Blueprint = { floors: Piece[][]; storey: number };
+type Interior = Blueprint & {
   host: Piece;
-  outside: Point;
-  items: Piece[];
-  past: Piece[][];
-  future: Piece[][];
+  outside: Point[];
+  levels: number[];
+  leader: number;
+  past: Blueprint[];
+  future: Blueprint[];
   view: T.Vector3;
   width: number;
   angle: number;
@@ -271,7 +278,15 @@ let cut = false;
 const signature = () =>
   JSON.stringify([
     world.heights,
-    world.layers.map((layer) => layer.map((p) => [key(p), p.kind, p.scale ?? 1, p.flip ?? false])),
+    world.layers.map((layer) =>
+      layer.map((p) => [
+        key(p),
+        p.kind,
+        p.scale ?? 1,
+        p.flip ?? false,
+        ...(p.upper?.length || p.bays ? [p.bays, p.fittings, p.upper] : []),
+      ]),
+    ),
   ]);
 function saveGame() {
   if (edit) return;
@@ -280,8 +295,16 @@ function saveGame() {
       slot + '.run',
       JSON.stringify({
         version: signature(),
-        actors: inside ? actors.map((a, i) => (i === hero ? inside!.outside : a)) : actors,
-        visit: inside ? { address: key(inside.host), at: actors[hero] } : undefined,
+        actors: inside ? inside.outside : actors,
+        visit: inside
+          ? {
+              address: key(inside.host),
+              at: actors[hero],
+              positions: actors,
+              storey: inside.storey,
+              leader: inside.leader,
+            }
+          : undefined,
         rooms: [...roomStates].map(([address, values]) => [address, [...values]]),
         hero,
         night,
@@ -290,7 +313,7 @@ function saveGame() {
         hasKey,
         hasBell,
         tolls,
-        actorLevels: inside ? actorLevels.map((n, i) => (i === hero ? 1 : n)) : actorLevels,
+        actorLevels: inside ? inside.levels : actorLevels,
         doors: doors.map((set) => [...set]),
         fogs: fogs.map((f, i) => (i === level ? memory() : f)),
       }),
@@ -348,33 +371,19 @@ function restoreGame() {
     hasBell = !!s.hasBell;
     tolls = s.tolls;
     switchTo(actorLevels[hero]);
-    for (const host of world.layers[1].filter((o) => foundation(o))) {
-      const values = Array.isArray(s.rooms)
-        ? s.rooms.find((v: unknown) => Array.isArray(v) && v[0] === key(host))?.[1]
-        : null;
-      if (Array.isArray(values))
-        roomStates.set(
-          key(host),
-          new Set(
-            furnish(host)
-              .filter((o) => values.includes(key(o)))
-              .map(key),
-          ),
-        );
-    }
+    for (const h of world.layers[1].filter((o) => foundation(o)))
+      plans(h).forEach((items, i) => {
+        const id = address(h, i);
+        const values = Array.isArray(s.rooms)
+          ? s.rooms.find((v: unknown) => Array.isArray(v) && v[0] === id)?.[1]
+          : null;
+        if (Array.isArray(values))
+          roomStates.set(id, new Set(items.filter((o) => values.includes(key(o))).map(key)));
+      });
     const host = world.layers[1].find((o) => foundation(o) && key(o) === s.visit?.address);
-    if (host && level === 1 && approaches(host).some((q) => same(q, actors[hero]))) {
-      const at = s.visit.at;
-      enterRoom(
-        host,
-        at &&
-          Number.isInteger(at.x) &&
-          Number.isInteger(at.z) &&
-          floorCell(at) &&
-          !furnish(host).some((o) => same(o, at) && solid(o))
-          ? at
-          : entry,
-      );
+    const leader = [0, 1].includes(s.visit?.leader) ? s.visit.leader : hero;
+    if (host && level === 1 && approaches(host).some((q) => same(q, actors[leader]))) {
+      enterRoom(host, leader, s.visit.storey, s.visit.positions ?? { [hero]: s.visit.at });
       return;
     }
     if (level !== 1) {
@@ -449,7 +458,8 @@ function refresh() {
     if (terrain(p.kind) || role(p.kind) || (!edge(p.kind) && !exposed(p))) continue;
     if (overview && (edge(p.kind) || ground.get(cell(p)) === 'wood')) continue;
     const low = inside
-      ? edge(p.kind) && (p.side ? p.x : p.z) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0
+      ? edge(p.kind) &&
+        (partition(p, inside.host) || (p.side ? p.x : p.z) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0)
       : !edit &&
         p.kind === 'wall' &&
         houses.some(
@@ -458,10 +468,14 @@ function refresh() {
             h.border.has(key(p)) &&
             (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
         );
-    const g = reuse.get(p) ?? model(p, open.has(key(p)), low);
+    const g = inside && delta(p.kind) ? stairs(p) : (reuse.get(p) ?? model(p, open.has(key(p)), low));
     if (inside && edge(p.kind)) {
-      if (low && p.kind === 'door') g.clear();
-      g.add(panelDetails(p, inside.host.kind === 'chapel', low));
+      if (low && p.kind === 'door') {
+        g.clear();
+        if (partition(p, inside.host)) g.add(gate(open.has(key(p))));
+      }
+      if (!(partition(p, inside.host) && p.kind === 'door'))
+        g.add(panelDetails(p, !inside.storey && inside.host.kind === 'chapel', low, bounds(inside.host).top));
     }
     g.position.y = height(g.position.x, g.position.z);
     g.userData.p = p;
@@ -520,7 +534,9 @@ function refresh() {
       l.color.set('#ffbc75');
       l.intensity = night ? 6.5 : 0;
     }
-  const extent = inside ? 7 : 17;
+  const extent = inside
+    ? Math.max(7, bounds(inside.host).width * 0.78, bounds(inside.host).depth * 0.78)
+    : 17;
   Object.assign(sun.shadow.camera, { left: -extent, right: extent, bottom: -extent, top: extent });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = inside ? 0.009 : 0.024;
@@ -534,7 +550,7 @@ function move(goal: Point[], action = () => {}) {
     goal,
     map,
     open,
-    actors.filter((_, i) => i !== hero && actorLevels[i] === level && exists(i)),
+    inside ? [] : actors.filter((_, i) => i !== hero && actorLevels[i] === level && exists(i)),
     (a, b) => land(b) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
   );
   if (!trail) {
@@ -584,11 +600,26 @@ function approaches(p: Piece) {
 }
 function interact(p: Piece) {
   if (inside) {
-    if (p.kind === 'door') {
-      move([entry], () => leaveRoom());
+    if (delta(p.kind)) {
+      move([p], () => travel(p));
       return;
     }
-    if (p.kind === 'round' && inside.host.kind === 'chapel') {
+    if (p.kind === 'door' && partition(p, inside.host)) {
+      move(sides(p), () => {
+        const id = key(p);
+        if (open.has(id)) {
+          if (!together(id)) return;
+          open.delete(id);
+        } else open.add(id);
+        refresh();
+      });
+      return;
+    }
+    if (p.kind === 'door') {
+      move([entry(inside.host)], () => depart());
+      return;
+    }
+    if (p.kind === 'round' && !inside.storey && inside.host.kind === 'chapel') {
       ring(p);
       return;
     }
@@ -665,7 +696,15 @@ function task(id: string) {
   if (id === 'visitList') {
     el('footer').innerHTML =
       entrances
-        .map((o, i) => button('visit' + i, (o.kind === 'house' ? 'Дом' : 'Часовня') + ' · ' + (i + 1)))
+        .map((o, i) =>
+          button(
+            'visit' + i,
+            (o.kind === 'house' ? 'Дом' : 'Часовня') +
+              ' · ' +
+              (i + 1) +
+              (o.upper?.length ? ' · ' + (o.upper.length + 1) + ' эт.' : ''),
+          ),
+        )
         .join('') + button('cancelVisit', 'Назад');
     return;
   }
@@ -771,11 +810,16 @@ function reset() {
 function commit(next: Piece[]) {
   try {
     if (inside) {
-      const items = checkFittings(next.filter((o) => furniture.includes(o.kind)));
-      inside.past.push(inside.items);
-      if (inside.past.length > 80) inside.past.shift();
-      inside.future = [];
-      updateRoom(items);
+      const r = inside;
+      const items = checkFittings(
+        next.filter((o) => furniture.includes(o.kind) || partition(o, r.host) || delta(o.kind)),
+        r.host,
+        r.storey,
+        false,
+      );
+      const floors = r.floors.slice();
+      floors[r.storey] = items;
+      recordRoom(floors, r.storey);
       return;
     }
     install(revise(world, level, next), level);
@@ -812,9 +856,20 @@ function install(data: Atlas, to = 1, record = true) {
 }
 function change(p: Piece) {
   try {
-    if (inside && (!floorCell(p) || (tool === 'erase' && !furniture.includes(p.kind)))) {
-      say('Выбери мебель внутри зала');
-      return;
+    if (inside) {
+      const r = inside;
+      if (tool === 'stairs') {
+        if (!floorCell(p, r.host) || r.storey !== r.floors.length - 1 || r.storey >= 2)
+          throw Error('Лестницу можно поставить на свободной клетке верхнего этажа');
+        const stair: Piece = { x: p.x, z: p.z, kind: 'stairs', side: false };
+        const floors = r.floors.slice();
+        floors[r.storey] = checkFittings([...floors[r.storey], stair], r.host, r.storey, false);
+        floors.push([{ ...stair, kind: 'hatch' }]);
+        recordRoom(floors, r.storey + 1);
+        return;
+      }
+      if (edge(p.kind) ? !partition(p, r.host) : !floorCell(p, r.host) || !furniture.includes(p.kind))
+        throw Error('Контур и лестницы защищены. Выбери место внутри здания');
     }
     const next = apply(map, p, tool === 'erase');
     if (next !== map) commit(next);
@@ -907,7 +962,9 @@ function hud() {
     : names
         .slice(0, 2)
         .map((name, i) =>
-          exists(i) ? button('p' + i, '<i class="face f' + i + '"></i>' + name, i === hero) : '',
+          exists(i) && (!inside || actorLevels[i] === 3)
+            ? button('p' + i, '<i class="face f' + i + '"></i>' + name, i === hero)
+            : '',
         )
         .join('');
   el('#actions').innerHTML = edit
@@ -938,7 +995,11 @@ function hud() {
         button('roofClose', 'Готово')
       : mode
         ? stamp
-          ? (stamp && foundation(stamp) ? button('arrange', 'Интерьер') : '') +
+          ? (stamp && foundation(stamp)
+              ? button('arrange', 'Интерьер') +
+                button('baysW', 'Ширина ' + bounds(stamp).width) +
+                button('baysD', 'Глубина ' + bounds(stamp).depth)
+              : '') +
             button('relocate', 'Перенести', mode === 'move') +
             button('duplicate', 'Копия', mode === 'copy') +
             button('flip', 'Отразить') +
@@ -1005,12 +1066,14 @@ file.onchange = async () => {
 function select(i: number, center = false) {
   if (!path.length) {
     hero = i;
-    switchTo(actorLevels[i]);
-    refresh();
+    if (!inside) {
+      switchTo(actorLevels[i]);
+      refresh();
+    } else invalidate();
     saveGame();
     dirty = true;
     const p = models[i].position.clone().project(camera);
-    if (center || Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.6) {
+    if (!inside && (center || Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.6)) {
       target.copy(models[i].position);
       target.y = center ? 0.7 : 0;
       view();
@@ -1097,7 +1160,7 @@ document.addEventListener('click', (e) => {
       hud();
       return;
     }
-    if (stamp && ['relocate', 'duplicate', 'flip', 'scale', 'removePiece'].includes(id)) {
+    if (stamp && ['relocate', 'duplicate', 'flip', 'scale', 'removePiece', 'baysW', 'baysD'].includes(id)) {
       const old = stamp;
       if (id === 'relocate' || id === 'duplicate') {
         mode = id === 'relocate' ? 'move' : 'copy';
@@ -1115,8 +1178,16 @@ document.addEventListener('click', (e) => {
         id === 'flip'
           ? { ...old, flip: !old.flip }
           : { ...old, scale: (old.scale ?? 1) === 1.5 ? 0.75 : (old.scale ?? 1) + 0.25 };
-      if (id === 'scale' && foundation(old) && (replacement.scale ?? 1) > (old.scale ?? 1)) {
+      if (id.startsWith('bays')) {
+        replacement.scale = old.scale;
+        const bays: [number, number] = [...(old.bays ?? [0, 0])] as [number, number];
+        const axis = id === 'baysW' ? 0 : 1;
+        bays[axis] = (bays[axis] + 1) % 4;
+        replacement.bays = bays;
+      }
+      if (id !== 'flip' && foundation(old)) {
         try {
+          validatePlan(replacement);
           apply(
             map.filter((o) => o !== old),
             replacement,
@@ -1300,6 +1371,7 @@ function hitPiece() {
   return o?.userData.p as Piece | undefined;
 }
 function offset(v: T.Vector3) {
+  if (inside) return {};
   const shift = (n: number) => T.MathUtils.clamp(n - Math.floor(n) - 0.5, -0.46, 0.46);
   return { dx: shift(v.x), dz: shift(v.z) };
 }
@@ -1547,7 +1619,8 @@ canvas.onpointerup = (e) => {
     const stroke = line(wallStart, floor(e), stone);
     wallStart = undefined;
     hint.visible = false;
-    if (stroke.length) commit(wallRun(map, stroke));
+    if (inside && stroke.some((p) => !partition(p, inside!.host))) say('Проведи стену внутри здания');
+    else if (stroke.length) commit(wallRun(map, stroke));
     return;
   }
   if (corner) {
@@ -1606,7 +1679,12 @@ canvas.onpointerup = (e) => {
       try {
         const updated = apply(mode === 'move' ? map.filter((o) => o !== stamp) : map, next, false);
         if (inside) {
-          checkFittings(updated.filter((o) => furniture.includes(o.kind)));
+          checkFittings(
+            updated.filter((o) => furniture.includes(o.kind) || partition(o, inside!.host) || delta(o.kind)),
+            inside.host,
+            inside.storey,
+            false,
+          );
           if (mode === 'move') {
             stamp = next;
             mode = 'select';
@@ -1721,7 +1799,15 @@ renderer.setAnimationLoop((time) => {
       view();
     }
     if (m.position.distanceTo(to) < 0.001) {
-      actors[hero] = path.shift()!;
+      const step = path.shift()!;
+      if (inside) {
+        const other = 1 - hero;
+        if (actorLevels[other] === 3 && same(actors[other], step)) {
+          actors[other] = actors[hero];
+          models[other].position.set(actors[other].x + 0.5, 0.06, actors[other].z + 0.5);
+        }
+      }
+      actors[hero] = step;
       points.count = path.length;
       vision();
       if (!path.length) invalidate();
@@ -1762,73 +1848,197 @@ renderer.setAnimationLoop((time) => {
 });
 
 function roomCamera() {
-  target.set(0.5, 0.79, -0.55);
-  width = Math.max(14.1, (innerWidth / innerHeight) * 10.8);
+  if (!inside) return;
+  const b = bounds(inside.host);
+  target.set(0.5, 0.79, (b.top + b.bottom + 1) / 2);
+  width = Math.max(b.width + 5, (innerWidth / innerHeight) * (b.depth * 0.62 + b.width * 0.29 + 3.45));
   angle = 0.42;
   view();
 }
-function enterRoom(host: Piece, at: Point = entry) {
+function together(closing?: string) {
+  const next = new Set(open);
+  if (closing) next.delete(closing);
+  const other = 1 - hero;
+  if (actorLevels[other] === 3 && !route(actors[other], [actors[hero]], map, next, [], (_, p) => land(p))) {
+    say('Собери группу по одну сторону двери');
+    return false;
+  }
+  return true;
+}
+function depart() {
+  if (!inside || !together()) return;
+  const r = inside,
+    other = 1 - r.leader;
+  if (actorLevels[other] === 3) {
+    const a = r.outside[r.leader],
+      street = world.layers[1],
+      g = groundMap(street),
+      h = heightSampler(world, 1);
+    const q = sides({ ...a, kind: 'chair', side: false }).find(
+      (b) =>
+        route(
+          a,
+          [b],
+          street,
+          doors[1],
+          exists(2) && r.levels[2] === 1 ? [r.outside[2]] : [],
+          (u, v) =>
+            !outside(v) &&
+            g.get(cell(v)) !== 'water' &&
+            Math.abs(h(u.x + 0.5, u.z + 0.5) - h(v.x + 0.5, v.z + 0.5)) <= 0.85,
+        )?.length === 1,
+    );
+    if (q) r.outside[other] = q;
+  }
+  leaveRoom();
+}
+function enterRoom(host: Piece, leader = hero, storey = 0, positions?: Point[]) {
   if (inside || level !== 1) return;
+  const floors = plans(host);
+  if (!Number.isInteger(storey) || !floors[storey]) storey = 0;
+  const other = 1 - hero;
+  const join =
+    exists(other) &&
+    actorLevels[other] === 1 &&
+    route(
+      actors[other],
+      [actors[hero]],
+      map,
+      open,
+      exists(2) && actorLevels[2] === 1 ? [actors[2]] : [],
+      (a, b) => land(b) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
+    );
+  if (!edit && exists(other) && !join && leader !== hero) {
+    say('Группа разделена');
+    return;
+  }
   inside = {
     host,
-    items: furnish(host),
+    storey,
+    floors,
+    leader,
     past: [],
     future: [],
-    outside: actors[hero],
+    outside: actors.slice(),
+    levels: actorLevels.slice(),
     view: target.clone(),
     width,
     angle,
   };
   if (!edit) {
     fogs[level] = memory();
-    actors[hero] = { ...at };
     actorLevels[hero] = 3;
+    if (join) actorLevels[other] = 3;
   }
   level = 3;
-  category = 'Мебель';
   roomTool = false;
-  tool = 'erase';
-  mode = '';
-  stamp = undefined;
   sculpt = '';
   sheet = false;
   roofBrush = -1;
-  open = edit ? new Set() : (roomStates.get(key(host)) ?? new Set());
-  if (!edit) roomStates.set(key(host), open);
   roomCamera();
-  updateRoom(inside.items);
+  showRoom(storey, undefined, positions);
+  if (!edit && exists(other) && !join) say('Спутник остался снаружи · путь закрыт');
 }
-function updateRoom(items: Piece[]) {
+function travel(step: Piece) {
+  if (!inside || !together()) return;
+  showRoom(inside.storey + delta(step.kind), step);
+  roomCamera();
+}
+function showRoom(i: number, via?: Point, positions?: Point[]) {
   if (!inside) return;
-  inside.items = items;
-  map = interiorMap(inside.host, items);
+  const r = inside;
+  r.storey = i;
+  const items = r.floors[i];
+  category = 'Мебель';
+  tool = 'erase';
+  stamp = undefined;
+  mode = '';
+  hint.visible = false;
+  const id = address(r.host, i);
+  open = edit ? new Set() : (roomStates.get(id) ?? new Set());
+  map = interiorMap(r.host, items, i);
+  if (!edit) {
+    roomStates.set(id, open);
+    const at = via ?? landing(r.host, items, i);
+    const free = (q: Point) =>
+      q &&
+      Number.isInteger(q.x) &&
+      Number.isInteger(q.z) &&
+      floorCell(q, r.host) &&
+      !items.some((o) => solid(o) && same(q, o));
+    const source = positions?.[hero];
+    actors[hero] = source && free(source) ? { x: source.x, z: source.z } : { x: at.x, z: at.z };
+    const other = 1 - hero;
+    if (actorLevels[other] === 3) {
+      const a = actors[hero];
+      const valid = (q: Point) =>
+        free(q) && !same(a, q) && route(a, [q], map, open, [], (_, p) => floorCell(p, r.host));
+      const companion = positions?.[other];
+      const spot =
+        companion && valid(companion) ? companion : sides({ ...a, kind: 'chair', side: false }).find(valid);
+      if (!spot) {
+        say('У лестницы нет места для группы');
+        leaveRoom();
+        return;
+      }
+      actors[other] = { x: spot.x, z: spot.z };
+    }
+  }
   rebuild();
   place();
   refresh();
 }
+function recordRoom(floors: Piece[][], storey: number) {
+  if (!inside) return;
+  const r = inside;
+  r.past.push({ floors: r.floors, storey: r.storey });
+  if (r.past.length > 80) r.past.shift();
+  r.future = [];
+  r.floors = floors;
+  say('');
+  if (storey !== r.storey) showRoom(storey);
+  else {
+    map = interiorMap(r.host, floors[storey], storey);
+    rebuild();
+    refresh();
+  }
+}
 function leaveRoom(save = false) {
   if (!inside) return;
   const prev = inside;
+  const changed = { ...prev.host, fittings: prev.floors[0], upper: prev.floors.slice(1) };
+  if (save && edit) {
+    try {
+      validatePlan(changed);
+    } catch (e) {
+      say((e as Error).message);
+      return;
+    }
+  }
   inside = undefined;
   if (!edit) {
-    actors[hero] = prev.outside;
-    actorLevels[hero] = 1;
+    actors = prev.outside;
+    actorLevels = prev.levels;
     if (fogs[1]) restoreMemory(fogs[1]);
   }
+  category = 'Мебель';
   level = 1;
   map = world.layers[1];
   open = doors[1];
   target.copy(prev.view);
-  width = prev.width;
-  angle = prev.angle;
+  if (!edit) {
+    const a = actors[hero];
+    target.set(a.x + 0.5, altitude(a) + 0.9, a.z - 0.6);
+  }
+  width = edit ? prev.width : Math.min(prev.width, 18);
+  angle = edit ? prev.angle : prev.host.flip ? Math.PI + 0.36 : 0.36;
   view();
   mode = '';
   stamp = undefined;
   tool = 'erase';
   hint.visible = false;
-  if (save && edit) {
-    commit(map.map((o) => (o === prev.host ? { ...o, fittings: prev.items } : o)));
-  } else {
+  if (save && edit) commit(map.map((o) => (o === prev.host ? changed : o)));
+  else {
     rebuild();
     place();
     refresh();
@@ -1836,9 +2046,29 @@ function leaveRoom(save = false) {
 }
 function roomHud() {
   if (!inside) return;
-  const chapel = inside.host.kind === 'chapel';
-  el('#levels').innerHTML = '<span>' + insideName(inside.host) + '</span>';
-  el('#party').innerHTML = '';
+  const r = inside,
+    b = bounds(r.host);
+  const chapel = r.host.kind === 'chapel' && !r.storey;
+  el('#levels').innerHTML =
+    '<span>' +
+    insideName(r.host) +
+    '</span><span>' +
+    b.width +
+    ' × ' +
+    b.depth +
+    ' · Этаж ' +
+    (r.storey + 1) +
+    ' / ' +
+    r.floors.length +
+    '</span>' +
+    (edit
+      ? r.floors.map((_, i) => button('storey' + i, 'Этаж ' + (i + 1), i === r.storey)).join('') +
+        (r.floors.length < 3 && r.storey === r.floors.length - 1
+          ? button('newStorey', '＋ Этаж · лестница', tool === 'stairs')
+          : '') +
+        (r.storey && r.storey === r.floors.length - 1 ? button('dropStorey', 'Убрать этаж') : '')
+      : '');
+
   el('#tools').innerHTML = '';
   el('#actions').innerHTML = '';
   const bar = el('footer');
@@ -1851,16 +2081,29 @@ function roomHud() {
       button('grid', 'Сетка', gridEnabled);
     el('#tools').innerHTML =
       button('roomSet0', 'Мебель', category === 'Мебель') +
-      button('roomSet1', 'Утварь', category !== 'Мебель') +
+      button('roomSet1', 'Утварь', category === 'Очаг') +
+      button('planRoom', 'Планировка', category === 'Стены') +
       button('selectPiece', 'Выбрать', !!mode) +
       button('erase', 'Ластик', tool === 'erase' && !mode);
     if (!mode)
-      bar.innerHTML = (category === 'Мебель' ? furniture.slice(0, 9) : furniture.slice(9))
-        .map((k) => button(k, icon(k) + labels[k], tool === k))
-        .join('');
+      bar.innerHTML =
+        category === 'Стены'
+          ? button('wall', 'Перегородка', tool === 'wall') +
+            button('door', 'Дверь', tool === 'door') +
+            button('window', 'Окно', tool === 'window') +
+            button('erase', 'Ластик стены', tool === 'erase')
+          : (category === 'Мебель' ? furniture.slice(0, 9) : furniture.slice(9))
+              .map((k) => button(k, icon(k) + labels[k], tool === k))
+              .join('');
     return;
   }
-  const actions = [button('exitRoom', 'Выйти на улицу')];
+  const actions = r.storey ? [button('descend', '↓ Спуститься')] : [button('exitRoom', 'Выйти на улицу')];
+  if (r.floors[r.storey + 1]) actions.push(button('ascend', '↑ Подняться'));
+  r.floors[r.storey]
+    .filter((p) => p.kind === 'door')
+    .forEach((p, n) =>
+      actions.push(button('gate' + n, (open.has(key(p)) ? 'Закрыть' : 'Открыть') + ' дверь ' + (n + 1))),
+    );
   for (const k of ['hearth', 'candles', 'chest', 'books', 'chandelier'] as const) {
     const p = map.find((o) => o.kind === k);
     if (!p) continue;
@@ -1886,7 +2129,12 @@ function roomAction(id: string) {
   if (['plus', 'minus', 'rot', 'home', 'help'].includes(id)) return false;
   if (path.length) return true;
   if (!edit) {
-    if (id === 'exitRoom') move([entry], () => leaveRoom());
+    if (id === 'p0' || id === 'p1') return false;
+    if (id.startsWith('gate'))
+      interact(inside.floors[inside.storey].filter((p) => p.kind === 'door')[Number(id.slice(4))]);
+    else if (id === 'ascend' || id === 'descend')
+      interact(map.find((o) => o.kind === (id === 'ascend' ? 'stairs' : 'hatch'))!);
+    else if (id === 'exitRoom') move([entry(inside.host)], depart);
     else if (id === 'edit') {
       const host = inside.host;
       leaveRoom();
@@ -1904,17 +2152,44 @@ function roomAction(id: string) {
   }
   if (id === 'roomSave' || id === 'roomCancel' || id === 'play') {
     leaveRoom(id !== 'roomCancel');
-    return id !== 'play';
+    return !!inside || id !== 'play';
   }
   if (id === 'roomUndo' || id === 'roomRedo') {
     const past = id === 'roomUndo' ? inside.past : inside.future;
     const items = past.pop();
     if (items) {
-      (id === 'roomUndo' ? inside.future : inside.past).push(inside.items);
+      (id === 'roomUndo' ? inside.future : inside.past).push({
+        floors: inside.floors,
+        storey: inside.storey,
+      });
       stamp = undefined;
       mode = '';
-      updateRoom(items);
+      inside.floors = items.floors;
+      showRoom(items.storey);
     }
+    return true;
+  }
+  if (id.startsWith('storey')) {
+    showRoom(Number(id.slice(6)));
+    return true;
+  }
+  if (id === 'dropStorey') {
+    const floors = inside.floors.slice(0, -1);
+    floors[floors.length - 1] = floors.at(-1)!.filter((p) => p.kind !== 'stairs');
+    recordRoom(floors, floors.length - 1);
+    return true;
+  }
+  if (id === 'planRoom' || id === 'newStorey') {
+    stamp = undefined;
+    mode = '';
+    tool = id === 'planRoom' ? 'wall' : 'stairs';
+    category = 'Стены';
+    hud();
+    say(
+      tool === 'stairs'
+        ? 'Нажми на свободный пол для лестницы на новый этаж'
+        : 'Протяни стену, затем поставь дверь прямо на ней',
+    );
     return true;
   }
   if (id === 'roomSet0' || id === 'roomSet1') {

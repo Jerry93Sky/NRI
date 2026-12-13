@@ -1,9 +1,11 @@
+import { lodge } from './interior';
 import { deckHeight, waterHeight } from './spans';
 import {
   cell,
   edge,
   groundMap,
   foundation,
+  footprint,
   key,
   role,
   terrain,
@@ -21,6 +23,19 @@ export const index = (x: number, z: number) => x + 15 + (z + 15) * 30;
 export function demo() {
   const world = flat(),
     base = village();
+  lodge(base.find((p) => p.kind === 'house' && p.x === 12 && p.z === -4)!);
+  const occupied = new Set<number>();
+  for (const house of base.filter((o) => foundation(o))) {
+    if (house.kind === 'house' && house.z === 10) house.flip = true;
+    for (const q of footprint(house)) occupied.add(cell(q));
+    // Keep the walk up to the front steps visible under the tree crowns.
+    for (let dz = 2; dz <= 4; dz++)
+      for (let dx = -1; dx <= 1; dx++)
+        occupied.add(cell({ x: house.x + dx, z: house.z + (house.flip ? -dz : dz) }));
+  }
+  for (let n = base.length - 1; n >= 0; n--)
+    if (occupied.has(cell(base[n])) && ['oak', 'pine', 'rock', 'flowers'].includes(base[n].kind))
+      base.splice(n, 1);
   world.layers[1] = base;
   const add = (l: number, x: number, z: number, kind: Kind) => {
     const p = { x, z, kind, side: false };

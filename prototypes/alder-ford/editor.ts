@@ -98,7 +98,7 @@ export const groups: Record<string, Kind[]> = {
 export function fits(p: Piece) {
   return !outside(p) || (edge(p.kind) && !outside({ x: p.x - Number(p.side), z: p.z - Number(!p.side) }));
 }
-import { checkFittings } from './interior';
+import { validatePlan } from './interior';
 export function parse(text: string, nested = false): Piece[] {
   const data = JSON.parse(text);
   if (!Array.isArray(data) || data.length > 3660) throw Error();
@@ -123,10 +123,27 @@ export function parse(text: string, nested = false): Piece[] {
       (nested ||
         !['house', 'chapel'].includes(p.kind) ||
         !Array.isArray(p.fittings) ||
-        p.fittings.length > 62)
+        p.fittings.length > 800)
     )
       throw Error();
 
+    if (
+      p.upper !== undefined &&
+      (!p.fittings ||
+        !Array.isArray(p.upper) ||
+        p.upper.length > 2 ||
+        p.upper.some((a: unknown) => !Array.isArray(a) || a.length > 800))
+    )
+      throw Error();
+    if (
+      p.bays !== undefined &&
+      (nested ||
+        !['house', 'chapel'].includes(p.kind) ||
+        !Array.isArray(p.bays) ||
+        p.bays.length !== 2 ||
+        p.bays.some((v: number) => !Number.isInteger(v) || v < 0 || v > 3))
+    )
+      throw Error();
     if (p.scale !== undefined && ![0.75, 1, 1.25, 1.5].includes(p.scale)) throw Error();
     if (p.roof !== undefined && (p.kind !== 'wood' || ![1, 2].includes(p.roof))) throw Error();
     if (p.stone !== undefined && typeof p.stone !== 'boolean') throw Error();
@@ -138,7 +155,13 @@ export function parse(text: string, nested = false): Piece[] {
       z: p.z,
       kind: p.kind,
       side: p.side,
-      ...(p.fittings ? { fittings: checkFittings(parse(JSON.stringify(p.fittings), true)) } : {}),
+      ...(p.fittings
+        ? {
+            fittings: parse(JSON.stringify(p.fittings), true),
+            upper: (p.upper ?? []).map((a: unknown) => parse(JSON.stringify(a), true)),
+          }
+        : {}),
+      ...(p.bays ? { bays: p.bays } : {}),
       ...(p.roof ? { roof: p.roof } : {}),
       ...(p.stone ? { stone: true } : {}),
       ...(p.dx !== undefined ? { dx: p.dx } : {}),
@@ -149,6 +172,17 @@ export function parse(text: string, nested = false): Piece[] {
   });
   const g = groundMap(result);
   for (const p of result) {
+    // Older maps used a fixed 9 by 7 room even in miniature houses.
+    if (
+      p.fittings &&
+      p.scale === 0.75 &&
+      !p.bays &&
+      p.kind === 'house' &&
+      !p.upper?.length &&
+      p.fittings.some((o) => Math.abs(o.x) > 3 || o.z < -3)
+    )
+      p.bays = [1, 1];
+    if (p.fittings) validatePlan(p);
     if (role(p.kind) && result.filter((o) => o.kind === p.kind).length > 1) throw Error();
     if (
       !edge(p.kind) &&
@@ -161,7 +195,7 @@ export function parse(text: string, nested = false): Piece[] {
 }
 function clearance(p: Piece) {
   const f = foundation(p);
-  if (f) return f.w + 0.07;
+  if (f) return Math.max(f.w, f.d) + 0.07;
   if (p.kind === 'mill') return 1.15 * (p.scale ?? 1);
   if (['stall', 'tent', 'well', 'fountain', 'cart'].includes(p.kind)) return 0.66 * (p.scale ?? 1);
   return 0;

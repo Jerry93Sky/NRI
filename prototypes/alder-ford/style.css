@@ -386,6 +386,11 @@ footer img,
   display: grid;
   gap: 3px;
 }
+.editing #levels:has([data-id="storey0"]) {
+ right: 68px;
+ max-height: calc(100vh - 200px);
+ overflow: auto;
+}
 #levels span {
   padding: 4px 10px;
   font-size: 13px;

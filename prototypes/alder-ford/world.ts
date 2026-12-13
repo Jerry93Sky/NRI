@@ -58,6 +58,8 @@ export type Kind =
   | 'lamp';
 export type Piece = Point & {
   fittings?: Piece[];
+  upper?: Piece[][];
+  bays?: [number, number];
   stone?: boolean;
   roof?: 1 | 2;
   dx?: number;
@@ -120,8 +122,8 @@ export function foundation(p: Piece) {
   return {
     x: p.x + 0.5 + (p.dx ?? 0),
     z: p.z + 0.5 + (p.dz ?? 0),
-    w: (p.kind === 'chapel' ? 1.43 : 1.18) * scale,
-    d: (p.kind === 'chapel' ? 1.46 : 1.12) * scale,
+    w: (p.kind === 'chapel' ? 1.43 : 1.18) * scale + (p.bays?.[0] ?? 0) * 0.28,
+    d: (p.kind === 'chapel' ? 1.46 : 1.12) * scale + (p.bays?.[1] ?? 0) * 0.28,
   };
 }
 export function footprint(p: Piece): Point[] {

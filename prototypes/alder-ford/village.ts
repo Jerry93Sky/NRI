@@ -2,7 +2,7 @@ import * as T from 'three';
 import { dressed } from './finish';
 import { Kit } from './art';
 import { form } from './skin';
-import type { Piece } from './world';
+import { foundation, type Piece } from './world';
 
 const beam = '#56331f',
   edge = '#ae7644',
@@ -21,7 +21,12 @@ const block = new T.BoxGeometry();
 const prototypes = new Map<string, T.Group>();
 export function building(p: Piece, walls: T.Material[], masonry: T.Material, glass: T.Material) {
   const chapel = p.kind === 'chapel';
-  let source = prototypes.get(p.kind);
+  const pad = foundation(p)!,
+    w = pad.w * 2,
+    d = pad.d * 2,
+    extra = p.upper?.length ?? 0;
+  const cacheKey = [p.kind, w, d, extra].join(':');
+  let source = prototypes.get(cacheKey);
   if (!source) {
     const root = new T.Group(),
       k = new Kit(),
@@ -132,9 +137,20 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
       outer(0, -h * 0.5 - 0.088, 0, w + 0.21, 0.085, 0.29, chapel ? stone : beam);
       if (!side) arch(x, y + h / 2, z + Math.sign(z) * 0.036, w * 0.55, 0.11, chapel ? stone : beam);
     };
-    const w = chapel ? 2.86 : 2.36,
-      d = chapel ? 2.92 : 2.24,
-      h = chapel ? 2.34 : 1.88;
+    const rise = extra * 1.52,
+      h = (chapel ? 2.34 : 1.88) + rise;
+    for (let j = 0; j < extra; j++) {
+      const y = (chapel ? 2.55 : 2.13) + j * 1.52;
+      for (const sign of [-1, 1]) {
+        b(0, y, (sign * d) / 2, w + 0.17, 0.16, 0.164, beam);
+        b((sign * w) / 2, y, 0, 0.165, 0.16, d + 0.2, beam);
+        for (const dir of [-1, 1]) {
+          window(dir * w * 0.254, y + 0.714, (sign * d) / 2);
+          window((sign * w) / 2, y + 0.714, dir * d * 0.244, true);
+          b(dir * w * 0.363, y + 0.7, (sign * d) / 2, 0.081, 1.38, 0.096, beam, undefined, 0, 0, dir * 0.31);
+        }
+      }
+    }
     panel(masonry, 0, -0.17, 0, w + 0.14, 1.04, d + 0.12);
     panel(chapel ? masonry : walls[0], 0, h * 0.5 + 0.28, 0, w, h, d);
     for (const s of [-1, 1]) {
@@ -153,10 +169,10 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
               j % 2 ? 0.328 : 0.245,
               k.pick(['#c2af90', '#a89881', '#d1b894']),
             );
-        window(s * w * 0.5, 1.32, dir * 0.546, true);
+        window(s * w * 0.5, 1.32, dir * d * 0.211, true);
       }
-      window(s * (chapel ? 1.02 : 0.837), 1.26, d / 2);
-      window(s * 0.641, 1.23, -d / 2);
+      window(s * w * 0.355, 1.26, d / 2);
+      window(s * w * 0.27, 1.23, -d / 2);
       b(s * w * 0.5, h + 0.244, 0, 0.174, 0.14, d + 0.2, beam);
     }
     roof(0, h + 0.34, 0, w + 0.41, d + 0.47, chapel ? 1.15 : 1.03);
@@ -176,13 +192,13 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
     if (chapel) {
       // Pierced double belfry with a deep recess and two cast bells.
       const front = z + 0.236;
-      panel(masonry, 0, 2.36, front - 0.178, 1.727, 0.813, 0.51);
-      b(0, 1.977, front - 0.153, 1.79, 0.084, 0.524, '#a89278');
+      panel(masonry, 0, 2.36 + rise, front - 0.178, 1.727, 0.813, 0.51);
+      b(0, 1.977 + rise, front - 0.153, 1.79, 0.084, 0.524, '#a89278');
       for (let j = 0; j < 20; j++) {
         const a = (j * Math.PI) / 10;
         b(
           0.297 * Math.cos(a),
-          2.348 + 0.297 * Math.sin(a),
+          2.348 + rise + 0.297 * Math.sin(a),
           front + 0.121,
           0.077,
           0.089,
@@ -195,7 +211,7 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
         );
         b(
           0.208 * Math.cos(a),
-          2.348 + 0.208 * Math.sin(a),
+          2.348 + rise + 0.208 * Math.sin(a),
           front + 0.099,
           0.126,
           0.071,
@@ -207,35 +223,35 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
           a,
         );
       }
-      b(0, 2.348, front + 0.136, 0.287, 0.287, 0.069, '#5e3d25', sphere);
+      b(0, 2.348 + rise, front + 0.136, 0.287, 0.287, 0.069, '#5e3d25', sphere);
       for (const dir of [-1, 1]) {
-        b(dir * 0.648, 2.34, front + 0.117, 0.093, 0.691, 0.136, '#cbb292');
+        b(dir * 0.648, 2.34 + rise, front + 0.117, 0.093, 0.691, 0.136, '#cbb292');
         b(dir * 0.679, 1.148, z, 0.239, 1.69, 0.294, '#a5927c');
         b(dir * 0.679, 1.823, z, 0.299, 0.12, 0.362, '#d7c5a5');
         b(dir * 0.679, 1.581, z + 0.205, 0.12, 0.237, 0.125, '#ffb84e');
         for (const v of [-1, 1]) b(dir * 0.679, 1.581 + v * 0.132, z + 0.205, 0.168, 0.042, 0.17, iron);
       }
-      b(0, 2.79, front, 1.964, 0.145, 0.69, '#dac3a5');
-      b(0, 3.257, front - 0.165, 1.62, 1, 0.084, '#38241a');
-      for (const s of [-1, 0, 1]) b(s * 0.793, 3.284, front, 0.201, 1.015, 0.491, '#d4b895');
+      b(0, 2.79 + rise, front, 1.964, 0.145, 0.69, '#dac3a5');
+      b(0, 3.257 + rise, front - 0.165, 1.62, 1, 0.084, '#38241a');
+      for (const s of [-1, 0, 1]) b(s * 0.793, 3.284 + rise, front, 0.201, 1.015, 0.491, '#d4b895');
       for (const s of [-1, 1]) {
-        arch(s * 0.394, 3.501, front + 0.258, 0.367, 0.12, '#d3bf99');
-        b(s * 0.393, 3.362, front + 0.168, 1, 1, 1, '#dfa547', bell);
-        b(s * 0.393, 3.134, front + 0.168, 0.104, 0.104, 0.104, '#b97736', sphere);
-        b(s * 0.393, 3.629, front + 0.168, 0.048, 0.292, 0.05, beam);
+        arch(s * 0.394, 3.501 + rise, front + 0.258, 0.367, 0.12, '#d3bf99');
+        b(s * 0.393, 3.362 + rise, front + 0.168, 1, 1, 1, '#dfa547', bell);
+        b(s * 0.393, 3.134 + rise, front + 0.168, 0.104, 0.104, 0.104, '#b97736', sphere);
+        b(s * 0.393, 3.629 + rise, front + 0.168, 0.048, 0.292, 0.05, beam);
       }
-      roof(0, 3.837, front, 2.19, 1.28, 0.831);
-      b(0, 4.987, front + 0.18, 0.086, 0.76, 0.087, '#dec590');
-      b(0, 5.119, front + 0.18, 0.458, 0.089, 0.092, '#dec590');
+      roof(0, 3.837 + rise, front, 2.19, 1.28, 0.831);
+      b(0, 4.987 + rise, front + 0.18, 0.086, 0.76, 0.087, '#dec590');
+      b(0, 5.119 + rise, front + 0.18, 0.458, 0.089, 0.092, '#dec590');
     } else {
       for (const s of [-1, 1]) {
         b(s * 0.5, 1.231, z - 0.045, 0.083, 1.813, 0.115, beam);
-        b(0, 2.132, s * d * 0.5, w + 0.2, 0.128, 0.156, beam);
-        b(s * 0.771, 2.409, z - 0.04, 0.091, 0.81, 0.092, beam, undefined, 0, 0, s * 0.76);
+        b(0, 2.132 + rise, s * d * 0.5, w + 0.2, 0.128, 0.156, beam);
+        b(s * 0.771, 2.409 + rise, z - 0.04, 0.091, 0.81, 0.092, beam, undefined, 0, 0, s * 0.76);
       }
-      panel(masonry, -0.663, 2.94, -0.438, 0.427, 1.32, 0.469);
-      b(-0.663, 3.612, -0.438, 0.515, 0.117, 0.557, '#a76040');
-      b(-0.663, 3.684, -0.438, 0.379, 0.042, 0.411, iron);
+      panel(masonry, -0.663, 2.94 + rise, -0.438, 0.427, 1.32, 0.469);
+      b(-0.663, 3.612 + rise, -0.438, 0.515, 0.117, 0.557, '#a76040');
+      b(-0.663, 3.684 + rise, -0.438, 0.379, 0.042, 0.411, iron);
     }
     // One draw for all panels sharing a finish.
     const batches = new Map<T.Material, T.Matrix4[]>();
@@ -256,11 +272,11 @@ export function building(p: Piece, walls: T.Material[], masonry: T.Material, gla
     }
     root.add(dressed(k));
     source = root;
-    prototypes.set(p.kind, root);
+    prototypes.set(cacheKey, root);
   }
   const model = source.clone();
   model.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));
-  model.scale.setScalar(p.scale ?? 1);
+
   if (p.flip) model.rotation.y = Math.PI;
   return model;
 }

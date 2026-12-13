@@ -1,9 +1,30 @@
 // Run from the prototype directory after building, with the web workspace's Playwright installed.
 import { createRequire } from 'node:module';
-import { preview } from 'vite';
+import { createServer, preview } from 'vite';
 import assert from 'node:assert/strict';
 const require = createRequire(new URL('../../apps/web/package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
+const source = await createServer({ server: { middlewareMode: true, hmr: false } });
+try {
+  const { bounds, validatePlan, plans, interiorMap } = await source.ssrLoadModule('/interior.ts');
+  let checked = 0;
+  for (const kind of ['house', 'chapel'])
+    for (const scale of [0.75, 1, 1.25, 1.5])
+      for (let w = 0; w < 4; w++)
+        for (let d = 0; d < 4; d++) {
+          const h = { x: 0, z: 0, kind, side: false, bays: [w, d], scale };
+          const b = bounds(h);
+          validatePlan(h);
+          assert.equal(
+            interiorMap(h, plans(h)[0], 0).filter((o) => ['paving', 'wood'].includes(o.kind)).length,
+            b.width * b.depth,
+          );
+          checked++;
+        }
+  console.log(checked, 'layouts OK');
+} finally {
+  await source.close();
+}
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } });
 let browser;
 try {
@@ -11,7 +32,7 @@ try {
     args: process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : [],
   });
   const errors = [];
-  for (const scenario of [interiors, author, bridge]) {
+  for (const scenario of [layouts, interiors, author, bridge]) {
     const p = await browser.newPage({ viewport: { width: 1200, height: 750 }, reducedMotion: 'reduce' });
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => {
@@ -43,6 +64,14 @@ async function author(p, click, wait) {
   await click('Звонница');
   await p.mouse.click(731, 378);
   await wait(600);
+  await click('Выбрать');
+  await p.mouse.click(478, 291);
+  await click('Ширина 9');
+  await click('Глубина 8');
+  await click('Интерьер');
+  assert.match(await p.locator('#levels').innerText(), /11 × 10/);
+  await click('Отмена');
+  await wait(350);
   await click('Выбрать');
   await p.mouse.click(478, 291);
   await click('Размер 100%');
@@ -143,7 +172,7 @@ async function interiors(p, click, wait) {
   await click('Мебель');
   await click('Стул');
   await wait(600);
-  await p.mouse.click(634, 477);
+  await p.mouse.click(645, 453);
   await p.locator('[data-id=roomUndo]').click();
   await p.locator('[data-id=roomRedo]').click();
   await click('Сохранить интерьер');
@@ -151,7 +180,9 @@ async function interiors(p, click, wait) {
     const dl = p.waitForEvent('download');
     await click('Скачать');
     const f = await (await dl).path();
-    const house = JSON.parse(require('fs').readFileSync(f, 'utf8')).layers[1].find((o) => o.fittings);
+    const house = JSON.parse(require('fs').readFileSync(f, 'utf8')).layers[1].find(
+      (o) => o.fittings && !o.upper?.length,
+    );
     assert.equal(house?.fittings.length, 14);
     assert.ok(house.fittings.some((o) => o.kind === 'chair' && o.x === 1 && o.z === 0));
     return f;
@@ -169,4 +200,86 @@ async function interiors(p, click, wait) {
   await see('Ударить в колокол · 1/3');
   await click('Выйти на улицу');
   await see('Войти…');
+}
+
+async function layouts(p, click, wait) {
+  const see = async (s) => p.getByRole('button', { name: s, exact: true }).waitFor({ timeout: 30000 });
+  const enter = async (i) => {
+    await click('Войти…');
+    await p.locator('[data-id=visit' + i + ']').click();
+    await see('Выйти на улицу');
+  };
+  const run = () => p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3.run')));
+  await enter(1);
+  await click('Ян');
+  await click('Открыть сундук');
+  await p.locator('#toast').filter({ hasText: 'Проход закрыт' }).waitFor();
+  await click('Открыть дверь 1');
+  await see('Закрыть дверь 1');
+  await click('Открыть сундук');
+  await see('Закрыть сундук');
+  await click('↑ Подняться');
+  await see('↓ Спуститься');
+  const before = await run();
+  assert.equal(before.visit.storey, 1);
+  assert.notDeepEqual(before.visit.positions[0], before.visit.positions[1]);
+  await p.reload();
+  await see('↓ Спуститься');
+  await see('Ян');
+  await see('Мира');
+  assert.deepEqual((await run()).visit, before.visit);
+  await click('↓ Спуститься');
+  await see('Закрыть сундук');
+  await see('Закрыть дверь 1');
+  await click('Выйти на улицу');
+  await see('Войти…');
+  const [a, b] = (await run()).actors;
+  assert.equal(Math.abs(a.x - b.x) + Math.abs(a.z - b.z), 1);
+  await enter(4);
+  await click('Мастерская');
+  await wait(700);
+  const xy = (x, z, h = 0) => {
+    const u = 1200 / (1.6 * (8 * 0.62 + 9 * 0.29 + 3.45));
+    return [
+      600 + u * ((x - 0.5) * Math.cos(0.42) - z * Math.sin(0.42)),
+      375 + u * (0.624695 * ((x - 0.5) * Math.sin(0.42) + z * Math.cos(0.42)) + 0.780869 * (0.79 - h)),
+    ];
+  };
+
+  await click('＋ Этаж · лестница');
+  await p.mouse.click(...xy(-3.5, -0.5));
+  await click('Планировка');
+  await p.mouse.move(...xy(2, -3.6));
+  await p.mouse.down();
+  await p.mouse.move(...xy(2, 3.54), { steps: 8 });
+  await p.mouse.up();
+  await click('Сохранить интерьер');
+  assert.match(await p.locator('#toast').innerText(), /отрезанная комната/);
+  await click('Дверь');
+  await p.mouse.click(...xy(2, 0.5, 0.28));
+  await click('＋ Этаж · лестница');
+  await p.mouse.click(...xy(1.5, -1.5));
+  await click('Убрать этаж');
+  await p.locator('[data-id=roomUndo]').click();
+  await see('Этаж 3');
+  await click('Сохранить интерьер');
+  const dl = p.waitForEvent('download');
+  await click('Скачать');
+  const f = await (await dl).path();
+  const saved = JSON.parse(require('fs').readFileSync(f, 'utf8')).layers[1].find(
+    (o) => o.upper?.length === 2,
+  );
+  assert.equal(saved.upper[0].filter((o) => o.kind === 'door').length, 1);
+  await click('Новая карта');
+  await p.locator('#file').setInputFiles(f);
+  await wait(800);
+  await click('Игра');
+  await enter(4);
+  await click('↑ Подняться');
+  await see('Открыть дверь 1');
+  await click('↑ Подняться');
+  await p.locator('#levels').filter({ hasText: 'Этаж 3 / 3' }).waitFor();
+  await p.reload();
+  await see('↓ Спуститься');
+  assert.equal((await run()).visit.storey, 2);
 }

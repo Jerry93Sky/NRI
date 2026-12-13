@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford floor plans
+
+- Ширина и глубина готовых зданий определяют план. Добавлены перегородки с дверями, два верхних этажа, переходы группы и проверка доступности. Обновлены пропорции, окна, текстиль и лестницы.
+- Building dimensions drive floor plans. Added interior partitions, doors, two upper storeys, party transitions and accessibility checks. Updated proportions, windows, fabric and stairs.
+
 ## 2026-12-13 · Alder Ford interiors
 
 - В локальной мастерской можно обставить дома и часовню, войти героем, управлять светом, читать книги и открывать сундуки. Обновлены лица, пропорции, фактура одежды и тени.

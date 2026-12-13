@@ -473,7 +473,7 @@ export function traveller(i: number) {
     return { thigh, shin, arm, fore, side };
   });
   bindFigure(root, parts);
-  root.scale.set(i === 1 ? 1.055 : 0.93, i === 1 ? 1.16 : 1.1, 1);
+  root.scale.set(i === 1 ? 0.93 : 0.845, i === 1 ? 1.075 : 1.02, 0.91);
   root.rotation.y = i === 1 ? -0.16 : 0.93;
   root.add(contact(0.99, 0.74));
   let phase = 0,
