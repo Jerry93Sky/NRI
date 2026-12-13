@@ -360,7 +360,12 @@ assert.equal(observerHistory.some((message) => message.id === privateAck.message
 
 const publicRollToOwner = expectEvent(ownerClient.socket, 'dice:result');
 const publicRollToObserver = expectEvent(observerClient.socket, 'dice:result');
-const rollAck = await ack(playerClient.socket, 'dice:roll', { campaignId: campaign.id, expression: '2d20+1' });
+const originRoll = expectEvent(playerClient.socket, 'dice:result');
+const rollRequestId = randomUUID();
+const rollAck = await ack(playerClient.socket, 'dice:roll', { campaignId: campaign.id, expression: '2d20+1', requestId: rollRequestId });
+assert.equal((await originRoll).requestId, rollRequestId);
+assert.equal('requestId' in await publicRollToOwner, false);
+assert.equal('requestId' in await publicRollToObserver, false);
 assert.equal(rollAck.ok, true);
 assert.equal(rollAck.roll.rolls.length, 2);
 assert.ok(rollAck.roll.rolls.every((value) => value >= 1 && value <= 20));

@@ -12,6 +12,7 @@ type Options = {
   setCampaign: Dispatch<SetStateAction<Campaign | null>>;
   setCampaigns: Dispatch<SetStateAction<Campaign[]>>;
   setError: Dispatch<SetStateAction<string>>;
+  onRollReceipt: (campaignId: string, requestId: string) => void;
   setUser: Dispatch<SetStateAction<User | null>>;
 };
 type TokenChange = (tokens: PublicToken[]) => PublicToken[];
@@ -40,7 +41,7 @@ function latestInitiative(current: InitiativeView, next: InitiativeView) {
   return next;
 }
 
-export function useTabletopSync({ user, campaign, preferredSceneId, socket, setCampaign, setCampaigns, setError, setUser }: Options) {
+export function useTabletopSync({ user, campaign, preferredSceneId, socket, setCampaign, setCampaigns, setError, setUser, onRollReceipt }: Options) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [scene, updateScene] = useState<Scene | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -306,8 +307,9 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
       if (item.recipientId && item.senderId !== userId && item.recipientId !== userId) return;
       if (current() && item.campaignId === campaignId) setMessages((items) => mergeChat(items, [item]));
     };
-    const onDice = (roll: RollItem) => {
+    const onDice = ({ requestId, ...roll }: RollItem & { userId: string; requestId?: string }) => {
       if (current() && roll.campaignId === campaignId && (canManage || !roll.hidden)) {
+        if (requestId && roll.id && roll.userId === userId) onRollReceipt(campaignId, requestId);
         setRolls((items) => roll.id && items.some((item) => item.id === roll.id) ? items : [...items.slice(-19), roll]);
       }
     };
@@ -412,7 +414,7 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
       for (const [event, handler] of Object.entries(listeners)) socket.off(event, handler);
       if (socket.connected) socket.emit('campaign:leave', campaignId);
     };
-  }, [campaignId, role, userId, socket, clearScene, isCurrentScope, openScene, reloadSceneContent, setCampaign, setCampaigns, setError, setUser, setInitiative]);
+  }, [campaignId, role, userId, socket, clearScene, isCurrentScope, openScene, reloadSceneContent, setCampaign, setCampaigns, setError, setUser, setInitiative, onRollReceipt]);
 
   return { scenes, setScenes, scene, setScene, tokens, setTokens, layers, setLayers, objects, setObjects, activeLayerId, setActiveLayerId,
     members, messages, setMessages, rolls, setRolls, initiative, setInitiative, connected, sceneLoad,

@@ -214,6 +214,8 @@ test('lost chat and dice ACKs reuse their original command IDs on explicit retry
     upstream.onMessage((packet) => {
       const id = typeof packet === 'string' ? /^43(\d+)\[/.exec(packet)?.[1] : undefined;
       if (id && dropped.delete(id)) { suppressed.add(id); return; }
+      // Only a genuinely unknown outcome (neither ACK nor result) needs retry.
+      if (typeof packet === 'string' && packet.startsWith('42["dice:result",') && rollIds.length === 1) return;
       wire.send(packet);
     });
   });
@@ -286,6 +288,13 @@ test('demotion and removal prevent recovery from revealing formerly authorized r
       });
       upstream.onMessage((packet) => {
         if (rollAckId && typeof packet === 'string' && packet.startsWith(`43${rollAckId}[`)) return;
+        // An older server may deliver the private result without a receipt.
+        if (typeof packet === 'string' && packet.startsWith('42["dice:result",')) {
+          const [event, roll] = JSON.parse(packet.slice(2));
+          delete roll.requestId;
+          wire.send('42' + JSON.stringify([event, roll]));
+          return;
+        }
         wire.send(packet);
       });
     });
@@ -345,4 +354,69 @@ test('demotion and removal prevent recovery from revealing formerly authorized r
   } finally {
     await gm.close();
   }
+});
+
+test('GF18: a delivered result settles its own roll even when the ACK is lost', async ({ page }, info) => {
+  const commands: string[] = [];
+  let drop: string | undefined;
+  let suppressed = 0;
+  let resendFirst: (() => void) | undefined;
+  let deliverSecond: (() => void) | undefined;
+  await page.routeWebSocket(url => url.pathname === '/socket.io/', wire => {
+    const server = wire.connectToServer();
+    wire.onMessage(packet => {
+      const match = typeof packet === 'string' && /^42(\d+)(\["dice:roll",.*)$/s.exec(packet);
+      if (match) {
+        commands.push(JSON.parse(match[2]!)[1].requestId);
+        if (commands.length <= 2) drop = match[1];
+      }
+      server.send(packet);
+    });
+    server.onMessage(packet => {
+      if (typeof packet === 'string' && drop && packet.startsWith('43' + drop + '[')) {
+        suppressed++;
+        return;
+      }
+      if (typeof packet === 'string' && packet.startsWith('42["dice:result",')) {
+        if (commands.length === 1) resendFirst = () => wire.send(packet);
+        if (commands.length === 2) {
+          deliverSecond = () => wire.send(packet);
+          return;
+        }
+      }
+      wire.send(packet);
+    });
+  });
+  await register(page, crypto.randomUUID() + '@example.test');
+  await page.getByRole('button', { name: 'Create a new adventure' }).click();
+  await page.getByLabel('Campaign name').fill('Dice recovery');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Open table', exact: false }).click();
+  await useAdvancedTable(page);
+  await expect(page.locator('.live-status')).toHaveText('Live');
+  const roll = page.locator('.roll-button');
+  await roll.click();
+  await expect(page.locator('.roll-row')).toHaveCount(1);
+  expect(suppressed).toBe(1);
+  // Cross the real five-second ACK timeout before making another roll.
+  await new Promise(resolve => setTimeout(resolve, 5500));
+  await roll.click();
+  await expect.poll(() => commands.length).toBe(2);
+  expect(new Set(commands).size).toBe(2);
+  await expect(roll).toHaveText(/d20 Retry/);
+  expect(suppressed).toBe(2);
+  await expect(page.getByText('No confirmation.', { exact: false })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('awaiting-result.png') });
+  await expect.poll(() => Boolean(deliverSecond)).toBe(true);
+  resendFirst!();
+  await expect(roll).toHaveText(/d20 Retry/);
+  await expect(page.locator('.roll-row')).toHaveCount(1);
+  deliverSecond!();
+  await expect(page.locator('.roll-row')).toHaveCount(2);
+  await expect(roll).toHaveText(/d20 Roll/);
+  await roll.click();
+  await expect(page.locator('.roll-row')).toHaveCount(3);
+  expect(new Set(commands).size).toBe(3);
+  await expect(page.getByText('No confirmation.', { exact: false })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('three-results.png') });
 });

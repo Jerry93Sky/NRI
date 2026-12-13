@@ -137,6 +137,36 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
   for (const page of [gm, first, second]) page.setDefaultTimeout(15_000);
   const extra = await Promise.all(contexts.slice(3).map(context => context.newPage()));
   const party = [first, second, ...extra];
+  // Collect identifiers in memory only. Names alone cannot distinguish
+  // a fresh roll from an idempotent retry of the previous turn.
+  const sent = new Set<string>();
+  const receipts = new Map<string, string>();
+  const seen = party.map(() => new Set<string>());
+  let unexpected = 0;
+  if (sustain) party.forEach((viewer, index) => {
+    const own = new Set<string>();
+    viewer.on('websocket', socket => {
+      socket.on('framesent', ({ payload }) => {
+        if (typeof payload !== 'string') return;
+        const frame = /^42\d+(\["dice:roll",.*)$/s.exec(payload);
+        if (!frame) return;
+        const { requestId } = JSON.parse(frame[1]!)[1];
+        if (!requestId || sent.has(requestId)) unexpected++;
+        own.add(requestId);
+        sent.add(requestId);
+      });
+      socket.on('framereceived', ({ payload }) => {
+        if (typeof payload !== 'string' || !payload.startsWith('42["dice:result",')) return;
+        const { id, requestId } = JSON.parse(payload.slice(2))[1];
+        if (!id || seen[index]!.has(id)) unexpected++;
+        seen[index]!.add(id);
+        if (requestId) {
+          if (!own.has(requestId) || receipts.has(requestId)) unexpected++;
+          receipts.set(requestId, id);
+        }
+      });
+    });
+  });
   const limited: string[] = [];
   const profiling = process.env.NRI_GAMEPLAY_PROFILE === '1';
   const reads = new Map<string, {count:number; identical:number}>();
@@ -321,7 +351,15 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
         while (Date.now() - start < 1_800_000) {
           const seat = round % party.length;
           const actor = party[seat]!;
+          await expect(actor.locator('.roll-button')).toHaveText(/d20 Roll/);
+          const before = sent.size;
           await actor.locator('.roll-button').click();
+          await expect.poll(() => sent.size).toBe(before + 1);
+          await expect.poll(() => receipts.size).toBe(sent.size);
+          const latest = receipts.get([...sent].at(-1)!);
+          expect(latest).toBeTruthy();
+          await expect.poll(() => seen.every(ids => ids.has(latest!))).toBe(true);
+          expect(unexpected).toBe(0);
           await Promise.all(party.map(page=>expect(page.locator('.roll-row').first()).toContainText(actors[seat]!)));
           if (round % 4 === 0) {
             const message = 'След на отмели · ' + (round+1);
@@ -351,6 +389,10 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
           console.log('Round',++round,'elapsed',Date.now()-start);
           await new Promise(resolve=>setTimeout(resolve,12500));
         }
+        console.log('Dice verification', JSON.stringify({
+          rounds: round, durationMs: Date.now() - start, sent: sent.size, receipts: receipts.size,
+          delivered: seen.map(ids => ids.size), unexpected,
+        }));
         for (const page of party) await select(page,'Dice').click();
         await select(first,'Table chat').click();
       }

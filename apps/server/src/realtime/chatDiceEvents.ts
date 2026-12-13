@@ -26,18 +26,21 @@ export async function publishChat(io: Server, message: Message, displayName: str
   if (!acknowledged) ack?.({ error: 'FORBIDDEN' });
 }
 
-export async function publishRoll(io: Server, roll: Roll, displayName: string, sender: Socket, ack: Ack, replayed = false) {
+export async function publishRoll(io: Server, roll: Roll, requestId: string, displayName: string, sender: Socket, ack: Ack, replayed = false) {
   const acknowledged = await withCampaignAudience(io, roll.campaignId, async (_tx, scope) => {
     const payload = { ...roll, displayName };
     let sent = false;
     for (const recipient of scope.recipients) {
       if (!scope.canSend(recipient) || (roll.hidden && recipient.role === 'PLAYER')
         || (roll.privateRoll && recipient.userId !== roll.userId)) continue;
-      if (recipient.socket === sender && recipient.userId === roll.userId) {
+      const origin = recipient.socket === sender && recipient.userId === roll.userId;
+      if (origin) {
         ack?.({ ok: true, roll: payload });
         sent = true;
       }
-      if (!replayed) recipient.socket.emit('dice:result', payload);
+      // A late ACK can be discarded by Socket.IO. Only the submitting socket
+      // needs the correlation key on its independently delivered result.
+      if (!replayed) recipient.socket.emit('dice:result', origin ? { ...payload, requestId } : payload);
     }
     return sent;
   }, roll.privateRoll ? [roll.userId] : undefined);

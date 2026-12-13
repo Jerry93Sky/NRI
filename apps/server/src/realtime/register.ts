@@ -122,7 +122,7 @@ export function registerRealtime(server: FastifyInstance['server'], logger: Fast
         if ('error' in result) return callback?.({ error: result.error });
         if (process.env.NODE_ENV === 'test' && process.env.NRI_ENABLE_TEST_FAULTS === 'true' &&
           !result.replayed && typeof raw === 'object' && raw !== null && 'testDropAckAfterCommit' in raw && raw.testDropAckAfterCommit === true) return;
-        await publishRoll(io, result.roll, user.displayName, socket, callback, result.replayed);
+        await publishRoll(io, result.roll, result.requestId, user.displayName, socket, callback, result.replayed);
       } catch { callback?.({ error: 'INTERNAL_ERROR' }); }
     });
   });

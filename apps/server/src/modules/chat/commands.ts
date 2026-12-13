@@ -17,9 +17,9 @@ function injectRollback(raw: unknown) {
   return process.env.NODE_ENV === 'test' && process.env.NRI_ENABLE_TEST_FAULTS === 'true' && typeof raw === 'object' && raw !== null &&
     'testRollbackBeforeCommit' in raw && raw.testRollbackBeforeCommit === true;
 }
-function replayRoll(row: typeof diceRolls.$inferSelect) {
+function replayRoll(row: typeof diceRolls.$inferSelect, requestId: string) {
   const { rolls, modifier, privateRoll } = JSON.parse(row.detail) as { rolls: number[]; modifier: number; privateRoll?: true };
-  return { roll: { id: row.id, campaignId: row.campaignId, userId: row.userId, expression: row.expression,
+  return { requestId, roll: { id: row.id, campaignId: row.campaignId, userId: row.userId, expression: row.expression,
     rolls, modifier, result: row.result, hidden: row.hidden && !privateRoll,
     ...(privateRoll ? { privateRoll: true } as const : {}) }, replayed: true };
 }
@@ -72,7 +72,7 @@ export async function rollDice(tokenHash: string, raw: unknown, joined: JoinedCa
       eq(diceRolls.userId, actor.userId), eq(diceRolls.requestId, requestId))).limit(1);
     if (existing) {
       if (existing.requestDigest !== digest) return { error: 'CONFLICT' } as const;
-      return replayRoll(existing);
+      return replayRoll(existing, requestId);
     }
     const { count, sides, modifier } = dice;
     const rolls = Array.from({ length: count }, () => rollServerDie(sides));
@@ -83,11 +83,11 @@ export async function rollDice(tokenHash: string, raw: unknown, joined: JoinedCa
         target: [diceRolls.campaignId, diceRolls.userId, diceRolls.requestId],
       }).returning({ id: diceRolls.id });
     if (saved && injectRollback(raw)) throw new Error('Test-only rollback before dice commit');
-    if (saved) return { roll: { id: saved.id, campaignId, userId: actor.userId, expression, rolls, modifier, result, hidden, ...audience }, replayed: false };
+    if (saved) return { requestId, roll: { id: saved.id, campaignId, userId: actor.userId, expression, rolls, modifier, result, hidden, ...audience }, replayed: false };
     const [winner] = await tx.select().from(diceRolls).where(and(eq(diceRolls.campaignId, campaignId),
       eq(diceRolls.userId, actor.userId), eq(diceRolls.requestId, requestId))).limit(1);
     if (!winner) throw new Error('Roll creation failed');
     if (winner.requestDigest !== digest) return { error: 'CONFLICT' } as const;
-    return replayRoll(winner);
+    return replayRoll(winner, requestId);
   });
 }

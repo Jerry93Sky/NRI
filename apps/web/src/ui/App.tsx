@@ -318,11 +318,14 @@ export function App() {
   const [sceneMenu, setSceneMenu] = useState<{ x: number; y: number; scene: Scene } | null>(null);
   const mapInput = useRef<HTMLInputElement>(null);
   const assetInput = useRef<HTMLInputElement>(null);
+  const onRollReceipt = useCallback((campaignId: string, requestId: string) => {
+    setPendingRoll(current => current?.campaignId === campaignId && current.requestId === requestId ? null : current);
+  }, []);
   const socket = useMemo<Socket>(() => io({ autoConnect: false, withCredentials: true, transports: ['websocket', 'polling'] }), []);
   const { scene, setScene, scenes, setScenes, openScene, followFloor, reloadSceneContent, tokens, setTokens,
     layers, setLayers, objects, setObjects, activeLayerId, setActiveLayerId, members, messages, setMessages,
     rolls, setRolls, initiative, setInitiative, connected, sceneLoad, retryScene, campaignIdRef, isCurrentScope } = useTabletopSync({
-    user, campaign, preferredSceneId: workspace.sceneId, socket, setCampaign, setCampaigns, setError, setUser,
+    user, campaign, preferredSceneId: workspace.sceneId, socket, onRollReceipt, setCampaign, setCampaigns, setError, setUser,
   });
   const [floorFocus, setFloorFocus] = useState<{ sceneId: string; tokenId: string }>();
   const [buildingView, setBuildingView] = useState<'auto' | 'interior' | 'whole' | 'roof-off'>('auto');
@@ -1990,7 +1993,7 @@ export function App() {
             }} disabled={!connected} aria-pressed={geometry.mode === 'LIGHT'}>
               <InstrumentIcon name="lamp" /> {language === 'ru' ? 'Настроить свет' : 'Edit lighting'}
             </button>
-            <button type="button" className="quiet-button" disabled={!connected || pendingRoll?.state === 'sending'} onClick={() => rollDice()}
+            <button type="button" className="quiet-button" disabled={!connected || Boolean(pendingRoll)} onClick={() => rollDice()}
               aria-label={language === 'ru' ? 'Быстрый бросок d20' : 'Quick d20 roll'}><InstrumentIcon name="dice" /> d20</button>
             {!geometry.mode && geometry.error && <small role="alert">{t(`geometryError_${geometry.error}`, { defaultValue: geometry.error })}</small>}
             {!geometry.mode && geometry.retry && <button type="button" className="quiet-button" onClick={geometry.retry}>{t('geometryRetry')}</button>}
@@ -2065,7 +2068,7 @@ export function App() {
           </div>}
           {!simpleTable && !canManage && scene && <PlayerActionDock onSheet={() => openCharacters()} onInspect={focusWorkspaceTab} />}
           {!canManage && (simpleTable ? Boolean(compactHero) : layout === 'compact') && scene && <PlayerHeroCard hero={compactHero} ru={language === 'ru'}
-            collapsed={workspace.heroCollapsed} disabled={!connected || pendingRoll?.state === 'sending'}
+            collapsed={workspace.heroCollapsed} disabled={!connected || Boolean(pendingRoll)}
             onToggle={() => workspace.update(value => ({ heroCollapsed: !value.heroCollapsed }))}
             onRoll={() => { if (rightRailCollapsed) focusWorkspaceTab('roll'); rollDice(); }}
             onSheet={() => { openCharacters(); setPortraitToken(compactHero?.id ?? null); }}
@@ -2090,7 +2093,11 @@ export function App() {
           aria-label={language === 'ru' ? 'Личный бросок' : 'Personal roll'}
           onChange={event => { setPrivateRoll(event.target.checked); if (event.target.checked) setHiddenRoll(false); }} />
           {language === 'ru' ? 'Личный бросок · только мне' : 'Personal roll · only me'}
-        </label>}<button className="roll-button" onClick={()=>rollDice()} disabled={!connected || pendingRoll?.state === 'sending'} title={pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить тот же запрос' : 'Retry the same request') : undefined}>d20 <span>{pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : t('roll')} ↗</span></button><details className="manual-roll">
+        </label>}
+        {pendingRoll?.state === 'unknown' && <p role="status">{language === 'ru'
+          ? 'Нет подтверждения. Повтор проверит прежний бросок ' + pendingRoll.expression + ' без дубля.'
+          : 'No confirmation. Retry checks the original ' + pendingRoll.expression + ' roll without duplicating it.'}</p>}
+        <button className="roll-button" onClick={()=>rollDice()} disabled={!connected || pendingRoll?.state === 'sending'} title={pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить тот же запрос' : 'Retry the same request') : undefined}>{pendingRoll?.state === 'unknown' && pendingRoll.expression !== '1d20' ? pendingRoll.expression : 'd20'} <span>{pendingRoll?.state === 'unknown' ? (i18n.language === 'ru' ? 'Повторить' : 'Retry') : t('roll')} ↗</span></button><details className="manual-roll">
           <summary>{language==='ru'?'Свободный бросок':'Custom roll'}</summary>
           <form onSubmit={event=>{
             event.preventDefault();
