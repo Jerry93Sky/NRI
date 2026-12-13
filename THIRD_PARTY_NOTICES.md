@@ -2,7 +2,7 @@
 
 ## Alder Ford
 
-The standalone prototype uses Three.js 0.180.0 under the [MIT license](prototypes/alder-ford/THREE-LICENSE.txt). The portrait, village, terrain and facade atlases were generated for this prototype with OpenAI ImageGen. Village and facade art used the owner-approved EVERDOOR editor concept as art direction. The scene combines original procedural geometry with these textures.
+The standalone prototype uses Three.js 0.180.0 under the [MIT license](prototypes/alder-ford/THREE-LICENSE.txt). The portrait, village, terrain, facade, indoor and outdoor atlases were generated for this prototype with OpenAI ImageGen. Village and facade art used the owner-approved EVERDOOR editor concept as art direction. The indoor and outdoor sheets use the approved tavern levels concept as reference. The scene combines original procedural geometry with these textures.
 
 Record new third-party dependencies and assets with their source, license and required attribution in this file or the relevant generated license inventory.
 

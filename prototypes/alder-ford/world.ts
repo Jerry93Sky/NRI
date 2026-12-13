@@ -2,7 +2,42 @@ export type Point = { x: number; z: number };
 export const grounds = ['grass', 'road', 'water', 'bridge', 'paving', 'wood'] as const;
 export type Ground = (typeof grounds)[number];
 export const roles = ['mira', 'yan', 'ruta'] as const;
+export const extras = [
+  'chair',
+  'bench',
+  'round',
+  'bar',
+  'bed',
+  'books',
+  'closet',
+  'nightstand',
+  'hearth',
+  'chandelier',
+  'candles',
+  'rug',
+  'stairs',
+  'hatch',
+  'casks',
+  'crates',
+  'cliff',
+  'cave',
+  'willow',
+  'apple',
+  'fountain',
+  'cart',
+  'sign',
+  'hay',
+  'tent',
+  'fire',
+  'shrine',
+  'mill',
+  'horse',
+  'sheep',
+  'wolf',
+  'boat',
+] as const;
 export type Kind =
+  | (typeof extras)[number]
   | Ground
   | (typeof roles)[number]
   | 'oak'
@@ -21,7 +56,7 @@ export type Kind =
   | 'barrel'
   | 'chest'
   | 'lamp';
-export type Piece = Point & { kind: Kind; side: boolean };
+export type Piece = Point & { flip?: boolean; scale?: number; kind: Kind; side: boolean };
 export const edge = (k: string) => ['wall', 'door', 'window'].includes(k);
 export const terrain = (k: string): k is Ground => grounds.some((g) => g === k);
 export const role = (k: string) => roles.some((r) => r === k);
@@ -29,7 +64,11 @@ export const outside = ({ x, z }: Point) => x < -15 || x >= 15 || z < -15 || z >
 export const cell = ({ x, z }: Point) => x + z * 32;
 export const groundMap = (pieces: Piece[]) =>
   new Map(pieces.filter((p) => terrain(p.kind)).map((p) => [cell(p), p.kind]));
-export const solid = (p: Piece) => !edge(p.kind) && !terrain(p.kind) && !role(p.kind) && p.kind !== 'flowers';
+export const solid = (p: Piece) =>
+  !edge(p.kind) &&
+  !terrain(p.kind) &&
+  !role(p.kind) &&
+  !['flowers', 'stairs', 'hatch', 'rug', 'chandelier'].includes(p.kind);
 export const key = (p: Piece) =>
   p.x + ':' + p.z + ':' + (edge(p.kind) ? (p.side ? 'v' : 'h') : terrain(p.kind) ? 'g' : 'p');
 export function inn() {
@@ -65,7 +104,14 @@ const neighbors = ({ x, z }: Point) => [
   { x, z: z - 1 },
   { x, z: z + 1 },
 ];
-export function route(start: Point, goals: Point[], pieces: Piece[], open: Set<string>, blocked: Point[]) {
+export function route(
+  start: Point,
+  goals: Point[],
+  pieces: Piece[],
+  open: Set<string>,
+  blocked: Point[],
+  canStep: (from: Point, to: Point) => boolean = () => true,
+) {
   const occupied = new Set([...blocked, ...pieces.filter(solid)].map(cell));
   const ground = groundMap(pieces);
   const walls = new Set(pieces.filter((p) => edge(p.kind) && !open.has(key(p))).map(key));
@@ -76,7 +122,14 @@ export function route(start: Point, goals: Point[], pieces: Piece[], open: Set<s
     if (goals.some((p) => same(p, cur))) return trail.slice(1);
     for (const p of neighbors(cur)) {
       const id = p.x + ',' + p.z;
-      if (seen.has(id) || outside(p) || ground.get(cell(p)) === 'water' || occupied.has(cell(p))) continue;
+      if (
+        seen.has(id) ||
+        outside(p) ||
+        !canStep(cur, p) ||
+        ground.get(cell(p)) === 'water' ||
+        occupied.has(cell(p))
+      )
+        continue;
       if (
         walls.has(
           key({ kind: 'wall', x: Math.max(p.x, cur.x), z: Math.max(p.z, cur.z), side: p.x !== cur.x }),

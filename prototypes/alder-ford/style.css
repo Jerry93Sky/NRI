@@ -370,3 +370,185 @@ footer img,
 .sample.window {
   background-position: 0 100%;
 }
+
+#levels,
+#library {
+  position: fixed;
+  right: 12px;
+  top: 82px;
+  background: #1a1e28f5;
+  border: 1px solid #676779;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px #08080b66;
+  padding: 6px;
+}
+#levels {
+  display: grid;
+  gap: 3px;
+}
+#levels span {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+#levels button,
+#filters button,
+#catalog button {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid #525866;
+  box-shadow: none;
+}
+#levels button {
+  justify-content: start;
+}
+#library {
+  z-index: 5;
+  width: min(410px, 80vw);
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+#library[hidden] {
+  display: none;
+}
+.libhead,
+#filters {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.libhead {
+  justify-content: space-between;
+  font: 22px Georgia;
+}
+.libhead button {
+  font-size: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+}
+#search {
+  background: #10141a;
+  color: white;
+  padding: 10px;
+  border: 1px solid #646778;
+  border-radius: 5px;
+}
+#catalog {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  overflow: auto;
+  align-content: start;
+}
+#catalog div {
+  position: relative;
+}
+#catalog button:first-child {
+  width: 100%;
+  height: 114px;
+  flex-direction: column;
+  padding: 4px;
+}
+#catalog img {
+  width: 73px;
+  height: 73px;
+}
+#catalog button:last-child {
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: #13141aa8;
+  color: #ffc868;
+  font-size: 19px;
+  border: none;
+  padding: 0 5px;
+}
+.editing #tools {
+  max-height: calc(100vh - 245px);
+  overflow: auto;
+  top: 49%;
+}
+.editing #tools button {
+  min-height: 36px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.editing #camera {
+  top: 32%;
+}
+.editing footer {
+  overflow-x: auto;
+  justify-content: start;
+}
+.editing footer button {
+  flex-shrink: 0;
+}
+.editing footer button img {
+  max-width: 100%;
+}
+footer {
+  gap: 3px;
+}
+footer button {
+  padding: 6px 10px;
+}
+@media (max-width: 850px) {
+  #levels {
+    top: 150px;
+    right: 4px;
+  }
+  .editing #camera {
+    top: 46%;
+  }
+  .editing #tools {
+    top: 54%;
+    max-height: calc(100vh - 290px);
+  }
+  .editing #tools button {
+    min-height: 27px;
+    font-size: 11px;
+  }
+}
+
+.stack #actions,
+.stack #tools,
+.stack footer,
+.stack #camera button:not(#plus, #minus) {
+  display: none;
+}
+.stack #levels {
+  right: 18px;
+}
+.editing.stack #camera {
+  top: 278px;
+}
+.stack #levels button {
+  min-height: 40px;
+}
+.editing #camera {
+  top: max(246px, 32%);
+}
+#levels button[data-id='stack'] {
+  color: #ffdc91;
+  border-color: #ad8749;
+}
+#levels button[data-id='stack'].on {
+  color: #362513;
+}
+.editing #tools button {
+  min-height: 31px;
+  padding: 5px 8px;
+}
+#tools button[data-id='libraryOpen'] {
+  color: #ffdc91;
+}
+#levels button:hover {
+  color: #211708;
+}
+.editing footer button {
+  white-space: normal;
+}

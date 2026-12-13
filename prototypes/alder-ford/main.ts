@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { updateSight, memory, restoreMemory } from './sight';
-import { field, model, rooms, paint, tint, icon } from './scenery';
-import { labels, groups, parse, apply } from './editor';
+import { section, showGrid, field, model, rooms, paint, tint, icon } from './scenery';
+import { demo, flat, readAtlas, revise, delta, floorNames, index, heightSampler, type Atlas } from './atlas';
+import { labels, groups, apply } from './editor';
 import {
   village,
   cell,
@@ -45,7 +46,7 @@ const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 scene.background = new T.Color('#243846');
 const target = new T.Vector3(-0.6, 0, -0.8);
-let width = 26,
+let width = 28,
   angle = 0.48;
 function view() {
   dirty = true;
@@ -107,36 +108,79 @@ points.count = 0;
 points.frustumCulled = false;
 scene.add(points);
 scene.add(field, objects, sun, sky, buildings, grid, active, hint, ...models, ...lights);
-const slot = 'everdoor.ford.v2';
-let map = village();
+const slot = 'everdoor.ford.v3';
+let world = demo(),
+  level = 1;
 try {
   const raw = localStorage.getItem(slot);
-  if (raw) map = parse(raw);
+  if (raw) world = readAtlas(raw);
 } catch {
-  console.warn('Не удалось прочитать карту');
+  console.warn('Ошибка чтения карты');
+}
+let map = world.layers[level],
+  height = heightSampler(world, level);
+const altitude = (p: Point) => height(p.x + 0.5, p.z + 0.5);
+function deform() {
+  height = heightSampler(world, level);
+  const geo = field.geometry,
+    v = geo.attributes.position;
+  for (let i = 0; i < v.count; i++) v.setZ(i, height(v.getX(i), -v.getY(i)));
+  v.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
 }
 let ground = groundMap(map),
   houses: ReturnType<typeof rooms> = [];
 function rebuild() {
   dispose(buildings);
+  deform();
   ground = groundMap(map);
   houses = rooms(map);
-  buildings.add(paint(map), ...houses.map((h) => h.roof));
+  if (level === 1) {
+    const upper = groundMap(world.layers[2]);
+    for (const house of houses) {
+      if (![...house.tiles].every((id) => upper.has(id))) continue;
+      const facade = new T.Group();
+      for (const p of world.layers[2]) {
+        if (edge(p.kind) && house.border.has(key(p))) facade.add(model(p));
+      }
+      if (!facade.children.length) continue;
+      house.roof.position.y = 2.3;
+      house.roof.add(facade);
+    }
+  }
+  buildings.add(paint(map, level !== 1), ...houses.map((h) => h.roof));
 }
 rebuild();
-const land = (p: Point) => !outside(p) && ground.get(cell(p)) !== 'water';
-const exists = (i: number) => map.some((p) => p.kind === roles[i]);
+const land = (p: Point) =>
+  !outside(p) && ground.get(cell(p)) !== 'water' && (level === 1 || ground.has(cell(p)));
+const exists = (i: number) => world.layers[1].some((p) => p.kind === roles[i]);
 const start = (): Point[] =>
   roles.map((kind) => {
-    const p = map.find((o) => o.kind === kind);
+    const p = world.layers[1].find((o) => o.kind === kind);
     return p ? { x: p.x, z: p.z } : { x: -40, z: -40 };
   });
 let category = 'Земля',
   roomTool = false,
   brushSize = 1;
 const names = ['Мира', 'Ян', 'Рута'];
-const history: Piece[][] = [],
-  redo: Piece[][] = [];
+type Snapshot = { world: Atlas; level: number };
+const history: Snapshot[] = [],
+  redo: Snapshot[] = [];
+let actorLevels = [1, 1, 1],
+  doors = [new Set<string>(), new Set<string>(), new Set<string>()],
+  fogs = ['', '', ''];
+function switchTo(to: number) {
+  if (level === to) return;
+  if (!edit) fogs[level] = memory();
+  level = to;
+  map = world.layers[level];
+  open = doors[level];
+  restoreMemory(fogs[level] || btoa('\0'.repeat(160 * 160)));
+  rebuild();
+  place();
+}
+
 let actors = start(),
   hero = exists(0) ? 0 : 1,
   edit = !(exists(0) || exists(1)),
@@ -145,12 +189,16 @@ let actors = start(),
   hasKey = false,
   hasBell = false,
   tolls = 0;
-let open = new Set<string>(),
+let open = doors[1],
   path: Point[] = [],
   finish = () => {},
   timer = 0;
 let cut = false;
-const signature = () => JSON.stringify(map.map((p) => [key(p), p.kind]));
+const signature = () =>
+  JSON.stringify([
+    world.heights,
+    world.layers.map((layer) => layer.map((p) => [key(p), p.kind, p.scale ?? 1, p.flip ?? false])),
+  ]);
 function saveGame() {
   if (edit) return;
   try {
@@ -164,8 +212,9 @@ function saveGame() {
         hasKey,
         hasBell,
         tolls,
-        open: [...open],
-        fog: memory(),
+        actorLevels,
+        doors: doors.map((set) => [...set]),
+        fogs: fogs.map((f, i) => (i === level ? memory() : f)),
       }),
     );
   } catch {
@@ -182,24 +231,57 @@ function restoreGame() {
       !Array.isArray(s.actors) ||
       s.actors.length !== 3 ||
       !exists(s.hero) ||
+      !Array.isArray(s.actorLevels) ||
+      s.actorLevels.length !== 3 ||
+      !s.actorLevels.every((i: number) => [0, 1, 2].includes(i)) ||
       !s.actors.every(
         (p: Point, i: number) =>
-          p && Number.isInteger(p.x) && Number.isInteger(p.z) && (exists(i) ? land(p) : same(p, start()[i])),
+          p &&
+          Number.isInteger(p.x) &&
+          Number.isInteger(p.z) &&
+          (exists(i)
+            ? !outside(p) &&
+              (s.actorLevels[i] === 1 ? land(p) : groundMap(world.layers[s.actorLevels[i]]).has(cell(p)))
+            : same(p, start()[i])),
       ) ||
-      !Array.isArray(s.open) ||
+      ![s.doors, s.fogs].every((a) => Array.isArray(a) && a.length === 3) ||
+      !s.doors.every(Array.isArray) ||
+      !s.fogs.every((f: string) => typeof f === 'string' && (!f || atob(f).length === 25600)) ||
       ![0, 1, 2, 3].includes(s.tolls)
     )
       return;
-    restoreMemory(s.fog);
+    actorLevels = s.actorLevels;
+    fogs = s.fogs;
+    doors = world.layers.map(
+      (m, i) =>
+        new Set(
+          m.filter((p) => (p.kind === 'door' || p.kind === 'chest') && s.doors[i].includes(key(p))).map(key),
+        ),
+    );
+    open = doors[level];
+    if (fogs[1]) restoreMemory(fogs[1]);
     actors = s.actors;
     hero = s.hero;
     night = !!s.night;
     hasKey = !!s.hasKey;
     hasBell = !!s.hasBell;
     tolls = s.tolls;
-    open = new Set(
-      map.filter((p) => (p.kind === 'door' || p.kind === 'chest') && s.open.includes(key(p))).map(key),
-    );
+    switchTo(actorLevels[hero]);
+    if (level !== 1) {
+      target.set(actors[hero].x + 0.5, 0, actors[hero].z + 0.5);
+      const floor = map.filter((p) => terrain(p.kind));
+      if (floor.length) {
+        const xs = floor.map((p) => p.x),
+          zs = floor.map((p) => p.z);
+        target.set(
+          (Math.min(...xs) + Math.max(...xs) + 1) / 2,
+          0.6,
+          (Math.min(...zs) + Math.max(...zs) + 1) / 2,
+        );
+      }
+      width = Math.max(14, (innerWidth / innerHeight) * 10);
+      view();
+    }
   } catch {}
 }
 function say(s: string) {
@@ -208,12 +290,15 @@ function say(s: string) {
   timer = window.setTimeout(() => (el('#toast').innerText = ''), 3600);
 }
 const revealed = (h: (typeof houses)[number]) =>
-  edit || actors.slice(0, 2).some((a) => h.tiles.has(cell(a))) || [...open].some((k) => h.border.has(k));
+  edit ||
+  level !== 1 ||
+  actors.slice(0, 2).some((a, i) => actorLevels[i] === level && h.tiles.has(cell(a))) ||
+  [...open].some((k) => h.border.has(k));
 const contents = () => houses.some(revealed);
 const exposed = (p: Point) => !houses.some((h) => h.tiles.has(cell(p)) && !revealed(h));
 function vision(clear = false) {
   updateSight(
-    actors.slice(0, 2).filter((_, i) => exists(i)),
+    actors.slice(0, 2).filter((_, i) => exists(i) && actorLevels[i] === level),
     map,
     open,
     night,
@@ -222,19 +307,25 @@ function vision(clear = false) {
   );
 }
 function refresh() {
+  objects.visible = true;
+  buildings.visible = true;
   vision();
   saveGame();
   invalidate();
   cut = contents();
   tint(night);
   for (const h of houses) h.roof.visible = !revealed(h);
-  grid.visible = edit;
-  models.forEach((g, i) => (g.visible = exists(i) && exposed(actors[i])));
+  grid.visible = false;
+  showGrid(edit && !overview);
+  models.forEach(
+    (g, i) => (g.visible = !overview && exists(i) && actorLevels[i] === level && exposed(actors[i])),
+  );
   dispose(objects);
   lights.forEach((l) => (l.intensity = 0));
   let n = 2;
   for (const p of map) {
     if (terrain(p.kind) || role(p.kind) || (!edge(p.kind) && !exposed(p))) continue;
+    if (overview && (edge(p.kind) || ground.get(cell(p)) === 'wood')) continue;
     const low =
       !edit &&
       p.kind === 'wall' &&
@@ -245,11 +336,12 @@ function refresh() {
           (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
       );
     const g = model(p, open.has(key(p)), low);
+    g.position.y = height(g.position.x, g.position.z);
     g.userData.p = p;
     objects.add(g);
-    if (p.kind === 'lamp' && n < lights.length) {
+    if (['lamp', 'hearth', 'fire', 'candles', 'chandelier'].includes(p.kind) && n < lights.length) {
       lights[n].position.copy(g.position);
-      lights[n].position.y = 1.65;
+      lights[n].position.y += 1.35;
       lights[n++].intensity = 6;
     }
   }
@@ -267,7 +359,8 @@ function move(goal: Point[], action = () => {}) {
     goal,
     map,
     open,
-    actors.filter((_, i) => i !== hero && (i !== 2 || models[2].visible)),
+    actors.filter((_, i) => i !== hero && actorLevels[i] === level && exists(i)),
+    (a, b) => land(b) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
   );
   if (!trail) {
     say('Проход закрыт. Нажми на дверь или выбери другой путь.');
@@ -282,7 +375,10 @@ function move(goal: Point[], action = () => {}) {
   finish = action;
   points.count = path.length;
   path.forEach((v, i) =>
-    points.setMatrixAt(path.length - i - 1, new T.Matrix4().makeTranslation(v.x + 0.5, 0.14, v.z + 0.5)),
+    points.setMatrixAt(
+      path.length - i - 1,
+      new T.Matrix4().makeTranslation(v.x + 0.5, altitude(v) + 0.14, v.z + 0.5),
+    ),
   );
   points.instanceMatrix.needsUpdate = true;
 }
@@ -300,6 +396,25 @@ function approaches(p: Piece) {
   );
 }
 function interact(p: Piece) {
+  const d = delta(p.kind);
+  if (d) {
+    const dest = level + d;
+    if (actors.some((a, i) => actorLevels[i] === dest && same(a, p))) {
+      say('Выход занят');
+      return;
+    }
+    move([p], () => {
+      actorLevels[hero] = dest;
+      switchTo(dest);
+      target.set(p.x + 0.5, 0, p.z + 0.5);
+      width = 14;
+      view();
+      refresh();
+      say(floorNames[level]);
+    });
+    return;
+  }
+
   move(approaches(p), () => {
     const id = key(p);
     if (p.kind === 'door') {
@@ -323,6 +438,12 @@ function interact(p: Piece) {
 function task(id: string) {
   if (path.length) {
     say('Герой уже в пути');
+    return;
+  }
+  if (id === 'stairs' || id === 'hatch') {
+    const stair = map.find((p) => p.kind === id && exposed(p));
+    if (stair) interact(stair);
+    else say('Сначала войди в здание');
     return;
   }
   if (id === 'door') {
@@ -385,6 +506,10 @@ function chime() {
   } catch {}
 }
 function reset() {
+  actorLevels = [1, 1, 1];
+  if (!edit) switchTo(1);
+  doors.forEach((s) => s.clear());
+  fogs = ['', '', ''];
   actors = start();
   if (!exists(hero)) hero = exists(0) ? 0 : 1;
   open.clear();
@@ -397,18 +522,35 @@ function reset() {
   vision(true);
   refresh();
 }
-function commit(next: Piece[], record = true) {
+function commit(next: Piece[]) {
+  try {
+    install(revise(world, level, next), level);
+  } catch (e) {
+    say((e as Error).message);
+  }
+}
+function install(data: Atlas, to = 1, record = true) {
+  if (to !== level) {
+    sculpt = '';
+    tool = 'wall';
+    category = 'Стены';
+    roomTool = false;
+  }
+
   if (record) {
-    history.push(map);
+    history.push({ world, level });
     if (history.length > 80) history.shift();
     redo.length = 0;
   }
-  map = next;
+  world = data;
+  level = to;
+  map = world.layers[level];
+  open = doors[level];
   rebuild();
   reset();
   try {
     localStorage.removeItem(slot + '.run');
-    localStorage.setItem(slot, JSON.stringify(map));
+    localStorage.setItem(slot, JSON.stringify(world));
     say('Карта сохранена в браузере');
   } catch {
     say('Не удалось сохранить карту');
@@ -425,7 +567,77 @@ function change(p: Piece) {
 function button(id: string, label: string, on = false) {
   return '<button data-id="' + id + '" class="' + (on ? 'on' : '') + '">' + label + '</button>';
 }
+const exploded = new T.Group();
+scene.add(exploded);
+let overview = false,
+  previousView = { target: target.clone(), width, level };
+function inspectBuilding() {
+  overview = !overview;
+  if (overview) {
+    previousView = { target: target.clone(), width, level };
+    switchTo(1);
+    const layout = section(world.layers, angle);
+    exploded.add(layout.group);
+    target.copy(layout.center);
+    width = Math.max(18, (innerWidth / innerHeight) * 24.8);
+  } else {
+    dispose(exploded);
+    switchTo(previousView.level);
+    target.copy(previousView.target);
+    width = previousView.width;
+  }
+  document.body.classList.toggle('stack', overview);
+  view();
+  refresh();
+}
+let stamp: Piece | undefined,
+  mode = '';
+let sculpt = '',
+  libFilter = 'Все',
+  sheet = false;
+const catalog = Object.values(groups)
+  .flat()
+  .filter((k) => !terrain(k) && !edge(k));
+const favorites = new Set<Kind>();
+try {
+  for (const k of JSON.parse(localStorage.getItem(slot + '.favorites') || '[]'))
+    if (catalog.includes(k)) favorites.add(k);
+} catch {}
+const search = document.querySelector<HTMLInputElement>('#search')!;
+search.oninput = library;
+function library() {
+  el('#library').hidden = !sheet || !edit;
+  if (!sheet || !edit) return;
+  el('#filters').innerHTML = ['Все', 'Избранное', ...Object.keys(groups).filter((g) => g !== 'Земля')]
+    .map((g) => button('filter-' + g, g, libFilter === g))
+    .join('');
+  const result = catalog.filter(
+    (k) =>
+      (libFilter === 'Все' ||
+        (libFilter === 'Избранное' ? favorites.has(k) : groups[libFilter].includes(k))) &&
+      labels[k].toLowerCase().includes(search.value.trim().toLowerCase()),
+  );
+  el('#catalog').innerHTML =
+    result
+      .map(
+        (k) =>
+          '<div>' +
+          button('pick-' + k, icon(k) + labels[k], tool === k) +
+          button('fav-' + k, favorites.has(k) ? '★' : '☆') +
+          '</div>',
+      )
+      .join('') || '<p>Здесь пока нет объектов</p>';
+}
 function hud() {
+  library();
+  el('#levels').innerHTML = edit
+    ? button('stack', overview ? 'К редактированию' : 'Разрез', overview) +
+      floorNames
+        .map((name, i) => button('level' + i, ['−1', '1', '2'][i] + ' · ' + name, level === i))
+        .reverse()
+        .join('')
+    : '<span>' + floorNames[level] + '</span>';
+
   el('#sun').innerText = night ? '☀ День' : '☾ Ночь';
   el('#play').classList.toggle('on', !edit);
   el('#edit').classList.toggle('on', edit);
@@ -447,27 +659,46 @@ function hud() {
       button('redo', '↷')
     : '';
   el('#tools').innerHTML = edit
-    ? Object.keys(groups)
-        .map((c) => button(c, c, category === c && tool !== 'erase'))
+    ? button('libraryOpen', 'Библиотека', sheet) +
+      (level === 1 ? button('relief', 'Рельеф', !!sculpt) : '') +
+      Object.keys(groups)
+        .filter((g) => !['Мебель', 'Жизнь', 'Окрестности', 'Очаг'].includes(g))
+        .map((c) => button(c, c, !sculpt && category === c && tool !== 'erase'))
         .join('') +
-      button('erase', 'Ластик', tool === 'erase') +
-      (terrain(tool) ? button('size', 'Кисть ×' + brushSize) : '')
+      button('selectPiece', 'Выбрать', !!mode) +
+      button('erase', 'Ластик', tool === 'erase' && !mode) +
+      (terrain(tool) || sculpt ? button('size', 'Кисть ×' + brushSize) : '')
     : '';
-  const has = (k: Kind) => map.some((p) => p.kind === k);
+  const has = (k: Kind) => map.some((p) => p.kind === k && (!delta(k) || exposed(p)));
   el('footer').innerHTML = edit
-    ? groups[category]
-        .map((k) =>
-          button(k, icon(k) || '<i class="sample ' + k + '"></i>', k === tool && !roomTool).replace(
-            '</button>',
-            labels[k] + '</button>',
-          ),
-        )
-        .join('') +
-      (category === 'Стены' ? button('room', '<i class="sample room"></i>Комната', roomTool) : '')
-    : (has('door')
+    ? mode
+      ? stamp
+        ? button('relocate', 'Перенести', mode === 'move') +
+          button('duplicate', 'Копия', mode === 'copy') +
+          button('flip', 'Отразить') +
+          button('scale', 'Размер ' + Math.round((stamp.scale ?? 1) * 100) + '%') +
+          button('removePiece', 'Убрать')
+        : 'Нажми на предмет на карте'
+      : sculpt
+        ? ['Поднять', 'Опустить', 'Сгладить', 'Выровнять']
+            .map((mode) => button(mode, mode, sculpt === mode))
+            .join('')
+        : groups[category]
+            .filter((k) => level === 1 || !terrain(k) || k === 'wood' || k === 'paving')
+            .map((k) =>
+              button(k, icon(k) || '<i class="sample ' + k + '"></i>', k === tool && !roomTool).replace(
+                '</button>',
+                labels[k] + '</button>',
+              ),
+            )
+            .join('') +
+          (category === 'Стены' ? button('room', '<i class="sample room"></i>Комната', roomTool) : '')
+    : (has('stairs') ? button('stairs', '↑ Наверх') : '') +
+      (has('hatch') ? button('hatch', '↓ Вниз') : '') +
+      (has('door')
         ? button('door', map.some((p) => p.kind === 'door' && open.has(key(p))) ? 'Закрыть дверь' : 'К двери')
         : '') +
-      (exists(2) ? button('ruta', '<i class="face f2"></i>Рута') : '') +
+      (level === 1 && exists(2) ? button('ruta', '<i class="face f2"></i>Рута') : '') +
       (has('chest')
         ? button(
             'chest',
@@ -487,9 +718,14 @@ file.onchange = async () => {
   if (!f) return;
   file.value = '';
   try {
-    if (f.size > 500000) throw Error();
-    const loaded = parse(await f.text());
-    if (edit) commit(loaded);
+    if (f.size > 2000000) throw Error();
+    const loaded = readAtlas(await f.text());
+    if (edit) {
+      install(loaded);
+      target.set(-0.6, 0, -0.8);
+      width = 28;
+      view();
+    }
   } catch {
     say('Не удалось открыть карту. Проверь файл JSON.');
   }
@@ -497,6 +733,8 @@ file.onchange = async () => {
 function select(i: number) {
   if (!path.length) {
     hero = i;
+    switchTo(actorLevels[i]);
+    refresh();
     saveGame();
     dirty = true;
     const p = models[i].position.clone().project(camera);
@@ -512,13 +750,133 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
   const id = b.dataset.id || b.id;
+  if (edit) {
+    if (id === 'edit') return;
+    if (id === 'stack') {
+      mode = '';
+      stamp = undefined;
+      sheet = false;
+      sculpt = '';
+      inspectBuilding();
+      return;
+    }
+    if (overview) {
+      if (id === 'plus' || id === 'minus') {
+        zoom(id === 'plus' ? 0.8 : 1.25);
+        return;
+      }
+      inspectBuilding();
+    }
+    if (id === 'selectPiece') {
+      mode = 'select';
+      stamp = undefined;
+      roomTool = false;
+      tool = 'erase';
+      sculpt = '';
+      hud();
+      return;
+    }
+    if (stamp && ['relocate', 'duplicate', 'flip', 'scale', 'removePiece'].includes(id)) {
+      const old = stamp;
+      if (id === 'relocate' || id === 'duplicate') {
+        mode = id === 'relocate' ? 'move' : 'copy';
+        hud();
+        say('Выбери свободную клетку');
+        return;
+      }
+      if (id === 'removePiece') {
+        mode = '';
+        stamp = undefined;
+        commit(map.filter((o) => o !== old));
+        return;
+      }
+      const replacement =
+        id === 'flip'
+          ? { ...old, flip: !old.flip }
+          : { ...old, scale: (old.scale ?? 1) === 1.5 ? 0.75 : (old.scale ?? 1) + 0.25 };
+      stamp = replacement;
+      commit(map.map((o) => (o === old ? replacement : o)));
+      return;
+    }
+    stamp = undefined;
+    mode = '';
+    if (id === 'libraryOpen' || id === 'closeLib') {
+      sheet = id === 'libraryOpen' && !sheet;
+      if (sheet) {
+        search.value = '';
+        libFilter = 'Все';
+      }
+      hud();
+      if (sheet) search.focus();
+      return;
+    }
+    if (id.startsWith('filter-')) {
+      libFilter = id.slice(7);
+      library();
+      return;
+    }
+    if (id.startsWith('fav-')) {
+      const k = id.slice(4) as Kind;
+      if (!favorites.delete(k)) favorites.add(k);
+      try {
+        localStorage.setItem(slot + '.favorites', JSON.stringify([...favorites]));
+      } catch {
+        say('Не удалось сохранить избранное');
+      }
+      library();
+      return;
+    }
+    if (id.startsWith('pick-')) {
+      tool = id.slice(5) as Kind;
+      category = Object.keys(groups).find((c) => groups[c].includes(tool as Kind))!;
+      roomTool = false;
+      sculpt = '';
+      sheet = false;
+      hud();
+      return;
+    }
+    if (id.startsWith('level')) {
+      switchTo(Number(id.slice(-1)));
+      const floors = map.filter((p) => p.kind === 'wood' || (level !== 1 && p.kind === 'paving'));
+      if (level !== 1 && floors.length) {
+        const xs = floors.map((p) => p.x),
+          zs = floors.map((p) => p.z);
+        const a = Math.min(...xs),
+          b = Math.max(...xs),
+          c = Math.min(...zs),
+          d = Math.max(...zs);
+        target.set((a + b + 1) / 2, 0, (c + d + 1) / 2);
+        width = Math.max(14, (b - a + 4) * 1.6, ((d - c + 5) * innerWidth) / innerHeight);
+        view();
+      }
+      sculpt = '';
+      roomTool = false;
+      category = 'Стены';
+      tool = 'wall';
+      refresh();
+      say(
+        level === 1 ? 'Первый этаж' : 'Построй комнату или добавь пол · переходы соединяются автоматически',
+      );
+      return;
+    }
+    if (id === 'relief' || ['Поднять', 'Опустить', 'Сгладить', 'Выровнять'].includes(id)) {
+      sculpt = id === 'relief' ? 'Поднять' : id;
+      roomTool = false;
+      tool = 'grass';
+      category = 'Земля';
+      if (id === 'relief') brushSize = 5;
+      hud();
+      return;
+    }
+    if (Object.hasOwn(groups, id) || Object.hasOwn(labels, id) || id === 'room' || id === 'play') sculpt = '';
+  }
   if (id === 'help') {
     document.querySelector('dialog')!.showModal();
     return;
   }
   if (id === 'home') {
     target.set(-0.6, 0, -0.8);
-    width = 26;
+    width = 28;
     angle = 0.48;
     view();
     refresh();
@@ -536,6 +894,8 @@ document.addEventListener('click', (e) => {
       say('Люди → поставь Миру или Яна на карту');
       return;
     }
+    if (id === 'play' && edit) switchTo(actorLevels[hero]);
+    if (id === 'edit') fogs[level] = memory();
     edit = id === 'edit';
     if (!edit) select(hero);
     hint.visible = false;
@@ -545,14 +905,14 @@ document.addEventListener('click', (e) => {
   else if (!edit) {
     if (id === 'reset') reset();
     else task(id);
-  } else if (id === 'clear') commit([]);
-  else if (id === 'inn') commit(village());
+  } else if (id === 'clear') install(flat());
+  else if (id === 'inn') install(demo());
   else if (id === 'size') {
     brushSize = brushSize === 1 ? 3 : brushSize === 3 ? 5 : 1;
     hud();
   } else if (id === 'download') {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(map)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(world)], { type: 'application/json' }));
     a.download = 'everdoor-map.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -560,13 +920,14 @@ document.addEventListener('click', (e) => {
   else if (Object.hasOwn(groups, id)) {
     category = id;
     roomTool = false;
-    tool = groups[id][0];
+    tool = id === 'Земля' && level !== 1 ? 'wood' : groups[id][0];
     hud();
   } else if (id === 'undo' || id === 'redo') {
     const [a, c] = id === 'undo' ? [history, redo] : [redo, history];
     if (a.length) {
-      c.push(map);
-      commit(a.pop()!, false);
+      c.push({ world, level });
+      const prev = a.pop()!;
+      install(prev.world, prev.level, false);
     }
   } else if (id === 'room') {
     roomTool = true;
@@ -586,6 +947,8 @@ function floor(e: PointerEvent) {
     new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
     camera,
   );
+  const surface = ray.intersectObject(field, false)[0];
+  if (surface) return surface.point;
   return ray.ray.intersectPlane(plane, new T.Vector3())!;
 }
 function hit(o: T.Object3D) {
@@ -658,12 +1021,45 @@ function buildRoom(v: T.Vector3) {
   }
 }
 let brush: Point | undefined;
+let prior: Atlas | undefined;
 let before: Piece[] | undefined;
 function draw(v: T.Vector3) {
   const end = { x: Math.floor(v.x), z: Math.floor(v.z) };
   if (brush && same(brush, end)) return;
   const cursor = brush ?? { ...end };
   brush = end;
+  if (sculpt) {
+    prior ??= world;
+    const heights = world.heights.slice(),
+      r = brushSize / 2;
+    for (let x = -15; x < 15; x++)
+      for (let z = -15; z < 15; z++) {
+        const d = Math.hypot(x - end.x, z - end.z);
+        if (d > r) continue;
+        const id = index(x, z),
+          h = heights[id],
+          w = 0.5 + 0.5 * Math.cos((Math.PI * d) / r);
+        const average =
+          (height(x - 0.5, z + 0.5) +
+            height(x + 1.5, z + 0.5) +
+            height(x + 0.5, z - 0.5) +
+            height(x + 0.5, z + 1.5)) /
+          4;
+        const v =
+          sculpt === 'Сгладить'
+            ? average
+            : sculpt === 'Выровнять'
+              ? 0
+              : h + (sculpt === 'Поднять' ? 0.47 : -0.47);
+        heights[id] = Math.min(4, Math.max(-2, h + (v - h) * w));
+      }
+    world = { ...world, heights };
+    deform();
+    place();
+    objects.children.forEach((o) => (o.position.y = height(o.position.x, o.position.z)));
+    invalidate();
+    return;
+  }
   let next = map;
   while (true) {
     const radius = Math.floor(brushSize / 2);
@@ -685,12 +1081,19 @@ function draw(v: T.Vector3) {
     before ??= map;
     map = next;
     dispose(buildings);
-    buildings.add(paint(map));
+    buildings.add(paint(map, level !== 1));
     invalidate();
   }
 }
 function endStroke() {
   brush = undefined;
+  if (prior) {
+    const next = world;
+    world = prior;
+    prior = undefined;
+    install(next, level);
+    return;
+  }
   if (!before) return;
   const next = map;
   map = before;
@@ -700,6 +1103,10 @@ function endStroke() {
 let down: { v: T.Vector3; x: number; y: number; drag: boolean } | undefined;
 canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
+  if (overview) {
+    down = { v: floor(e), x: e.clientX, y: e.clientY, drag: false };
+    return;
+  }
   if (edit && e.button === 0 && roomTool) {
     const v = floor(e);
     corner = { x: Math.floor(v.x), z: Math.floor(v.z) };
@@ -736,10 +1143,10 @@ canvas.onpointermove = (e) => {
   }
   const p = candidate(v);
   dirty = edit || dirty;
-  hint.visible = edit;
+  hint.visible = edit && !overview;
   if (terrain(tool)) hint.scale.set(brushSize, 1, brushSize);
   else hint.scale.set(p.side ? 0.19 : 1, 1, edge(p.kind) && !p.side ? 0.19 : 1);
-  hint.position.set(p.x + (p.side ? 0 : 0.5), 0.09, p.z + (p.side || !edge(p.kind) ? 0.5 : 0));
+  hint.position.set(p.x + (p.side ? 0 : 0.5), altitude(p) + 0.09, p.z + (p.side || !edge(p.kind) ? 0.5 : 0));
   canvas.style.cursor = edit
     ? 'crosshair'
     : hitPiece() || models.some((m) => m.visible && hit(m))
@@ -768,6 +1175,36 @@ canvas.onpointerup = (e) => {
   if (!click) return;
   const v = floor(e);
   if (edit) {
+    if (overview) return;
+    if (mode) {
+      if (mode === 'select' || !stamp) {
+        const o = hitPiece();
+        if (!o || edge(o.kind) || delta(o.kind)) {
+          say('Выбери мебель, декор или природный объект');
+          return;
+        }
+        stamp = o;
+        hud();
+        return;
+      }
+      const next = { ...stamp, x: Math.floor(v.x), z: Math.floor(v.z) };
+      if (map.some((o) => key(o) === key(next))) {
+        say('Клетка занята');
+        return;
+      }
+      try {
+        const updated = apply(mode === 'move' ? map.filter((o) => o !== stamp) : map, next, false);
+        const result = revise(world, level, updated);
+        if (mode === 'move') {
+          stamp = next;
+          mode = 'select';
+        }
+        install(result, level);
+      } catch (e) {
+        say((e as Error).message);
+      }
+      return;
+    }
     change(candidate(v));
     return;
   }
@@ -809,7 +1246,7 @@ canvas.onwheel = (e) => {
   zoom(Math.exp(0.001 * e.deltaY));
 };
 function place() {
-  actors.forEach((p, i) => models[i].position.set(p.x + 0.5, 0.06, p.z + 0.5));
+  actors.forEach((p, i) => models[i].position.set(p.x + 0.5, altitude(p) + 0.06, p.z + 0.5));
 }
 restoreGame();
 place();
@@ -829,7 +1266,7 @@ renderer.setAnimationLoop((time) => {
   const m = models[hero],
     p = path[0];
   if (p) {
-    const to = new T.Vector3(p.x + 0.5, 0.06, p.z + 0.5);
+    const to = new T.Vector3(p.x + 0.5, altitude(p) + 0.06, p.z + 0.5);
     m.rotation.y = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     m.position.lerp(to, Math.min(1, (dt * 4) / m.position.distanceTo(to)));
     const screen = m.position.clone().project(camera);
@@ -850,11 +1287,12 @@ renderer.setAnimationLoop((time) => {
     }
   }
   active.position.copy(m.position);
-  active.position.y = 0.1;
+  active.position.y += 0.04;
   active.visible = !edit;
   for (let i = 0; i < 2; i++) {
     lights[i].position.copy(models[i].position);
-    lights[i].position.y = 1.65;
+    lights[i].position.y += 1.65;
+    lights[i].intensity = night && actorLevels[i] === level && exists(i) ? 13 : 0;
   }
   renderer.render(scene, camera);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford levels
+
+Added sculpting, linked stair landings, a cutaway view, a searchable object library and local three-level JSON maps. The v3 prototype can import v2 layouts.
+
 ## 2026-12-13 · Alder Ford workshop
 
 Full-board terrain brushes, rooms, movable starting positions, JSON map import/export and new original fantasy art in the standalone prototype. The v1 save is left untouched.
