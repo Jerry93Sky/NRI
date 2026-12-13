@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Alder Ford bestiary](prototypes/alder-ford/README.md) · GMs can build creatures and abilities in the browser, place them in encounters and track HP and rolls on the map. Original spells and conditions run in local tactical mode.
+
 [Tactical encounters](prototypes/alder-ford/README.md) · in the local D&D combat mode the GM places opponents and controls their turns in initiative order. Actions, reactions and area targeting use a subset of SRD 5.1. One browser with a local encounter library.
 
 [Encounter at the ford](prototypes/alder-ford/README.md) · local turn-based wolf encounter, d20 rolls, ice, healing, lantern flare and a chest dexterity check. Heroes take turns on one device. Server campaigns are separate.

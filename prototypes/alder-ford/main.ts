@@ -12,6 +12,7 @@ import {
   vitality,
   who,
 } from './encounter';
+import { announce, health, pose } from './combat-view';
 import { magic } from './magic';
 import { dist } from './world';
 import { table } from './table';
@@ -454,6 +455,8 @@ const board = (): Board => ({
   present: actors.map((_, i) => exists(i) && actorLevels[i] === 1),
   pass: (a, b) => land(b) && exposed(b) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
 });
+const pace = () => (fast ? 8.4 : 5.2);
+const bars = health(camera);
 const tactics = table({
   scene,
   heroes: models,
@@ -463,7 +466,7 @@ const tactics = table({
   draw: invalidate,
   save: saveGame,
   animate: () => motion,
-  pace: () => (fast ? 5.4 : 3.25),
+  pace,
   focus(p) {
     initialFraming = false;
     target.copy(spot(p));
@@ -624,6 +627,7 @@ function encounterAction(id: string, lamp?: Piece) {
     say('Выбери место на земле. За ход можно пройти до двух шагов.');
     return;
   } else if (fight && id.startsWith('round-')) {
+    const previous = fight.log.slice();
     const error = resolve(
       fight,
       board(),
@@ -637,6 +641,7 @@ function encounterAction(id: string, lamp?: Piece) {
       say(error);
       return;
     }
+    announce(fight.log, previous);
     say('');
     hero = fight.turn;
     if (!fight.result) focusFight();
@@ -1008,7 +1013,7 @@ function move(goal: Point[], action = () => {}) {
     inside
       ? []
       : actors
-          .filter((_, i) => i !== hero && actorLevels[i] === level && exists(i))
+          .filter((_, i) => i !== hero && (fight || i === 2) && actorLevels[i] === level && exists(i))
           .concat(fight ? [fight.foe] : []),
     (a, b) => land(b) && (!fight || exposed(b)) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
   );
@@ -1651,7 +1656,7 @@ document.addEventListener('click', (e) => {
       fast = !fast;
       saveGame();
       encounterHud();
-      say(fast ? 'Бег · 5,4 м/с' : 'Шаг · 3,25 м/с');
+      say(fast ? 'Бег · 8,4 м/с' : 'Шаг · 5,2 м/с');
       return;
     }
     if (id === 'check') {
@@ -2493,6 +2498,8 @@ renderer.setAnimationLoop((time) => {
   tactics.frame(dt);
   if (effects.busy) {
     effects.frame(dt);
+    models.slice(0, 2).forEach((g, i) => pose(g, actors[i], effects.active, effects.progress, false));
+    if (fight) pose(beast, fight.foe, effects.active, effects.progress, true);
     if (!effects.busy) {
       encounterHud();
       invalidate();
@@ -2516,7 +2523,7 @@ renderer.setAnimationLoop((time) => {
     );
     direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     const remaining = Math.hypot(to.x - m.position.x, to.z - m.position.z);
-    const speed = (fast ? 5.4 : 3.25) * (level === 1 ? metre : 1);
+    const speed = pace() * (level === 1 ? metre : 1);
     m.position.lerp(to, !reducedMotion ? Math.min(1, (dt * speed) / Math.max(remaining, 0.0001)) : 1);
     m.position.y = walkingSurface(m.position.x, m.position.z) + (level === 1 ? 0.018 : 0.06);
     const screen = (inside ? site.toMap(m.position) : m.position.clone()).project(camera);
@@ -2526,11 +2533,13 @@ renderer.setAnimationLoop((time) => {
     }
     if (m.position.distanceTo(to) < 0.001) {
       const step = path.shift()!;
-      if (inside) {
+      if (!fight) {
         const other = 1 - hero;
-        if (actorLevels[other] === 3 && same(actors[other], step)) {
+        if (exists(other) && actorLevels[other] === level && same(actors[other], step)) {
           actors[other] = actors[hero];
-          models[other].position.set(actors[other].x + 0.5, 0.06, actors[other].z + 0.5);
+          const x = actors[other].x + 0.5,
+            z = actors[other].z + 0.5;
+          models[other].position.set(x, walkingSurface(x, z) + (level === 1 ? 0.018 : 0.06), z);
         }
       }
       actors[hero] = step;
@@ -2593,7 +2602,7 @@ renderer.setAnimationLoop((time) => {
       tactics.active
         ? tactics.step(rig.root)
         : entering && actorLevels[i] === 3
-          ? dt * (fast ? 5.4 : 3.25)
+          ? dt * pace()
           : i === hero && p && !inside
             ? Math.min(0.25, from.distanceTo(m.position) / (level === 1 ? metre : 1))
             : i === hero && p
@@ -2620,6 +2629,14 @@ renderer.setAnimationLoop((time) => {
   if (inside) for (const l of lights) l.intensity *= metre * metre;
   clearView(camera, models, level === 1 && !edit);
   renderer.render(scene, camera);
+  bars.begin();
+  if (tactics.active) tactics.labels(bars);
+  else if (fight && !edit && !inside) {
+    for (const i of [0, 1])
+      if (exists(i) && actorLevels[i] === 1) bars.add(models[i], fight.hp[i], vitality[i], false);
+    bars.add(beast, fight.life, 16, true, true);
+  }
+  bars.end();
 });
 
 function roomCamera() {

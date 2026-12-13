@@ -1,3 +1,16 @@
+import { announce, pose, type health } from './combat-view';
+import { fields, numeric, esc, bestiary, validStats } from './bestiary';
+import {
+  powers,
+  validExtra,
+  remaining,
+  describe,
+  afflictions,
+  armor,
+  details,
+  type State,
+  supportive,
+} from './powers';
 import * as T from 'three';
 import { type Board, sightTest } from './encounter';
 import { type Point, cell, same, solid, footprint, outside } from './world';
@@ -41,8 +54,6 @@ const unit = 5 * 0.3048 * metre;
 const world = (p: Point) => ({ x: p.x * unit, z: p.z * unit });
 const tile = (p: Point) => ({ x: Math.round(p.x * unit), z: Math.round(p.z * unit) });
 const grid = (p: Point) => ({ x: Math.round((p.x - 0.5) / unit), z: Math.round((p.z - 0.5) / unit) });
-const esc = (s: string) =>
-  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const btn = (id: string, label: string, enabled = true, on = false) =>
   '<button data-tac="' +
   id +
@@ -53,28 +64,9 @@ const btn = (id: string, label: string, enabled = true, on = false) =>
   '">' +
   label +
   '</button>';
-const numeric = {
-  max: ['ОЗ', 1, 500],
-  ac: ['КД', 1, 30],
-  dex: ['ЛОВ', -5, 10],
-  con: ['ТЕЛ', -5, 10],
-  speed: ['Футы', 5, 60],
-  hit: ['Атака', -5, 20],
-  damage: ['Кость', 2, 20],
-  mod: ['Урон', -5, 20],
-} as const;
-const fields = Object.keys(numeric) as (keyof typeof numeric)[];
 const validPoint = (q: Point) => q && Number.isInteger(q.x) && Number.isInteger(q.z) && !outside(tile(q));
 function valid(s: Spec) {
-  return (
-    validPoint(s) &&
-    ['wolf', 'yan', 'mira'].includes(s.form) &&
-    typeof s.name === 'string' &&
-    s.name.trim().length > 0 &&
-    s.name.length <= 24 &&
-    fields.every((k) => Number.isInteger(s[k]) && s[k] >= numeric[k][1] && s[k] <= numeric[k][2]) &&
-    s.speed % 5 === 0
-  );
+  return validPoint(s) && validStats(s);
 }
 const isSetup = (s: Setup) =>
   s &&
@@ -94,6 +86,7 @@ function validBattle(b: Battle) {
     b.units.every(
       (u) =>
         valid(u) &&
+        validExtra(u) &&
         [0, 1].includes(u.side) &&
         [u.hp, u.fails, u.saves, u.init].every(Number.isInteger) &&
         Number.isInteger(u.blur) &&
@@ -134,6 +127,7 @@ function validBattle(b: Battle) {
   );
 }
 const labels: Record<Mode, string> = {
+  power: 'Способность',
   walk: 'Движение',
   attack: 'Атака',
   shot: 'Дальний удар',
@@ -144,6 +138,7 @@ const labels: Record<Mode, string> = {
   aid: 'Помощь',
 };
 const hints: Record<Mode, string> = {
+  power: '',
   walk: 'Выбери отмеченную точку · клетка 5 фт',
   attack: 'Цель в пределах 5 фт',
   shot: '80/320 фт · 1d6',
@@ -189,6 +184,7 @@ export function table(h: Hooks) {
     setup: Setup | undefined,
     b: Battle | undefined,
     library: Setup[] = [],
+    powerIndex = 0,
     selected = -1,
     slot = -1,
     removed: Setup | undefined,
@@ -236,6 +232,18 @@ export function table(h: Hooks) {
         }
     h.warn('Нужен свободный участок рядом с героями');
   }
+  const openBook = bestiary((m, replace) => {
+    if (!setup) return false;
+    if (!replace) {
+      const count = setup.foes.length;
+      spawn(m.form);
+      if (count === setup.foes.length) return false;
+    }
+    const { x, z } = setup.foes[selected];
+    setup.foes[selected] = { ...m, x, z };
+    show();
+    return true;
+  });
   function place() {
     const counts = new Map<string, number>();
     stock.forEach((list) => list.forEach((g) => (g.visible = false)));
@@ -290,7 +298,7 @@ export function table(h: Hooks) {
       mode === 'walk'
         ? [...paths.values()].flatMap((path) => path.slice(-1))
         : aim
-          ? area(u, aim, mode, terrain)
+          ? area(u, aim, mode, terrain, powers(u)[powerIndex])
           : [];
     for (const q of spots) {
       if (!validPoint(q) || squares.count >= 5600) continue;
@@ -353,6 +361,7 @@ export function table(h: Hooks) {
       '<h3>Противники · ' +
       s.foes.length +
       '/8</h3><div class="strip">' +
+      btn('book', 'Бестиарий', true, true) +
       btn('add-wolf', '+ Волк') +
       btn('add-yan', '+ Страж') +
       btn('add-mira', '+ Маг') +
@@ -386,6 +395,7 @@ export function table(h: Hooks) {
           btn('place', 'Поставить', true, placing) +
           btn('clone', 'Копировать') +
           btn('remove', 'Убрать') +
+          btn('editSpec', 'Способности · ' + (u.profile?.powers.length ?? 0)) +
           '</div>'
         : '') +
       '<p>' +
@@ -397,11 +407,19 @@ export function table(h: Hooks) {
     const u = actor(game),
       r = game.pending,
       other = r ? game.units[r.reactors[0]] : undefined;
-    const me = u.form === 'mira',
+    const me = u.form === 'mira' && !u.profile,
+      skill = mode === 'power' ? powers(u)[powerIndex] : undefined,
       fighter = !u.side && u.form === 'yan';
     const simple = (id: Op, text: string) => btn(id, text, possible(game, id), id === mode);
-    const targets = aim ? area(u, aim, mode, terrain) : [];
-    const atRisk = game.units.filter((o) => o.fails < 3 && targets.some((q) => same(q, o)));
+    const targets = aim ? area(u, aim, mode, terrain, skill) : [];
+    const atRisk = game.units.filter(
+      (o, i) =>
+        o.fails < 3 &&
+        (!skill ||
+          ((skill.area !== 'single' || pick === undefined || i === pick) &&
+            (!supportive(skill) || o.side === u.side))) &&
+        targets.some((q) => same(q, o)),
+    );
     panel.innerHTML =
       '<small>РАУНД ' +
       game.round +
@@ -424,7 +442,19 @@ export function table(h: Hooks) {
               '/' +
               o.max +
               ' ♥ · КД ' +
-              (o.ac + (o.shield ? 5 : 0)) +
+              armor(o) +
+              Object.entries(o.states ?? {})
+                .map(
+                  ([k, n]) =>
+                    '<small title="' +
+                    details[k as State] +
+                    '">' +
+                    afflictions[k as State] +
+                    ' ' +
+                    n +
+                    '</small>',
+                )
+                .join('') +
               (o.blur ? ' ✦' + o.blur : '') +
               (o.reaction && o.hp ? ' ↺' : '') +
               (o.dodge ? ' ◈' : '') +
@@ -458,7 +488,7 @@ export function table(h: Hooks) {
       '<div class="chronicle">' +
       game.log
         .slice(-5)
-        .map((l) => '<div>' + esc(l) + '</div>')
+        .map((l) => '<div class="' + (l.includes('d20') ? 'roll' : '') + '">' + esc(l) + '</div>')
         .join('') +
       '</div>';
     if (game.result) {
@@ -473,7 +503,7 @@ export function table(h: Hooks) {
         ' · реакция на попадание ' +
         (game.incoming.crit ? '· критическое' : game.incoming.score) +
         ' · КД ' +
-        victim.ac +
+        armor(victim) +
         '</div>' +
         btn('shield', 'Щит · +5 КД · I', true, true) +
         btn('accept', 'Принять удар');
@@ -490,14 +520,22 @@ export function table(h: Hooks) {
       (u.hp
         ? mode === 'walk' && !possible(game, mode)
           ? 'Выбери действие или заверши ход'
-          : labels[mode] + ' · ' + hints[mode]
+          : skill
+            ? esc(skill.name) + ' · ' + describe(skill)
+            : labels[mode] + ' · ' + hints[mode]
         : 'Без сознания · заверши ход') +
       (aim
         ? '　' +
           distance(u, aim) * 5 +
           ' фт · ' +
           (atRisk
-            .map((o) => esc(o.name) + (o.side === u.side && ['hands', 'shatter'].includes(mode) ? ' ⚠' : ''))
+            .map(
+              (o) =>
+                esc(o.name) +
+                (o.side === u.side && (['hands', 'shatter'].includes(mode) || (skill && !supportive(skill)))
+                  ? ' ⚠'
+                  : ''),
+            )
             .join(', ') || 'точка')
         : '') +
       '</div>' +
@@ -520,6 +558,16 @@ export function table(h: Hooks) {
               simple('mist', 'Туманный шаг')
             : '') +
           (fighter ? simple('surge', 'Всплеск') + simple('wind', 'Второе дыхание') : '') +
+          powers(u)
+            .map((p, i) =>
+              btn(
+                'power-' + i,
+                '✦ ' + esc(p.name) + ' ×' + remaining(u, i),
+                possible(game, 'power', i),
+                mode === 'power' && powerIndex === i,
+              ),
+            )
+            .join('') +
           btn('end', 'Конец хода') +
           btn('stop', 'Завершить'));
   }
@@ -579,7 +627,7 @@ export function table(h: Hooks) {
       } else if (index !== undefined && index >= heroes.length) selected = index - heroes.length;
       else return;
     } else {
-      if (b.result || b.incoming || b.pending || !possible(b, mode)) return;
+      if (b.result || b.incoming || b.pending || !possible(b, mode, powerIndex)) return;
       if (mode === 'walk' && !paths.get(coord(q))?.length) return h.warn('Выбери подсвеченную клетку');
       aim = { x: q.x, z: q.z };
       pick = index;
@@ -594,6 +642,10 @@ export function table(h: Hooks) {
       return;
     }
     if (!b) {
+      if (id === 'book' || id === 'editSpec') {
+        openBook(id === 'book' ? undefined : setup.foes[selected]);
+        return;
+      }
       if (id === 'new') {
         setup = { title: 'Новая встреча', foes: [] };
         selected = slot = -1;
@@ -676,6 +728,10 @@ export function table(h: Hooks) {
       } else if (id === 'cancel') {
         aim = undefined;
         pick = undefined;
+      } else if (id.startsWith('power-')) {
+        mode = 'power';
+        powerIndex = Number(id.slice(6));
+        aim = pick = undefined;
       } else if (Object.hasOwn(labels, id)) {
         mode = id as Mode;
         aim = undefined;
@@ -683,6 +739,7 @@ export function table(h: Hooks) {
       } else {
         const op = id === 'confirm' ? mode : (id as Op);
         if (id === 'confirm' && aim && mode === 'walk' && paths.get(coord(aim))?.length === 0) return;
+        const previous = b.log.slice();
         const error = play(
           b,
           terrain,
@@ -696,8 +753,10 @@ export function table(h: Hooks) {
           (q) => {
             if (h.animate()) march.push(q);
           },
+          powerIndex,
         );
         if (error) return h.warn(error);
+        announce(b.log, previous);
         aim = undefined;
         pick = undefined;
         mode = 'walk';
@@ -729,6 +788,9 @@ export function table(h: Hooks) {
     if (id) command(id);
   };
   return {
+    labels(bars: ReturnType<typeof health>) {
+      if (b) b.units.forEach((v, i) => bars.add(figures[i], v.hp, v.max, !!v.side, v.form === 'wolf'));
+    },
     get active() {
       return !!setup;
     },
@@ -788,15 +850,16 @@ export function table(h: Hooks) {
       stride = undefined;
       if (!setup) return;
       if (h.animate()) elapsed += dt;
+      if (b && fx.busy) {
+        fx.frame(dt);
+        b.units.forEach((v, i) => pose(figures[i], v, fx.active, fx.progress, v.form === 'wolf'));
+        if (!fx.busy) show(false);
+      }
       for (const [g, rig] of rigs)
         if (g.visible && (!b || !march.length || figures[b.turn] !== g || fx.busy))
           rig.update(elapsed, dt, 0, undefined);
       if (!b) return;
-      if (fx.busy) {
-        fx.frame(dt);
-        if (!fx.busy) show(false);
-        return;
-      }
+      if (fx.busy) return;
       if (!march.length) return;
       const g = figures[b.turn],
         q = ground(march[0]),

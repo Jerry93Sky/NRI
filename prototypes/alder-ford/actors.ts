@@ -420,7 +420,9 @@ export function traveller(i: number) {
   return {
     root,
     update(time: number, dt: number, distance: number, dir: number | undefined) {
+      const { ranged = 0, swing = 0, recoil = 0, cast = 0, block = 0, face } = root.userData;
       if (dir !== undefined) heading = dir;
+      else if (face !== undefined) heading = face;
       root.rotation.y +=
         Math.atan2(Math.sin(heading - root.rotation.y), Math.cos(heading - root.rotation.y)) *
         (1 - Math.exp(-dt * 17));
@@ -436,6 +438,10 @@ export function traveller(i: number) {
       cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
       cape.rotation.y = -body.rotation.y * 0.65;
       cape.rotation.x = walk * (0.31 + 0.075 * Math.cos(2 * phase)) + 0.035 * breath;
+      body.rotation.x += 0.34 * swing - 0.26 * recoil - 0.1 * cast;
+      body.rotation.y += 0.64 * swing + 0.52 * ranged - 0.24 * block;
+      pelvis.position.y -= 0.09 * block + 0.07 * recoil;
+      head.rotation.x -= 0.19 * recoil;
       for (const { thigh, shin, arm, fore, side } of limbs) {
         const stride = Math.sin(phase) * side * walk;
         const bend = 0.56 * Math.max(0, side * Math.cos(phase)) * walk;
@@ -445,6 +451,11 @@ export function traveller(i: number) {
         arm.rotation.x = 0.48 * stride + 0.04 * breath + side * 0.105 * (1 - walk);
         arm.rotation.z = side * (0.081 + 0.019 * breath);
         fore.rotation.x = -0.33 - 0.22 * walk - 0.15 * side;
+        arm.rotation.x -= ranged * (side > 0 ? 1.38 : 0.76);
+        fore.rotation.x -= side < 0 ? ranged * 1.6 : 0;
+        arm.rotation.x -= cast * 1.52 + block * 0.76 + swing * (side > 0 ? 1.91 : -0.45);
+        arm.rotation.z += side * (cast * 0.54 + recoil * 0.35);
+        fore.rotation.x -= block * 1.31 + cast * 0.42;
       }
     },
   };

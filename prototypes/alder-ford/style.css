@@ -859,3 +859,236 @@ body:has(#encounter:not([hidden])) #levels {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+#rollResult {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre-line;
+  text-align: center;
+  max-width: min(620px, 52vw);
+  pointer-events: none;
+  padding: 10px 18px;
+  font: 600 16px/1.5 Segoe UI;
+  color: #ffdf9a;
+  background: #17171bf5;
+  border: 1px solid #ba9156;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px #0005;
+}
+.health {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.health > div {
+  position: absolute;
+  left: -35px;
+  top: -23px;
+  width: 70px;
+  text-align: center;
+  background: #10151ded;
+  border-radius: 4px;
+  padding-bottom: 4px;
+  color: #ffefcf;
+  box-shadow: 0 2px 6px #0008;
+  font: 600 12px/18px Segoe UI;
+  --tone: #6ecbb7;
+}
+.health > div[data-side='true'] {
+  --tone: #f57b60;
+}
+.health > div:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tone);
+  width: var(--hp);
+  transition: width 0.25s;
+}
+#battle,
+#orders,
+#encounter {
+  z-index: 2;
+}
+#battle .roster button {
+  flex-wrap: wrap;
+}
+#battle .roster small,
+#battle .roll,
+#encounter li:last-child {
+  color: #ffdc91;
+  background: #382d26;
+  padding: 4px;
+  border-radius: 4px;
+}
+#battle .roll {
+  font-weight: bold;
+  font-size: 15px;
+}
+#orders [data-tac^='power-'] {
+  border-color: #86b4af;
+}
+#codexBook {
+  width: min(1020px, 96vw);
+  max-width: 96vw;
+  padding: 18px 22px;
+  background: radial-gradient(ellipse at top left, #343739, #171b21 56%, #131519);
+  color: #e8d8bc;
+  box-shadow: 0 30px 100px #000a;
+  font: 14px/1.5 Segoe UI;
+}
+#codexBook .line,
+#bookActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#codexBook .line > label {
+  flex: 1;
+}
+#codexBook .line > label:first-child {
+  flex: 2;
+}
+#codexBook h2,
+#codexBook h3 {
+  margin: 0 auto 0 0;
+  font: 28px Georgia;
+  color: #ffdb97;
+}
+#codexBook h3 {
+  font-size: 21px;
+}
+#codexBook span {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #acb9b8;
+}
+#codexBook button {
+  margin: 0;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 12px;
+}
+.bookGrid {
+  display: grid;
+  grid-template-columns: 235px 1fr;
+  height: min(62vh, 600px);
+  margin: 14px 0;
+  border-block: 1px solid #ac906955;
+}
+.catalog,
+#bookEditor {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 15px 4px;
+  min-width: 0;
+}
+.catalog {
+  padding-right: 16px;
+  border-right: 1px solid #ac906955;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#bookList {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#bookList button {
+  width: 100%;
+  display: block;
+  text-align: left;
+  margin-bottom: 5px;
+}
+#bookList small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+#bookEditor {
+  padding-left: 18px;
+}
+#codexBook :is(input, textarea, select) {
+  width: 100%;
+  display: block;
+  font: 14px Segoe UI;
+  padding: 7px;
+  border-radius: 4px;
+  border: 1px solid #96826077;
+  background: #101317;
+  color: #faf0dd;
+  margin: 4px 0 10px;
+}
+#codexBook label {
+  min-width: 0;
+  font-size: 12px;
+  color: #cec2a6;
+}
+#codexBook .numbers {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+#codexBook details {
+  background: #242b2d;
+  padding: 11px;
+  margin: 9px 0;
+  border-radius: 6px;
+}
+#codexBook summary {
+  cursor: pointer;
+  color: #a8ccc6;
+  font-size: 13px;
+}
+#codexBook summary b {
+  font: 18px Georgia;
+  color: #ffe4b2;
+}
+#codexBook details[open] summary {
+  margin-bottom: 10px;
+}
+#codexBook :disabled {
+  opacity: 0.35;
+}
+#codexBook output {
+  margin-right: auto;
+  color: #f1ce98;
+}
+#codexBook p {
+  font-size: 13px;
+  color: #bdc1bb;
+}
+@media (max-width: 900px) {
+  .bookGrid {
+    grid-template-columns: 175px 1fr;
+  }
+  #codexBook .numbers {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #codexBook .line > label {
+    min-width: 105px;
+  }
+  #codexBook span {
+    display: none;
+  }
+}
+@media (max-width: 610px) {
+  .bookGrid {
+    display: block;
+    overflow: auto;
+  }
+  .catalog {
+    height: 205px;
+  }
+  #bookEditor {
+    padding: 4px;
+  }
+}

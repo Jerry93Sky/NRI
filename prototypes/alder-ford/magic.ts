@@ -9,6 +9,7 @@ const hues = {
   calm: 0xb692ff,
   flare: 0xff620a,
   strike: 0xffe6af,
+  shot: 0xffcb73,
   bite: 0xff4b34,
   flee: 0,
   run: 0,
@@ -49,14 +50,22 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
   batch.add(core, wave, particles);
   batch.visible = false;
   const queue: Effect[] = [];
-  let clock = 0;
+  let clock = 0,
+    progress = 0;
   return {
+    get active() {
+      return queue[0];
+    },
+    get progress() {
+      return progress;
+    },
     push: (effect: Effect) => queue.push(effect),
     get busy() {
       return !!queue.length;
     },
     reset() {
       queue.length = 0;
+      progress = 0;
       clock = 0;
       batch.visible = false;
     },
@@ -69,6 +78,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
       const t = Math.min(1, clock / duration),
         a = ground(e.from),
         b = ground(e.to);
+      progress = t;
       if (walk) {
         enemy.position.lerpVectors(a, b, t);
         enemy.position.y += Math.sin(t * Math.PI) * 0.052;
@@ -82,7 +92,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         b.y += e.kind === 'bite' || e.kind === 'heal' ? 0.33 : 0.215;
         const path = (p: T.Vector3, u: number) => {
           p.lerpVectors(a, b, u);
-          p.y += 0.32 * Math.sin(Math.PI * u);
+          p.y += (e.kind === 'shot' ? 0.035 : e.kind === 'strike' ? 0.12 : 0.32) * Math.sin(Math.PI * u);
         };
         path(core.position, fly);
         aura.position.copy(core.position);
@@ -90,7 +100,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         aura.scale.setScalar(0.68 + hit * 0.72);
         aura.material.opacity = mat.opacity * 0.83;
         core.lookAt(b);
-        core.scale.set(1 - hit, 1 - hit, (e.kind === 'ice' ? 2.9 : 1) * (1 - hit));
+        core.scale.set(1 - hit, 1 - hit, (e.kind === 'shot' ? 4 : e.kind === 'ice' ? 2.9 : 1) * (1 - hit));
         wave.position.copy(b);
         wave.position.y -= 0.14;
         wave.scale.setScalar(0.61 * Math.sqrt(hit));
@@ -111,6 +121,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         particles.instanceMatrix.needsUpdate = true;
       }
       if (t === 1) {
+        progress = 0;
         queue.shift();
         clock = 0;
         batch.visible = false;

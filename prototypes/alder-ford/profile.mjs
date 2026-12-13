@@ -84,63 +84,85 @@ try {
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'Unknown WebGL renderer';
     }),
   );
-  await p.locator('#home').click();
-  await sample('village');
-  for (let i = 0; i < 2; i++) {
-    await click('Войти…');
+  if (process.argv[3] === '--tactics') {
+    await p.locator('[data-id=tactics]').click();
+    const t = (id) => p.locator('[data-tac=' + id + ']').click();
+    await t('add-yan');
+    await t('add-mira');
+    await sample('formation');
+    await p.evaluate(() => {
+      let n = 0;
+      crypto.getRandomValues = (a) =>
+        a.fill([3900000000, 2700000000, 2200000000, 1300000000][n++] ?? 2000000000);
+    });
+    await t('start');
+    await p.locator('[data-tac=hands]').waitFor();
+    await sample('initiative');
     await reset();
-    await p.locator('[data-id=visit4]').click();
-    await p.locator('[data-id=exitRoom]').waitFor();
-    await wait(1150);
-    await report(i ? 'return' : 'approach');
-    if (!i) await sample('home');
-    await click('Выйти на улицу');
-    await p.locator('[data-id=visitList]').waitFor();
-    await wait(1100);
-  }
-  await p.evaluate(() => localStorage.clear());
-  await p.reload();
-  await wait(2400);
-  for (let i = 0; i < 2; i++) {
-    await reset();
-    for (let n = 0; n < 4; n++) {
+    for (let i = 0; i < 4; i++) {
       await p.locator('#rot').click();
       await wait(1150);
     }
-    if (i) {
-      await click('К двери');
-      await p.locator('footer').getByText('Закрыть дверь', { exact: true }).waitFor();
-      await wait(1000);
+    await report('turns');
+  } else {
+    await p.locator('#home').click();
+    await sample('village');
+    for (let i = 0; i < 2; i++) {
+      await click('Войти…');
+      await reset();
+      await p.locator('[data-id=visit4]').click();
+      await p.locator('[data-id=exitRoom]').waitFor();
+      await wait(1150);
+      await report(i ? 'return' : 'approach');
+      if (!i) await sample('home');
+      await click('Выйти на улицу');
+      await p.locator('[data-id=visitList]').waitFor();
+      await wait(1100);
     }
-    await report(i ? 'turnsAndDoor' : 'firstTurns');
-    await wait(1100);
+    await p.evaluate(() => localStorage.clear());
+    await p.reload();
+    await wait(2400);
+    for (let i = 0; i < 2; i++) {
+      await reset();
+      for (let n = 0; n < 4; n++) {
+        await p.locator('#rot').click();
+        await wait(1150);
+      }
+      if (i) {
+        await click('К двери');
+        await p.locator('footer').getByText('Закрыть дверь', { exact: true }).waitFor();
+        await wait(1000);
+      }
+      await report(i ? 'turnsAndDoor' : 'firstTurns');
+      await wait(1100);
+    }
+    // This throwaway context has its own local storage. Exercise all three coats at portrait scale.
+    await p.evaluate(() => {
+      const pieces = ['mira', 'yan', 'wolf', 'sheep', 'horse'].map((kind, i) => ({
+        kind,
+        x: [0, 1, -1, 0, 1][i],
+        z: [0, 1, 0, -1, 0][i],
+        side: false,
+      }));
+      localStorage.clear();
+      localStorage.setItem('everdoor.ford.v3', JSON.stringify(pieces));
+    });
+    await p.reload();
+    await p.locator('#party button').first().click();
+    for (let i = 0; i < 2; i++) await p.locator('#plus').click();
+    await sample('herd');
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3.run')).actors[0].x),
+      0,
+    );
+    if (process.argv[3]) await p.screenshot({ path: process.argv[3] });
+    await reset();
+    for (let i = 0; i < 4; i++) {
+      await p.locator('#rot').click();
+      await wait(1150);
+    }
+    await report('herdTurns');
   }
-  // This throwaway context has its own local storage. Exercise all three coats at portrait scale.
-  await p.evaluate(() => {
-    const pieces = ['mira', 'yan', 'wolf', 'sheep', 'horse'].map((kind, i) => ({
-      kind,
-      x: [0, 1, -1, 0, 1][i],
-      z: [0, 1, 0, -1, 0][i],
-      side: false,
-    }));
-    localStorage.clear();
-    localStorage.setItem('everdoor.ford.v3', JSON.stringify(pieces));
-  });
-  await p.reload();
-  await p.locator('#party button').first().click();
-  for (let i = 0; i < 2; i++) await p.locator('#plus').click();
-  await sample('herd');
-  assert.equal(
-    await p.evaluate(() => JSON.parse(localStorage.getItem('everdoor.ford.v3.run')).actors[0].x),
-    0,
-  );
-  if (process.argv[3]) await p.screenshot({ path: process.argv[3] });
-  await reset();
-  for (let i = 0; i < 4; i++) {
-    await p.locator('#rot').click();
-    await wait(1150);
-  }
-  await report('herdTurns');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

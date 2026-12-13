@@ -171,7 +171,7 @@ export function lamps(f: Fight, b: Board) {
     )
     .sort((a, c) => dist(a, f.foe) - dist(c, f.foe));
 }
-export type Effect = { kind: Action | 'bite' | 'run'; from: Point; to: Point };
+export type Effect = { kind: Action | 'shot' | 'bite' | 'run'; from: Point; to: Point };
 export function resolve(
   f: Fight,
   b: Board,
@@ -254,10 +254,12 @@ export function resolve(
     emit(action);
     log(
       name +
-        ' · ' +
+        ' · d20 ' +
         n +
         ' + ' +
         bonus +
+        ' = ' +
+        (n + bonus) +
         ' против 12 · ' +
         (hit ? (n === 20 ? 'крит! ' : '') + '−' + damage : 'промах'),
     );
@@ -307,9 +309,11 @@ export function resolve(
         log(
           'Волк → ' +
             who[j] +
-            ' · ' +
+            ' · d20 ' +
             n +
-            ' + 4 против ' +
+            ' + 4 = ' +
+            (n + 4) +
+            ' против ' +
             armor +
             ' · ' +
             (damage ? '−' + damage + ' ОЗ' : 'промах'),

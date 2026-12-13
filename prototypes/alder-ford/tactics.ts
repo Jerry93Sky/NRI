@@ -1,8 +1,20 @@
 // A local SRD 5.1 encounter. Coordinates are five-foot squares, independent of atlas tiles.
+import {
+  type Profile,
+  type Power,
+  type State,
+  armor,
+  powers,
+  remaining,
+  has,
+  supportive,
+  afflictions,
+} from './powers';
 import { die } from './encounter';
 import { same, type Point } from './world';
 export type Spec = Point & {
   name: string;
+  profile?: Profile;
   form: 'wolf' | 'yan' | 'mira';
   ac: number;
   max: number;
@@ -15,6 +27,8 @@ export type Spec = Point & {
 };
 export type Unit = Spec & {
   side: number;
+  states?: Partial<Record<State, number>>;
+  spent?: number[];
   init: number;
   hp: number;
   reaction: boolean;
@@ -45,7 +59,7 @@ export type Battle = {
   incoming?: { target: number; score: number; crit: boolean; damage: number };
   pending?: { path: Point[]; reactors: number[]; prepared?: boolean };
 };
-export type Mode = 'walk' | 'attack' | 'shot' | 'bolt' | 'hands' | 'shatter' | 'mist' | 'aid';
+export type Mode = 'power' | 'walk' | 'attack' | 'shot' | 'bolt' | 'hands' | 'shatter' | 'mist' | 'aid';
 export type Op =
   | Mode
   | 'shield'
@@ -61,7 +75,11 @@ export type Op =
   | 'react'
   | 'skip'
   | 'stand';
-export type Visual = { kind: 'strike' | 'flare' | 'heal' | 'calm' | 'guard' | 'ice'; from: Point; to: Point };
+export type Visual = {
+  kind: 'shot' | 'strike' | 'flare' | 'heal' | 'calm' | 'guard' | 'ice';
+  from: Point;
+  to: Point;
+};
 export const distance = (a: Point, b: Point) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 export const coord = (p: Point) => p.x + ',' + p.z;
 export function preset(form: Spec['form'], p: Point): Spec {
@@ -88,7 +106,18 @@ export function startBattle(heroes: Spec[], monsters: Spec[], roll = die): Battl
   const units = [...heroes, ...monsters]
     .map((s, i) => {
       const side = Number(i >= heroes.length);
-      const group = JSON.stringify([s.form, s.max, s.ac, s.dex, s.con, s.speed, s.hit, s.damage, s.mod]);
+      const group = JSON.stringify([
+        s.form,
+        s.max,
+        s.ac,
+        s.dex,
+        s.con,
+        s.speed,
+        s.hit,
+        s.damage,
+        s.mod,
+        s.profile,
+      ]);
       const init = (side ? groups.get(group) : undefined) ?? roll(20) + s.dex;
       if (side) groups.set(group, init);
       return {
@@ -128,8 +157,10 @@ export function routes(b: Battle, t: Terrain) {
   const u = actor(b),
     ways = new Map<string, Point[]>(),
     queue: Point[] = [u];
+  // Within a breadth layer prefer fewer diagonal detours, then fewer bends.
+  const costs = new Map([[coord(u), 0]]);
   ways.set(coord(u), []);
-  if (!u.hp || u.prone) return ways;
+  if (!u.hp || u.prone || has(u, 'root')) return ways;
   const occupied = new Set(b.units.filter((v) => v !== u && v.hp > 0).map(coord));
   for (const p of queue) {
     const path = ways.get(coord(p))!;
@@ -138,38 +169,47 @@ export function routes(b: Battle, t: Terrain) {
       for (let z = p.z - 1; z <= p.z + 1; z++) {
         const q = { x, z },
           id = coord(q);
-        if (ways.has(id) || occupied.has(id) || !t.free(q) || !t.line(p, q)) continue;
+        const old = ways.get(id);
+        if (old && old.length <= path.length) continue;
+        const prev = path.length > 1 ? path[path.length - 2] : u;
+        const bend = path.length && (x - p.x !== p.x - prev.x || z - p.z !== p.z - prev.z);
+        const cost = costs.get(coord(p))! + (x !== p.x && z !== p.z ? 100 : 0) + Number(bend);
+        if (old && cost >= costs.get(id)!) continue;
+        if (occupied.has(id) || !t.free(q) || !t.line(p, q)) continue;
         if (x !== p.x && z !== p.z && (!t.free({ x, z: p.z }) || !t.free({ x: p.x, z }))) continue;
+        costs.set(id, cost);
         ways.set(id, [...path, q]);
-        queue.push(q);
+        if (!old) queue.push(q);
       }
   }
   return ways;
 }
-export function area(origin: Point, aim: Point, mode: Mode, t: Terrain) {
-  if (mode !== 'hands' && mode !== 'shatter') return [aim];
-  const cone = mode === 'hands',
+export function area(origin: Point, aim: Point, mode: Mode, t: Terrain, p?: Power) {
+  if (mode !== 'power') p = undefined;
+  if (mode !== 'hands' && mode !== 'shatter' && (!p || p.area === 'single')) return [aim];
+  const cone = mode === 'hands' || p?.area === 'cone',
+    radius = p ? p.size / 5 : cone ? 3 : 2,
     center = cone ? origin : aim;
   const dx = aim.x - origin.x,
     dz = aim.z - origin.z,
     len = Math.hypot(dx, dz);
   const cells: Point[] = [];
-  for (let i = -3; i <= 3; i++)
-    for (let j = -3; j <= 3; j++) {
+  for (let i = -radius; i <= radius; i++)
+    for (let j = -radius; j <= radius; j++) {
       const q = { x: center.x + i, z: center.z + j };
       const along = (i * dx + j * dz) / len;
       if (
         cone
-          ? along > 0 && along <= 3.001 && Math.abs(i * dz - j * dx) <= (along * len) / 2 + 0.001
-          : Math.hypot(i, j) <= 2
+          ? along > 0 && along <= radius + 0.001 && Math.abs(i * dz - j * dx) <= (along * len) / 2 + 0.001
+          : Math.hypot(i, j) <= radius
       )
         if (t.line(center, q)) cells.push(q);
     }
   return cells;
 }
-export function possible(b: Battle, op: Op) {
+export function possible(b: Battle, op: Op, index = 0) {
   const a = actor(b),
-    wizard = a.form === 'mira',
+    wizard = a.form === 'mira' && !a.profile,
     fighter = !a.side && a.form === 'yan';
   if (b.result) return false;
   if (b.incoming) return op === 'shield' || op === 'accept';
@@ -178,6 +218,12 @@ export function possible(b: Battle, op: Op) {
   if (op === 'end') return true;
   if (!a.hp) return false;
   switch (op) {
+    case 'power': {
+      const p = powers(a)[index];
+      return !!p && remaining(a, index) > 0 && (p.bonus ? b.bonus : b.actions > 0);
+    }
+    case 'dash':
+      return !has(a, 'root') && b.actions > 0;
     case 'shot':
       return a.form !== 'wolf' && b.actions > 0;
     case 'ready':
@@ -185,7 +231,7 @@ export function possible(b: Battle, op: Op) {
     case 'stand':
       return a.prone && b.move >= a.speed / 2;
     case 'walk':
-      return !a.prone && b.move >= 5;
+      return !has(a, 'root') && !a.prone && b.move >= 5;
     case 'wind':
       return fighter && b.bonus && a.wind && a.hp < a.max;
     case 'surge':
@@ -215,10 +261,11 @@ export function play(
   fx: (v: Visual) => void = () => {},
   targetIndex?: number,
   onStep?: (p: Point) => void,
+  index = 0,
 ) {
   const a = actor(b),
     units = b.units;
-  if (!possible(b, op)) return 'Действие недоступно';
+  if (!possible(b, op, index)) return 'Действие недоступно';
   function emit(kind: Visual['kind'], from: Point, to: Point) {
     fx({ kind, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z } });
   }
@@ -253,6 +300,7 @@ export function play(
     const near = distance(src, v) <= 1;
     const adv = v.prone && near;
     const dis =
+      has(src, 'poison') ||
       src.prone ||
       !!v.blur ||
       v.dodge ||
@@ -263,7 +311,7 @@ export function play(
     const n = roll(20),
       r = adv === dis ? n : adv ? Math.max(n, roll(20)) : Math.min(n, roll(20));
     const modifier = spell ? 5 : shot && !src.side ? src.dex + 2 : src.hit;
-    const ac = v.ac + (v.shield ? 5 : 0);
+    const ac = armor(v);
     const hit = r === 20 || (r !== 1 && r + modifier >= ac),
       crit = r === 20 || (!v.hp && near);
     const dmg = hit
@@ -274,7 +322,13 @@ export function play(
         )
       : 0;
     const offer =
-      hit && v.hp > 0 && v.form === 'mira' && v.reaction && v.slots[0] > 0 && !(a === v && b.quick);
+      hit &&
+      v.hp > 0 &&
+      v.form === 'mira' &&
+      !v.profile &&
+      v.reaction &&
+      v.slots[0] > 0 &&
+      !(a === v && b.quick);
     if (offer) b.incoming = { target: units.indexOf(v), score: r + modifier, crit, damage: dmg };
     else if (hit) damage(v, dmg, crit);
     note(
@@ -282,15 +336,17 @@ export function play(
       src.name +
         ' → ' +
         v.name +
-        ' · ' +
+        ' · d20 ' +
         r +
-        ' + ' +
-        modifier +
+        (modifier < 0 ? ' − ' : ' + ') +
+        Math.abs(modifier) +
+        ' = ' +
+        (r + modifier) +
         ' / КД ' +
         ac +
         (offer ? ' · попадание' : hit ? (crit ? ' · крит ' : ' · ') + '−' + dmg : ' · мимо'),
     );
-    emit(spell ? 'flare' : 'strike', src, v);
+    emit(spell ? 'flare' : shot ? 'shot' : 'strike', src, v);
   }
   function outcome() {
     if (!units.some((u) => u.side && u.hp)) b.result = 'Противники побеждены';
@@ -361,7 +417,7 @@ export function play(
       if (a === target) b.leveled = true;
       emit('guard', target, target);
     }
-    const blocked = target.shield && !hit.crit && hit.score < target.ac + 5;
+    const blocked = target.shield && !hit.crit && hit.score < armor(target);
     note(b, target.name + (blocked ? ' · Щит отражает удар' : ' · −' + hit.damage + ' ОЗ'));
     if (!blocked) damage(target, hit.damage, hit.crit);
     b.incoming = undefined;
@@ -384,6 +440,13 @@ export function play(
     } else note(b, src.name + ' · пропуск реакции');
     resume();
   } else if (op === 'end') {
+    if (a.states)
+      for (const k of Object.keys(a.states) as State[]) {
+        if (--a.states[k]! <= 0) {
+          delete a.states[k];
+          note(b, a.name + ' · ' + afflictions[k] + ' снято');
+        }
+      }
     if (!units.some((u) => u.hp)) return 'Нет активных участников';
     do {
       b.turn = (b.turn + 1) % units.length;
@@ -398,8 +461,14 @@ export function play(
     b.actions = 1;
     b.bonus = true;
     b.safe = b.quick = b.leveled = false;
-    b.move = u.speed;
-    if (!u.hp) {
+    b.move = has(u, 'root') ? 0 : u.speed;
+    if (has(u, 'burn')) {
+      const n = roll(4);
+      damage(u, n);
+      note(b, u.name + ' · горение −' + n + ' ОЗ');
+      emit('flare', u, u);
+    }
+    if (!u.hp && u.fails < 3) {
       const n = roll(20);
       if (n === 20) {
         u.hp = 1;
@@ -447,7 +516,76 @@ export function play(
       walk(path);
     } else {
       if (!t.line(a, aim)) return 'Путь к цели перекрыт';
-      if (op === 'attack' || op === 'shot' || op === 'bolt' || op === 'aid') {
+      if (op === 'power') {
+        const p = powers(a)[index],
+          good = supportive(p);
+        if (p.area === 'cone' ? !d : d > p.range / 5)
+          return p.area === 'cone' ? 'Укажи направление' : 'Вне дальности';
+        const cells = area(a, aim, op, t, p);
+        const targets = units.filter(
+          (u) =>
+            u.fails < 3 &&
+            (p.area === 'single'
+              ? u === v && same(u, aim) && (u.side === a.side) === good
+              : cells.some((q) => same(q, u)) && (!good || u.side === a.side)),
+        );
+        if (!targets.length) return good ? 'Нужен союзник' : 'Нет подходящих целей';
+        if (p.bonus) b.bonus = false;
+        else b.actions--;
+        a.spent ??= powers(a).map(() => 0);
+        a.spent[index]++;
+        const n = dice(p.count, p.die);
+        note(b, a.name + ' · ' + p.name + (p.count ? ' · ' + p.count + 'd' + p.die + ' = ' + n : ''));
+        for (const u of targets) {
+          if (good) {
+            const gain = Math.min(n, u.max - u.hp);
+            u.hp += gain;
+            if (gain) u.fails = u.saves = 0;
+            note(b, u.name + ' · +' + gain + ' ОЗ');
+          } else {
+            const r = roll(20),
+              s = p.save === 'dex' && u.dodge ? Math.max(r, roll(20)) : r,
+              total = s + u[p.save],
+              ok = (p.save !== 'dex' || u.hp > 0) && total >= p.dc,
+              loss = ok ? Math.floor(n / 2) : n;
+            note(
+              b,
+              u.name +
+                ' · d20 ' +
+                s +
+                ' → ' +
+                total +
+                ' / Сл ' +
+                p.dc +
+                (ok ? ' · спасение' : ' · провал') +
+                ' · −' +
+                loss +
+                ' ОЗ',
+            );
+            damage(u, loss);
+            if (ok || u.fails >= 3) continue;
+          }
+          if (p.effect !== 'blast' && p.effect !== 'heal') {
+            u.states ??= {};
+            u.states[p.effect] = Math.max(u.states[p.effect] ?? 0, p.duration);
+            note(b, u.name + ' · ' + afflictions[p.effect] + ' · ' + u.states[p.effect] + ' х.');
+          }
+        }
+        emit(
+          (
+            {
+              root: 'ice',
+              poison: 'calm',
+              ward: 'guard',
+              burn: 'flare',
+              heal: 'heal',
+              blast: 'flare',
+            } as const
+          )[p.effect],
+          a,
+          p.area === 'cone' ? targets[0] : aim,
+        );
+      } else if (op === 'attack' || op === 'shot' || op === 'bolt' || op === 'aid') {
         if (!v || !same(v, aim) || v.fails >= 3) return 'Выбери участника встречи';
         if (d > (op === 'bolt' ? 24 : op === 'shot' ? 64 : 1)) return 'Цель вне дальности';
         if (op === 'aid') {

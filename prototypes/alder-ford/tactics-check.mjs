@@ -12,6 +12,62 @@ try {
     return startBattle([adventurer(hero, at(0))], enemies, () => rolls.shift());
   };
   const run = (b, op, q, n = 2) => play(b, all, op, q, (size) => Math.min(size, n));
+  const { validProfile, powers, armor, remaining, power } = await server.ssrLoadModule('/powers.ts');
+  const road = routes(make(1, wolf(6)), all);
+  for (const [x, z] of [
+    [5, 0],
+    [0, 5],
+    [-5, 0],
+    [0, -5],
+    [5, 5],
+  ]) {
+    assert.deepEqual(
+      road.get(x + ',' + z),
+      Array.from({ length: 5 }, (_, i) => at(Math.sign(x) * (i + 1), Math.sign(z) * (i + 1))),
+    );
+  }
+  const obstacle = routes(make(1, wolf(2)), all).get('4,0');
+  assert.equal(obstacle.length, 4);
+  assert.ok(!obstacle.some((p) => p.x === 2 && !p.z));
+  const magic = make(0, wolf(3));
+  const cast = (b, i, q, n = 2) =>
+    play(b, all, 'power', q, (size) => Math.min(size, n), undefined, undefined, undefined, i);
+  assert.ok(cast(magic, 0, at(12)));
+  assert.equal(magic.actions, 1);
+  assert.equal(cast(magic, 3, at(0)), undefined);
+  assert.equal(armor(actor(magic)), 14);
+  assert.ok(cast(magic, 3, at(0)));
+  assert.equal(cast(magic, 0, at(3)), undefined);
+  assert.equal(remaining(actor(magic), 0), 1);
+  run(magic, 'end');
+  assert.equal(routes(magic, all).size, 1);
+  run(magic, 'end');
+  assert.equal(magic.units[1].states.root, undefined);
+  actor(magic).hp = 4;
+  cast(magic, 2, at(0));
+  assert.equal(actor(magic).hp, 8);
+  run(magic, 'end');
+  assert.equal(armor(magic.units[0]), 12);
+  run(magic, 'end');
+  assert.equal(possible(magic, 'power', 2), false);
+  const burn = make(0, wolf(2));
+  cast(burn, 1, at(2));
+  run(burn, 'end');
+  assert.equal(actor(burn).hp, 7);
+  const saved = make(0, wolf(3));
+  cast(saved, 0, at(3), 20);
+  assert.equal(saved.units[1].hp, 8);
+  assert.ok(!saved.units[1].states);
+  const custom = make(1, wolf(1));
+  actor(custom).profile = { notes: '', powers: [power('Яд', 'poison')] };
+  assert.ok(validProfile(actor(custom).profile));
+  assert.ok(!validProfile({ notes: '', powers: [{ ...powers(actor(custom))[0], die: 500 }] }));
+  cast(custom, 0, at(1));
+  run(custom, 'end');
+  const rolls = [20, 2];
+  play(custom, all, 'attack', at(0), () => rolls.shift());
+  assert.equal(custom.units[0].hp, 28);
+  console.log('Straight routes, detour, charges, saves, healing, poison, ward, roots and burning OK');
   const b = make(1, wolf(1), wolf(3));
   assert.equal(b.units[1].init, b.units[2].init);
   assert.equal(actor(b).name, 'Ян');
