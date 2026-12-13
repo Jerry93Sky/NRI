@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Встреча у переправы](prototypes/alder-ford/README.md) · локальная пошаговая встреча с волком, броски d20, лёд, лечение, вспышка фонаря и проверка ловкости у сундука. Чередование героев на одном устройстве. Серверные кампании не подключены.
+
 [Мастерская карт](prototypes/alder-ford/README.md) · локальный изометрический прототип с видом [«У переправы»](prototypes/alder-ford/screens/volume-start.png), [детализированной травой](prototypes/alder-ford/screens/detail-new-grass.png), [портретами персонажей](prototypes/alder-ford/screens/study-head.png), [моделями животных](prototypes/alder-ford/screens/study-side.png), [21 новой 3D-декорацией](prototypes/alder-ford/screens/volume-catalog.png), [таблицей размеров 57 позиций](prototypes/alder-ford/SCALE.md), [лодкой в масштабе персонажей](prototypes/alder-ford/screens/scale-after.png), построением по контуру, настройкой крыш, навесов и цветников, раскрытием домов и часовни прямо на карте, планировкой трёх этажей и одиночным или групповым входом.
 
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. После временного отказа тумана клиент учитывает паузу сервера. На расширенном столе доступна кнопка «Повторить загрузку». [Отзыв после партии](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).

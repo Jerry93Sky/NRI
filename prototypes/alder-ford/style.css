@@ -392,10 +392,10 @@ footer img,
   display: grid;
   gap: 3px;
 }
-.editing #levels:has([data-id="storey0"]) {
- right: 68px;
- max-height: calc(100vh - 200px);
- overflow: auto;
+.editing #levels:has([data-id='storey0']) {
+  right: 68px;
+  max-height: calc(100vh - 200px);
+  overflow: auto;
 }
 #levels span {
   padding: 4px 10px;
@@ -615,4 +615,114 @@ body[data-light='dusk'] #world:after {
 }
 body[data-light='night'] #world:after {
   background: radial-gradient(ellipse at center, transparent 42%, #0411249e);
+}
+
+#journey:not([hidden]) {
+  display: flex;
+  position: fixed;
+  left: 18px;
+  top: 82px;
+  gap: 4px;
+}
+#journey button {
+  min-height: 32px;
+  font-size: 13px;
+  padding: 5px 11px;
+  background: #1a1817ec;
+  color: #edd9b7;
+}
+#journey button:hover,
+#journey button.on {
+  color: #ffdc91;
+  border-color: #ffdc91;
+  background: #392a1b;
+}
+#encounter {
+  position: fixed;
+  top: 85px;
+  right: 80px;
+  width: 272px;
+  border: 1px solid #977a50;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #241e19f5, #101319f5);
+  padding: 16px;
+  box-shadow: 0 10px 24px #100a0866;
+  pointer-events: none;
+}
+#encounter strong {
+  display: block;
+  font: 20px Georgia;
+  margin: 9px 0;
+}
+#encounter .life {
+  background: #452c2b;
+  height: 4px;
+}
+#encounter i {
+  display: block;
+  background: #d66547;
+  height: 100%;
+}
+#encounter .note {
+  color: #d9baa0;
+  font: 13px 'Segoe UI';
+  margin: 7px 0;
+}
+#encounter ol {
+  padding: 9px 0 0;
+  margin: 12px 0 0;
+  border-top: 1px solid #a68c6544;
+  list-style: none;
+  color: #d0c4ae;
+  font-size: 13px;
+  line-height: 1.55;
+}
+#encounter li:last-child {
+  color: #fff3d4;
+}
+#party em {
+  font-style: normal;
+  color: #74bfe6;
+}
+#party .on em {
+  color: #193857;
+}
+body:has(#encounter:not([hidden])) footer button {
+  display: grid;
+  gap: 3px;
+}
+footer button span {
+  font-size: 11px;
+  font-weight: 400;
+  color: #d3b88f;
+}
+footer button:hover span {
+  color: inherit;
+}
+footer button:disabled {
+  opacity: 0.52;
+  background: transparent;
+  color: #cebfa8;
+  cursor: default;
+}
+body:has(#encounter:not([hidden])) #levels {
+  display: none;
+}
+@media (max-width: 950px) {
+  #encounter {
+    top: 116px;
+    right: 62px;
+    width: 205px;
+    padding: 10px;
+  }
+  #encounter li:not(:last-child) {
+    display: none;
+  }
+  #journey:not([hidden]) {
+    top: 69px;
+    left: 8px;
+  }
+  body:has(#encounter:not([hidden])) #toast {
+    bottom: 150px;
+  }
 }

@@ -1,0 +1,120 @@
+import * as T from 'three';
+import type { Effect } from './encounter';
+import type { Point } from './world';
+
+const hues = {
+  ice: 0x198bff,
+  heal: 0x0ae76c,
+  guard: 0xffdd85,
+  calm: 0xb692ff,
+  flare: 0xff620a,
+  strike: 0xffe6af,
+  bite: 0xff4b34,
+  flee: 0,
+  run: 0,
+};
+export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Vector3) {
+  const batch = new T.Group();
+  scene.add(batch);
+  const mat = new T.MeshBasicMaterial({
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const mist = document.createElement('canvas');
+  mist.width = mist.height = 128;
+  const c = mist.getContext('2d')!,
+    gradient = c.createRadialGradient(64, 64, 1, 64, 64, 64);
+  gradient.addColorStop(0, '#fff');
+  gradient.addColorStop(0.24, '#ffffffaa');
+  gradient.addColorStop(1, '#ffffff00');
+  c.fillStyle = gradient;
+  c.fillRect(0, 0, 128, 128);
+  const aura = new T.Sprite(
+    new T.SpriteMaterial({
+      map: new T.CanvasTexture(mist),
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  batch.add(aura);
+  const core = new T.Mesh(new T.OctahedronGeometry(0.043), new T.MeshBasicMaterial({ color: 0xe6fcff }));
+  const wave = new T.Mesh(new T.RingGeometry(0.91, 1, 64), mat);
+  wave.rotation.x = -Math.PI / 2;
+  const particles = new T.InstancedMesh(new T.OctahedronGeometry(0.023), mat, 54);
+  particles.frustumCulled = false;
+  const pose = new T.Object3D();
+  batch.add(core, wave, particles);
+  batch.visible = false;
+  const queue: Effect[] = [];
+  let clock = 0;
+  return {
+    push: (effect: Effect) => queue.push(effect),
+    get busy() {
+      return !!queue.length;
+    },
+    reset() {
+      queue.length = 0;
+      clock = 0;
+      batch.visible = false;
+    },
+    frame(dt: number) {
+      const e = queue[0];
+      if (!e) return;
+      const walk = e.kind === 'run',
+        duration = walk ? 0.68 : e.kind === 'ice' || e.kind === 'heal' ? 0.94 : 0.67;
+      clock += dt;
+      const t = Math.min(1, clock / duration),
+        a = ground(e.from),
+        b = ground(e.to);
+      if (walk) {
+        enemy.position.lerpVectors(a, b, t);
+        enemy.position.y += Math.sin(t * Math.PI) * 0.052;
+      } else {
+        batch.visible = true;
+        mat.color.setHex(hues[e.kind]);
+        mat.opacity = Math.min(1, (1 - t) * 3.3);
+        const hit = Math.max(0, (t - 0.45) / 0.55),
+          fly = Math.min(1, t / 0.49);
+        a.y += e.kind === 'bite' ? 0.21 : e.kind === 'flare' ? 0.46 : 0.39;
+        b.y += e.kind === 'bite' || e.kind === 'heal' ? 0.33 : 0.215;
+        const path = (p: T.Vector3, u: number) => {
+          p.lerpVectors(a, b, u);
+          p.y += 0.32 * Math.sin(Math.PI * u);
+        };
+        path(core.position, fly);
+        aura.position.copy(core.position);
+        aura.material.color.copy(mat.color);
+        aura.scale.setScalar(0.68 + hit * 0.72);
+        aura.material.opacity = mat.opacity * 0.83;
+        core.lookAt(b);
+        core.scale.set(1 - hit, 1 - hit, (e.kind === 'ice' ? 2.9 : 1) * (1 - hit));
+        wave.position.copy(b);
+        wave.position.y -= 0.14;
+        wave.scale.setScalar(0.61 * Math.sqrt(hit));
+        for (let j = 0; j < 54; j++) {
+          const h = j * 2.39996,
+            u = j / 54,
+            r = 0.016 + u * 0.104 + 0.38 * hit * (0.3 + u);
+          path(pose.position, Math.max(0, fly - u * 0.43 * (1 - hit)));
+          pose.position.x += Math.cos(h) * r;
+          pose.position.z += Math.sin(h) * r;
+          pose.position.y +=
+            hit * (e.kind === 'heal' ? 0.66 * u : 0.27 * Math.sin(h * 3)) + 0.03 * Math.sin(h * 5 + t * 12);
+          pose.rotation.set(h + t * 6, h, 0);
+          pose.scale.set(0.55 - u * 0.39, (e.kind === 'ice' ? 1.9 : 1) * (1 - u * 0.8), 0.42);
+          pose.updateMatrix();
+          particles.setMatrixAt(j, pose.matrix);
+        }
+        particles.instanceMatrix.needsUpdate = true;
+      }
+      if (t === 1) {
+        queue.shift();
+        clock = 0;
+        batch.visible = false;
+      }
+    },
+  };
+}

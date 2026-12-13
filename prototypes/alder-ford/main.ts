@@ -1,3 +1,19 @@
+import {
+  type Action,
+  type Board,
+  type Fight,
+  begin,
+  clear,
+  die,
+  lamps,
+  recover,
+  resolve,
+  tracks,
+  vitality,
+  who,
+} from './encounter';
+import { magic } from './magic';
+import { dist } from './world';
 import { porch } from './porch';
 import { Site } from './site';
 import { metre, sill } from './units';
@@ -86,7 +102,8 @@ let width = 28,
 let shownAngle = angle,
   shownWidth = width;
 const focus = target.clone();
-let motion = !matchMedia('(prefers-reduced-motion: reduce)').matches,
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let motion = !reducedMotion,
   weather = 0,
   gridEnabled = false;
 const forecast = document.querySelector<HTMLSelectElement>('#weather')!;
@@ -395,6 +412,220 @@ let open = doors[1],
   finish = () => {},
   timer = 0;
 let cut = false;
+let fight: Fight | undefined,
+  fast = false;
+let dark = new Set<string>();
+const tried = new Set<string>();
+function lockAttempt() {
+  if (edit || inside || level !== 1 || !exists(2) || hasKey || fight) return;
+  return map.find(
+    (o) =>
+      o.kind === 'chest' &&
+      !open.has(key(o)) &&
+      !tried.has(hero + ':' + key(o)) &&
+      exposed(o) &&
+      approaches(o).some((q) => same(q, actors[hero])),
+  );
+}
+const reachable = new T.InstancedMesh(
+  new T.RingGeometry(0.067, 0.08, 24),
+  new T.MeshBasicMaterial({
+    color: '#ffdc95',
+    side: T.DoubleSide,
+    transparent: true,
+    opacity: 0.76,
+    depthWrite: false,
+  }),
+  12,
+);
+reachable.frustumCulled = false;
+reachable.count = 0;
+scene.add(reachable);
+const beast = new T.Group();
+scene.add(beast);
+const spot = (p: Point) => new T.Vector3(p.x + 0.5, walkingSurface(p.x + 0.5, p.z + 0.5) + 0.028, p.z + 0.5);
+const effects = magic(scene, beast, spot);
+const board = (): Board => ({
+  map,
+  open,
+  party: actors,
+  dark,
+  present: actors.map((_, i) => exists(i) && actorLevels[i] === 1),
+  pass: (a, b) => land(b) && exposed(b) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
+});
+function focusFight() {
+  if (!fight) return;
+  initialFraming = false;
+  target.copy(spot(fight.foe)).lerp(spot(actors[hero]), 0.5);
+  width = Math.max(7.5, 2.1 * dist(actors[hero], fight.foe) + 4);
+  view();
+}
+function encounterHud() {
+  const panel = el('#encounter'),
+    tools = el('#journey');
+  const outdoor = !edit && !inside && level === 1;
+  tools.hidden = edit;
+  if (!edit)
+    tools.innerHTML =
+      button('pace', fast ? 'Бег' : 'Шаг', fast) +
+      button('check', 'd20') +
+      (outdoor && !fight ? button('tracks', 'Следы зверя') : '');
+  reachable.count = 0;
+  panel.hidden = !fight || !outdoor;
+  beast.visible = !!(fight && outdoor && (!fight.result || effects.busy));
+  if (!fight || !outdoor) return;
+  if (!beast.children.length) {
+    const wolf = model({ kind: 'wolf', side: false, x: 0, z: 0 });
+    wolf.position.set(0, 0, 0);
+    wolf.rotation.y = 0;
+    wolf.scale.setScalar(metre * 1.22);
+    const mark = new T.Mesh(
+      new T.RingGeometry(0.332, 0.361, 64),
+      new T.MeshBasicMaterial({ color: '#ff6744', side: T.DoubleSide }),
+    );
+    mark.rotation.x = -Math.PI / 2;
+    beast.add(wolf, mark);
+  }
+  const f = fight,
+    b = board(),
+    p = actors[hero],
+    range = dist(p, f.foe);
+  if (!effects.busy) beast.position.copy(spot(f.foe));
+  if (!effects.busy && !f.result && !path.length) {
+    const blocked = actors.filter((_, i) => i !== hero && b.present[i]).concat(f.foe);
+    for (let x = p.x - f.steps; x <= p.x + f.steps; x++)
+      for (let z = p.z - f.steps; z <= p.z + f.steps; z++) {
+        const q = { x, z };
+        if (same(p, q) || dist(p, q) > f.steps || !land(q)) continue;
+        const way = route(p, [q], map, open, blocked, (a, c) => dist(p, c) <= f.steps && b.pass(a, c));
+        if (way && way.length <= f.steps)
+          reachable.setMatrixAt(
+            reachable.count++,
+            new T.Matrix4().makeRotationX(-Math.PI / 2).setPosition(spot(q)),
+          );
+      }
+    reachable.instanceMatrix.needsUpdate = true;
+  }
+  (beast.children[1] as T.Mesh<T.RingGeometry, T.MeshBasicMaterial>).material.color.setHex(
+    f.frozen ? 0x6adfff : 0xff6744,
+  );
+  beast.rotation.y = Math.atan2(p.x - f.foe.x, p.z - f.foe.z);
+  const canSee = clear(b, p, f.foe),
+    canCast = range <= 4 && canSee;
+  panel.innerHTML =
+    '<small>РАУНД ' +
+    f.round +
+    '　/　' +
+    (f.result ? 'ИТОГ' : 'ХОД · ' + names[hero]) +
+    '</small><strong></strong><div class="life"><i style="width:' +
+    (f.life / 16) * 100 +
+    '%"></i></div><div class="note"></div><ol></ol>';
+  panel.querySelector('strong')!.textContent = f.result || 'Сумрачный волк　' + f.life + '/16';
+  panel.querySelector('.note')!.textContent = f.result
+    ? 'Встреча окончена'
+    : (f.frozen ? 'Скован · ' : '') +
+      (canSee ? 'До цели ' + range + ' ш.' : 'Цель за преградой') +
+      ' · защита 12';
+  for (const line of f.log.slice(-4)) {
+    const li = document.createElement('li');
+    li.textContent = line;
+    panel.querySelector('ol')!.appendChild(li);
+  }
+  el('#party').innerHTML = who
+    .map((name, i) =>
+      b.present[i]
+        ? button(
+            'p' + i,
+            '<i class="face f' +
+              i +
+              '"></i>' +
+              name +
+              '<span>' +
+              f.hp[i] +
+              '/' +
+              vitality[i] +
+              ' ♥</span><em>' +
+              f.focus[i] +
+              ' ✦</em>',
+            hero === i,
+          )
+        : '',
+    )
+    .join('');
+  const bar = el('footer');
+  const act = (id: Action, label: string, hint: string, enabled = true) =>
+    '<button data-id="round-' +
+    id +
+    '" ' +
+    (enabled ? '' : 'disabled') +
+    '><b>' +
+    label +
+    '</b><span>' +
+    hint +
+    '</span></button>';
+  bar.innerHTML = f.result
+    ? button('resume', 'Продолжить путь') + button('again', 'Повторить встречу')
+    : button('focusFoe', 'Шаги · ' + f.steps + '/2') +
+      act('strike', 'Удар', 'd20 + ' + (hero ? 6 : 4) + ' · рядом', range === 1 && canSee) +
+      act('ice', 'Лёд', '1✦ · 1d6 + 2', canCast && f.focus[hero] > 0) +
+      act(
+        'heal',
+        'Исцелить',
+        '1✦ · раненый',
+        f.focus[hero] > 0 && f.hp.some((h, i) => b.present[i] && h < vitality[i]),
+      ) +
+      act('flare', 'Вспышка', 'фонарь · −4', !!lamps(f, b).length) +
+      act('calm', 'Успокоить', 'd20 + ' + ((hero ? 2 : 5) + (f.frozen ? 4 : 0)) + ' ≥ 13', canCast) +
+      act('guard', 'Защита', '+5 · конец хода') +
+      act('flee', 'Отступить', 'выйти из боя');
+  if (effects.busy || path.length)
+    for (const button of bar.querySelectorAll('button')) button.disabled = true;
+}
+function encounterAction(id: string, lamp?: Piece) {
+  if (effects.busy || path.length) {
+    say('Дождись завершения действия');
+    return;
+  }
+  if (id === 'tracks' || id === 'again') {
+    const foe = tracks(board(), hero);
+    if (!foe) {
+      say('Выйди на свободную дорогу и поищи следы снова.');
+      return;
+    }
+    fight = begin(foe, hero);
+    focusFight();
+    say('Щёлкни по дороге, чтобы пройти до двух шагов. Затем выбери действие.');
+  } else if (id === 'resume') fight = undefined;
+  else if (fight && id === 'focusFoe') {
+    focusFight();
+    say('Выбери место на земле. За ход можно пройти до двух шагов.');
+    return;
+  } else if (fight && id.startsWith('round-')) {
+    const error = resolve(
+      fight,
+      board(),
+      id.slice(6) as Action,
+      (e) => {
+        if (motion) effects.push(e);
+      },
+      lamp,
+    );
+    if (error) {
+      say(error);
+      return;
+    }
+    say('');
+    hero = fight.turn;
+    if (!fight.result) focusFight();
+  } else return;
+  if (id === 'round-flare') refresh();
+  else {
+    hud();
+    saveGame();
+    invalidate();
+  }
+}
+
 function signature(atlas: Atlas = world) {
   return JSON.stringify([
     atlas.heights,
@@ -416,6 +647,10 @@ function saveGame() {
       slot + '.run',
       JSON.stringify({
         version: signature(),
+        fight,
+        fast,
+        dark: [...dark],
+        tried: [...tried],
         actors: inside ? inside.outside : actors,
         visit: inside
           ? {
@@ -492,7 +727,18 @@ function restoreGame() {
     hasKey = !!s.hasKey;
     hasBell = !!s.hasBell;
     tolls = s.tolls;
+    fast = s.fast === true;
+    dark = new Set(
+      map.filter((o) => o.kind === 'lamp' && Array.isArray(s.dark) && s.dark.includes(key(o))).map(key),
+    );
+    for (const chest of world.layers[1].filter((o) => o.kind === 'chest'))
+      for (const i of [0, 1]) {
+        const id = i + ':' + key(chest);
+        if (Array.isArray(s.tried) && s.tried.includes(id)) tried.add(id);
+      }
     switchTo(actorLevels[hero]);
+    if (level === 1 && !s.visit) fight = recover(s.fight, board(), hero);
+    if (fight) focusFight();
     for (const h of world.layers[1].filter((o) => foundation(o)))
       plans(h).forEach((items, i) => {
         const id = address(h, i);
@@ -637,6 +883,11 @@ function refresh() {
     g.userData.p = p;
     g.userData.units = level === 1 ? outdoorScale(p.kind) : 1;
     g.userData.unlit = lighting.includes(p.kind) && open.has(key(p));
+    if (!edit && level === 1 && p.kind === 'lamp' && dark.has(key(p))) {
+      g.userData.unlit = true;
+      for (const child of [...g.children])
+        if (child instanceof T.Mesh && child.material instanceof T.MeshBasicMaterial) g.remove(child);
+    }
     objects.add(g);
     if (
       !g.userData.unlit &&
@@ -729,11 +980,19 @@ function move(goal: Point[], action = () => {}) {
     goal,
     map,
     open,
-    inside ? [] : actors.filter((_, i) => i !== hero && actorLevels[i] === level && exists(i)),
-    (a, b) => land(b) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
+    inside
+      ? []
+      : actors
+          .filter((_, i) => i !== hero && actorLevels[i] === level && exists(i))
+          .concat(fight ? [fight.foe] : []),
+    (a, b) => land(b) && (!fight || exposed(b)) && Math.abs(altitude(a) - altitude(b)) <= 0.85,
   );
   if (!trail) {
     say('Проход закрыт. Нажми на дверь или выбери другой путь.');
+    return;
+  }
+  if (fight && trail.length > fight.steps) {
+    say('Осталось шагов · ' + fight.steps);
     return;
   }
   if (!trail.length) {
@@ -742,6 +1001,7 @@ function move(goal: Point[], action = () => {}) {
     return;
   }
   path = trail;
+  reachable.count = 0;
   finish = action;
   points.count = path.length;
   path.forEach((v, i) =>
@@ -778,6 +1038,14 @@ function approaches(p: Piece) {
   );
 }
 function interact(p: Piece) {
+  if (!inside && level === 1 && p.kind === 'lamp') {
+    move(approaches(p), () => {
+      if (!dark.delete(key(p))) dark.add(key(p));
+      say(dark.has(key(p)) ? 'Фонарь погашен' : 'Фонарь зажжён · его свет можно использовать в бою');
+      refresh();
+    });
+    return;
+  }
   if (inside) {
     if (delta(p.kind)) {
       move([p], () => travel(p));
@@ -857,7 +1125,10 @@ function interact(p: Piece) {
       }
     } else if (p.kind === 'chest') {
       if (open.has(id)) say('Сундук пуст');
-      else if (!hasKey && exists(2)) say('Заперто · спроси ключ у Руты');
+      else if (!hasKey && exists(2))
+        say(
+          lockAttempt() ? 'Замок · испытай ловкость или попроси ключ у Руты' : 'Заперто · спроси ключ у Руты',
+        );
       else {
         hasBell = true;
         open.add(id);
@@ -870,6 +1141,31 @@ function interact(p: Piece) {
 function task(id: string) {
   if (path.length) {
     say('Герой уже в пути');
+    return;
+  }
+  if (id === 'dex') {
+    const chest = lockAttempt();
+    if (!chest) {
+      hud();
+      return;
+    }
+    const roll = die(20),
+      bonus = hero === 0 ? 5 : 2,
+      success = roll + bonus >= 14;
+    tried.add(hero + ':' + key(chest));
+    if (success) {
+      open.add(key(chest));
+      hasBell = true;
+    }
+    say(
+      'Ловкость · ' +
+        roll +
+        ' + ' +
+        bonus +
+        ' против 14 · ' +
+        (success ? 'Колокольчик у группы' : 'Не вышло. Попроси ключ у Руты.'),
+    );
+    refresh();
     return;
   }
   if (id === 'toggleParty') {
@@ -973,6 +1269,10 @@ function chime() {
   } catch {}
 }
 function reset() {
+  fight = undefined;
+  effects.reset();
+  dark.clear();
+  tried.clear();
   roomStates.clear();
   actorLevels = [1, 1, 1];
   if (!edit) switchTo(1);
@@ -1243,6 +1543,12 @@ function hud() {
       (entrances.length ? button('visitList', 'Войти…') : '') +
       button('reset', 'Заново');
   if (inside) roomHud();
+  if (lockAttempt())
+    el('footer').insertAdjacentHTML(
+      'afterbegin',
+      button('dex', 'Ловкость · d20 + ' + (hero === 0 ? 5 : 2) + ' ≥ 14'),
+    );
+  encounterHud();
 }
 const file = document.querySelector<HTMLInputElement>('#file')!;
 file.onchange = async () => {
@@ -1308,6 +1614,35 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
   const id = b.dataset.id || b.id;
+  if (!edit) {
+    if (id === 'pace') {
+      fast = !fast;
+      saveGame();
+      encounterHud();
+      say(fast ? 'Бег · 3,6 м/с' : 'Шаг · 1,65 м/с');
+      return;
+    }
+    if (id === 'check') {
+      say(names[hero] + ' · d20 → ' + die(20));
+      return;
+    }
+    if (
+      id === 'tracks' ||
+      id === 'resume' ||
+      id === 'again' ||
+      id === 'focusFoe' ||
+      id.startsWith('round-')
+    ) {
+      encounterAction(id);
+      return;
+    }
+    if (fight && !['motion', 'help', 'home', 'plus', 'minus', 'rot', 'fordView'].includes(id)) {
+      if (id === 'p' + hero) focusFight();
+      else if (id === 'edit') say('Сначала заверши встречу или отступи.');
+      else if (id === 'p0' || id === 'p1') say('Сейчас ходит ' + names[hero]);
+      return;
+    }
+  }
   if (drafting) {
     if (id === 'buildOutline') {
       buildOutline();
@@ -2011,6 +2346,22 @@ canvas.onpointerup = (e) => {
     change(candidate(v));
     return;
   }
+  if (fight) {
+    if (fight.result || effects.busy || path.length) return;
+    const o = hitPiece();
+    if (o?.kind === 'lamp') {
+      encounterAction('round-flare', o);
+      return;
+    }
+    if (hit(beast)) {
+      encounterAction(dist(actors[hero], fight.foe) === 1 ? 'round-strike' : 'focusFoe');
+      return;
+    }
+    const q = { x: Math.floor(v.x), z: Math.floor(v.z) };
+    if (land(q) && exposed(q)) move([q]);
+    else say('Здесь не пройти');
+    return;
+  }
   const i = models.findIndex((m, i) => actorLevels[i] === level && m.visible && hit(m));
   if (i === 2) {
     task('ruta');
@@ -2098,10 +2449,17 @@ renderer.setAnimationLoop((time) => {
     focus.distanceToSquared(target) > 0.000001 ||
     Math.abs(shownAngle - angle) > 0.0001 ||
     Math.abs(shownWidth - width) > 0.001;
-  if (!dirty && !path.length && !moving && (!motion || time - last < 32)) return;
+  if (!dirty && !path.length && !effects.busy && !moving && (!motion || time - last < 32)) return;
   dirty = false;
   const dt = Math.min(0.12, (time - last) / 1000);
   if (motion) elapsed += dt;
+  if (effects.busy) {
+    effects.frame(dt);
+    if (!effects.busy) {
+      encounterHud();
+      invalidate();
+    }
+  }
   const k = motion ? 1 - Math.exp(-dt * 12) : 1;
   focus.lerp(target, down?.drag ? 1 : k);
   shownAngle += (angle - shownAngle) * k;
@@ -2120,7 +2478,8 @@ renderer.setAnimationLoop((time) => {
     );
     direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     const remaining = Math.hypot(to.x - m.position.x, to.z - m.position.z);
-    m.position.lerp(to, Math.min(1, (dt * 4) / Math.max(remaining, 0.0001)));
+    const speed = (fast ? 3.6 : 1.65) * (level === 1 ? metre : 1);
+    m.position.lerp(to, !reducedMotion ? Math.min(1, (dt * speed) / Math.max(remaining, 0.0001)) : 1);
     m.position.y = walkingSurface(m.position.x, m.position.z) + (level === 1 ? 0.018 : 0.06);
     const screen = (inside ? site.toMap(m.position) : m.position.clone()).project(camera);
     if (Math.abs(screen.x) > 0.77 || Math.abs(screen.y) > 0.62) {
@@ -2137,12 +2496,18 @@ renderer.setAnimationLoop((time) => {
         }
       }
       actors[hero] = step;
+      if (fight) {
+        fight.steps--;
+        encounterHud();
+        saveGame();
+      }
       points.count = path.length;
       vision();
       if (!path.length) invalidate();
       if (cut !== contents() || houses.some((h) => h.roof.visible === revealed(h))) refresh();
       if (!path.length) {
         finish();
+        if (!inside && !fight && level === 1) hud();
         saveGame();
       }
     }
@@ -2150,7 +2515,7 @@ renderer.setAnimationLoop((time) => {
   const entering = inside && inside.arrival !== undefined ? inside : undefined;
   if (entering) {
     const r = entering;
-    r.arrival = motion ? r.arrival! + Math.min(dt, 0.045) : 1;
+    r.arrival = motion ? r.arrival! + Math.min(dt, 0.045) * (fast ? 0.7 : 0.34) : 1;
     const door = entry(r.host);
     for (let i = 0; i < 2; i++) {
       if (actorLevels[i] !== 3) continue;
@@ -2188,7 +2553,7 @@ renderer.setAnimationLoop((time) => {
       elapsed,
       dt,
       entering && actorLevels[i] === 3
-        ? dt * 3.4
+        ? dt * (fast ? 3.6 : 1.65)
         : i === hero && p && !inside
           ? Math.min(0.25, from.distanceTo(m.position) / (level === 1 ? metre : 1))
           : i === hero && p

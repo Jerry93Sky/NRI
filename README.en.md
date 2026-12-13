@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Encounter at the ford](prototypes/alder-ford/README.md) · local turn-based wolf encounter, d20 rolls, ice, healing, lantern flare and a chest dexterity check. Heroes take turns on one device. Server campaigns are separate.
+
 [Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype with a [village crossing](prototypes/alder-ford/screens/volume-start.png), [detailed turf](prototypes/alder-ford/screens/detail-new-grass.png), [character portraits](prototypes/alder-ford/screens/study-head.png), [animal models](prototypes/alder-ford/screens/study-side.png), [21 new 3D props](prototypes/alder-ford/screens/volume-catalog.png), [dimensions for all 57 catalog entries](prototypes/alder-ford/SCALE.md), a [skiff scaled to the party](prototypes/alder-ford/screens/scale-after.png), outline-based construction, editable roof pitch, awnings, window boxes, in-place house and chapel cutaways, up to three editable storeys and solo or party entry.
 
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. Fog retries respect the server's requested delay. The advanced table offers a Retry loading button. [Playtest feedback](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
