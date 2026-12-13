@@ -174,7 +174,10 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
     const refreshInitiative = () => {
       const revision = ++initiativeRequest;
       void api<InitiativeView>(`/api/campaigns/${campaignId}/initiative`).then((view) => {
-        if (current() && revision === initiativeRequest) setInitiative(view);
+        if (current() && revision === initiativeRequest) {
+          if (!view.tracker) updateInitiative(view);
+          else setInitiative(view);
+        }
       }).catch(report);
     };
 
@@ -369,7 +372,11 @@ export function useTabletopSync({ user, campaign, preferredSceneId, socket, setC
       reload({ sceneId });
     };
     const onInitiative = (view: InitiativeView & { campaignId?: string }) => {
-      if (current() && view.campaignId === campaignId) refreshInitiative();
+      if (!current() || view.campaignId !== campaignId) return;
+      // The subscribed event already carries this role's projection. Restricted
+      // observers receive initiative:invalidated instead and still fetch it.
+      initiativeRequest++;
+      setInitiative(view);
     };
     const onVisibilityInvalidated = ({ sceneId, refreshSceneMetadata }: { sceneId: string; refreshSceneMetadata?: boolean }) => {
       if (!current() || sceneIdRef.current !== sceneId) return;

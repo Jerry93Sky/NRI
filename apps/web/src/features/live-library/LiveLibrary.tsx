@@ -86,7 +86,7 @@ function Library({campaignId,sceneId,viewerId,active=true,language,socket,assets
   const [open,setOpen]=useState(true),[tab,setTab]=useState<'sources'|'session'|'quick'>('sources');
   const [update,setUpdate]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
   const [view,setView]=useState<DirectorView|null>(null),[materials,setMaterials]=useState<MaterialRow[]>([]),
-    [maps,setMaps]=useState<MapProjectRow[]>([]),[definitions,setDefinitions]=useState<ItemRecord[]>([]),[sheets,setSheets]=useState<Cards>([]);
+    [maps,setMaps]=useState<MapProjectRow[]>([]),[published,setPublished]=useState<ItemRecord[]>([]),[sessionItems,setSessionItems]=useState<ItemRecord[]>([]),[sheets,setSheets]=useState<Cards>([]);
   const [search,setSearch]=useState(''),[kind,setKind]=useState(''),[folder,setFolder]=useState('');
   const [collection,setCollection]=useState<'all'|'favorites'|'recent'>('all'),[selected,setSelected]=useState('');
   const [recipient,setRecipient]=useState(''),[selectedMaterial,setSelectedMaterial]=useState(''),[archive,setArchive]=useState(false);
@@ -101,14 +101,17 @@ function Library({campaignId,sceneId,viewerId,active=true,language,socket,assets
   useEffect(()=>{try{localStorage.setItem(storage,JSON.stringify(recent));}catch{/* The recent view works in memory. */}},[storage,recent]);
   useEffect(()=>{try{localStorage.setItem(storage+'.favorites',JSON.stringify(favorites));}catch{/* Favorites still work in memory. */}},[storage,favorites]);
   function remember(id:string){setRecent(old=>[id,...old.filter(i=>i!==id)].slice(0,20));}
+  const definitions = mergeItems(published, sessionItems);
   const refresh=useCallback(()=>setUpdate(i=>i+1),[]);
+  const [catalog, setCatalog] = useState(0);
+  const refreshAll = useCallback(() => { refresh(); setCatalog(i => i + 1); }, [refresh]);
   useEffect(()=>{
     if(!active||!open)return;
     const reload=(message:{campaignId:string})=>{if(message.campaignId===campaignId)refresh();};
     socket?.on('adventure:changed',reload);socket?.on('character:changed',reload);socket?.on('membership:list_changed',reload);
-    window.addEventListener('focus',refresh);
-    return ()=>{socket?.off('adventure:changed',reload);socket?.off('character:changed',reload);socket?.off('membership:list_changed',reload);window.removeEventListener('focus',refresh);};
-  },[active,open,socket,campaignId,refresh]);
+    window.addEventListener('focus',refreshAll);
+    return ()=>{socket?.off('adventure:changed',reload);socket?.off('character:changed',reload);socket?.off('membership:list_changed',reload);window.removeEventListener('focus',refreshAll);};
+  },[active,open,socket,campaignId,refresh,refreshAll]);
   useEffect(()=>{
     if(!active||!open)return;
     const c=new AbortController(),opt={signal:c.signal};
@@ -123,19 +126,32 @@ function Library({campaignId,sceneId,viewerId,active=true,language,socket,assets
       }
     }).catch(()=>{if(!c.signal.aborted)setView(null);});
     void Promise.all([
-      api<{materials:MaterialRow[]}>('/api/master-studio/materials',opt),
-      api<{projects:MapProjectRow[]}>('/api/map-studio/projects',opt),
-      api<{items:ItemRecord[]}>('/api/item-studio/definitions?view=published',opt),api<{items:ItemRecord[]}>(path+'/session-items',opt),
+      api<{items:ItemRecord[]}>(path+'/session-items',opt),
       api<unknown>('/api/campaigns/'+campaignId+'/characters',opt),
-    ]).then(([master,maps,library,session,characters])=>{
+    ]).then(([session,characters])=>{
       if(c.signal.aborted)return;
-      setMaterials(master.materials.filter(m=>!m.archived));
-      setMaps(maps.projects.filter(m=>!m.archivedAt));
-      setDefinitions(mergeItems(library.items,session.items));
+      setSessionItems(session.items);
       setSheets(characterPersistenceResponses.characters.parse(characters).items.filter(c=>!c.archivedAt));
     }).catch(e=>{if(!c.signal.aborted)setError(describeError(e,(en,ru)=>language==='ru'?ru:en));});
     return ()=>c.abort();
   },[active,open,path,update,campaignId,language]);
+
+  // Personal catalogs cannot change as a result of a party member editing a sheet.
+  useEffect(() => {
+    if (!active || !open) return;
+    const c = new AbortController(), opt = {signal: c.signal};
+    void Promise.all([
+      api<{materials:MaterialRow[]}>('/api/master-studio/materials', opt),
+      api<{projects:MapProjectRow[]}>('/api/map-studio/projects', opt),
+      api<{items:ItemRecord[]}>('/api/item-studio/definitions?view=published', opt),
+    ]).then(([master, maps, library]) => {
+      if (c.signal.aborted) return;
+      setMaterials(master.materials.filter(m => !m.archived));
+      setMaps(maps.projects.filter(m => !m.archivedAt));
+      setPublished(library.items);
+    }).catch(e => { if (!c.signal.aborted) setError(describeError(e,(en,ru)=>language==='ru'?ru:en)); });
+    return () => c.abort();
+  }, [active, open, campaignId, language, catalog]);
 
   async function perform(work:(requestId:string)=>Promise<unknown>,payload:unknown,message:string){
     if(locking.current)return false;
@@ -288,6 +304,7 @@ function Library({campaignId,sceneId,viewerId,active=true,language,socket,assets
     recipient?t('Added to inventory','Добавлено в инвентарь'):undefined);
   const savePersonalMaterial=(document:PersonalMaterial)=>perform(async id=>{
     await api('/api/master-studio/materials',{method:'POST',body:JSON.stringify({id,document:materialDocumentSchema.parse(document)})});
+    setCatalog(i => i + 1);
   },['personal-material',document],t('Saved to your personal library','Сохранено в личную библиотеку'));
   const saveItemDraft=(draft:{title:string;description:string;quantity:number})=>{
     const document={...blankItem(draft.title.trim()),description:draft.description,stackable:draft.quantity>1,defaultQuantity:draft.quantity};
@@ -318,6 +335,7 @@ function Library({campaignId,sceneId,viewerId,active=true,language,socket,assets
     const document=materialDocumentSchema.safeParse({kind:'NPC',title:token.name,gmNotes:includeNote?token.gmNote??'':'',image});
     if(!document.success)throw Error('ART_UNAVAILABLE');
     await api('/api/master-studio/materials',{method:'POST',body:JSON.stringify({id,document:document.data})});
+    setCatalog(i => i + 1);
   },['personal-npc',sceneId,token.id,token.version,includeNote],t('NPC copied to your personal library','NPC скопирован в личную библиотеку'));
   return <details open={open} className="live-library" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{t('Live Library','Библиотека сессии')}</summary>

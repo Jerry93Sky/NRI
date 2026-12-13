@@ -17,6 +17,16 @@ export async function activeSession(tokenHash: string) {
 export async function userForCookie(cookieValue?: string) {
   return cookieValue ? (await activeSession(digest(cookieValue)))?.user ?? null : null;
 }
+// A quota identity grants no access. Handlers still verify the live session
+// and membership after the request body has arrived.
+export async function quotaUserId(request: { cookies: Record<string, string | undefined> }) {
+  const token = request.cookies[cookieName];
+  if (!token) return;
+  const [session] = await db.select({ id: sessions.userId }).from(sessions)
+    .where(and(eq(sessions.tokenHash, digest(token)), gt(sessions.expiresAt, new Date()))).limit(1);
+  return session?.id;
+}
+
 export async function requireUser(request: { cookies: Record<string, string | undefined> }, reply: { code: (status: number) => { send: (value: unknown) => unknown } }) {
   const user = await userForCookie(request.cookies[cookieName]);
   if (!user) { reply.code(401).send({ error: 'UNAUTHENTICATED' }); return null; }
