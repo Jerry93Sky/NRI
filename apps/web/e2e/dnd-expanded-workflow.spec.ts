@@ -178,7 +178,11 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     async function setHealth(value: number) {
       const edit = dialog.getByRole('button', { name: 'Edit sheet', exact: true });
       if (await edit.isVisible()) await edit.click();
-      await dialog.locator('input[name="hit-points"]').fill(String(value));
+      // A save prompt on the player's screen can precede the GM's updated
+      // sheet. Check the GM's displayed HP before starting a new edit.
+      const health = dialog.locator('input[name="hit-points"]');
+      await expect(health).toHaveValue(String((await characterAfter()).values['hit-points']));
+      await health.fill(String(value));
       const save = dialog.getByRole('button', { name: 'Save sheet', exact: true });
       const response = manager.waitForResponse(item => item.url().endsWith(sheet) && item.request().method() === 'PATCH');
       await save.click();
