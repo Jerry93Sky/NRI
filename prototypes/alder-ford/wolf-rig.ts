@@ -1,8 +1,15 @@
+import { contact } from './furniture';
+import { crown } from './creature-finery';
+import { groundDelta } from './footing';
+import type { CreatureLook } from './powers';
 import * as T from 'three';
 
 // Skin only the encounter copies. Scenery uses the original static meshes.
-const skins = new WeakMap<T.BufferGeometry, T.BufferGeometry>();
-function skin(source: T.BufferGeometry) {
+const coats = new Map<string, WeakMap<T.BufferGeometry, T.BufferGeometry>>();
+function skin(source: T.BufferGeometry, look?: CreatureLook) {
+  const id = look ?? 'base',
+    skins = coats.get(id) ?? new WeakMap<T.BufferGeometry, T.BufferGeometry>();
+  coats.set(id, skins);
   const cached = skins.get(source);
   if (cached) return cached;
   const geo = source.clone(),
@@ -10,10 +17,31 @@ function skin(source: T.BufferGeometry) {
     indices: number[] = [],
     weights: number[] = [];
   const smooth = T.MathUtils.smoothstep;
+  const color = geo.attributes.color;
+  const fur = new T.Color(),
+    ember = new T.Color('#ee5e18');
   for (let i = 0; i < a.count; i++) {
     const x = a.getX(i),
       y = a.getY(i),
       z = a.getZ(i);
+    if (look === 'ash' || look === 'thorn') {
+      const mane = smooth(y, 0.42, 0.76) * (1 - smooth(z, 0.28, 0.49)) * smooth(z, -0.35, 0.2);
+      a.setX(i, x * (1 + (look === 'thorn' ? 0.34 : -0.14) * mane));
+      a.setY(i, y + mane * (look === 'thorn' ? 0.102 : -0.039));
+      if (color) {
+        fur.fromBufferAttribute(color, i);
+        if (look === 'ash') {
+          fur.multiplyScalar(0.19);
+          const vein = 0.5 + 0.5 * Math.sin(74 * z + 13 * Math.cos(y * 13) + 18 * x);
+          fur.lerp(ember, 0.74 * mane * smooth(vein, 0.94, 1));
+        } else {
+          fur.r *= 0.76;
+          fur.g *= 0.94;
+          fur.b *= 0.67;
+        }
+        color.setXYZ(i, fur.r, fur.g, fur.b);
+      }
+    }
     const tail = 1 - smooth(z, -0.62, -0.43);
     const head = smooth(z, 0.28, 0.52) * smooth(y, 0.46, 0.66);
     const leg = (1 - tail - head) * (1 - smooth(y, 0.32, 0.6)) * smooth(Math.abs(z), 0.05, 0.21);
@@ -25,7 +53,7 @@ function skin(source: T.BufferGeometry) {
   skins.set(source, geo);
   return geo;
 }
-export function wolfRig(root: T.Group) {
+export function wolfRig(root: T.Group, look?: CreatureLook) {
   root.userData.rigged = true;
   const bones = [
     [0, 0.54, 0],
@@ -51,7 +79,7 @@ export function wolfRig(root: T.Group) {
   const skeleton = new T.Skeleton(bones);
   for (const m of meshes)
     if (m instanceof T.Mesh) {
-      const actor = new T.SkinnedMesh(skin(m.geometry), m.material);
+      const actor = new T.SkinnedMesh(skin(m.geometry, look), m.material);
       actor.castShadow = m.castShadow;
       actor.receiveShadow = m.receiveShadow;
       actor.frustumCulled = false;
@@ -59,6 +87,9 @@ export function wolfRig(root: T.Group) {
       root.add(actor);
       actor.bind(skeleton, root.matrixWorld);
     }
+  if (look) crown(look, neck, body);
+  root.add(contact(0.8, 1.56));
+  if (look === 'thorn') root.scale.multiplyScalar(1.13);
   let phase = 0,
     run = 0;
   return (time: number, dt: number, step: number) => {
@@ -76,9 +107,10 @@ export function wolfRig(root: T.Group) {
       root.rotation.y +=
         Math.atan2(Math.sin(face - root.rotation.y), Math.cos(face - root.rotation.y)) *
         (1 - Math.exp(-dt * 20));
-    phase += step * 4.6;
+    const ember = look === 'ash',
+      thorn = look === 'thorn';
+    phase += step * (ember ? 5.3 : thorn ? 3.9 : 4.6);
     run = T.MathUtils.damp(run, step ? 1 : 0, 18, dt);
-    const ember = root.userData.signature === 'burn';
     const alive = 1 - down,
       breath = alive * Math.sin(time * (2.4 + style) + style * 5),
       pounce = swing * (0.76 + style * 0.45);
@@ -98,9 +130,38 @@ export function wolfRig(root: T.Group) {
       0.15 * Math.sin(time + style * 7) * alive,
       0.14 * recoil,
     );
-    tail.rotation.set(0.25 * run - 0.32 * windup, 0.32 * Math.sin(time * 4 + style) * alive, 0.14 * down);
+    tail.rotation.set(
+      0.25 * run - 0.32 * windup + 0.4 * Number(thorn),
+      (ember ? 0.49 : 0.32) * Math.sin(time * (ember ? 6 : thorn ? 2 : 4) + style) * alive,
+      0.14 * down,
+    );
+    if (thorn) {
+      neck.rotation.y += 0.21 * Math.sin(time * 1.35) * alive;
+      neck.rotation.x -= 0.33 * cast;
+      body.rotation.x += 0.105 * windup;
+      body.position.y -= 0.046 * windup;
+    }
+    if (ember) {
+      body.position.y += 0.095 * pounce + 0.031 * run;
+      neck.rotation.x += 0.14 * alive - 0.28 * pounce;
+      body.rotation.y = 0.27 * cast + 0.08 * run * Math.sin(phase);
+    }
+    const ground =
+      root.parent instanceof T.Group && root.parent.userData === root.userData ? root.parent : root;
+    const offset = ground === root ? 1 : 1 / root.scale.y;
+    const sample = (x: number, z: number) => groundDelta(ground, x / offset, z / offset) * offset;
+    const fore = sample(0, 0.29),
+      rear = sample(0, -0.32);
+    body.position.y += (fore + rear) / 2;
+    body.rotation.x += Math.atan2(rear - fore, 0.61) * alive;
+    body.rotation.z += 0.17 * Math.sin(Math.PI * down);
+    body.position.y -= 0.056 * Math.sin(Math.PI * down);
+
     legs.forEach((leg, i) => {
-      const stride = Math.sin(phase + (i === 0 || i === 3 ? 0 : Math.PI));
+      const stride = Math.sin(
+        phase + (ember ? (i < 2 ? 0.37 * i : Math.PI + 0.37 * i) : i === 0 || i === 3 ? 0 : Math.PI),
+      );
+      leg.position.y = -0.07 + (sample(leg.position.x, leg.position.z) - (i < 2 ? rear : fore)) * alive;
       leg.rotation.x =
         alive * (stride * run * 0.76 + (i < 2 ? 0.55 : -0.9) * pounce - 0.16 * windup) +
         down * (i < 2 ? 0.55 : -0.42);

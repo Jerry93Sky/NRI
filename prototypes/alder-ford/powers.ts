@@ -24,6 +24,21 @@ export type Power = {
   duration: number;
   uses: number;
 };
+// Model identifiers do not participate in rules or initiative grouping.
+export const looks = {
+  thorn: { form: 'wolf', name: 'Терновый вожак' },
+  witch: { form: 'mira', name: 'Ведьма переправы' },
+  bell: { form: 'yan', name: 'Звонарь' },
+  ash: { form: 'wolf', name: 'Угольный гончий' },
+  reed: { form: 'yan', name: 'Дозорный трясины' },
+  dew: { form: 'mira', name: 'Хранительница росы' },
+} as const;
+export type CreatureLook = keyof typeof looks;
+export const lookKeys = Object.keys(looks) as CreatureLook[];
+// Legacy snapshots keep their original silhouettes, even if a name matches a current preset.
+export function appearance<T extends { look?: CreatureLook | '' }>(s: T) {
+  return s.look || undefined;
+}
 export type Profile = { notes: string; powers: Power[] };
 export type Monster = Omit<Spec, 'x' | 'z'> & { profile: Profile };
 export const limits = {
@@ -119,37 +134,35 @@ export const validExtra = (u: Unit) =>
       u.spent.length <= powers(u).length &&
       u.spent.every((n, i) => integer(n, 0, powers(u)[i].uses))));
 export function collection(base: (form: Spec['form']) => Spec) {
-  function make(form: Spec['form'], name: string, max: number, notes: string, ...powers: Power[]): Monster {
+  function make(look: CreatureLook, max: number, notes: string, ...powers: Power[]): Monster {
+    const { form, name } = looks[look];
     const { x, z, ...stats } = base(form);
-    return { ...stats, name, max, profile: { notes, powers } };
+    return { ...stats, look, name, max, profile: { notes, powers } };
   }
   return [
     make(
-      'wolf',
-      'Терновый вожак',
+      'thorn',
       26,
       'Удерживает добычу у кромки леса. Прикрывает стаю.',
       power('Колючая лоза', 'root', { range: 20, save: 'dex' }),
       ward,
     ),
-    make('mira', 'Ведьма переправы', 22, 'Охраняет мост. Начинает бой с ядовитой мглы.', venom, frost),
+    make('witch', 22, 'Охраняет мост. Начинает бой с ядовитой мглы.', venom, frost),
     make(
-      'yan',
-      'Звонарь',
+      'bell',
       34,
       'Хранитель башни. Поддерживает союзников.',
       power('Гул колокола', 'blast', { area: 'burst', count: 2, die: 8 }),
       heal,
     ),
-    make('wolf', 'Угольный гончий', 18, 'Оставляет за собой след из искр.', fire),
+    make('ash', 18, 'Оставляет за собой след из искр.', fire),
     make(
-      'yan',
-      'Дозорный трясины',
+      'reed',
       27,
       'Сдерживает отряд на узкой тропе.',
       power('Болотная хватка', 'poison', { range: 10, bonus: true }),
       ward,
     ),
-    make('mira', 'Хранительница росы', 24, 'Лечит раненых и укрывает их покровом.', heal, ward, frost),
+    make('dew', 24, 'Лечит раненых и укрывает их покровом.', heal, ward, frost),
   ];
 }

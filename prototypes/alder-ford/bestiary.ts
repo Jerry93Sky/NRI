@@ -1,5 +1,8 @@
 import { preset, type Spec } from './tactics';
 import {
+  appearance,
+  lookKeys,
+  looks,
   collection,
   type Monster,
   type Power,
@@ -31,6 +34,9 @@ export function validStats(s: Omit<Spec, 'x' | 'z'>) {
     s.name.length <= 24 &&
     fields.every((k) => Number.isInteger(s[k]) && s[k] >= numeric[k][1] && s[k] <= numeric[k][2]) &&
     s.speed % 5 === 0 &&
+    (s.look === undefined ||
+      s.look === '' ||
+      (typeof s.look === 'string' && Object.hasOwn(looks, s.look) && looks[s.look].form === s.form)) &&
     (s.profile === undefined || validProfile(s.profile))
   );
 }
@@ -38,6 +44,15 @@ const base = (form: Spec['form']) => preset(form, { x: 0, z: 0 });
 const stock = collection(base),
   key = 'everdoor.ford.v3.bestiary';
 const forms = { wolf: 'Волк', yan: 'Страж', mira: 'Чародейка' };
+const modelName = (m: Monster) => {
+  const look = appearance(m);
+  return look ? looks[look].name : forms[m.form];
+};
+const options = (form: Monster['form']) =>
+  Object.fromEntries([
+    ['', 'Базовая'],
+    ...lookKeys.filter((k) => looks[k].form === form).map((k) => [k, looks[k].name]),
+  ]);
 const button = (id: string, label: string, active = false) =>
   `<button type="button" data-book="${id}" class="${active ? 'on' : ''}">${label}</button>`;
 const text = (k: string, title: string, v: string, n: number) =>
@@ -93,13 +108,13 @@ export function bestiary(deploy: (m: Monster, replace: boolean) => boolean) {
     find('bookList').innerHTML =
       all()
         .map((m, i) =>
-          [m.name, m.profile.notes, forms[m.form], ...m.profile.powers.map((p) => p.name)]
+          [m.name, m.profile.notes, modelName(m), forms[m.form], ...m.profile.powers.map((p) => p.name)]
             .join(' ')
             .toLowerCase()
             .includes(q)
             ? button(
                 'open-' + i,
-                `<strong>${esc(m.name)}</strong><small>${i < list.length ? 'Моё' : 'Брод'} · ${forms[m.form]} · ${m.max} ОЗ · КД ${m.ac}</small>`,
+                `<strong>${esc(m.name)}</strong><small>${i < list.length ? 'Моё' : 'Брод'} · ${modelName(m)} · ${m.max} ОЗ · КД ${m.ac}</small>`,
                 i === slot,
               )
             : '',
@@ -127,7 +142,7 @@ export function bestiary(deploy: (m: Monster, replace: boolean) => boolean) {
     const m = draft,
       own = slot >= 0 && slot < list.length;
     find('bookEditor').innerHTML =
-      `<div class="line">${text('name', 'Имя существа', m.name, 24)}${select('form', 'Фигура', m.form, forms)}${button('copy', 'Копия')}${own ? button('delete', 'Удалить') : ''}</div><div class="numbers">${fields.map((k) => number(k, m[k], numeric[k])).join('')}</div><label>Заметки мастера<textarea rows="2" data-k="notes" maxlength="320">${esc(m.profile.notes)}</textarea></label><div class="line"><h3>Способности · ${m.profile.powers.length}/6</h3>${m.profile.powers.length < 6 ? button('plus', '+ Создать') : ''}</div>${m.profile.powers.map((p, i) => ability(p, i, i === open)).join('')}<p>0 костей — только состояние. Спасение отменяет состояние и вдвое снижает урон. Урон по области задевает своих.</p>`;
+      `<div class="line">${text('name', 'Имя существа', m.name, 24)}${select('form', 'Тип', m.form, forms)}${select('look', 'Облик', appearance(m) ?? '', options(m.form))}${button('copy', 'Копия')}${own ? button('delete', 'Удалить') : ''}</div><div class="numbers">${fields.map((k) => number(k, m[k], numeric[k])).join('')}</div><label>Заметки мастера<textarea rows="2" data-k="notes" maxlength="320">${esc(m.profile.notes)}</textarea></label><div class="line"><h3>Способности · ${m.profile.powers.length}/6</h3>${m.profile.powers.length < 6 ? button('plus', '+ Создать') : ''}</div>${m.profile.powers.map((p, i) => ability(p, i, i === open)).join('')}<p>0 костей — только состояние. Спасение отменяет состояние и вдвое снижает урон. Урон по области задевает своих.</p>`;
     find('bookActions').innerHTML =
       (removed ? button('undo', 'Вернуть удалённое') : '') +
       button('save', own ? 'Сохранить' : 'В библиотеку') +
@@ -139,6 +154,7 @@ export function bestiary(deploy: (m: Monster, replace: boolean) => boolean) {
   }
   function load(m: Monster, i = -1) {
     draft = structuredClone(m);
+    draft.look = appearance(m) ?? '';
     slot = i;
     dirty = false;
     render();
@@ -159,6 +175,13 @@ export function bestiary(deploy: (m: Monster, replace: boolean) => boolean) {
     Object.assign(obj, {
       [k]: el.type === 'number' ? Number(el.value) : k === 'bonus' ? el.value === 'true' : el.value,
     });
+    if (k === 'form') {
+      draft.look = '';
+      const picker = dialog.querySelector<HTMLSelectElement>('[data-k=look]')!;
+      picker.innerHTML = Object.entries(options(draft.form))
+        .map(([id, label]) => '<option value="' + id + '">' + label + '</option>')
+        .join('');
+    }
     dirty = true;
     preview();
     message('Есть изменения');

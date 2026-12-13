@@ -1,5 +1,6 @@
 // A local SRD 5.1 encounter. Coordinates are five-foot squares, independent of atlas tiles.
 import {
+  type CreatureLook,
   type Profile,
   type Power,
   type State,
@@ -15,6 +16,7 @@ import { same, type Point } from './world';
 export type Spec = Point & {
   name: string;
   profile?: Profile;
+  look?: CreatureLook | '';
   form: 'wolf' | 'yan' | 'mira';
   ac: number;
   max: number;
