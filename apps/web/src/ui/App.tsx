@@ -373,7 +373,8 @@ export function App() {
   useEffect(() => {
     if (rendered === 'rendered') backgroundAttempts.current = 0;
     if (!atTable || !connected || fogSceneId || !backgroundUrl || rendered !== 'error') return;
-    const delay = [4000, 60_000][backgroundAttempts.current];
+    // Leave time for the GM's 4.5 s delivery snapshot before the first retry.
+    const delay = [6000, 60_000][backgroundAttempts.current];
     if (!delay) return;
     const timer = window.setTimeout(() => {
       backgroundAttempts.current++;

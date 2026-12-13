@@ -464,7 +464,8 @@ test('first-session GM shows an uploaded map to two new players, who receive, pl
     await assertMap(gm, 'Harbour', harbour);
     await expect(one.getByText('The GM has not opened a game map yet')).toBeVisible();
     expect(await status(one, '/api/assets/' + asset)).toBe(404);
-    const mapRoute = '**/api/assets/' + asset;
+    // Hold the outage across cache-busting retry URLs until the GM sees it.
+    const mapRoute = (url: URL) => url.pathname === '/api/assets/' + asset;
     await one.route(mapRoute, route => route.abort());
     const show = gm.waitForResponse(response => response.url().endsWith('/activate') && response.ok());
     await select(gm, 'Show to players').click();
