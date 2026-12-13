@@ -385,19 +385,21 @@ test('separate GM and player contexts keep drafts and GM objects private', async
     const initiativePath = `/api/campaigns/${activeScene.campaignId}/initiative`;
     let releaseDelayed = () => {};
     const delayResponse = new Promise<void>((resolve) => { releaseDelayed = resolve; });
-    let captureResponse = (_value: unknown) => {};
-    const capturedResponse = new Promise<unknown>((resolve) => { captureResponse = resolve; });
+    let capturedResponse: unknown;
     await observerPage.route(`**${initiativePath}`, async (route) => {
       const response = await route.fetch();
-      captureResponse(await response.json());
+      capturedResponse = await response.json();
       await delayResponse;
       await route.fulfill({ response });
     }, { times: 1 });
     try {
-      // A real update triggers both projections and a privileged snapshot while the socket is still GM.
+      // A turn delivers the GM projection directly. Reconnecting requests a fresh
+      // snapshot, which must not restore GM data after the role changes.
       await gmPage.getByRole('button', { name: /Next turn/ }).click();
-      expect(JSON.stringify(await capturedResponse)).toContain(hiddenInitiativeLabel);
       await expect.poll(() => frames.get('observer')?.get('initiative:gm_updated')).toContain(hiddenInitiativeLabel);
+      await wires.get('observer')!.close();
+      await expect.poll(() => JSON.stringify(capturedResponse)).toContain(hiddenInitiativeLabel);
+      await expect(observerPage.locator('.live-status')).toHaveText('Live');
       expect((await requestJson(gmPage, observerRole, 'POST', { role: 'PLAYER' })).status).toBe(200);
       await expect(observerPage.locator('.role-badge')).toHaveText('PLAYER');
       await expect(observerPage.locator('.live-status')).toHaveText('Live');

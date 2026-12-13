@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { buildTavern } from './helpers/build-tavern';
 import { waitForMovableToken } from './helpers/tabletop';
 
 const select = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -415,17 +416,21 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await Promise.all(party.map(page => expectPlayerMap(page, 'Соляной склад')));
     });
 
-    await test.step('Import and publish an editable tavern in Map Studio, then play both levels', async () => {
+    await test.step('Prepare and publish an editable tavern in Map Studio, then play both levels', async () => {
       await gm.getByRole('link', { name: 'Campaigns', exact: true }).click();
       await select(gm, 'Map Studio').click();
-      const chooser = gm.waitForEvent('filechooser');
-      await select(gm, 'Import map').click();
-      await (await chooser).setFiles({
-        name: 'alder-lantern.map.json',
-        mimeType: 'application/json',
-        buffer: await readFile(new URL('../../../docs/releases/r62-building-evidence/alder-lantern.map.json', import.meta.url)),
-      });
-      await expect(gm.getByRole('heading', { name: 'The Alder Lantern', exact: true })).toBeVisible();
+      if (process.env.NRI_GAMEPLAY_BUILD_TAVERN === '1') {
+        await buildTavern(gm, info);
+      } else {
+        const chooser = gm.waitForEvent('filechooser');
+        await select(gm, 'Import map').click();
+        await (await chooser).setFiles({
+          name: 'alder-lantern.map.json',
+          mimeType: 'application/json',
+          buffer: await readFile(new URL('../../../docs/releases/r62-building-evidence/alder-lantern.map.json', import.meta.url)),
+        });
+        await expect(gm.getByRole('heading', { name: 'The Alder Lantern', exact: true })).toBeVisible();
+      }
       await select(gm, '2D').click();
       await gm.getByText('Map settings', { exact: true }).click();
       await gm.getByRole('checkbox', { name: 'Scene collisions' }).uncheck();
