@@ -457,12 +457,9 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
       await makeToken();
       await makeToken();
       const setup = gm.locator('form').filter({ has: gm.getByRole('heading', { name: 'Assign a sight source' }) });
-      for (const [index, player] of extra.entries()) {
+      for (const player of extra) {
         await expect(player.getByText('No character or sight source is assigned to you')).toBeVisible();
         await makeToken();
-        // This building's northern wall crosses the third and fourth spawn
-        // positions. Place the scouts outside before assigning sight.
-        await dragOnBoard(gm, tavern, [5 + index, 3], [2, 8 + 2 * index]);
       }
       for (const [index, player] of ['Лада','Илья','Ева','Лев'].slice(0,party.length).entries()) {
         const token = 'Token ' + (index + 1);
@@ -473,9 +470,10 @@ test('Alpha GM and two players play an illustrated encounter and a published tav
         await setup.getByRole('button', { name: 'Assign', exact: true }).click();
         await expect(setup).toBeHidden();
       }
-      await dragOnBoard(second, tavern, [4, 3], [2, 6]);
+      // Everyone must see the ground floor without a corrective GM drag.
       await Promise.all(party.map(page => expectPlayerMap(page, tavern.title)));
-      await dragOnBoard(first, tavern, [3, 3], [480 / tavern.gridSize, 432 / tavern.gridSize]);
+      await dragOnBoard(second, tavern, [6, 1], [2, 6]);
+      await dragOnBoard(first, tavern, [3, 1], [480 / tavern.gridSize, 432 / tavern.gridSize]);
       await select(first, 'Go upstairs · Token 1').click();
       await expectPlayerMap(first, upper.title);
       await expectPlayerMap(second, tavern.title);

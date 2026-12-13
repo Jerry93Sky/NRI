@@ -1060,13 +1060,13 @@ export function App() {
   async function addToken() {
     if (!scene) return;
     const pending = defaultTokenRequest.current;
-    // Keep the familiar starting place on buildings. On open maps leave
-    // space for names and avoid stacking the sixth token on the first.
+    // On multi-floor maps start near the edge, outside the usual building
+    // footprint. This is a placement hint, never a change to sight or collision.
     let x = 3 + tokens.length % 5, y = 3;
-    if (simpleTable && !scene.stairsEnabled) {
+    if (simpleTable) {
       const cols = Math.max(1, Math.floor(scene.width / scene.gridSize));
       const rows = Math.max(1, Math.floor(scene.height / scene.gridSize));
-      const startX = Math.min(3, cols / 2), startY = Math.min(3, rows / 2);
+      const startX = Math.min(3, cols / 2), startY = Math.min(scene.stairsEnabled ? 1 : 3, rows / 2);
       x = startX; y = startY;
       findSpace: for (let row = startY; row < rows; row += 3) {
         for (let col = startX; col < cols; col += 3) {
