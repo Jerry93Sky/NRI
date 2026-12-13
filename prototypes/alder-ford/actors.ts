@@ -13,9 +13,9 @@ const leather = '#502d20',
   boot = '#392521',
   skin = '#d69b72';
 export function traveller(i: number) {
-  const cloak = ['#962429', '#213659', '#495636'][i],
+  const cloak = ['#69222a', '#293945', '#495636'][i],
     hair = ['#89341c', '#392417', '#983d18'][i],
-    linen = i === 2 ? '#f8ddaf' : '#b17f52';
+    linen = i === 2 ? '#f8ddaf' : '#826747';
   const root = new T.Group();
   const parts = new Map<T.Bone, Kit>();
   const joint = (parent: T.Object3D, x: number, y: number, z: number) => {
@@ -26,7 +26,7 @@ export function traveller(i: number) {
   };
   const pelvis = joint(root, 0, 0.79, 0),
     body = joint(pelvis, 0, 0, 0),
-    head = joint(body, 0, 0.625, 0.009);
+    head = joint(body, 0, 0.636, 0.009);
   const cape = joint(body, 0, 0.5, -0.14);
   const dress = new Kit();
   dress.add(
@@ -54,32 +54,13 @@ export function traveller(i: number) {
     ),
   );
   dress.add(0, 0.13, 0, 0.397, 0.085, 0.31, boot, tube);
-  dress.add(0, 0.13, 0.159, 0.094, 0.069, 0.023, gold);
-  dress.add(0.036, 0.35, 0.135, 0.064, 0.39, 0.032, leather, undefined, 0, 0, -0.8);
+  for (const s of [-1, 1]) {
+    dress.add(0.042 * s, 0.13, 0.159, 0.009, 0.067, 0.017, gold);
+    dress.add(0, 0.13 + 0.03 * s, 0.159, 0.086, 0.009, 0.017, gold);
+  }
+  dress.add(0.012, 0.13, 0.166, 0.064, 0.007, 0.01, gold);
   dress.add(-0.21, 0.094, 0.07, 0.117, 0.17, 0.13, '#986035', oval);
-  dress.add(0, 0.51, 0, 0.153, 0.17, 0.14, skin, tube);
-  dress.add(
-    0,
-    0,
-    0,
-    1,
-    1,
-    1,
-    cloak,
-    form(
-      [
-        [0.407, 0.23, 0.17],
-        [0.447, 0.263, 0.19],
-        [0.481, 0.22, 0.187],
-        [0.497, 0.195, 0.16],
-        [0.52, 0.184, 0.147],
-        [0.557, 0.126, 0.112],
-      ],
-      0.048,
-      24,
-    ),
-  );
-  dress.add(0, 0.455, 0.175, 0.064, 0.064, 0.04, gold, oval);
+  dress.add(0, 0.51, 0, 0.151, 0.2, 0.14, skin, tube);
   if (i === 2) {
     dress.add(0, -0.3, 0, 0.59, 0.78, 0.45, cloak, coat);
     dress.add(0, -0.245, 0.164, 0.34, 0.68, 0.092, linen, coat, -0.15);
@@ -100,7 +81,7 @@ export function traveller(i: number) {
       [0.193, 0.196, 0.16],
       [0.291, 0.221, 0.169],
       [0.39, 0.242, 0.177],
-      [0.442, 0.218, 0.14],
+      [0.424, 0.218, 0.14],
     ]),
   );
   for (let n = 0; n < 4; n++) {
@@ -110,45 +91,51 @@ export function traveller(i: number) {
   }
 
   for (const s of [-1, 1]) {
-    dress.add(0.132 * s, 0.404, 0.132, 0.029, 0.254, 0.026, trim, oval, 0, 0, -0.96 * s);
     dress.add(s * 0.155, 0.125, 0.11, 0.056, 0.084, 0.049, metal, tube);
   }
   dress.add(0.214, 0.107, 0.041, 0.134, 0.139, 0.142, '#8e4d27', oval);
   dress.add(0.214, 0.136, 0.047, 0.142, 0.054, 0.157, boot, oval);
   dress.add(0.21, 0.117, 0.117, 0.036, 0.047, 0.015, trim);
-  dress.add(0, 0.433, 0.196, 0.091, 0.092, 0.032, trim, oval);
-  dress.add(0, 0.432, 0.21, 0.057, 0.061, 0.024, i === 1 ? '#6bbabb' : '#72ac91', oval);
+  dress.add(0, 0.433, 0.196, 0.065, 0.061, 0.029, trim, oval);
+  dress.add(0, 0.432, 0.21, 0.039, 0.036, 0.02, i === 1 ? '#6bbabb' : '#72ac91', oval);
   if (i === 1) {
     dress.add(0, 0.34, -0.245, 0.49, 0.59, 0.22, leather, oval);
     for (const s of [-1, 1]) dress.add(s * 0.126, 0.34, -0.333, 0.047, 0.54, 0.055, boot, oval);
-    dress.add(0, 0.555, -0.27, 0.138, 0.62, 0.146, '#76684d', tube, 0, 0, Math.PI / 2);
+    dress.add(0, 0.555, -0.27, 0.112, 0.535, 0.121, '#76684d', tube, 0, 0, Math.PI / 2);
     for (const s of [-1, 1]) {
-      dress.add(0.308 * s, 0.555, -0.27, 0.101, 0.008, 0.102, '#504637', tube, 0, 0, Math.PI / 2);
-      dress.add(0.314 * s, 0.555, -0.27, 0.066, 0.008, 0.068, '#a79172', tube, 0, 0, Math.PI / 2);
+      dress.add(0.267 * s, 0.555, -0.27, 0.101, 0.008, 0.102, '#504637', tube, 0, 0, Math.PI / 2);
+      dress.add(0.273 * s, 0.555, -0.27, 0.066, 0.008, 0.068, '#a79172', tube, 0, 0, Math.PI / 2);
     }
     for (const s of [-1, 1])
-      dress.add(0.209 * s, 0.555, -0.27, 0.15, 0.039, 0.153, leather, tube, 0, 0, Math.PI / 2);
+      dress.add(0.184 * s, 0.555, -0.27, 0.118, 0.033, 0.13, leather, tube, 0, 0, Math.PI / 2);
   }
-  // Layered travelling collar, asymmetric scarf and a jewelled clasp.
-  for (const s of [-1, 1]) {
-    for (let j = 0; j < 4; j++) {
-      const u = j / 3;
-      dress.add(
-        s * (0.055 + 0.133 * u),
-        0.465 + 0.033 * u,
-        0.171 - 0.061 * u,
-        0.16,
-        0.069,
-        0.094,
-        i === 1 ? (j % 2 ? '#23344c' : '#324761') : j % 2 ? cloak : i === 0 ? '#902b29' : '#7a9045',
-        oval,
-        0.1,
-        0.51 * s,
-        0.27 * s,
-      );
-    }
-    dress.add(0.053 * s, 0.438, 0.205, 0.023, 0.023, 0.019, trim, oval);
+  // Draped wool gathers around the collarbone and dips below the fastening.
+  const cowl = form(
+    [
+      [0.403, 0.25, 0.19],
+      [0.417, 0.257, 0.202],
+      [0.432, 0.238, 0.162],
+      [0.453, 0.238, 0.2],
+      [0.477, 0.199, 0.147],
+      [0.49, 0.195, 0.18],
+      [0.502, 0.172, 0.143],
+      [0.532, 0.15, 0.135],
+      [0.568, 0.09, 0.097],
+    ],
+    0.022,
+    64,
+  );
+  const v = cowl.attributes.position;
+  for (let n = 0; n < v.count; n++) {
+    const x = v.getX(n),
+      z = v.getZ(n);
+    v.setY(
+      n,
+      v.getY(n) + 0.036 * Math.sin(x * 11 + 0.5) * z * 4 + 0.021 * Math.sin(x * 8 - 1.6) * Math.max(0, z * 5),
+    );
   }
+  cowl.computeVertexNormals();
+  dress.add(0, 0, 0, 1, 1, 1, cloak, cowl);
   if (i === 2) {
     dress.add(0, 0.141, 0, 0.419, 0.107, 0.342, '#823523', tube);
     dress.add(0.084, -0.095, 0.203, 0.121, 0.511, 0.047, '#a0452d', oval, -0.16, 0, 0.17);
@@ -194,30 +181,29 @@ export function traveller(i: number) {
   }
   // Leather baldric, shoulder fastening and a heavier drape at the left shoulder.
   if (i !== 2) {
-    for (let n = 0; n < 16; n++) {
-      const t = n / 15,
-        x = 0.182 - 0.328 * t;
+    // A continuous strip of leather instead of overlapping discs.
+    for (const side of [-1, 1]) {
       dress.add(
-        x,
-        0.456 - 0.283 * t,
-        0.194 - 0.46 * x * x,
-        0.071,
-        0.061,
-        0.024,
-        n % 2 ? '#53301f' : '#593321',
-        oval,
+        0.018 + side * 0.014,
+        0.314 - side * 0.016,
+        0.195,
+        0.002,
+        0.401,
+        0.003,
+        '#ae8057',
+        undefined,
         0,
-        x * 2,
-        0.68,
+        0,
+        -0.856,
       );
-      dress.add(x, 0.46 - 0.283 * t, 0.208 - 0.46 * x * x, 0.009, 0.008, 0.007, trim, oval);
     }
-    dress.add(0.169, 0.429, 0.186, 0.094, 0.094, 0.026, trim, oval);
-    dress.add(0.169, 0.429, 0.203, 0.066, 0.066, 0.02, boot, oval);
-    dress.add(0.169, 0.429, 0.213, 0.035, 0.035, 0.018, trim, oval);
+    dress.add(0.018, 0.314, 0.187, 0.051, 0.417, 0.014, '#492719', undefined, 0, 0, -0.856);
+    dress.add(0.169, 0.429, 0.186, 0.063, 0.063, 0.026, trim, oval);
+    dress.add(0.169, 0.429, 0.203, 0.045, 0.045, 0.02, boot, oval);
+    dress.add(0.169, 0.429, 0.213, 0.023, 0.023, 0.018, trim, oval);
   }
   parts.set(body, dress);
-  head.scale.set(0.86, 0.85, 0.85);
+  head.scale.set(0.804, 0.712, 0.779);
   function innkeeper() {
     const face = new Kit();
     const lock = form(
@@ -361,8 +347,8 @@ export function traveller(i: number) {
   const limbs = [-1, 1].map((side) => {
     const thigh = joint(pelvis, 0.107 * side, 0, 0),
       shin = joint(thigh, 0, -0.365, 0);
-    const arm = joint(body, side * (i === 1 ? 0.26 : 0.219), 0.434, 0),
-      fore = joint(arm, 0, -0.289, 0);
+    const arm = joint(body, side * (i === 1 ? 0.238 : 0.217), 0.434, 0),
+      fore = joint(arm, 0, -0.312, 0);
     const a = new Kit(),
       b = new Kit(),
       c = new Kit(),
@@ -429,15 +415,31 @@ export function traveller(i: number) {
         [
           [-0.32, 0.05, 0.058],
           [-0.263, 0.059, 0.067],
-          [-0.19, 0.079, 0.077],
-          [-0.084, 0.082, 0.092],
-          [0.038, 0.086, 0.093],
+          [-0.19, 0.07, 0.069],
+          [-0.084, 0.071, 0.073],
+          [0.038, 0.074, 0.073],
         ],
         0.039,
       ),
     );
-    c.add(0, -0.02, 0, 0.191, 0.19, 0.209, i === 1 ? '#717676' : cloak, oval);
-    c.add(0, -0.082, 0, 0.181, 0.027, 0.194, gold, tube);
+    const sleeve = form(
+      [
+        [-0.193, 0.076, 0.079],
+        [-0.182, 0.087, 0.089],
+        [-0.167, 0.085, 0.091],
+        [-0.117, 0.089, 0.092],
+        [-0.082, 0.083, 0.086],
+        [-0.058, 0.09, 0.102],
+        [0.008, 0.096, 0.105],
+        [0.045, 0.084, 0.093],
+        [0.071, 0.058, 0.068],
+        [0.078, 0.027, 0.039],
+      ],
+      0.04,
+      32,
+    );
+    c.add(0, 0, 0, 1, 1, 1, i === 1 ? '#46505a' : cloak, sleeve);
+    c.add(0, -0.18, 0, 0.175, 0.012, 0.184, trim, tube);
     d.add(
       0,
       0,
@@ -471,20 +473,7 @@ export function traveller(i: number) {
       );
     d.add(-side * 0.032, -0.28, 0.051, 0.041, 0.077, 0.034, skin, oval, -0.35);
     for (let n = 0; n < 3; n++) {
-      c.add(
-        side * 0.014,
-        -0.017 - n * 0.049,
-        0,
-        0.217 - 0.016 * n,
-        0.095,
-        0.244 - 0.014 * n,
-        n === 0 ? metal : i === 1 ? '#465165' : cloak,
-        oval,
-        0,
-        0,
-        side * 0.13,
-      );
-      c.add(side * 0.111, -0.024 - n * 0.046, 0.016, 0.022, 0.023, 0.019, trim, oval);
+      c.add(side * 0.086, -0.043 - n * 0.052, 0.024, 0.009, 0.012, 0.012, trim, oval);
       d.add(0, -0.056 - 0.056 * n, 0, 0.127, 0.013, 0.142, n === 1 ? trim : boot, tube);
     }
     b.add(0, -0.326, 0.054, 0.167, 0.043, 0.278, '#241918', oval);
@@ -497,7 +486,7 @@ export function traveller(i: number) {
     return { thigh, shin, arm, fore, side };
   });
   bindFigure(root, parts);
-  root.scale.set(i === 1 ? 0.854 : 0.763, i === 1 ? 1.134 : 1.069, 0.822);
+  root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
   root.rotation.y = i === 1 ? -0.65 : -0.17;
   root.add(contact(0.99, 0.74));
   let phase = 0,
@@ -517,7 +506,7 @@ export function traveller(i: number) {
       body.rotation.x = 0.055 * walk + 0.016 * breath;
       body.rotation.y = 0.097 * Math.sin(phase) * walk;
       body.rotation.z = (1 - walk) * (0.018 * Math.sin(time * 1.12 + i) + 0.021 * (i - 1));
-      head.rotation.x = -0.209 + 0.022 * breath;
+      head.rotation.x = -0.234 + 0.022 * breath;
       head.rotation.y = (i === 1 ? 0.11 : -0.09) + 0.13 * Math.sin(time * 0.85 + i);
       cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
       cape.rotation.y = -body.rotation.y * 0.65;
@@ -529,7 +518,7 @@ export function traveller(i: number) {
         thigh.rotation.z = side * 0.095 * (1 - walk);
         shin.rotation.x = bend;
         arm.rotation.x = 0.48 * stride + 0.04 * breath + side * 0.105 * (1 - walk);
-        arm.rotation.z = side * (0.14 + 0.022 * breath);
+        arm.rotation.z = side * (0.081 + 0.019 * breath);
         fore.rotation.x = -0.33 - 0.22 * walk - 0.15 * side;
       }
     },

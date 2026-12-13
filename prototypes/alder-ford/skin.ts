@@ -29,6 +29,9 @@ export function mantle(color: string, trim: string) {
   const k = new Kit(),
     v: number[] = [],
     ix: number[] = [];
+  const thread: number[] = [];
+  const dye = new T.Color(color),
+    edging = new T.Color(trim);
   const rows = 32,
     cols = 40;
   for (let r = 0; r <= rows; r++) {
@@ -45,18 +48,38 @@ export function mantle(color: string, trim: string) {
       // Inlaid border and diamond motif follow the folds and skin weights.
       const border = r === rows - 1 || j === 1 || j === cols - 1;
       const motif = Math.abs(j - cols / 2) + Math.abs(r - 14) === 6 || (r === rows - 4 && j % 4 === 0);
-      if (border || motif)
-        k.add(x, y, z - 0.007, 0.018, 0.026, 0.014, trim, undefined, 0, 0, motif ? 0.785 : 0);
+      thread.push(...(border || motif ? edging : dye).toArray());
     }
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
   g.setIndex(ix);
   g.computeVertexNormals();
+  g.setAttribute('color', new T.Float32BufferAttribute(thread, 3));
   g.userData.cloth = true;
   k.add(0, 0, 0, 1, 1, 1, color, g);
   return k;
 }
+
+// Tileable fine wool and leather grain in bind space. Mips suppress distant noise.
+const yarn = new Uint8Array(128 * 128);
+const random = new Kit();
+for (let i = 0; i < yarn.length; i++) {
+  const x = i % 128,
+    y = i >> 7;
+  yarn[i] = Math.round(
+    128 +
+      118 * (random.rand() - 0.5) +
+      32 * Math.sin(((x + y) * Math.PI) / 2) +
+      23 * Math.cos(((x - y) * Math.PI) / 4),
+  );
+}
+const fibre = new T.DataTexture(yarn, 128, 128, T.RedFormat);
+fibre.wrapS = fibre.wrapT = T.RepeatWrapping;
+fibre.magFilter = T.LinearFilter;
+fibre.minFilter = T.LinearMipmapLinearFilter;
+fibre.generateMipmaps = true;
+fibre.needsUpdate = true;
 
 // Bake decoration into the same indexed skin as the anatomy. Bind space is relative to the figure.
 export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
@@ -91,7 +114,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
             pos.push(x.x, x.y, x.z);
             x.fromBufferAttribute(g.attributes.normal, j).applyNormalMatrix(nm);
             normal.push(x.x, x.y, x.z);
-            const shade = 0.86 + 0.19 * x.y;
+            const shade = 0.84 + 0.24 * x.y;
             skinMask.push(g.userData.skin ? 1 : 0);
             const pigment = g.attributes.color;
             if (pigment)
@@ -120,6 +143,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
   const sight = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     sight.call(mat, shader, renderer);
+    shader.uniforms.yarn = { value: fibre };
     // Bind-space grain follows the bones. Fade subpixel weave to avoid shimmer.
     shader.vertexShader =
       'attribute float complexion; varying float skinLight; varying vec3 restPoint;\n' +
@@ -128,18 +152,20 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
         '#include <begin_vertex>\n restPoint=position;skinLight=complexion;',
       );
     shader.fragmentShader =
-      'varying float skinLight; varying vec3 restPoint;\n' +
+      'uniform sampler2D yarn; varying float skinLight; varying vec3 restPoint;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
    #include <color_fragment>
+   float grain=texture2D(yarn,vec2(restPoint.x+.71*restPoint.z,restPoint.y-.38*restPoint.z)*2.84).r-.5;
+   diffuseColor.rgb*=1.+grain*mix(1.02,.16,skinLight);
    vec3 cloth=restPoint*vec3(57.,78.,61.);
    vec3 detail=sin(cloth+sin(cloth.zxy*0.68));
    float weave=sin(cloth.x*3.+cloth.z*2.)*cos(cloth.y*3.);
    float seam=sin(17.*restPoint.y+2.*sin(restPoint.x*22.));
-   diffuseColor.rgb*=.91+.09*seam;
+   diffuseColor.rgb*=mix(.92+.08*seam,1.,skinLight);
    float fade=1.-smoothstep(.3,1.4,length(fwidth(cloth)));
-   diffuseColor.rgb*=1.+dot(detail,vec3( .079,.056,.067))*fade+.13*weave*fade*fade;
+   diffuseColor.rgb*=1.+(1.-skinLight)*fade*(.074*weave*fade+.105*sin(cloth.y*1.6+detail.x+1.4*detail.z)+.057*detail.x);
    `,
       );
   };
@@ -150,7 +176,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
       'float sight=texture2D',
       `
       float edgeGlow=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.85+.24*length(irradiance)),.41*skinLight);
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.85+.24*length(irradiance)),.28*skinLight);
       outgoingLight+=edgeGlow*.32*reflectedLight.indirectDiffuse;
       float sight=texture2D`,
     );

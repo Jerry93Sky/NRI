@@ -67,7 +67,7 @@ function sculpt(male: boolean) {
     a.setZ(n, z + relief * front);
     const px = male ? 418 - 407 * x : 172 - 428 * x;
     const py = (male ? 70.5 : 82) + (0.045 - y) * (male ? 432 : 486) + 4.7 * spot(0.016, 0.069, 0.028, 0.016);
-    const shade = read(px, py + 3 * spot(0.036, -0.03, 0.02, 0.014)).multiplyScalar(male ? 1.62 : 1.18);
+    const shade = read(px, py + 3 * spot(0.036, -0.03, 0.02, 0.014)).multiplyScalar(male ? 1.37 : 1.12);
     const brow = spot(0.048, 0.067, 0.069, 0.009);
     const eyes = spot(0.049, 0.044, 0.032, 0.011);
     const skinTint = new T.Color(male ? '#c38b65' : '#eab493');
@@ -76,16 +76,16 @@ function sculpt(male: boolean) {
       skinTint,
       Math.min(
         0.94,
-        (0.21 + 0.68 * soften + 0.61 * spot(0.007, 0.06, 0.02, 0.025)) * (1 - 0.83 * eyes - 0.46 * brow),
+        (0.33 + 0.57 * soften + 0.61 * spot(0.007, 0.06, 0.02, 0.025)) * (1 - 0.83 * eyes - 0.46 * brow),
       ),
     );
     // Follow the curvature of the sculpt. Keep the iris darker than the eyelids.
     const eyeX = (x - 0.049) / 0.027,
       eyeY = y - 0.044 - 0.002 * eyeX;
     if (Math.abs(eyeX) < 1.15) {
-      const top = 0.009 * (1 - eyeX * eyeX);
+      const top = 0.007 * (1 - eyeX * eyeX);
       const eye = 1 - T.MathUtils.smoothstep(Math.abs(eyeY), top - 0.002, top + 0.001);
-      shade.lerp(new T.Color('#bda38b'), eye);
+      shade.lerp(new T.Color('#bda594'), eye);
       const iris = 1 - T.MathUtils.smoothstep(Math.hypot(x - 0.05, eyeY - 0.001), 0.009, 0.013);
       shade.lerp(new T.Color(male ? '#23150e' : '#143329'), eye * iris);
       shade.lerp(
@@ -94,6 +94,14 @@ function sculpt(male: boolean) {
       );
       shade.lerp(new T.Color('#361e18'), Math.max(0, 1 - Math.abs(eyeY - top) / 0.005));
     }
+    const arch = 0.071 + 0.008 * Math.sin(x * 39 - 0.65) - 0.009 * Math.max(0, (x - 0.057) * 30);
+    shade.lerp(
+      new T.Color(male ? '#321c11' : '#692d17'),
+      0.84 * spot(0.051, arch, 0.034, male ? 0.007 : 0.005),
+    );
+    shade.lerp(new T.Color('#552622'), 0.47 * spot(0.014, -0.034 + 0.004 * (x / 0.041) ** 2, 0.027, 0.003));
+    shade.lerp(new T.Color('#481f16'), 0.61 * spot(0.015, -0.007, 0.007, 0.004));
+    shade.lerp(new T.Color('#fff7e2'), 0.54 * spot(0.046, 0.047, 0.002, 0.002));
     const base = new T.Color(male && y < -0.014 ? '#41271e' : '#bf805b');
     const blend =
       front * (1 - T.MathUtils.smoothstep(x, 0.082, 0.118)) * (1 - T.MathUtils.smoothstep(y, 0.117, 0.16));
@@ -113,7 +121,6 @@ function sculpt(male: boolean) {
 
 export function portraitKit(male: boolean) {
   const face = new Kit(),
-    hair = male ? '#38251f' : '#78381f',
     oval = new T.SphereGeometry(0.5, 14, 10);
   face.add(0, 0, 0, 1, 1, 1, '#ffffff', sculpt(male));
   for (const side of [-1, 1]) {
@@ -132,8 +139,8 @@ export function portraitKit(male: boolean) {
       const u = opening + ((Math.PI * 2 - 2 * opening) * j) / steps;
       const curve = Math.sqrt(1 - Math.pow(Math.max(0, (t - 0.58) / 0.425), 2));
       const fold = Math.sin(11 * u + 3 * t) + 0.47 * Math.sin(23 * u - 4 * t);
-      const width = (male ? 0.155 : 0.187) * curve * (1 + 0.038 * fold);
-      const h = (male ? -0.049 : -0.116) + (male ? 0.318 : 0.416) * t;
+      const width = (male ? 0.146 : 0.171) * curve * (1 + 0.038 * fold);
+      const h = (male ? -0.049 : -0.116) + (male ? 0.297 : 0.387) * t;
       const edge = (Math.abs(j - steps / 2) * 2) / steps;
       points.push(
         Math.sin(u) * width,
@@ -148,7 +155,7 @@ export function portraitKit(male: boolean) {
           : '#281b18'
         : (j === 1 || j === steps - 1) && t < 0.84
           ? '#ba8144'
-          : '#971f22';
+          : '#65212a';
       tints.push(...new T.Color(dye).multiplyScalar(0.82 + 0.19 * fold).toArray());
       const i = r * (steps + 1) + j;
       if (j && r) triangles.push(i - steps - 2, i - steps - 1, i, i - steps - 2, i, i - 1);
@@ -160,115 +167,123 @@ export function portraitKit(male: boolean) {
   shell.setIndex(triangles);
   shell.computeVertexNormals();
   face.add(0, 0, 0, 1, 1, 1, '#ffffff', shell);
-  const wave = form(
-    [
-      [-0.5, 0.015, 0.013, 0.01],
-      [-0.18, 0.42, 0.46, 0.085],
-      [0.14, 0.47, 0.48, 0.01],
-      [0.5, 0.07, 0.07, -0.19],
-    ],
-    0.046,
-    12,
-  );
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 7; j++) {
-      const a = 0.88 + j * 0.29;
-      face.add(
-        side * 0.131 * Math.sin(a),
-        male ? 0.074 : 0.007,
-        0.132 * Math.cos(a),
-        0.048,
-        male ? 0.157 : 0.314,
-        0.062,
-        j % 2 ? hair : male ? '#2a1b14' : '#572718',
-        wave,
-        0.18,
-        0.4 * side,
-        0.09 * side,
+  // Swept tapered locks. Fine strands share the head's skinning batch.
+  const locks: number[] = [],
+    indices: number[] = [],
+    colours: number[] = [];
+  function strand(path: T.Vector3[], width: number, tone: string) {
+    const curve = new T.CatmullRomCurve3(path),
+      base = locks.length / 3,
+      colour = new T.Color(tone);
+    for (let n = 0; n <= 12; n++) {
+      const t = n / 12,
+        p = curve.getPoint(t),
+        tangent = curve.getTangent(t);
+      const side = new T.Vector3().crossVectors(tangent, new T.Vector3(0, 0, 1)).normalize();
+      const depth = new T.Vector3().crossVectors(side, tangent);
+      const radius = width * (0.03 + 0.97 * Math.pow(1 - t, 0.56));
+      for (let j = 0; j < 5; j++) {
+        const a = j * Math.PI * 0.4;
+        locks.push(
+          ...p
+            .clone()
+            .addScaledVector(side, Math.cos(a) * radius)
+            .addScaledVector(depth, Math.sin(a) * radius * 0.68)
+            .toArray(),
+        );
+        colours.push(
+          ...colour
+            .clone()
+            .multiplyScalar((0.57 + 0.56 * Math.sin(t * 3)) * (0.88 + 0.19 * Math.sin(a)))
+            .toArray(),
+        );
+        const i = base + 5 * n + j,
+          k = base + 5 * n + ((j + 1) % 5);
+        if (n) indices.push(i - 5, k - 5, i, i, k - 5, k);
+      }
+    }
+  }
+  const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+  const tones = male
+    ? ['#21150f', '#3c261a', '#51372a', '#301f17']
+    : ['#612a19', '#783b20', '#a4552b', '#482015'];
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 22; j++) {
+      const f = j / 21,
+        x = 0.074 + 0.056 * f;
+      strand(
+        [
+          v(s * x, 0.16, 0.074 - f * 0.1),
+          v(s * (0.112 + 0.03 * f), 0.094, 0.101 - 0.125 * f),
+          v(s * (0.105 + 0.035 * f), 0.016, 0.1 - 0.12 * f),
+          v(
+            s * (0.108 + 0.042 * f + 0.018 * Math.sin(j)),
+            (male ? -0.015 : -0.113) - 0.059 * Math.sin(2.4 * j),
+            0.069 - 0.12 * f,
+          ),
+        ],
+        j % 3 === 0 ? 0.025 : 0.006,
+        tones[j % 4],
       );
     }
     if (male)
-      for (let j = 0; j < 7; j++) {
-        face.add(
-          side * (0.015 + 0.015 * j),
-          0.173 + 0.014 * Math.cos(j * 0.8),
-          0.112 - 0.009 * j,
-          0.046,
-          0.114,
-          0.048,
-          j % 2 ? hair : '#251916',
-          wave,
-          -0.11,
-          side * 0.4,
-          -0.54,
+      for (let j = 0; j < 34; j++) {
+        const t = j / 33;
+        strand(
+          [
+            v(s * 0.107 * t, -0.051 + 0.066 * t * t, 0.127 - 0.059 * t * t),
+            v(s * 0.102 * t, -0.083 + 0.066 * t * t, 0.131 - 0.063 * t * t),
+            v(s * 0.092 * t, -0.112 + 0.075 * t * t + 0.004 * Math.sin(j * 3), 0.107 - 0.061 * t * t),
+          ],
+          j % 3 === 0 ? 0.014 : 0.005,
+          tones[j % 4],
         );
       }
   }
-  if (male) {
-    for (const side of [-1, 1])
-      for (let n = 0; n < 12; n++) {
-        const u = n / 11;
-        face.add(
-          side * (0.006 + 0.1 * u),
-          -0.091 + 0.081 * u * u,
-          0.118 - 0.063 * u * u,
-          0.031,
-          0.067 - u * 0.015,
-          0.039,
-          n % 2 ? '#492c1d' : '#3e2a21',
-          wave,
-          -0.17,
-          side * 0.33,
-          0.18 * side,
-        );
-      }
-  }
-  if (!male) {
-    for (let j = 0; j < 10; j++) {
-      const x = -0.107 + 0.017 * j;
-      face.add(
-        x,
-        0.128 + x * 0.47,
-        0.115 - x * 0.18,
-        0.032,
-        0.128,
-        0.045,
-        j % 2 ? '#78331c' : '#5c2614',
-        wave,
-        -0.14,
-        0.12,
-        -0.93,
+  for (let n = 0; n < 40; n++) {
+    const t = n / 39,
+      x0 = 0.049 - 0.067 * t,
+      h = 0.209 - 0.055 * t;
+    strand(
+      [
+        v(x0, male ? h : 0.149, 0.067),
+        v(0.008 - 0.071 * t, male ? h - 0.012 : 0.138 - 0.045 * t, 0.139 - 0.025 * t),
+        v(-0.073 - 0.033 * t, 0.147 - 0.055 * t, 0.139 - 0.023 * t),
+        v(-0.123 + 0.014 * Math.sin(n), 0.102 - 0.084 * t, 0.087 + 0.02 * t),
+      ],
+      n % 5 === 0 ? 0.022 : 0.004,
+      tones[n % 4],
+    );
+    if (male)
+      strand(
+        [
+          v(x0, h, 0.067),
+          v(0.083 - 0.048 * t, h - 0.014, 0.132),
+          v(0.117, 0.147 - 0.048 * t, 0.101),
+          v(0.139, 0.063 - 0.039 * t, 0.042),
+        ],
+        n % 4 === 0 ? 0.021 : 0.005,
+        tones[n % 4],
       );
+  }
+  if (!male)
+    for (let n = 0; n < 12; n++) {
+      const path = Array.from({ length: 24 }, (_, j) => {
+        const t = j / 23,
+          a = t * 17 + (n % 3) * 2.094;
+        return v(
+          -0.138 - 0.046 * Math.sin(t * 2.7) + 0.018 * Math.cos(a) + 0.001 * n,
+          0.025 - 0.396 * t,
+          0.049 + 0.111 * t + 0.029 * Math.sin(t * 2.87) + 0.013 * Math.sin(a),
+        );
+      });
+      strand(path, n < 3 ? 0.024 : 0.008, tones[n % 4]);
     }
-    for (let j = 0; j < 11; j++)
-      face.add(
-        -0.127 + 0.012 * Math.sin(2.4 * j),
-        0.063 - j * 0.028,
-        0.075 + 0.012 * j,
-        0.053,
-        0.069,
-        0.056,
-        j % 2 ? '#582014' : '#863a21',
-        oval,
-        0,
-        0,
-        j % 2 ? 0.32 : -0.32,
-      );
-  } else {
-    for (let j = 0; j < 8; j++)
-      face.add(
-        -0.12 + 0.013 * j,
-        0.148 - j * 0.003,
-        0.065 + j * 0.007,
-        0.04,
-        0.124,
-        0.038,
-        j % 2 ? '#271910' : '#473027',
-        wave,
-        -0.35,
-        0.2,
-        -0.52,
-      );
-  }
+  const strands = new T.BufferGeometry();
+  strands.setAttribute('position', new T.Float32BufferAttribute(locks, 3));
+  strands.setAttribute('color', new T.Float32BufferAttribute(colours, 3));
+  strands.setIndex(indices);
+  strands.computeVertexNormals();
+  face.add(0, 0, 0, 1, 1, 1, '#ffffff', strands);
   return face;
 }

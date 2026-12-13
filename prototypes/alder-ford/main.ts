@@ -602,7 +602,7 @@ function refresh() {
             h.border.has(key(p)) &&
             (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
         );
-    const g = inside && delta(p.kind) ? stairs(p) : (reuse.get(p) ?? model(p, open.has(key(p)), low));
+    const g = inside && delta(p.kind) ? stairs(p) : (reuse.get(p) ?? model(p, open.has(key(p)), low, ground));
     if (p === innDoor) g.add(porch());
     if (inside && edge(p.kind)) {
       if (low && p.kind === 'door') {

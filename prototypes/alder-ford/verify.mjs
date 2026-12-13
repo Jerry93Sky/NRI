@@ -8,6 +8,40 @@ const source = await createServer({ server: { middlewareMode: true, hmr: false }
 try {
   const { foundation } = await source.ssrLoadModule('/world.ts');
   const { metre } = await source.ssrLoadModule('/units.ts');
+  const { skiff } = await source.ssrLoadModule('/skiff.ts');
+  const { Box3, Vector3, Matrix4 } = await import('three');
+  for (const flip of [true, false]) {
+    const craft = skiff({ kind: 'boat', x: 3, z: 6, flip });
+    assert.equal(craft.scale.x, metre);
+    craft.rotation.y = 0;
+    const size = new Box3().setFromObject(craft).getSize(new Vector3()).divideScalar(metre);
+    assert.ok(size.z >= 2.95 && size.z < 3.05 && size.x > 1 && size.x < 1.2);
+    const wood = craft.children[0],
+      matrix = new Matrix4();
+    const ends = [];
+    for (let i = 0; i < wood.count; i++) {
+      wood.getMatrixAt(i, matrix);
+      if (Math.abs(matrix.elements[13] - 0.3495) > 1e-5) continue;
+      for (const z of [-0.5, 0.5]) ends.push(new Vector3(0, 0, z).applyMatrix4(matrix));
+    }
+    const length = Math.max(...ends.flatMap((a) => ends.map((b) => a.distanceTo(b))));
+    assert.ok(Math.abs(length - 1.5) < 0.001);
+    if (!flip)
+      console.log(
+        'skiff metres',
+        size.toArray().map((n) => n.toFixed(2)),
+        length.toFixed(2),
+      );
+  }
+  const { groundMap } = await source.ssrLoadModule('/world.ts');
+  for (const horizontal of [true, false]) {
+    const water = [];
+    for (const x of [0, 1])
+      for (const z of [-1, 0, 1]) water.push({ kind: 'water', x: horizontal ? z : x, z: horizontal ? x : z });
+    const craft = skiff({ kind: 'boat', x: 0, z: 0 }, groundMap(water));
+    const box = new Box3().setFromObject(craft);
+    assert.ok((horizontal ? box.min.z : box.min.x) > 0.5, 'keel crosses the shoreline');
+  }
   const { bounds, validatePlan, plans, interiorMap } = await source.ssrLoadModule('/interior.ts');
   const { parse, apply } = await source.ssrLoadModule('/editor.ts');
   for (const bad of [{ pitch: -1 }, { canopy: 3 }, { garden: '1' }, { kind: 'lamp', pitch: 1 }])

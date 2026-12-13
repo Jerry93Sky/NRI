@@ -1,3 +1,4 @@
+import { skiff } from './skiff';
 import { floorShading } from './hall';
 import { furnishing } from './furniture';
 import { furniture } from './interior';
@@ -45,6 +46,26 @@ const faces = [0, 1, 2, 3].map((i) => {
   const c = surface(512),
     s = facade.width / 2;
   c.drawImage(facade, (i % 2) * s + 3, Math.floor(i / 2) * s + 3, s - 6, s - 6, 0, 0, 512, 512);
+  // Bake mineral blooms, soot and lichen once, preserving the atlas seams.
+  const pixels = c.getImageData(0, 0, 512, 512);
+  for (let j = 0; j < pixels.data.length; j += 4) {
+    const u = (((j / 4) % 512) * Math.PI) / 256,
+      v = (Math.floor(j / 2048) * Math.PI) / 256;
+    const tide =
+      Math.cos(3 * u + Math.sin(v * 5)) +
+      Math.sin(4 * v + Math.cos(u * 7)) +
+      0.43 * Math.cos(9 * u + 11 * v) +
+      0.24 * Math.sin(29 * v + 19 * u);
+    const moss = i === 3 ? T.MathUtils.smoothstep(tide, 1.1, 2.4) : 0;
+    for (let k = 0; k < 3; k++) {
+      const channel = pixels.data[j + k];
+      const neutral = pixels.data[j + 1];
+      pixels.data[j + k] =
+        (channel + (neutral - channel) * (i === 3 ? 0.24 : 0.08)) * (0.96 + tide * 0.057) +
+        moss * [-36, 6, -5][k];
+    }
+  }
+  c.putImageData(pixels, 0, 0);
   const tex = new T.CanvasTexture(c.canvas);
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -101,11 +122,11 @@ export const bridgeModel = (map: Piece[]) => crossing(map, paving, masonry, fiel
 const box = new T.BoxGeometry();
 const mainRoof = faces[3].clone();
 mainRoof.map = faces[3].map!.clone();
-mainRoof.map.repeat.set(3.35, 1.52);
+mainRoof.map.repeat.set(4.25, 2.12);
 mainRoof.map.needsUpdate = true;
 mainRoof.bumpMap = mainRoof.map;
 mainRoof.bumpScale = 0.095;
-mainRoof.color.set('#b19a88');
+mainRoof.color.set('#b8a99d');
 attachSight(mainRoof);
 sightline(mainRoof);
 function pitched(x: number, z: number, w: number, h: number) {
@@ -178,7 +199,7 @@ const icons: Kind[] = [
   ...extras,
 ];
 const sizes = [
-  3.35, 3.8, 1.42, 1.14, 4.45, 3.55, 2.1, 1.94, 1.55, 1.6, 1.46, 1.74, 1.02, 1.05, 1.68, 1.17, 1, 1.35, 1.35,
+  3.35, 3.8, 1.42, 1.14, 4.45, 3.55, 2.1, 1.94, 1.55, 1.6, 1.46, 1.74, 1.02, 1.05, 1.68, 0.64, 1, 1.35, 1.35,
   2.1, 1.9, 1.85, 1.65, 1, 2.1, 1.4, 1.15, 1.7, 1.92, 1.25, 1.56, 1.35, 3.8, 3.4, 3.7, 3.1, 2.5, 2.4, 1.6,
   1.8, 2.7, 1.4, 1.9, 4.6, 1.85, 1, 1.22, 2.3,
 ];
@@ -256,7 +277,8 @@ const thumbs = textures.map((t) => {
   c.drawImage(t.image as HTMLCanvasElement, 0, 0, 72, 72);
   return c.canvas.toDataURL();
 });
-export function model(p: Piece, open = false, low = false) {
+export function model(p: Piece, open = false, low = false, ground?: ReadonlyMap<number, Kind>) {
+  if (p.kind === 'boat') return skiff(p, ground);
   if (furniture.includes(p.kind)) return furnishing(p, open);
   if (edge(p.kind) && !low && !open) {
     const group = new T.Group();
@@ -574,7 +596,7 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
                 color,
               );
             for (let j = 0; j < 4; j++)
-              along(-0.375 + j * 0.25, 0.345, 0.245, 0.113, 0.265, k.pick(['#d0b790', '#b19373', '#c4a684']));
+              along(-0.375 + j * 0.25, 0.259, 0.245, 0.079, 0.199, k.pick(['#d0b790', '#b19373', '#c4a684']));
             along(0, -0.076, 0.995, 0.18, 0.38, '#92755a');
             for (const sign of [-1, 1]) {
               const near = ground.get(cell(p) + sign * (dz + dx * 32));
@@ -600,11 +622,11 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
               for (let j = -1; j <= 1; j++)
                 rail.add(
                   p.x + 0.5 + dx * 0.44 + dz * j * 0.33,
-                  deckHeight + 0.046 + row * 0.098,
+                  deckHeight + 0.036 + row * 0.074,
                   p.z + 0.5 + dz * 0.44 + dx * j * 0.33,
-                  dx ? 0.196 : 0.325,
-                  0.093,
-                  dx ? 0.325 : 0.196,
+                  dx ? 0.156 : 0.325,
+                  0.071,
+                  dx ? 0.325 : 0.156,
                   k.pick(['#ab9274', '#c7b59d', '#beac91']),
                 );
           } else if (kind === 'water' && neighbor !== 'water' && neighbor !== 'bridge') {

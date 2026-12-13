@@ -6,7 +6,10 @@ import { Kit } from './art';
 const data = new Uint8Array(128 * 128 * 4),
   noise = new Kit();
 for (let i = 0; i < data.length; i += 4) {
-  const v = 216 + Math.floor(noise.rand() * 39);
+  const x = (((i / 4) % 128) * Math.PI) / 64,
+    y = (Math.floor(i / 512) * Math.PI) / 64;
+  const pores = Math.sin(6 * x + 4 * y) + 0.62 * Math.cos(17 * x + 12 * y) + 0.4 * Math.sin(21 * y - 32 * x);
+  const v = Math.min(255, Math.round(214 + noise.rand() * 34 + pores * 12));
   data.set([v, v, v, 255], i);
 }
 const grain = new T.DataTexture(data, 128, 128);
@@ -23,6 +26,24 @@ const finish = new T.MeshStandardMaterial({
   flatShading: false,
 });
 attachSight(finish);
+const visibility = finish.onBeforeCompile;
+finish.onBeforeCompile = (shader, renderer) => {
+  visibility.call(finish, shader, renderer);
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <uv_vertex>',
+    `#include <uv_vertex>
+    #ifdef USE_INSTANCING
+      vec3 extent=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      vec3 grainAxis=step(vec3(max(extent.x,max(extent.y,extent.z))),extent);
+      float lengthwise=dot(position,grainAxis);
+      float across=dot(position,vec3(1.)-grainAxis);
+      float phase=dot(instanceMatrix[3].xyz,vec3(17.,13.,31.));
+      float beam=step(2.6*max(.001,min(extent.x,min(extent.y,extent.z))),max(extent.x,max(extent.y,extent.z)));
+      vMapUv=mix(uv,vec2(across, lengthwise*.143)+phase,beam);
+      vBumpMapUv=vMapUv;
+    #endif`,
+  );
+};
 sightline(finish);
 export function dressed(k: Kit) {
   const g = k.build();

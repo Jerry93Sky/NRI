@@ -25,10 +25,10 @@ function foliage(needle: boolean) {
   for (let n = 0; n < 425; n++) {
     const a = k.rand() * Math.PI * 2,
       r = Math.sqrt(k.rand()),
-      x = 128 + 106 * r * Math.cos(a),
-      y = 128 + 105 * r * Math.sin(a);
+      x = 128 + 106 * r * Math.cos(a) * (0.91 + 0.14 * Math.sin(5 * a)),
+      y = 128 + 105 * r * Math.sin(a) * (0.92 + 0.14 * Math.cos(3 * a));
     if (needle && Math.abs(x - 128) > (240 - y) * 0.57) continue;
-    const l = 3 + 8 * k.rand();
+    const l = 3 + 7 * k.rand();
     g.save();
     g.translate(x, y);
     g.rotate(needle ? Math.sign(128 - x) * 0.85 : a + k.rand());
@@ -93,11 +93,11 @@ export function grove(p: Piece, size: number) {
   const palette = pine
     ? ['#40643e', '#58784b', '#305139', '#788543']
     : willow
-      ? ['#a1a33f', '#879137', '#657e27']
+      ? ['#96964d', '#798243', '#527037']
       : apple
         ? ['#879435', '#90a349', '#547333']
         : rand() > 0.32
-          ? ['#ba963c', '#c18e35', '#936125', '#8e8232']
+          ? ['#ac8846', '#9c793a', '#8b5a2c', '#797339']
           : ['#88913a', '#608044', '#435a2a', '#acb257'];
   const limb = (a: T.Vector3, b: T.Vector3, width: number) => {
     const d = b.clone().sub(a),
@@ -124,41 +124,43 @@ export function grove(p: Piece, size: number) {
   for (let j = 0; j < 7; j++)
     limb(v(0, 0.15, 0), v(Math.sin(j * 2.4) * 0.13, -0.023, Math.cos(j * 2.4) * 0.13), 0.054);
   const count = pine ? 34 : 20;
+  const lean = (rand() - 0.5) * 0.24,
+    spread = 0.84 + rand() * 0.32;
   for (let j = 0; j < count; j++) {
     const t = j / count,
       a = j * 2.4 + rand() * 0.45,
       s = Math.sin(a),
       c = Math.cos(a),
-      r = pine ? 0.28 * (1 - t) + 0.014 : (0.2 + rand() * 0.15) * Math.sqrt(1 - t),
+      r = pine ? 0.28 * (1 - t) + 0.014 : (0.174 + rand() * 0.224) * Math.sqrt(1 - t) * spread,
       y = (pine ? 0.24 : 0.43) + t * (pine ? 0.75 : 0.51);
-    const tip = v(s * r, y, c * r);
+    const tip = v(s * r + lean * t, y + 0.036 * Math.sin(a * 3), c * r);
     limb(v(0, pine ? y + 0.067 : y - 0.21, 0), tip, pine ? 0.021 : 0.033);
     for (let m = 0; m < (pine ? 2 : 4); m++) {
       const angle = a + (m - 1) * 1.19;
-      const w = pine ? 0.32 * (1 - t) + 0.065 : 0.195 + rand() * 0.113;
+      const w = pine ? 0.32 * (1 - t) + 0.065 : 0.154 + rand() * 0.137;
       const color =
         '#' + new T.Color(wood.pick(palette)).multiplyScalar(0.42 + 1.24 * t + 0.35 * rand()).getHexString();
       leaves.add(
-        tip.x + 0.055 * Math.sin(angle),
-        y + 0.08 * rand(),
-        tip.z + 0.055 * Math.cos(angle),
+        tip.x + 0.078 * Math.sin(angle),
+        tip.y + 0.12 * rand(),
+        tip.z + 0.078 * Math.cos(angle),
         w,
         pine ? w * 1.35 : w,
         w,
         color,
         spray,
-        0,
+        0.47 * Math.cos(angle + j),
         angle,
         rand() - 0.5,
       );
-      leaves.add(tip.x, y, tip.z, w, w, w, color, spray, -1.17, angle, rand() * 3);
+      leaves.add(tip.x, tip.y, tip.z, w, w, w, color, spray, -1.17, angle, rand() * 3);
     }
     if (willow && r > 0.18)
       for (let m = 0; m < 4; m++)
         leaves.add(
-          s * (r + 0.09),
-          y - m * 0.11,
-          c * (r + 0.09),
+          tip.x + s * 0.09,
+          tip.y - m * 0.11,
+          tip.z + c * 0.09,
           0.11,
           0.32,
           0.11,
@@ -168,7 +170,8 @@ export function grove(p: Piece, size: number) {
           a,
           0.05,
         );
-    if (apple) wood.add(s * (r + 0.08), y - 0.058, c * (r + 0.08), 0.035, 0.037, 0.035, '#c7411d', fruit);
+    if (apple)
+      wood.add(tip.x + s * 0.08, tip.y - 0.058, tip.z + c * 0.08, 0.035, 0.037, 0.035, '#c7411d', fruit);
   }
   // Low growing fern whorls share the crown material and the tree's draw calls.
   for (let n = 0; n < 12; n++) {

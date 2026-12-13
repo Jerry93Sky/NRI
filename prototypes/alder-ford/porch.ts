@@ -81,10 +81,10 @@ export function porch() {
   b(-1.32, 1.8, 0.977, 0.135, 0.294, 0.034, brass);
   b(-1.32, 1.633, 0.977, 0.211, 0.054, 0.034, brass);
   for (let j = 0; j < 3; j++) {
-    const x = 1.19 + j * 0.354,
+    const x = 1.19 + j * 0.238,
       z = 0.38 + 0.12 * (j % 2);
-    b(x, 0.339, z, 0.376, 0.678, 0.376, '#844925', barrel);
-    for (const y of [0.103, 0.32, 0.597]) b(x, y, z, 0.393, 0.056, 0.393, metal, barrel);
+    b(x, 0.32, z, 0.231, 0.64, 0.231, '#844925', barrel);
+    for (const y of [0.103, 0.32, 0.597]) b(x, y, z, 0.243, 0.046, 0.243, metal, barrel);
   }
   const group = dressed(kit);
   group.add(lit);
