@@ -16,9 +16,10 @@ const categories: Record<Destination, CampaignAsset['category']> = {
   map: 'MAP', token: 'TOKEN', decoration: 'DECORATION', illustration: 'OTHER', library: 'OTHER',
 };
 
-export function AddTableImage({ ru, sceneTitle, activeScene, close, upload, place }: {
+export function AddTableImage({ ru, sceneTitle, board, activeScene, close, upload, place }: {
   ru: boolean;
   sceneTitle?: string;
+  board?: { width: number; height: number; gridSize: number };
   activeScene?: boolean;
   close: () => void;
   upload: (file: File, category: CampaignAsset['category']) => Promise<UploadedTableImage>;
@@ -26,6 +27,7 @@ export function AddTableImage({ ru, sceneTitle, activeScene, close, upload, plac
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<File>();
+  const [size, setSize] = useState<{width:number; height:number}>();
   const [preview, setPreview] = useState('');
   const [placement, setPlacement] = useState<ImagePlacement>({
     destination: 'map', mapAction: 'new', title: '', gridSize: 48, show: false,
@@ -48,6 +50,7 @@ export function AddTableImage({ ru, sceneTitle, activeScene, close, upload, plac
       setError(ru ? 'Выберите изображение PNG, JPEG или WebP.' : 'Choose a PNG, JPEG or WebP image.');
       return;
     }
+    setSize(undefined);
     setFile(candidate);
     setPlacement(value => ({ ...value, title: candidate.name.replace(/\.[^.]+$/, '').slice(0, 80) }));
   }
@@ -85,7 +88,7 @@ export function AddTableImage({ ru, sceneTitle, activeScene, close, upload, plac
         event.preventDefault();
         choose(event.dataTransfer.files[0]);
       }}>
-        {preview && <img src={preview} alt={ru ? 'Предпросмотр изображения' : 'Image preview'} />}
+        {preview && <img key={preview} onLoad={({currentTarget}) => setSize({width:currentTarget.naturalWidth, height:currentTarget.naturalHeight})} src={preview} alt={ru ? 'Предпросмотр изображения' : 'Image preview'} />}
         <label>{ru ? 'Выберите или перетащите файл' : 'Choose or drop a file'}
           <input type="file" accept={mimeTypes.join(',')} disabled={Boolean(progress || saved)}
             onChange={event => { choose(event.target.files?.[0]); event.target.value = ''; }} />
@@ -107,6 +110,12 @@ export function AddTableImage({ ru, sceneTitle, activeScene, close, upload, plac
           {sceneTitle && <option value="replace">{ru ? 'Заменить фон' : 'Replace background'} · {sceneTitle}</option>}
           <option value="library">{ru ? 'Сохранить в библиотеку' : 'Save to library'}</option>
         </select></label>}
+        {map && placement.mapAction === 'replace' && board && <p role="status">
+          {ru ? 'Сцена и сетка сохранятся' : 'Scene and grid stay at'} · {board.width} × {board.height} px · {board.gridSize} px/{ru ? 'клетка' : 'cell'}.
+          {size && size.width * board.height !== size.height * board.width && <strong className="first-image-warning">
+            {size.width} × {size.height} px · {ru ? 'Фон растянется до границ сцены. Чтобы сохранить пропорции, выберите «Создать новую сцену».' : 'The image will stretch to fit. Choose “Create a new scene” to keep its proportions.'}
+          </strong>}
+        </p>}
         {map && placement.mapAction === 'replace' && activeScene &&
           <p>{ru ? 'Эта сцена уже назначена игрокам. Доступный им фон обновится сразу.' : 'This scene is already assigned. Its visible background updates immediately.'}</p>}
         {map && placement.mapAction === 'new' && <>

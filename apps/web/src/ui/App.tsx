@@ -1,3 +1,4 @@
+import { PlayerDisplays } from '../features/tabletop/PlayerDisplays';
 import { sceneActionTargets } from '../features/characters/boardActionTargets';
 import { CampaignRuleSettings } from '../features/characters/CampaignRuleSettings';
 import {CampaignDoorSettings} from '../features/experience/DoorStudio';
@@ -1059,10 +1060,26 @@ export function App() {
   async function addToken() {
     if (!scene) return;
     const pending = defaultTokenRequest.current;
+    // Keep the familiar starting place on buildings. On open maps leave
+    // space for names and avoid stacking the sixth token on the first.
+    let x = 3 + tokens.length % 5, y = 3;
+    if (simpleTable && !scene.stairsEnabled) {
+      const cols = Math.max(1, Math.floor(scene.width / scene.gridSize));
+      const rows = Math.max(1, Math.floor(scene.height / scene.gridSize));
+      const startX = Math.min(3, cols / 2), startY = Math.min(3, rows / 2);
+      x = startX; y = startY;
+      findSpace: for (let row = startY; row < rows; row += 3) {
+        for (let col = startX; col < cols; col += 3) {
+          if (tokens.some(t => Math.abs(col - t.x) < (t.width + 3) / 2 && Math.abs(row - t.y) < (t.height + 3) / 2)) continue;
+          x = col; y = row;
+          break findSpace;
+        }
+      }
+    }
     if (pending?.sceneId === scene.id && pending.sending) return;
     const intent = pending?.sceneId === scene.id ? pending : {
       sceneId: scene.id,
-      body: JSON.stringify({ sceneId: scene.id, name: `Token ${tokens.length + 1}`, x: 3 + tokens.length % 5, y: 3, color: ['#c8794a', '#668d7b', '#b2a26a', '#9b738d'][tokens.length % 4] }),
+      body: JSON.stringify({ sceneId: scene.id, name: `Token ${tokens.length + 1}`, x, y, color: ['#c8794a', '#668d7b', '#b2a26a', '#9b738d'][tokens.length % 4] }),
       sending: false,
     };
     defaultTokenRequest.current = intent;
@@ -1646,6 +1663,10 @@ export function App() {
     : undefined;
   const characterBoard = atTable && connected && scene && scene.campaignId === campaign?.campaign.id &&
     (canManage || scene.isActive) ? { sceneId: scene.id, targets: sceneActionTargets(scene.id, tokens, canManage, language === 'ru') } : undefined;
+  const playControls = <>
+          <button className="quiet-button" aria-pressed={simpleRail && tab === 'roll'} onClick={() => toggleSimpleRail('roll')}>{ru ? 'Кубики' : 'Dice'}</button>
+          <button className="quiet-button" aria-pressed={simpleRail && tab === 'chat'} onClick={() => toggleSimpleRail('chat')}>{t('chat')}</button>
+  </>;
   const adventurePanel = campaign && <Suspense fallback={null}><CampaignAdventure key={currentCharacterStudioScope}
     campaignId={campaign.campaign.id} showBoard={!atTable} role={campaign.role === 'OWNER' || campaign.role === 'GM' ? campaign.role : 'PLAYER'}
     language={language} socket={socket} /></Suspense>;
@@ -1772,7 +1793,7 @@ export function App() {
           }}/>
           {canManage && <button className="button secondary" disabled={!scene} aria-pressed={liveLibraryOpen}
             onClick={() => workspace.update(value => ({ liveLibraryOpen: !value.liveLibraryOpen }))}><InstrumentIcon name="folder" />{language === 'ru' ? 'Материалы' : 'Live Library'}</button>}
-          {adventurePanel}
+          {!simpleTable && adventurePanel}
           <button className="quiet-button" onClick={()=>setExchange({scope:exchangeScope})}>{language==='ru'?'Добыча и обмен':'Loot and trade'}</button>
           <button className="button secondary r21-utility" title={t('characterStudio')} onClick={() => openCharacters()}><InstrumentIcon name="sheet" /><span>{t('characterStudio')}</span></button>
           <button className="button secondary r21-utility" onClick={() => void toggleFullscreen()} title={t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}><InstrumentIcon name="expand" /><span>{t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}</span></button>
@@ -1806,22 +1827,17 @@ export function App() {
               {t('gridSettings')}
             </button>}
           </details>
+          {!canManage && <nav className="first-play-tools" aria-label={ru ? 'Инструменты стола' : 'Tabletop tools'}>{playControls}</nav>}
           <div className="first-table-status" role="status">
+          {initiative.tracker?.active && <button className="quiet-button first-turn" onClick={() => toggleSimpleRail('initiative')}>
+            {ru ? 'Ход' : 'Turn'} · {initiative.entries.find(entry => entry.id === initiative.tracker?.currentEntryId)?.label ?? (ru ? 'Скрытый ход' : 'Hidden turn')}
+          </button>}
           {canManage ? <>
-            {!scene?.isActive && <>
-            <span>{ru ? 'Редактируете' : 'Editing'} · {scene?.title ?? '—'}</span>
-            <span>{ru ? 'Назначено игрокам' : 'Assigned to players'} · {assignedScene?.title ?? '—'}</span>
-            </>}
-            {assignedScene && <details>
-              <summary>{ru ? 'Доставка' : 'Player displays'} · {sceneDelivery.length}</summary>
-              <div className="first-delivery-popover">
-              {sceneDelivery.length ? <ul>{sceneDelivery.map(({userId, state, sceneTitle}, index) => <li key={userId + ':' + index}>
-                {members.find(member => member.userId === userId)?.displayName ?? (ru ? 'Игрок' : 'Player')} · {displayLabel(state)}{sceneTitle && ' · ' + sceneTitle}
-              </li>)}</ul> : <span>{ru ? 'Ждём подтверждения от игроков' : 'Waiting for players to confirm'}</span>}
-              {sceneDelivery.some(item => item.state === 'no-sight' && item.sceneId === scene?.id) &&
-                <button className="quiet-button" onClick={openSightSetup}>{ru ? 'Назначить источник зрения' : 'Assign a sight source'}</button>}
-              </div>
-            </details>}
+            {!scene?.isActive && <span>{ru ? 'Назначено игрокам' : 'Assigned to players'} · {assignedScene?.title ?? '—'}</span>}
+            <PlayerDisplays key={currentCharacterStudioScope} campaignId={campaign.campaign.id} ru={ru}
+              members={members} displays={sceneDelivery} label={displayLabel} scene={scene} assigned={assignedScene}
+              tokens={tokens} onSight={openSightSetup} onSheet={id => openTokenSheet(id, '')}
+              onSelect={token => { setSelectedTokenIds([token.id]); inspectPlacedToken(token); }} />
             {activation?.failed && activation.id === scene?.id && <span role="alert">
               {ru ? 'Показ не подтверждён. Нажмите «Показать игрокам» снова.' : 'Sharing was not confirmed. Choose “Show to players” again.'}
             </span>}
@@ -1872,7 +1888,7 @@ export function App() {
         <button type="button" onClick={()=>{if(!npcSending.current)setNpcPlacement(null);}}>{language==='ru'?'Отмена':'Cancel placement'}</button>
       </div>}
       <div className={`table-content ${rightRailCollapsed ? 'rail-collapsed' : ''} ${liveLibraryOpen && canManage && !simpleTable ? 'with-library' : ''} ${simpleTable && !simpleRail ? 'first-table-no-rail' : ''}`} style={{ '--rail-width': `${rightRailWidth}px`, '--library-width': `${liveLibraryWidth}px` } as React.CSSProperties}>
-        {simpleTable && <nav className="first-table-tools" aria-label={ru ? 'Инструменты стола' : 'Tabletop tools'}>
+        {simpleTable && canManage && <nav className="first-table-tools" aria-label={ru ? 'Инструменты стола' : 'Tabletop tools'}>
           {canManage && <>
             <button className="button secondary" onClick={() => { setGeometryMode(null); setDrawMode(false); setRulerActive(false); setPointerActive(false); setSelectionMode(false); }}>{ru ? 'Выбор и перемещение' : 'Select and move'}</button>
             {scene && <button className="button primary first-add-map" onClick={openImageDialog}><InstrumentIcon name="map" />{ru ? 'Добавить изображение' : 'Add image'}</button>}
@@ -1884,6 +1900,11 @@ export function App() {
               <summary>{ru ? 'Токены' : 'Tokens'}</summary>
               <div className="first-table-popover">
                 <button className="quiet-button" disabled={!scene || !connected} onClick={() => void addToken()}>{t('addToken')}</button>
+                <button className="quiet-button" disabled={!scene || !connected} onClick={event => {
+                  event.currentTarget.closest('details')?.removeAttribute('open');
+                  setQuickNpc(true); void fetchLiveAssets();
+                }}>{ru ? 'Быстрый NPC' : 'Quick NPC'}</button>
+                <button className="quiet-button" disabled={!scene} onClick={() => void openTokenTrash()}>{t('tokenTrash')}</button>
                 <button className="quiet-button" disabled={!scene} onClick={() => focusWorkspaceTab('objects')}>{t('tokenProperties')}</button>
               </div>
             </details>
@@ -1942,8 +1963,7 @@ export function App() {
             </button>}
           </>}
           {canManage && <button className="quiet-button" onClick={() => openCharacters()}>{ru ? 'Персонажи' : 'Characters'}</button>}
-          <button className="quiet-button" aria-pressed={simpleRail && tab === 'roll'} onClick={() => toggleSimpleRail('roll')}>{ru ? 'Кубики' : 'Dice'}</button>
-          <button className="quiet-button" aria-pressed={simpleRail && tab === 'chat'} onClick={() => toggleSimpleRail('chat')}>{t('chat')}</button>
+          {playControls}
           {canManage && <button className="quiet-button" aria-pressed={simpleRail && tab === 'initiative'} onClick={() => toggleSimpleRail('initiative')}>{ru ? 'Инициатива' : 'Initiative'}</button>}
         </nav>}
         {canManage && (liveLibraryOpen || libraryMountedScope === currentCharacterStudioScope) && <aside hidden={!liveLibraryOpen} className="recovery-library" aria-label={language==='ru'?'Библиотека игровой сессии':'Live session library'}>
@@ -2048,7 +2068,8 @@ export function App() {
             collapsed={workspace.heroCollapsed} disabled={!connected || pendingRoll?.state === 'sending'}
             onToggle={() => workspace.update(value => ({ heroCollapsed: !value.heroCollapsed }))}
             onRoll={() => { if (rightRailCollapsed) focusWorkspaceTab('roll'); rollDice(); }}
-            onSheet={() => openCharacters()} onInventory={() => openCharacters('characters', 'inventory')}/>}
+            onSheet={() => { openCharacters(); setPortraitToken(compactHero?.id ?? null); }}
+            onInventory={() => { openCharacters('characters', 'inventory'); setPortraitToken(compactHero?.id ?? null); }}/>}
           <div className="canvas-toolbar" hidden={simpleTable && !calibrationActive}>
             <span key={scene?.id}>{scene?.title ?? t('mapLabel')}</span>
             {calibrationActive || layout === 'classic' ? <span className="zoom-hint">{t(calibrationActive ? 'calibrationPrompt' : 'canvasHelp')}</span>
@@ -2103,7 +2124,7 @@ export function App() {
             </div>}
           </div></aside></div>
       {canManage && imageDialogScope === currentCharacterStudioScope && <AddTableImage ru={ru}
-        {...(scene && { sceneTitle: scene.title, activeScene: scene.isActive })}
+        {...(scene && { sceneTitle: scene.title, board: scene, activeScene: scene.isActive })}
         close={() => setImageDialogScope('')} upload={uploadTableImage} place={placeTableImage} />}
       {canManage && scene && sightSetup?.sceneId === scene.id && <div className="modal-backdrop">
         <form className="dialog-card" onSubmit={assignSightSource}>

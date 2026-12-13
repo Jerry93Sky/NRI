@@ -794,7 +794,7 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
           .then(result => { commit(result.document,true); setSelected(new Set()); setPanel(null); }, cause => setError(cause.message))}>
           {tr('Restore revision', 'Восстановить ревизию')} {row.revision} · {new Date(row.createdAt).toLocaleString(language)}
         </button>)}</> : <><h2>{tr('Publish an independent scene', 'Опубликовать независимую сцену')}</h2>
-        <p>{tr('The selected campaign receives a new GM draft in the current projection. Activate it from the table when ready.', 'В выбранной кампании появится новый черновик ведущего в текущей проекции. Активируйте его с игрового стола.')}</p>
+        <p>{tr('Choose a campaign and create a scene. Open the GM scene, then choose “Show to players” on the table. Your saved map stays editable.', 'Выберите кампанию и создайте сцену. Откройте сцену ведущего и нажмите «Показать игрокам» на столе. Исходную карту можно редактировать.')}</p>
         <PublicationComparison project={project.id} document={fullDocument} revision={draft.revision} dirty={draft.changed} ru={ru} refresh={publication?.sceneId ?? ''} />
         <label>{tr('Campaign', 'Кампания')}<select value={target} onChange={event => setTarget(event.target.value)}>
           <option value="">{tr('Choose a campaign', 'Выберите кампанию')}</option>
@@ -804,6 +804,7 @@ function MapEditor({ project, ownerId, language, campaigns, onBack, onClose, onC
           {publishing ? tr('Publishing…', 'Публикация…') : tr('Create scene', 'Создать сцену')}
         </button>
           {!target && <button onClick={() => proceed(onClose)}>{tr('Go to campaigns', 'Перейти к кампаниям')}</button>}
+          {publication && publishedCurrent && <p role="status">{tr('Scene ready for the GM. Players still see their current scene.', 'Сцена готова для ведущего. У игроков пока прежняя сцена.')}</p>}
           {publication && publishedCurrent && <button onClick={() => proceed(() => onScene(publication.campaignId, publication.sceneId))}>{tr('Open GM scene', 'Открыть сцену ведущего')}</button>}
         </div></>}
     </div>}

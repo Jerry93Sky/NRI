@@ -280,6 +280,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, owne
   const [section, setSection] = useState<'characters' | 'library' | 'admissions'>(initialSection);
   const [compactMode, setCompactMode] = useState(compact);
   const [selected, setSelected] = useState(initialCharacterId);
+  const [placedSheet, setPlacedSheet] = useState<string>();
   const [page, setPage] = useState<Cards | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(connected);
@@ -297,6 +298,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, owne
       if (request.signal.aborted) return;
       const { sheet } = characterPersistenceResponses.tokenCharacter.parse(value);
       if (sheet && !document.querySelector('.tabletop-embedded-sheet [data-workspace-dirty="true"]')) {
+        setPlacedSheet(sheet.character.id);
         setSelected(current => embedded ? sheet.character.id : current ?? sheet.character.id);
       }
     }).catch(() => { /* Keep the authorized sheet list available if the linked placement goes away. */ });
@@ -370,7 +372,7 @@ export function CharacterStudio({ campaignId, connected, canManage = false, owne
             onOpen={(id) => { setSelected(id); setSection('characters'); }} />
       : selected
         ? <CampaignSheet campaignId={campaignId} compact={compactMode} key={selected} path={base + '/' + selected} copy={copy} externalRefresh={refresh} managerMembers={canManage ? members : null}
-          portraitAssetId={selected === initialCharacterId ? portraitAssetId : null} initialTab={initialTab} viewerId={viewerId}
+          portraitAssetId={selected === (initialCharacterId ?? placedSheet) ? portraitAssetId : null} initialTab={initialTab} viewerId={viewerId}
           embedded={embedded} onOpenFull={onOpenFull} board={board}
           onBack={() => { setPage(null); setCursor(null); setSelected(null); }} />
         : <>
