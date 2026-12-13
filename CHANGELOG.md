@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · GF18
+
+- Settle a pending roll on the matching server result even if the acknowledgement times out. Only the submitting socket receives its request ID. Keep explicit idempotent retry for unresolved outcomes.
+- [Reproduction, load evidence and playtest steps](docs/playtest/GF18.md).
+
 ## 2026-12-13 · Gameplay First Phase 2
 
 - Split shared-IP traffic into bounded gameplay budgets with independent session checks. Consume authorized initiative events directly. Stop loading hidden adventure panels and refreshing personal catalogs on party edits.

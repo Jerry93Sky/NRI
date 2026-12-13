@@ -1,0 +1,70 @@
+{
+  "revision": "5775305827d65ac61892997a42882488611bfe59",
+  "sessions": [
+    {
+      "name": "gf2-first-table-session",
+      "requests": 562,
+      "ms": 1844177,
+      "limited": 0,
+      "serverErrors": 0,
+      "completedRounds": 133,
+      "maxHttpMs": 3324.4,
+      "passed": true,
+      "dice": {
+        "rounds": 133,
+        "durationMs": 1800743,
+        "sent": 135,
+        "receipts": 135,
+        "delivered": [
+          135,
+          135
+        ],
+        "unexpected": 0
+      },
+      "database": {
+        "users": 3,
+        "rows": 137,
+        "uniqueRequests": 137,
+        "uniqueRolls": 137,
+        "rollers": 2
+      }
+    },
+    {
+      "name": "gf4-first-table-session",
+      "requests": 872,
+      "ms": 1878788,
+      "limited": 0,
+      "serverErrors": 2,
+      "completedRounds": 133,
+      "maxHttpMs": 6481.5,
+      "passed": true,
+      "dice": {
+        "rounds": 133,
+        "durationMs": 1801667,
+        "sent": 135,
+        "receipts": 135,
+        "delivered": [
+          135,
+          135,
+          135,
+          135
+        ],
+        "unexpected": 0
+      },
+      "database": {
+        "users": 5,
+        "rows": 137,
+        "uniqueRequests": 137,
+        "uniqueRolls": 137,
+        "rollers": 4
+      }
+    }
+  ],
+  "hostCpuPercent": {
+    "intervalSeconds": 5,
+    "samples": 382,
+    "mean": 76.4,
+    "min": 56,
+    "max": 100
+  }
+}

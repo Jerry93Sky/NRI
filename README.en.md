@@ -1,5 +1,7 @@
 # NRI Platform
 
+[GF18 · Dice](docs/playtest/GF18.md). Once the server result arrives, a missing acknowledgement no longer turns the next roll into a retry of the previous one.
+
 [Gameplay First · Phase 2](docs/playtest/GAMEPLAY_FIRST_PHASE_2.md) · local table at http://127.0.0.1:35463/. Players sharing an IP have separate gameplay budgets. The GM can check delivery, sheets and tokens. Players can see whose turn it is. Owner playtest pending.
 
 [Gameplay First](docs/playtest/GAMEPLAY_FIRST.md) · local HTTP table with session materials and time controls. [The Third Toll](docs/playtest/THIRD_BELL.md) for 2–3 players. Live playtest pending.
