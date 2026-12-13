@@ -1,3 +1,4 @@
+import { graphics } from './graphics';
 import * as T from 'three';
 import type { Effect } from './encounter';
 import type { Point } from './world';
@@ -118,9 +119,10 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         wave.position.copy(b);
         wave.position.y -= 0.14;
         wave.scale.setScalar(0.61 * Math.sqrt(hit));
-        for (let j = 0; j < 54; j++) {
+        particles.count = graphics.settings.magic;
+        for (let j = 0; j < particles.count; j++) {
           const h = j * 2.39996,
-            u = j / 54,
+            u = j / particles.count,
             r = 0.016 + u * 0.104 + (e.miss ? 0 : melee ? 0.15 : 0.38) * hit * (0.3 + u);
           path(pose.position, melee ? fly : Math.max(0, fly - u * 0.43 * (1 - hit)));
           pose.position.x += Math.cos(h) * r;

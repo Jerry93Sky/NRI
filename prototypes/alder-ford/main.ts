@@ -12,6 +12,8 @@ import {
   vitality,
   who,
 } from './encounter';
+import { graphics, configureGraphics, scale as renderScale, trackFrames } from './graphics';
+import { drawSpatial } from './graphics-lod';
 import { director } from './battle-stage';
 import { wolfRig } from './wolf-rig';
 import { posture, resetPose, announce, health, pose } from './combat-view';
@@ -74,17 +76,22 @@ import {
 const el = (s: string) => document.querySelector<HTMLElement>(s)!;
 function createRenderer() {
   try {
-    return new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    try {
+      return new T.WebGLRenderer({ antialias: !!graphics.settings.antialias, preserveDrawingBuffer: true });
+    } catch {
+      graphics.choose('low');
+      return new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: false });
+    }
   } catch (error) {
     document.body.innerHTML =
-      '<dialog open>Для карты нужен WebGL 2. Включите аппаратное ускорение в браузере и перезапустите его.</dialog>';
+      '<dialog open><h2>WebGL 2 недоступен</h2>Проверьте аппаратное ускорение браузера и перезапустите страницу. Автономная карта требует WebGL 2 даже на минимальном качестве.<p><a style="color:#ffdc91" href="?quality=low">Повторить с 3D Low</a></p>Если установлен сервер EVERDOOR, откройте существующую кампанию в классическом столе.</dialog>';
     throw error;
   }
 }
 const renderer = createRenderer();
 const canvas = renderer.domElement;
 el('main').append(canvas);
-renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+
 let dirty = true;
 function invalidate() {
   dirty = true;
@@ -147,6 +154,8 @@ function view() {
   camera.updateMatrixWorld();
 }
 function resize() {
+  graphics.actualScale = renderScale();
+  if (renderer.getPixelRatio() !== graphics.actualScale) renderer.setPixelRatio(graphics.actualScale);
   renderer.setSize(innerWidth, innerHeight);
   view();
 }
@@ -1011,7 +1020,7 @@ function refresh() {
     }
   const extent = inside
     ? metre * Math.max(7, bounds(inside.host).width * 0.78, bounds(inside.host).depth * 0.78)
-    : 17;
+    : graphics.settings.shadowRange;
   Object.assign(sun.shadow.camera, { left: -extent, right: extent, bottom: -extent, top: extent });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = inside ? 0.002 : 0.007;
@@ -1717,9 +1726,7 @@ document.addEventListener('click', (e) => {
     }
   }
   if (id === 'motion') {
-    motion = !motion;
-    dirty = true;
-    hud();
+    graphics.update('animation', Number(!motion));
     return;
   }
   if (edit && id === 'finish') {
@@ -2504,9 +2511,33 @@ canvas.onpointerleave = () => {
   dirty = true;
 };
 
+configureGraphics(renderer, () => {
+  const opts = graphics.settings;
+  document.body.classList.toggle('no-tone', !opts.post);
+  motion = Boolean(opts.animation);
+  el('#motion').innerText = motion ? 'Ⅱ' : '▶';
+  el('#motion').title = motion ? 'Остановить фоновые эффекты' : 'Включить фоновые эффекты';
+  if (renderer.getPixelRatio() !== renderScale()) resize();
+  renderer.shadowMap.enabled = sun.castShadow = opts.shadows > 0;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  if (sun.shadow.mapSize.x !== opts.shadows || !opts.shadows) {
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    sun.shadow.mapSize.set(opts.shadows || 512, opts.shadows || 512);
+  }
+  if (!inside) {
+    const size = opts.shadowRange;
+    Object.assign(sun.shadow.camera, { left: -size, right: size, bottom: -size, top: size });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
+  lights.forEach((light, i) => (light.visible = i < opts.lights));
+  invalidate();
+});
 let shadowAt = -1;
+let deadline = 0;
 renderer.setAnimationLoop((time) => {
-  if (document.hidden) return;
+  if (document.hidden || graphics.lost || time + 0.6 < deadline) return;
   if (site.animate(Math.min(0.05, 0.001 * (time - last)), motion)) invalidate();
   const moving =
     focus.distanceToSquared(target) > 0.000001 ||
@@ -2514,6 +2545,9 @@ renderer.setAnimationLoop((time) => {
     Math.abs(shownWidth - width) > 0.001;
   if (!dirty && !path.length && !tactics.busy && !effects.busy && !moving && (!motion || time - last < 32))
     return;
+  const interval = 1000 / graphics.settings.fps;
+  deadline = (deadline < time - interval ? time : deadline) + interval;
+  if (last) trackFrames(time - last);
   dirty = false;
   const dt = Math.min(0.12, (time - last) / 1000);
   if (motion) elapsed += dt;
@@ -2564,7 +2598,7 @@ renderer.setAnimationLoop((time) => {
     direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     const remaining = Math.hypot(to.x - m.position.x, to.z - m.position.z);
     const speed = pace() * (level === 1 ? metre : 1);
-    m.position.lerp(to, !reducedMotion ? Math.min(1, (dt * speed) / Math.max(remaining, 0.0001)) : 1);
+    m.position.lerp(to, motion ? Math.min(1, (dt * speed) / Math.max(remaining, 0.0001)) : 1);
     m.position.y = walkingSurface(m.position.x, m.position.z) + (level === 1 ? 0.018 : 0.06);
     const screen = (inside ? site.toMap(m.position) : m.position.clone()).project(camera);
     if (Math.abs(screen.x) > 0.77 || Math.abs(screen.y) > 0.62) {
@@ -2657,7 +2691,18 @@ renderer.setAnimationLoop((time) => {
             : undefined,
     ),
   );
-  air.update(elapsed, motion ? dt : 0, weather, level === 1 && !overview, night, camera);
+  air.update(
+    elapsed,
+    motion ? dt : 0,
+    weather,
+    level === 1 && !overview,
+    night,
+    camera,
+    graphics.settings.particles,
+    Boolean(graphics.settings.atmosphere),
+    focus,
+    graphics.settings.range,
+  );
   for (let i = inside ? 0 : 2; i < lights.length; i++)
     if (lights[i].intensity)
       lights[i].intensity =
@@ -2668,7 +2713,7 @@ renderer.setAnimationLoop((time) => {
   }
   if (inside) for (const l of lights) l.intensity *= metre * metre;
   clearView(camera, models, level === 1 && !edit);
-  renderer.render(scene, camera);
+  drawSpatial(renderer, scene, camera);
   bars.begin();
   if (tactics.active) tactics.labels(bars);
   else if (fight && !edit && !inside) {

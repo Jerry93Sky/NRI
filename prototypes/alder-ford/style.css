@@ -1098,3 +1098,123 @@ body:not(.tactical):not(:has(#encounter:not([hidden]))) #cinema {
     padding: 4px;
   }
 }
+
+body.no-tone #world:after {
+  display: none;
+}
+#graphicsOpen {
+  padding: 4px 10px;
+}
+#graphicsPanel {
+  padding: 20px 24px;
+  color: #faebd1;
+  width: min(560px, 96vw);
+  max-width: 96vw;
+  max-height: 88vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: radial-gradient(ellipse at top left, #343739, #171b21 56%, #131519);
+  font: 14px/1.5 Segoe UI;
+}
+#graphicsPanel .gfx-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+#graphicsPanel button {
+  margin: 0;
+  min-height: 34px;
+}
+#graphicsPanel h2 {
+  color: #ffda99;
+  font: 28px Georgia;
+  margin: 0;
+}
+#graphicsClose {
+  font-size: 20px;
+  padding: 2px 10px;
+}
+#graphicsPanel select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  color: #faf0dd;
+  font: 14px Segoe UI;
+  border-radius: 5px;
+  border: 1px solid #847055;
+  background: #121417;
+  padding: 7px;
+}
+#graphicsPanel #quality {
+  width: 53%;
+  font-size: 16px;
+}
+#graphicsPanel p {
+  color: #cec3ab;
+  margin: 10px 0;
+}
+#graphicsPanel output {
+  color: #afdfcc;
+  font-variant-numeric: tabular-nums;
+}
+#graphicsPanel summary {
+  padding: 7px 0;
+  cursor: pointer;
+  color: #ffda99;
+}
+#graphicsFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin-bottom: 16px;
+}
+#graphicsPanel .graphics-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+#graphicsPanel #aaNotice,
+#graphicsPanel #graphicsStorage {
+  color: #ffd286;
+}
+#graphicsPanel pre {
+  white-space: pre-wrap;
+}
+#graphicsNotice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: 94vw;
+  background: #18191af5;
+  border: 1px solid #bba076;
+  color: #fff4d2;
+  border-radius: 9px;
+  padding: 10px;
+}
+#graphicsNotice button {
+  flex: none;
+}
+@media (max-width: 980px) {
+  #graphicsOpen {
+    padding: 4px 7px;
+    min-height: 33px;
+  }
+}
+@media (max-width: 580px) {
+  header .brand {
+    display: none;
+  }
+  header section {
+    flex-wrap: wrap;
+  }
+  #graphicsFields {
+    grid-template-columns: 1fr;
+  }
+}

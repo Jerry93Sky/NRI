@@ -63,6 +63,7 @@ export function pelt(kind: Animal) {
     3,
   );
   g.setAttribute('position', a);
+  g.userData.herd = true;
   g.setIndex(indices);
   g.computeVertexNormals();
   const wool = kind === 'sheep',

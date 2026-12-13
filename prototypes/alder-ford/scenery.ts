@@ -721,7 +721,10 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
   for (const o of group.children)
     if (o instanceof T.InstancedMesh) {
       if (o.geometry === shoreStone) o.material = bankRock;
-      else if (o.geometry === tuft) o.material = grassMat;
+      else if (o.geometry === tuft) {
+        o.material = grassMat;
+        o.userData.grass = true;
+      }
     }
   return group;
 }
