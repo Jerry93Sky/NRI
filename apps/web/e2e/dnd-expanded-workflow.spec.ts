@@ -144,6 +144,9 @@ test('expanded builder saves a Dwarf Cleric and GM confirms damage with server r
     const two = await smallDamage();
     await expect(concentration.getByText('Damage source 2 · 1 · DC 10', { exact: true })).toBeVisible();
     expect((await readConcentration()).checks.filter(row => row.status === 'pending').map(row => row.damageRunId)).toEqual([one, two]);
+    // Concentration and the character sheet refresh independently. Wait for
+    // both confirmed hits (6 -> 4 HP) before submitting the sheet revision.
+    await expect(playerStudio.locator('.sheet-health-meter')).toHaveAttribute('value', '4');
     await cast('shield-of-faith', 'Shield Of Faith', true);
     expect((await readConcentration()).active?.activationId).not.toBe(activation.activationId);
     expect((await readConcentration()).active?.armourBonus).toBe(2);
