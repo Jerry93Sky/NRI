@@ -1,0 +1,28 @@
+# Alder Ford asset provenance
+
+These assets use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). This record applies only to the listed assets. See [SHA256SUMS](SHA256SUMS) for the runtime files.
+
+## Anatomy
+
+[MakeHuman](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) releases the base mesh, targets and bundled textures under [CC0](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md). Credits include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier. No MakeHuman software code is included.
+
+The offline converter [bake.py](../bake.py) uses these verified inputs in its working directory.
+
+- `base.obj` from `makehuman/data/3dobjs/base.obj` at the pinned revision.
+- `male.target` and `female.target` from `makehuman/data/targets/macrodetails/caucasian-{male,female}-young.target` at that revision.
+- `pack.zip` from [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), [CC0 archive](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip). Only the two young adult diffuse maps in `skins/young_caucasian_{female,male}` are read.
+
+Run the converter by absolute path with Python 3.14, NumPy 2.4.4 and Pillow 12.1.1. Input SHA-256 values are checked before parsing. It applies the targets, extracts head, hands and clothed upper limb and thigh sections, transforms them to rig coordinates and stores quantized XYZ, UV and triangle indices in male.json and female.json. The two JPEGs retain the face, neck and hand texture regions with padding. The bulk archive and raw body mesh are excluded. The game uses its own clothing, hair, joints and animation. Normal builds use the baked files without Python or external services.
+
+## Environment and fabric
+
+[Poly Haven license](https://polyhaven.com/license). Downloaded the 1K JPEGs, verified against the file checksums in the per-asset metadata and kept them unmodified. Diffuse files are labelled Diffuse. Normal maps use the OpenGL convention.
+
+| Local stem | Asset | Creator | Maps |
+|---|---|---|---|
+| grass_ground | [Grass Ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni | Diffuse, nor_gl |
+| grass | [Grass Path 2](https://polyhaven.com/a/grass_path_2) | Rob Tuytel | Diffuse, nor_gl |
+| rough_linen | [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass and Rico Cilliers | Diffuse, nor_gl |
+| bark_brown_02 | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Rob Tuytel | Diffuse |
+| medieval_wood | [Medieval Wood](https://polyhaven.com/a/medieval_wood) | Rob Tuytel | Diffuse |
+| fine_grained_wood | [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) | Rob Tuytel | Diffuse |

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { attachSight, sightline } from './sight';
+import { wood } from './surfaces';
 import { Kit } from './art';
 
 // Fine surface variation on the repeated stonework and timbers, independent of atlas UVs.
@@ -29,6 +30,15 @@ attachSight(finish);
 const visibility = finish.onBeforeCompile;
 finish.onBeforeCompile = (shader, renderer) => {
   visibility.call(finish, shader, renderer);
+  shader.uniforms.board = { value: wood };
+  shader.fragmentShader =
+    'uniform sampler2D board;\n' +
+    shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+    float knots=texture2D(board,vMapUv*vec2(.65,1.9)).g;
+    diffuseColor.rgb*=clamp(.24+3.68*knots,.49,1.53);`,
+    );
   shader.vertexShader = shader.vertexShader.replace(
     '#include <uv_vertex>',
     `#include <uv_vertex>

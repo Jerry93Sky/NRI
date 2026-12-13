@@ -1,3 +1,4 @@
+import { anatomy } from './anatomy';
 import { portraitKit } from './portraits';
 import { contact } from './furniture';
 import { form, mantle, bindFigure } from './skin';
@@ -14,7 +15,7 @@ const leather = '#502d20',
   skin = '#d69b72';
 export function traveller(i: number) {
   const cloak = ['#69222a', '#293945', '#495636'][i],
-    hair = ['#89341c', '#392417', '#983d18'][i],
+    figure = anatomy(i === 1),
     linen = i === 2 ? '#f8ddaf' : '#826747';
   const root = new T.Group();
   const parts = new Map<T.Bone, Kit>();
@@ -26,7 +27,7 @@ export function traveller(i: number) {
   };
   const pelvis = joint(root, 0, 0.79, 0),
     body = joint(pelvis, 0, 0, 0),
-    head = joint(body, 0, 0.636, 0.009);
+    head = joint(body, 0, 0.648, 0.009);
   const cape = joint(body, 0, 0.5, -0.14);
   const dress = new Kit();
   dress.add(
@@ -203,146 +204,8 @@ export function traveller(i: number) {
     dress.add(0.169, 0.429, 0.213, 0.023, 0.023, 0.018, trim, oval);
   }
   parts.set(body, dress);
-  head.scale.set(0.804, 0.712, 0.779);
-  function innkeeper() {
-    const face = new Kit();
-    const lock = form(
-      [
-        [-0.5, 0.025, 0.02, 0.08],
-        [-0.27, 0.28, 0.32, 0.115],
-        [0.04, 0.47, 0.48, 0.07],
-        [0.28, 0.45, 0.44, -0.04],
-        [0.49, 0.12, 0.17, -0.22],
-      ],
-      0.056,
-      10,
-    );
-
-    const jaw = 0.077;
-    const portrait = form(
-      [
-        [-0.103, 0.034, 0.046, 0.069],
-        [-0.092, 0.056, 0.068, 0.063],
-        [-0.071, jaw, 0.088, 0.047],
-        [-0.05, jaw + 0.012, 0.098, 0.039],
-        [-0.035, 0.101, 0.105, 0.034],
-        [-0.023, 0.108, 0.11, 0.028],
-        [-0.011, 0.113, 0.113, 0.026],
-        [0, 0.117, 0.117, 0.025],
-        [0.012, 0.12, 0.12, 0.024],
-        [0.025, 0.124, 0.122, 0.022],
-        [0.044, 0.123, 0.123, 0.02],
-        [0.056, 0.122, 0.123, 0.02],
-        [0.073, 0.124, 0.128, 0.018],
-        [0.09, 0.125, 0.129, 0.016],
-        [0.13, 0.124, 0.134, 0.009],
-        [0.18, 0.106, 0.112],
-        [0.214, 0.062, 0.083],
-      ],
-      0,
-      64,
-    );
-    // Shape the bridge, orbits and cheekbones directly in the facial surface.
-    const a = portrait.attributes.position;
-    for (let n = 0; n < a.count; n++) {
-      const x = Math.abs(a.getX(n)),
-        y = a.getY(n),
-        z = a.getZ(n);
-      if (z < 0.065) continue;
-      const mound = (u: number, v: number, w: number, h: number) =>
-        Math.exp(-(((x - u) / w) ** 2 + ((y - v) / h) ** 2));
-      a.setZ(
-        n,
-        z +
-          0.028 * mound(0, 0.01, 0.021, 0.054) +
-          0.013 * mound(0.012, 0.003, 0.026, 0.012) +
-          0.014 * mound(0.074, 0.012, 0.043, 0.028) -
-          0.009 * mound(0.052, 0.046, 0.029, 0.019) +
-          0.008 * mound(0.048, 0.072, 0.052, 0.016) +
-          0.006 * mound(0, -0.074, 0.042, 0.016),
-      );
-    }
-    portrait.computeVertexNormals();
-    face.add(0, 0, 0, 1, 1, 1, skin, portrait);
-    for (const s of [-1, 1]) {
-      const iris = '#43627c';
-      face.add(0.05 * s, 0.045, 0.128, 0.05, 0.016, 0.012, '#ead2bd', oval, 0, s * 0.39);
-      face.add(0.049 * s, 0.046, 0.134, 0.017, 0.017, 0.008, iris, oval, 0, s * 0.39);
-      face.add(0.047 * s, 0.047, 0.137, 0.01, 0.012, 0.005, '#241919', oval);
-      face.add(0.045 * s, 0.05, 0.14, 0.004, 0.004, 0.004, '#fff6db', oval);
-      face.add(0.051 * s, 0.053, 0.13, 0.052, 0.006, 0.009, '#482920', oval, 0, s * 0.39, s * 0.064);
-      face.add(0.054 * s, 0.073, 0.136, 0.069, 0.011, 0.015, hair, oval, 0, s * 0.4, 0.116 * s);
-      face.add(0.015 * s, -0.004, 0.16, 0.012, 0.005, 0.006, '#8e543e', oval);
-      face.add(0.016 * s, -0.029, 0.138, 0.04, 0.011, 0.013, '#944838', oval, 0, s * 0.18, -s * 0.105);
-      for (let k = 0; k < 8; k++)
-        face.add(
-          s * (0.139 + 0.012 * Math.sin(k * 2)),
-          0.04 - k * 0.044,
-          0.082 + k * 0.012,
-          0.065 - k * 0.003,
-          0.088,
-          0.065,
-          k % 2 ? hair : '#b85527',
-          oval,
-          0,
-          0,
-          s * (k % 2 ? -0.4 : 0.4),
-        );
-    }
-    face.add(0, -0.037, 0.139, 0.058, 0.013, 0.012, '#b36250', oval);
-    face.add(0, 0.128, -0.025, 0.314, 0.252, 0.323, hair, oval);
-    for (const side of [-1, 1]) {
-      for (let n = 0; n < 4; n++)
-        face.add(
-          side * (0.117 + 0.011 * Math.sin(n)),
-          0.042 - n * 0.018,
-          0.08 - n * 0.061,
-          0.066,
-          0.34,
-          0.09,
-          hair,
-          oval,
-          0.19,
-        );
-      face.add(0.142 * side, -0.036, 0.042, 0.024, 0.044, 0.031, gold, oval);
-    }
-    for (const s of [-1, 1]) {
-      face.add(s * 0.126, 0.003, 0, 0.043, 0.085, 0.064, skin, oval);
-      for (let j = 0; j < 7; j++) {
-        const a = j * 0.44;
-        face.add(
-          s * 0.129 * Math.sin(a),
-          0.166 + 0.018 * Math.cos(3 * a),
-          0.125 * Math.cos(a),
-          0.072,
-          0.166,
-          0.089,
-          j % 2 ? hair : '#b95129',
-          lock,
-          -0.38,
-          0.5 * s,
-          s * 0.29,
-        );
-      }
-      for (let j = 0; j < 8; j++)
-        face.add(
-          s * (0.139 + 0.012 * Math.sin(3 * j)),
-          0.066 - j * 0.052,
-          0.102 + j * 0.009,
-          0.062,
-          0.083,
-          0.061,
-          j % 2 ? hair : '#be672f',
-          oval,
-        );
-    }
-    // Scale the complete portrait about the jaw, including hair, hood and jewellery.
-    const proportion = new T.Matrix4().makeScale(0.77, 0.8, 0.82);
-    for (const batch of face.batches.values())
-      for (const pieces of batch.values()) for (const [matrix] of pieces) matrix.premultiply(proportion);
-    return face;
-  }
-  parts.set(head, i === 2 ? innkeeper() : portraitKit(i === 1));
+  head.scale.set(0.88, 0.7, 0.779);
+  parts.set(head, portraitKit(i === 1, i === 2));
   if (i !== 2) parts.set(cape, mantle(cloak, trim));
   const limbs = [-1, 1].map((side) => {
     const thigh = joint(pelvis, 0.107 * side, 0, 0),
@@ -456,22 +319,10 @@ export function traveller(i: number) {
       ]),
     );
     d.add(0, -0.224, 0, 0.106, 0.022, 0.112, trim, tube);
-    d.add(0, -0.265, 0.004, 0.079, 0.108, 0.108, skin, oval);
-    for (let j = 0; j < 4; j++)
-      d.add(
-        -side * 0.005,
-        -0.322,
-        0.043 - j * 0.024,
-        0.035,
-        0.075 - j * 0.004,
-        0.025,
-        skin,
-        oval,
-        0,
-        0,
-        -side * 0.22,
-      );
-    d.add(-side * 0.032, -0.28, 0.051, 0.041, 0.077, 0.034, skin, oval, -0.35);
+    const axis = side === 1 ? 'l' : 'r';
+    d.add(0, 0, 0, 1, 1, 1, '#ffffff', figure.part(`hand${axis}`));
+    a.add(0, 0, 0, 0.91, 0.94, 0.87, '#483532', figure.part(`leg${axis}`));
+    c.add(0, 0, 0, 0.88, 0.95, 0.87, linen, figure.part(`arm${axis}`));
     for (let n = 0; n < 3; n++) {
       c.add(side * 0.086, -0.043 - n * 0.052, 0.024, 0.009, 0.012, 0.012, trim, oval);
       d.add(0, -0.056 - 0.056 * n, 0, 0.127, 0.013, 0.142, n === 1 ? trim : boot, tube);
@@ -485,7 +336,7 @@ export function traveller(i: number) {
     parts.set(fore, d);
     return { thigh, shin, arm, fore, side };
   });
-  bindFigure(root, parts);
+  bindFigure(root, parts, i === 1);
   root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
   root.rotation.y = i === 1 ? -0.65 : -0.17;
   root.add(contact(0.99, 0.74));
@@ -506,7 +357,7 @@ export function traveller(i: number) {
       body.rotation.x = 0.055 * walk + 0.016 * breath;
       body.rotation.y = 0.097 * Math.sin(phase) * walk;
       body.rotation.z = (1 - walk) * (0.018 * Math.sin(time * 1.12 + i) + 0.021 * (i - 1));
-      head.rotation.x = -0.234 + 0.022 * breath;
+      head.rotation.x = -0.32 + 0.022 * breath;
       head.rotation.y = (i === 1 ? 0.11 : -0.09) + 0.13 * Math.sin(time * 0.85 + i);
       cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
       cape.rotation.y = -body.rotation.y * 0.65;

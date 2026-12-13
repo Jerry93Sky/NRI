@@ -1,6 +1,6 @@
 # NRI Platform
 
-[Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype with a [village crossing](prototypes/alder-ford/screens/scale-start.png), two portrait-based character faces, a [skiff scaled to the party](prototypes/alder-ford/screens/scale-after.png), outline-based construction, editable roof pitch, awnings, window boxes, in-place house and chapel cutaways, up to three editable storeys and solo or party entry.
+[Map workshop](prototypes/alder-ford/README.md) · standalone isometric prototype with a [village crossing](prototypes/alder-ford/screens/detail-start.png), [detailed turf](prototypes/alder-ford/screens/detail-new-grass.png), anatomical face and hand meshes, [dimensions for all 57 catalog entries](prototypes/alder-ford/SCALE.md), a [skiff scaled to the party](prototypes/alder-ford/screens/scale-after.png), outline-based construction, editable roof pitch, awnings, window boxes, in-place house and chapel cutaways, up to three editable storeys and solo or party entry.
 
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. Fog retries respect the server's requested delay. The advanced table offers a Retry loading button. [Playtest feedback](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
 

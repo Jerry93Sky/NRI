@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { miraSkin, yanSkin, linen, linenNormals } from './surfaces';
 import { Kit } from './art';
 import { attachSight } from './sight';
 
@@ -61,18 +62,13 @@ export function mantle(color: string, trim: string) {
   return k;
 }
 
-// Tileable fine wool and leather grain in bind space. Mips suppress distant noise.
+// Directional hair fibres follow the sweep of each lock.
 const yarn = new Uint8Array(128 * 128);
 const random = new Kit();
-for (let i = 0; i < yarn.length; i++) {
-  const x = i % 128,
-    y = i >> 7;
-  yarn[i] = Math.round(
-    128 +
-      118 * (random.rand() - 0.5) +
-      32 * Math.sin(((x + y) * Math.PI) / 2) +
-      23 * Math.cos(((x - y) * Math.PI) / 4),
-  );
+for (let x = 0; x < 128; x++) {
+  const base = 55 + random.rand() * 128;
+  for (let y = 0; y < 128; y++)
+    yarn[y * 128 + x] = base + 28 * Math.sin(0.049 * y + 4 * x) + 31 * random.rand();
 }
 const fibre = new T.DataTexture(yarn, 128, 128, T.RedFormat);
 fibre.wrapS = fibre.wrapT = T.RepeatWrapping;
@@ -82,7 +78,7 @@ fibre.generateMipmaps = true;
 fibre.needsUpdate = true;
 
 // Bake decoration into the same indexed skin as the anatomy. Bind space is relative to the figure.
-export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
+export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>, male: boolean) {
   root.updateMatrixWorld(true);
   const bones: T.Bone[] = [];
   root.traverse((o) => {
@@ -92,6 +88,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
     normal: number[] = [],
     colors: number[] = [],
     ix: number[] = [],
+    surfaceUV: number[] = [],
     skinMask: number[] = [],
     weights: number[] = [],
     indices: number[] = [];
@@ -115,7 +112,9 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
             x.fromBufferAttribute(g.attributes.normal, j).applyNormalMatrix(nm);
             normal.push(x.x, x.y, x.z);
             const shade = 0.84 + 0.24 * x.y;
-            skinMask.push(g.userData.skin ? 1 : 0);
+            skinMask.push(g.userData.skin ? 1 : g.userData.hair ? -1 : 0);
+            const uv = g.attributes.uv;
+            surfaceUV.push(uv?.getX(j) ?? 0, uv?.getY(j) ?? 0);
             const pigment = g.attributes.color;
             if (pigment)
               colors.push(pigment.getX(j) * shade, pigment.getY(j) * shade, pigment.getZ(j) * shade);
@@ -134,6 +133,7 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
     ['color', colors],
   ] as const)
     geometry.setAttribute(name, new T.Float32BufferAttribute(data, 3));
+  geometry.setAttribute('surfaceUV', new T.Float32BufferAttribute(surfaceUV, 2));
   geometry.setAttribute('complexion', new T.Float32BufferAttribute(skinMask, 1));
   geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4));
   geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
@@ -143,43 +143,70 @@ export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>) {
   const sight = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     sight.call(mat, shader, renderer);
-    shader.uniforms.yarn = { value: fibre };
+    Object.assign(shader.uniforms, {
+      beard: { value: Number(male) },
+      yarn: { value: fibre },
+      complexionMap: { value: male ? yanSkin : miraSkin },
+      clothMap: { value: linen },
+      clothN: { value: linenNormals },
+    });
     // Bind-space grain follows the bones. Fade subpixel weave to avoid shimmer.
     shader.vertexShader =
-      'attribute float complexion; varying float skinLight; varying vec3 restPoint;\n' +
+      'attribute vec2 surfaceUV; varying vec2 uvDetail; attribute float complexion; varying float skinLight; varying vec3 restPoint;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n restPoint=position;skinLight=complexion;',
+        '#include <begin_vertex>\n uvDetail=surfaceUV;restPoint=position;skinLight=complexion;',
       );
     shader.fragmentShader =
-      'uniform sampler2D yarn; varying float skinLight; varying vec3 restPoint;\n' +
+      'uniform float beard; uniform sampler2D yarn,complexionMap,clothMap,clothN; varying vec2 uvDetail; varying float skinLight; varying vec3 restPoint;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
    #include <color_fragment>
-   float grain=texture2D(yarn,vec2(restPoint.x+.71*restPoint.z,restPoint.y-.38*restPoint.z)*2.84).r-.5;
-   diffuseColor.rgb*=1.+grain*mix(1.02,.16,skinLight);
+   vec2 weaveUV=vec2(restPoint.x+.75*restPoint.z,restPoint.y-.38*restPoint.z)*3.69;
+   float wool=1.-abs(skinLight);
+   float skin=max(0.,skinLight);
+   vec3 albedo=texture2D(complexionMap,uvDetail).rgb;
+   vec2 face=vec2(abs(restPoint.x)/.88,(restPoint.y-1.438)/.70);
+   float browLine=.068+.006*sin(face.x*39.-.74);
+   float brow=1.-smoothstep(.42,1.,length(vec2((face.x-.047)/.038,(face.y-browLine)/(.006+beard*.002))));
+   float stubble=1.-smoothstep(-.072,-.02,face.y-.066*smoothstep(.04,.11,face.x));
+   float mouth=1.-smoothstep(.53,1.,length(vec2(face.x/.045,(face.y+.055)/.026)));
+   float whisker=texture2D(yarn,face*vec2(4.,2.)).r;
+   albedo*=vec3(.87,.75,.66);
+   albedo=mix(albedo,vec3(.063,.029,.019)*(.64+.82*whisker),brow*.77);
+   albedo=mix(albedo,vec3(.061,.033,.021)*(.49+whisker),beard*stubble*(1.-mouth)*smoothstep(1.265,1.35,restPoint.y)*.92);
+   diffuseColor.rgb*=mix(vec3(1.),albedo,skin);
+   diffuseColor.rgb*=1.+wool*(texture2D(clothMap,weaveUV).g-.67)*2.;
+   diffuseColor.rgb*=1.+max(0.,-skinLight)*(texture2D(yarn,uvDetail).r-.52)*1.6;
    vec3 cloth=restPoint*vec3(57.,78.,61.);
    vec3 detail=sin(cloth+sin(cloth.zxy*0.68));
    float weave=sin(cloth.x*3.+cloth.z*2.)*cos(cloth.y*3.);
    float seam=sin(17.*restPoint.y+2.*sin(restPoint.x*22.));
-   diffuseColor.rgb*=mix(.92+.08*seam,1.,skinLight);
+   diffuseColor.rgb*=mix(1.,.92+.08*seam,wool);
    float fade=1.-smoothstep(.3,1.4,length(fwidth(cloth)));
-   diffuseColor.rgb*=1.+(1.-skinLight)*fade*(.074*weave*fade+.105*sin(cloth.y*1.6+detail.x+1.4*detail.z)+.057*detail.x);
+   diffuseColor.rgb*=1.+wool*fade*(.074*weave*fade+.105*sin(cloth.y*1.6+detail.x+1.4*detail.z)+.057*detail.x);
    `,
       );
   };
   const shade = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     shade.call(mat, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      'float sight=texture2D',
-      `
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+       vec2 thread=texture2D(clothN,weaveUV).xy-.5;
+       normal=normalize(normal+vec3(thread*.55*wool,0.));`,
+      )
+      .replace(
+        'float sight=texture2D',
+        `
       float edgeGlow=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.85+.24*length(irradiance)),.28*skinLight);
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.85+.24*length(irradiance)),.12*skin);
       outgoingLight+=edgeGlow*.32*reflectedLight.indirectDiffuse;
       float sight=texture2D`,
-    );
+      );
   };
   const mesh = new T.SkinnedMesh(geometry, mat);
   mesh.receiveShadow = mesh.castShadow = true;

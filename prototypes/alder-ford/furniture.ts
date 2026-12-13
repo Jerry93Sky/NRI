@@ -267,6 +267,7 @@ export function furnishing(p: Piece, active: boolean) {
   const g = models.get(id)!.clone();
   g.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));
   g.scale.setScalar(p.scale ?? 1);
+  if (kind === 'bed') g.scale.z *= 1.28;
   g.rotation.y = p.flip ? Math.PI : 0;
   return g;
 }

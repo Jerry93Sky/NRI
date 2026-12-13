@@ -1,9 +1,17 @@
 import * as T from 'three';
+import { barkMap } from './surfaces';
 import { Kit } from './art';
 import { attachSight, sightline } from './sight';
 import type { Piece } from './world';
 
-const bark = new T.MeshStandardMaterial({ roughness: 0.92, flatShading: false });
+const bark = new T.MeshStandardMaterial({
+  map: barkMap,
+  bumpMap: barkMap,
+  bumpScale: 0.042,
+  color: new T.Color(7, 7, 7),
+  roughness: 0.92,
+  flatShading: false,
+});
 attachSight(bark);
 sightline(bark);
 
@@ -19,9 +27,10 @@ for (let i = 0; i < positions.count; i++) {
 spray.computeVertexNormals();
 function foliage(needle: boolean) {
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 768;
   const g = c.getContext('2d')!,
     k = new Kit();
+  g.scale(3, 3);
   for (let n = 0; n < 425; n++) {
     const a = k.rand() * Math.PI * 2,
       r = Math.sqrt(k.rand()),
@@ -43,6 +52,21 @@ function foliage(needle: boolean) {
     g.quadraticCurveTo(breadth, -0.28 * l, 0, l);
     g.quadraticCurveTo(-breadth * 1.35, 0.17 * l, -1, -l);
     g.fill();
+    if (!needle) {
+      g.fillStyle = '#455a3057';
+      g.beginPath();
+      g.moveTo(-1, -l);
+      g.quadraticCurveTo(breadth, -0.28 * l, 0, l);
+      g.fill();
+      g.lineWidth = 0.25;
+      g.strokeStyle = '#e2df98ac';
+      for (let j = -2; j <= 2; j++) {
+        g.beginPath();
+        g.moveTo(-0.5, j * l * 0.23);
+        g.lineTo(1.8, j * l * 0.23 - 1.6);
+        g.stroke();
+      }
+    }
     g.strokeStyle = '#657153a6';
     g.lineWidth = 0.85;
     g.beginPath();
@@ -52,6 +76,7 @@ function foliage(needle: boolean) {
     g.restore();
   }
   const map = new T.CanvasTexture(c);
+  map.anisotropy = 4;
   map.colorSpace = T.SRGBColorSpace;
   const m = new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide });
   attachSight(m);
@@ -171,7 +196,7 @@ export function grove(p: Piece, size: number) {
           0.05,
         );
     if (apple)
-      wood.add(tip.x + s * 0.08, tip.y - 0.058, tip.z + c * 0.08, 0.035, 0.037, 0.035, '#c7411d', fruit);
+      wood.add(tip.x + s * 0.08, tip.y - 0.058, tip.z + c * 0.08, 0.017, 0.019, 0.017, '#c7411d', fruit);
   }
   // Low growing fern whorls share the crown material and the tree's draw calls.
   for (let n = 0; n < 12; n++) {
@@ -205,6 +230,7 @@ export function grove(p: Piece, size: number) {
   root.add(crown);
   root.userData.crown = crown;
   root.scale.setScalar(size * (pine ? 0.97 : 0.82));
+  if (pine) root.scale.x = root.scale.z = root.scale.y * 0.62;
   root.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));
   root.rotation.y = p.flip ? Math.PI : 0;
   return root;

@@ -28,6 +28,7 @@ import { traveller } from './actors';
 import { climate, weatherNames } from './weather';
 import { updateSight, memory, restoreMemory } from './sight';
 import { bridgeModel, section, showGrid, field, model, rooms, paint, tint, icon } from './scenery';
+import { outdoorScale } from './dimensions';
 import { demo, flat, readAtlas, revise, delta, floorNames, index, heightSampler, type Atlas } from './atlas';
 import { labels, groups, apply } from './editor';
 import {
@@ -613,34 +614,12 @@ function refresh() {
         g.add(panelDetails(p, !inside.storey && inside.host.kind === 'chapel', low, bounds(inside.host).top));
     }
     if (level === 1) {
-      if (furniture.includes(p.kind)) g.scale.multiplyScalar(metre);
       if (edge(p.kind)) g.scale.y = 0.39;
-
-      if (
-        [
-          'horse',
-          'cart',
-          'stall',
-          'tent',
-          'well',
-          'lamp',
-          'sheep',
-          'wolf',
-          'fire',
-          'flowers',
-          'rock',
-          'sign',
-          'hay',
-          'stairs',
-          'hatch',
-        ].includes(p.kind)
-      )
-        g.scale.multiplyScalar(0.47);
+      else if (!reuse.has(p)) g.scale.multiplyScalar(outdoorScale(p.kind));
     }
     g.position.y = height(g.position.x, g.position.z) + (foundation(p) ? sill - 0.32 * g.scale.y : 0);
     g.userData.p = p;
-    g.userData.units =
-      level === 1 ? (furniture.includes(p.kind) ? metre : ['lamp', 'fire'].includes(p.kind) ? 0.47 : 1) : 1;
+    g.userData.units = level === 1 ? outdoorScale(p.kind) : 1;
     g.userData.unlit = lighting.includes(p.kind) && open.has(key(p));
     objects.add(g);
     if (

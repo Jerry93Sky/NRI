@@ -1,3 +1,6 @@
+import { metre } from './units';
+import { grassLayer } from './meadow';
+import { planks, meadow, meadowNormals, soil, soilNormals } from './surfaces';
 import { skiff } from './skiff';
 import { floorShading } from './hall';
 import { furnishing } from './furniture';
@@ -68,7 +71,7 @@ const faces = [0, 1, 2, 3].map((i) => {
   c.putImageData(pixels, 0, 0);
   const tex = new T.CanvasTexture(c.canvas);
   tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   if (i === 3) tex.repeat.set(2, 1);
   const material = new T.MeshStandardMaterial({
@@ -235,6 +238,23 @@ const textures = icons.map((_, i) => {
   t.colorSpace = T.SRGBColorSpace;
   return t;
 });
+export function spriteExtent(kind: Kind) {
+  const i = icons.indexOf(kind);
+  const pixels = pixelsByIcon[i];
+  let lo = 304,
+    hi = 0,
+    left = 304,
+    right = 0;
+  for (let y = 0; y < 304; y++)
+    for (let x = 0; x < 304; x++) {
+      if (pixels[(y * 304 + x) * 4 + 3] < 171) continue;
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+  return [(right - left + 1) / 304, (hi - lo + 1) / 304];
+}
 const pixelsByIcon = textures.map(
   (t) => (t.image as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 304, 304).data,
 );
@@ -368,22 +388,29 @@ for (let i = 0; i < 9; i++) {
   const a = i * 2.4,
     s = Math.sin(a),
     c = Math.cos(a),
-    r = 0.04 + i * 0.009,
-    h = 0.13 + 0.072 * Math.sin(5 * i);
+    r = 0.009 + i * 0.002,
+    h = 0.067 + 0.024 * Math.sin(5 * i);
   const x = s * r,
     z = c * r,
-    u = 0.014 * c,
-    v = -0.014 * s;
-  const tip = [x * 1.74, h, z * 1.74];
-  blades.push(x - u, 0, z - v, x + u, 0, z + v, ...tip, x + u, 0, z + v, x - u, 0, z - v, ...tip);
+    u = 0.003 * c,
+    v = -0.003 * s;
+  const tip = [x * 2.9, h, z * 2.9],
+    mid = [x * 1.65, h * 0.73, z * 1.65];
+  const rootA = [x - u, 0, z - v],
+    rootB = [x + u, 0, z + v],
+    a1 = [mid[0] - u * 0.61, mid[1], mid[2] - v * 0.61],
+    b1 = [mid[0] + u * 0.61, mid[1], mid[2] + v * 0.61];
+  blades.push(...rootA, ...rootB, ...a1, ...a1, ...rootB, ...b1, ...a1, ...b1, ...tip);
 }
 tuft.setAttribute('position', new T.Float32BufferAttribute(blades, 3));
 tuft.computeVertexNormals();
+const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.96 });
+attachSight(grassMat);
 const unit = 64,
   ctx = surface(30 * unit);
 const map = new T.CanvasTexture(ctx.canvas);
 map.colorSpace = T.SRGBColorSpace;
-map.anisotropy = 4;
+map.anisotropy = 8;
 const material = new T.MeshStandardMaterial({ map, roughness: 1 });
 attachSight(material);
 const coverage = new Uint8Array(30 * 30 * 4);
@@ -413,10 +440,19 @@ const gridOn = { value: 0 };
 export function showGrid(on: boolean) {
   gridOn.value = Number(on);
 }
+const turfLayer = grassLayer();
+const mapUnit = { value: metre };
 const sightHook = material.onBeforeCompile;
 material.onBeforeCompile = (shader, renderer) => {
   sightHook.call(material, shader, renderer);
   Object.assign(shader.uniforms, {
+    mapUnit,
+    tufts: { value: turfLayer },
+    planks: { value: planks },
+    meadow: { value: meadow },
+    meadowNormals: { value: meadowNormals },
+    soil: { value: soil },
+    soilNormals: { value: soilNormals },
     gridOn,
     clock,
     gust,
@@ -425,7 +461,7 @@ material.onBeforeCompile = (shader, renderer) => {
     track: { value: track },
   });
   shader.fragmentShader =
-    'uniform float gridOn,clock,gust; uniform sampler2D terrainMask,river,track;\n' +
+    'uniform float gridOn,clock,gust,mapUnit; uniform sampler2D tufts,planks,terrainMask,river,track,meadow,meadowNormals,soil,soilNormals;\n' +
     shader.fragmentShader
       .replace(
         '#include <map_fragment>',
@@ -482,6 +518,28 @@ material.onBeforeCompile = (shader, renderer) => {
     groundTex.rgb*=1.-.27*smoothstep(.49,.74,fleck);
     groundTex.rgb=mix(groundTex.rgb,vec3(.42,.39,.35)*(.11+grain)*(.81+.34*variation),exposed);
     groundTex.rgb=mix(groundTex.rgb,vec3(dot(groundTex.rgb,vec3(.21,.72,.07))),.21*turf);
+    // Real-world scan size. Blend differently oriented samples to disrupt repeating patches.
+    vec2 metres=g/mapUnit;
+    vec2 sod=metres/2.51;
+    vec2 silt=metres;
+    float lawn=turf*(1.-verge)*(1.-exposed);
+    vec3 grassScan=texture2D(meadow,sod).rgb;
+    vec3 micro=texture2D(meadow,mat2(.8,.6,-.6,.8)*sod*.22).rgb;
+    vec3 bed=grassScan*vec3(.86,1.41,.84)*(.56+.87*variation)*(.14+6.6*micro.g);
+    groundTex.rgb=mix(groundTex.rgb,bed,.86*lawn);
+    vec3 earth=texture2D(soil,silt).rgb;
+    groundTex.rgb*=mix(vec3(1.),clamp(.42+2.6*earth.g,.37,2.1)*vec3(1.),.78*verge+.42*exposed);
+    float fine=texture2D(soil,metres*1.47).g;
+    groundTex.rgb*=clamp(.68+fine*1.64,.53,1.58);
+    float panel=texture2D(terrainMask,(floor(g)+15.5)/30.).a;
+    if(abs(panel-.745)<.01){
+      vec3 boards=texture2D(planks,metres.yx*.5).rgb;
+      groundTex.rgb=mix(groundTex.rgb,boards*vec3(1.13,.91,.7),.67);
+    }
+    vec4 sprigs=texture2D(tufts,metres/2.1+grassScan.rg*.002);
+    float clump=smoothstep(.03,.24,grassScan.g+.27*variation);
+    vec3 stems=sprigs.rgb*mix(vec3(.48,.64,.41),vec3(.98,1.22,.81),variation);
+    groundTex.rgb=mix(groundTex.rgb,stems,sprigs.a*lawn*(.31+.47*clump));
     groundTex.rgb*=1.-.52*cover.b;
     groundTex.rgb*=1.-.085*verge;
     diffuseColor*=mix(groundTex,vec4(current,1.),water);
@@ -491,6 +549,8 @@ material.onBeforeCompile = (shader, renderer) => {
         '#include <normal_fragment_maps>',
         `
       #include <normal_fragment_maps>
+      vec2 relief=(texture2D(meadowNormals,sod).xy-.5)*lawn+(texture2D(soilNormals,silt).xy-.5)*(verge+.65*exposed);
+      normal=normalize(normal+mat3(viewMatrix)*vec3(relief.x,0.,relief.y)*.86);
       vec3 flowNormal=normalize(vec3(.33*(eddy.x-ripple.x),1.,.51*(eddy.y-ripple.y)));
       normal=normalize(mix(normal,mat3(viewMatrix)*flowNormal,water));
       `,
@@ -531,6 +591,7 @@ const swatches = ['grass', 'road', 'water', 'paving'].map((_, i) => {
   return ctx.createPattern(c.canvas, 'repeat')!;
 });
 export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: number, z: number) => number) {
+  mapUnit.value = interior ? 1 : metre;
   const ground = groundMap(pieces);
   coverage.fill(0);
   for (const p of pieces)
@@ -538,7 +599,8 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
       const id = ((p.z + 15) * 30 + p.x + 15) * 4;
       if (p.kind === 'road') coverage[id + 1] = 255;
       if (p.kind === 'water' || p.kind === 'bridge') coverage[id] = 255;
-      if (p.kind === 'paving' || p.kind === 'wood' || p.kind === 'road') coverage[id + 3] = 255;
+      if (p.kind === 'wood') coverage[id + 3] = 190;
+      if (p.kind === 'paving' || p.kind === 'road') coverage[id + 3] = 255;
     }
   for (const p of pieces)
     if (['oak', 'pine', 'willow', 'apple', 'rock', 'house', 'chapel'].includes(p.kind))
@@ -689,15 +751,15 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
         for (let j = 0; j < count; j++) {
           const a = x + grass.rand(),
             b = z + grass.rand(),
-            size = 0.51 + 0.73 * grass.rand();
+            size = 0.53 + 0.55 * grass.rand();
           k.add(
             a,
-            surfaceHeight(a, b) - 0.025,
+            surfaceHeight(a, b) - 0.006,
             b,
             size,
             size,
             size,
-            grass.pick(['#696e34', '#596834', '#897f43', '#727c42']),
+            grass.pick(['#96a951', '#77894a', '#b3a858', '#899952']),
             tuft,
             0,
             grass.rand() * 6.28,
@@ -712,7 +774,10 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
   for (const mesh of parapet.children) if (mesh instanceof T.InstancedMesh) mesh.material = fieldstone;
   group.add(parapet);
   for (const o of group.children)
-    if (o instanceof T.InstancedMesh && o.geometry === shoreStone) o.material = bankRock;
+    if (o instanceof T.InstancedMesh) {
+      if (o.geometry === shoreStone) o.material = bankRock;
+      else if (o.geometry === tuft) o.material = grassMat;
+    }
   return group;
 }
 
