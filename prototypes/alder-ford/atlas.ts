@@ -1,7 +1,9 @@
+import { deckHeight, waterHeight } from './spans';
 import {
   cell,
   edge,
   groundMap,
+  foundation,
   key,
   role,
   terrain,
@@ -149,7 +151,7 @@ export function revise(world: Atlas, level: number, next: Piece[]): Atlas {
   }
   return { ...world, layers };
 }
-export function heightSampler(world: Atlas, level: number) {
+export function heightSampler(world: Atlas, level: number, riverbed = false) {
   if (level !== 1) return (_x: number, _z: number) => 0;
   const g = groundMap(world.layers[1]);
   const fixed = new Set<number>();
@@ -157,12 +159,32 @@ export function heightSampler(world: Atlas, level: number) {
     if (edge(p.kind) || ['wood', 'water', 'bridge', 'paving'].includes(p.kind)) {
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) fixed.add(cell(p) + i + j * 32);
     }
+  // Blend a level building pad into the sculpted surface without mutating saved heights.
+  const pads = new Map<number, { y: number; strength: number }>();
+  for (const piece of world.layers[1]) {
+    const f = foundation(piece);
+    if (!f) continue;
+    const target = fixed.has(cell(piece)) ? 0 : world.heights[index(piece.x, piece.z)];
+    for (let x = Math.max(-15, piece.x - 7); x <= Math.min(14, piece.x + 7); x++)
+      for (let z = Math.max(-15, piece.z - 7); z <= Math.min(14, piece.z + 7); z++) {
+        const id = cell({ x, z });
+        const distance = Math.max(Math.abs(x + 0.5 - f.x) - f.w, Math.abs(z + 0.5 - f.z) - f.d);
+        const shoulder = Math.min(4.5, 1.52 + Math.abs(target - world.heights[index(x, z)]) * 0.94);
+        const s = Math.max(0, Math.min(1, 1 - (distance - 0.69) / shoulder));
+        const strength = s * s * (3 - 2 * s);
+        if (strength > (pads.get(id)?.strength ?? 0)) pads.set(id, { y: target, strength });
+      }
+  }
   const sample = (x: number, z: number) => {
     x = Math.max(-15, Math.min(14, x));
     z = Math.max(-15, Math.min(14, z));
     const id = cell({ x, z });
-    if (g.get(id) === 'water') return -0.24;
-    return fixed.has(id) ? 0 : world.heights[index(x, z)];
+    if (g.get(id) === 'water') return waterHeight;
+    if (g.get(id) === 'bridge') return riverbed ? waterHeight : deckHeight;
+    if (fixed.has(id)) return 0;
+    const base = world.heights[index(x, z)],
+      pad = pads.get(id);
+    return pad ? base + (pad.y - base) * pad.strength : base;
   };
   const mix = (a: number, b: number, t: number) => a + (b - a) * t * t * (3 - 2 * t);
   return (x: number, z: number) => {

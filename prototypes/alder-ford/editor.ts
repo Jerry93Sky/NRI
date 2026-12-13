@@ -1,4 +1,16 @@
-import { cell, edge, groundMap, key, outside, role, terrain, type Kind, type Piece } from './world';
+import {
+  foundation,
+  footprint,
+  cell,
+  edge,
+  groundMap,
+  key,
+  outside,
+  role,
+  terrain,
+  type Kind,
+  type Piece,
+} from './world';
 export const labels: Record<Kind | 'erase', string> = {
   chair: 'Стул',
   bench: 'Скамья',
@@ -137,7 +149,9 @@ export function parse(text: string): Piece[] {
   return result;
 }
 function clearance(p: Piece) {
-  if (['house', 'chapel', 'mill'].includes(p.kind)) return 1.15 * (p.scale ?? 1);
+  const f = foundation(p);
+  if (f) return f.w + 0.07;
+  if (p.kind === 'mill') return 1.15 * (p.scale ?? 1);
   if (['stall', 'tent', 'well', 'fountain', 'cart'].includes(p.kind)) return 0.66 * (p.scale ?? 1);
   return 0;
 }
@@ -152,6 +166,11 @@ export function apply(map: Piece[], p: Piece, erase: boolean) {
   }
   if (prev?.kind === p.kind) return map;
   if ((p.kind === 'door' || p.kind === 'window') && !prev) throw Error('Щёлкни по готовой стене');
+  if (
+    (role(p.kind) || ['wood', 'water', 'bridge'].includes(p.kind)) &&
+    map.some((o) => foundation(o) && footprint(o).some((q) => cell(q) === cell(p)))
+  )
+    throw Error('Это место занимает фундамент');
   if (terrain(p.kind)) {
     const prop = map.find((o) => !terrain(o.kind) && !edge(o.kind) && cell(o) === cell(p));
     if (prop && (p.kind === 'water') !== ['reeds', 'boat'].includes(prop.kind))
@@ -160,6 +179,18 @@ export function apply(map: Piece[], p: Piece, erase: boolean) {
   } else if (!edge(p.kind)) {
     if (prev) throw Error('Клетка занята · используй ластик');
     const radius = clearance(p);
+    if (foundation(p)) {
+      const pad = foundation(p)!;
+      if (Math.abs(pad.x) + pad.w > 15 || Math.abs(pad.z) + pad.d > 15)
+        throw Error('Весь фундамент должен быть на карте');
+      const base = groundMap(map);
+      const occupied = new Set(footprint(p).map(cell));
+      if (
+        [...occupied].some((id) => ['water', 'bridge', 'wood'].includes(base.get(id) ?? '')) ||
+        map.some((o) => role(o.kind) && occupied.has(cell(o)))
+      )
+        throw Error('Для основания нужно свободное место на суше');
+    }
     if (
       radius &&
       map.some(

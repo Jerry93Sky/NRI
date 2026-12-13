@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Alder Ford vaults
+
+- Мастерская получила скелетные модели героев, объёмные дома и часовню, арки под настилом моста, подгонку основания к склону и группировку неподвижной геометрии. Добавлены два браузерных сценария.
+- The workshop adds skinned characters, volumetric houses and a chapel, vaulted bridge decks, blended foundations, static batching and two browser scenarios.
+
 ## 2026-12-13 · Alder Ford light and silhouettes
 
 - В мастерской обновлены персонажи, деревья, дороги, берега, мост и фасады. Выбор крыши хранится в карте. Добавлены закат, подсветка окон и приближение к курсору.

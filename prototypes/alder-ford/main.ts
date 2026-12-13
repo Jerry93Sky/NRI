@@ -1,14 +1,18 @@
+import { deckHeight } from './spans';
+import { batchStatic } from './batches';
 import { windowLight } from './architecture';
 import { extend, line, wallRun } from './construction';
 import * as T from 'three';
 import { traveller } from './actors';
 import { climate, weatherNames } from './weather';
 import { updateSight, memory, restoreMemory } from './sight';
-import { section, showGrid, field, model, rooms, paint, tint, icon } from './scenery';
+import { bridgeModel, section, showGrid, field, model, rooms, paint, tint, icon } from './scenery';
 import { demo, flat, readAtlas, revise, delta, floorNames, index, heightSampler, type Atlas } from './atlas';
 import { labels, groups, apply } from './editor';
 import {
   village,
+  foundation,
+  footprint,
   cell,
   groundMap,
   role,
@@ -119,7 +123,9 @@ const cast = roles.map((_, i) => traveller(i));
 const air = climate(scene);
 const models = cast.map((a) => a.root),
   lights = [0, 1, 2, 3].map(() => new T.PointLight('#ffae52', 0, 6));
-const objects = new T.Group();
+const objects = new T.Group(),
+  staticParts = new T.Group();
+scene.add(staticParts);
 const points = new T.InstancedMesh(
   new T.SphereGeometry(0.081, 6, 6),
   new T.MeshBasicMaterial({ color: '#fff3ae' }),
@@ -141,21 +147,41 @@ try {
 let map = world.layers[level],
   height = heightSampler(world, level);
 const altitude = (p: Point) => height(p.x + 0.5, p.z + 0.5);
+function walkingSurface(x: number, z: number) {
+  const tile = { x: Math.floor(x), z: Math.floor(z) };
+  if (ground.get(cell(tile)) === 'bridge') return deckHeight;
+  let y = height(x, z);
+  for (const building of entrances) {
+    const f = foundation(building)!,
+      scale = building.scale ?? 1;
+    const offset = (z - f.z) * (building.flip ? -1 : 1) - f.d;
+    if (Math.abs(x - f.x) < 0.63 * scale && offset >= 0 && offset < 0.58 * scale)
+      y = Math.max(
+        y,
+        height(f.x, f.z) + scale * (offset < 0.32 * scale ? 0.315 : offset < 0.45 * scale ? 0.21 : 0.105),
+      );
+  }
+  return y;
+}
+let entrances: Piece[] = [];
 function deform() {
   height = heightSampler(world, level);
+  const surface = heightSampler(world, level, true);
   const geo = field.geometry,
     v = geo.attributes.position;
-  for (let i = 0; i < v.count; i++) v.setZ(i, height(v.getX(i), -v.getY(i)));
+  for (let i = 0; i < v.count; i++) v.setZ(i, surface(v.getX(i), -v.getY(i)));
   v.needsUpdate = true;
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
 }
 let ground = groundMap(map),
   houses: ReturnType<typeof rooms> = [];
+let bridge: T.Group;
 function rebuild() {
   dispose(buildings);
   deform();
   ground = groundMap(map);
+  entrances = map.filter((p) => foundation(p));
   houses = rooms(map);
   if (level === 1) {
     const upper = groundMap(world.layers[2]);
@@ -170,7 +196,8 @@ function rebuild() {
       house.roof.add(facade);
     }
   }
-  buildings.add(paint(map, level !== 1), ...houses.map((h) => h.roof));
+  bridge = bridgeModel(map);
+  buildings.add(bridge, paint(map, level !== 1), ...houses.map((h) => h.roof));
 }
 rebuild();
 const land = (p: Point) =>
@@ -349,6 +376,17 @@ function refresh() {
   models.forEach(
     (g, i) => (g.visible = !overview && exists(i) && actorLevels[i] === level && exposed(actors[i])),
   );
+  dispose(staticParts);
+  // Preserve the tree buffers while moving, changing light or opening a door.
+  const reuse = new Map<Piece, T.Object3D>();
+  const retained = new Set(map);
+  for (const branch of [...objects.children]) {
+    const prop = branch.userData.p;
+    if (!branch.userData.crown || !retained.has(prop) || !exposed(prop) || overview) continue;
+    objects.remove(branch);
+    branch.traverse((o) => (o.visible = true));
+    reuse.set(prop, branch);
+  }
   dispose(objects);
   lights.forEach((l) => (l.intensity = 0));
   let n = 2;
@@ -364,7 +402,7 @@ function refresh() {
           h.border.has(key(p)) &&
           (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
       );
-    const g = model(p, open.has(key(p)), low);
+    const g = reuse.get(p) ?? model(p, open.has(key(p)), low);
     g.position.y = height(g.position.x, g.position.z);
     g.userData.p = p;
     objects.add(g);
@@ -400,6 +438,7 @@ function refresh() {
       source.position.copy(h.roof.userData.outlet.position).add(h.roof.position);
       chimneys.push(source);
     }
+  if (!edit) batchStatic(objects, staticParts);
   air.bind(objects, map, chimneys);
   for (const l of lights.slice(0, 2)) l.intensity = night ? 13 : 0;
   hud();
@@ -436,6 +475,18 @@ function move(goal: Point[], action = () => {}) {
 }
 function approaches(p: Piece) {
   if (edge(p.kind)) return sides(p);
+  const f = foundation(p);
+  if (f) {
+    const area = footprint(p),
+      blocked = new Set(area.map(cell));
+    const options = area
+      .flatMap((q) => sides({ ...p, ...q }))
+      .filter((q) => !blocked.has(cell(q)) && !outside(q));
+    const front = options.filter(
+      (q) => Math.abs(q.x + 0.5 - f.x) <= 0.56 && (q.z + 0.5 - f.z) * (p.flip ? -1 : 1) > f.d,
+    );
+    return front.length ? front : options;
+  }
   return sides(p).filter(
     (n) =>
       !map.some(
@@ -907,6 +958,18 @@ document.addEventListener('click', (e) => {
         id === 'flip'
           ? { ...old, flip: !old.flip }
           : { ...old, scale: (old.scale ?? 1) === 1.5 ? 0.75 : (old.scale ?? 1) + 0.25 };
+      if (id === 'scale' && foundation(old) && (replacement.scale ?? 1) > (old.scale ?? 1)) {
+        try {
+          apply(
+            map.filter((o) => o !== old),
+            replacement,
+            false,
+          );
+        } catch (e) {
+          say((e as Error).message);
+          return;
+        }
+      }
       stamp = replacement;
       commit(map.map((o) => (o === old ? replacement : o)));
       return;
@@ -992,11 +1055,12 @@ document.addEventListener('click', (e) => {
     width = 28;
     angle = 0.48 + Math.round((shownAngle - 0.48) / (2 * Math.PI)) * Math.PI * 2;
     view();
-    refresh();
+    if (!edit && contents()) refresh();
   } else if (id === 'rot') {
     angle += Math.PI / 2;
     view();
-    refresh();
+    // Only the cutaway changes geometry with camera orientation.
+    if (!edit && contents()) refresh();
   } else if (id === 'plus' || id === 'minus') zoom(id === 'plus' ? 0.8 : 1.25);
   else if (id === 'play' || id === 'edit') {
     if (path.length) return;
@@ -1060,6 +1124,8 @@ function floor(e: MouseEvent) {
     camera,
   );
   const surface = ray.intersectObject(field, false)[0];
+  const deck = bridge.userData.deck && ray.intersectObject(bridge.userData.deck, false)[0];
+  if (deck && (!surface || deck.distance < surface.distance)) return deck.point as T.Vector3;
   if (surface) return surface.point;
   return ray.ray.intersectPlane(plane, new T.Vector3())!;
 }
@@ -1206,7 +1272,8 @@ function draw(v: T.Vector3) {
     before ??= map;
     map = next;
     dispose(buildings);
-    buildings.add(paint(map, level !== 1));
+    bridge = bridgeModel(map);
+    buildings.add(bridge, paint(map, level !== 1));
     invalidate();
   }
 }
@@ -1293,6 +1360,14 @@ canvas.onpointermove = (e) => {
     altitude(p) + 0.09,
     p.z + (p.dz ?? 0) + (p.side || !edge(p.kind) ? 0.5 : 0),
   );
+  if (edit && roofBrush < 0) {
+    const moving = stamp && (mode === 'move' || mode === 'copy');
+    const pad = foundation(moving ? { ...stamp!, x: Math.floor(v.x), z: Math.floor(v.z), ...offset(v) } : p);
+    if (pad && (moving || (!mode && tool !== 'erase'))) {
+      hint.scale.set(pad.w * 2, 1, pad.d * 2);
+      hint.position.set(pad.x, height(pad.x, pad.z) + 0.094, pad.z);
+    }
+  }
   canvas.style.cursor = edit
     ? 'crosshair'
     : hitPiece() || models.some((m) => m.visible && hit(m))
@@ -1427,7 +1502,9 @@ canvas.onwheel = (e) => {
   }
 };
 function place() {
-  actors.forEach((p, i) => models[i].position.set(p.x + 0.5, altitude(p) + 0.06, p.z + 0.5));
+  actors.forEach((p, i) =>
+    models[i].position.set(p.x + 0.5, walkingSurface(p.x + 0.5, p.z + 0.5) + 0.06, p.z + 0.5),
+  );
 }
 restoreGame();
 place();
@@ -1461,9 +1538,11 @@ renderer.setAnimationLoop((time) => {
   const from = m.position.clone();
   let direction: number | undefined;
   if (p) {
-    const to = new T.Vector3(p.x + 0.5, altitude(p) + 0.06, p.z + 0.5);
+    const to = new T.Vector3(p.x + 0.5, walkingSurface(p.x + 0.5, p.z + 0.5) + 0.06, p.z + 0.5);
     direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
-    m.position.lerp(to, Math.min(1, (dt * 4) / m.position.distanceTo(to)));
+    const remaining = Math.hypot(to.x - m.position.x, to.z - m.position.z);
+    m.position.lerp(to, Math.min(1, (dt * 4) / Math.max(remaining, 0.0001)));
+    m.position.y = walkingSurface(m.position.x, m.position.z) + 0.06;
     const screen = m.position.clone().project(camera);
     if (Math.abs(screen.x) > 0.77 || Math.abs(screen.y) > 0.62) {
       target.lerp(new T.Vector3(m.position.x, 0, m.position.z), 0.14);

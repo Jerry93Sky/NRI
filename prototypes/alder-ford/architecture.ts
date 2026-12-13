@@ -6,7 +6,7 @@ import { attachSight } from './sight';
 const oak = '#53301d',
   gold = '#ba7943',
   beam = '#704025';
-const glass = new T.MeshBasicMaterial({ color: '#ffce69' });
+export const glass = new T.MeshBasicMaterial({ color: '#ffce69' });
 attachSight(glass);
 const halo = new T.SpriteMaterial({
   map: soft,

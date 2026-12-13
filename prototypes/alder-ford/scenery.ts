@@ -1,3 +1,7 @@
+import { stonework, dressed } from './finish';
+import { crossing, deckHeight } from './spans';
+import { building } from './village';
+import { glass } from './architecture';
 import * as T from 'three';
 import { frontage, roofJoinery, terrace } from './architecture';
 import { grove, foliageLight } from './grove';
@@ -43,7 +47,12 @@ const faces = [0, 1, 2, 3].map((i) => {
   tex.anisotropy = 4;
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   if (i === 3) tex.repeat.set(2, 1);
-  const material = new T.MeshStandardMaterial({ map: tex, color: i === 3 ? '#d4c8bd' : '#eeeeee' });
+  const material = new T.MeshStandardMaterial({
+    map: tex,
+    bumpMap: tex,
+    bumpScale: i === 3 ? 0.055 : 0.032,
+    color: i === 3 ? '#d4c8bd' : '#eeeeee',
+  });
   attachSight(material);
   return material;
 });
@@ -63,8 +72,26 @@ const bricks = new T.CanvasTexture(stoneImage.canvas);
 bricks.wrapS = bricks.wrapT = T.RepeatWrapping;
 bricks.colorSpace = T.SRGBColorSpace;
 bricks.repeat.set(0.22, 0.53);
-const masonry = new T.MeshStandardMaterial({ map: bricks, color: '#c4bcb0' });
+const masonry = new T.MeshStandardMaterial({
+  map: bricks,
+  bumpMap: bricks,
+  bumpScale: 0.045,
+  color: '#c4bcb0',
+});
 attachSight(masonry);
+const stoneFacade = stonework(masonry);
+const topMap = bricks.clone();
+topMap.repeat.set(0.31, 0.31);
+topMap.needsUpdate = true;
+const paving = new T.MeshStandardMaterial({
+  map: topMap,
+  color: '#d4c6b6',
+  roughness: 0.96,
+  bumpMap: topMap,
+  bumpScale: 0.061,
+});
+attachSight(paving);
+export const bridgeModel = (map: Piece[]) => crossing(map, paving, masonry);
 const box = new T.BoxGeometry();
 function pitched(x: number, z: number, w: number, h: number) {
   const group = new T.Group(),
@@ -207,6 +234,7 @@ export function model(p: Piece, open = false, low = false) {
     group.rotation.y = p.side ? Math.PI / 2 : 0;
     return group;
   }
+  if (p.kind === 'house' || p.kind === 'chapel') return building(p, faces, stoneFacade, glass);
   const index = icons.indexOf(p.kind);
   if (index < 0 || (p.kind === 'chest' && open)) return piece(p, open, low);
   const group = new T.Group(),
@@ -298,7 +326,7 @@ material.onBeforeCompile = (shader, renderer) => {
     vec2 g=worldXZ;
     vec2 bank=g+.068*vec2(sin(g.y*3.1)+.56*sin(g.x*9.+g.y*11.),sin(g.x*4.3)+.48*cos(g.y*8.-g.x*12.));
     vec4 cover=texture2D(terrainMask,bank/30.+.5);
-    float water=smoothstep(.435,.49,cover.r)*(1.-smoothstep(.38,.5,cover.b));
+    float water=smoothstep(.435,.49,cover.r);
     vec2 wobble=vec2(sin(g.y*7.-clock*1.1)+cos(g.x*5.+g.y*4.+clock),sin(g.x*7.+clock*1.6)+cos(g.y*13.-clock*3.));
     vec2 flow=g*.148+wobble*.006*gust;
     vec3 current=mix(texture2D(river,flow-vec2(0.,clock*.028)).rgb,texture2D(river,flow.yx*1.26-vec2(clock*.051,0.)).rgb,.39);
@@ -306,6 +334,9 @@ material.onBeforeCompile = (shader, renderer) => {
     current+=vec3(.28,.44,.49)*pow(max(0.,.5*wobble.x),7.)*.6;
     current+=vec3(.12,.22,.21)*(1.-smoothstep(.46,.59,cover.r))*(.8+.2*sin(clock*3.+g.x*7.));
     vec4 groundTex=texture2D(map,vMapUv);
+    float variation=.5+.24*sin(g.x*.859+sin(g.y*1.58))+.24*cos(g.y*1.21+sin(g.x*2.15));
+    float turf=1.-smoothstep(.06,.68,cover.a);
+    groundTex.rgb*=mix(vec3(1.),mix(vec3(.52,.68,.94),vec3(1.05,.96,.8),variation),turf);
     vec2 pathUV=g+.19*vec2(sin(g.y*1.04)+.35*sin(g.y*2.7),sin(g.x*.81)+.28*cos(g.x*2.9));
     vec3 dirt=texture2D(track,pathUV*.176).rgb;
     float grit=texture2D(track,g*.77).r-.5;
@@ -356,8 +387,8 @@ export function paint(pieces: Piece[], interior = false) {
     if (terrainType(p.kind)) {
       const id = ((p.z + 15) * 30 + p.x + 15) * 4;
       if (p.kind === 'road') coverage[id + 1] = 255;
-      if (p.kind === 'water') coverage[id] = 255;
-      if (p.kind === 'bridge') coverage[id + 2] = 255;
+      if (p.kind === 'water' || p.kind === 'bridge') coverage[id] = 255;
+      if (p.kind === 'paving' || p.kind === 'wood' || p.kind === 'road') coverage[id + 3] = 255;
     }
   terrainMask.needsUpdate = true;
 
@@ -401,7 +432,15 @@ export function paint(pieces: Piece[], interior = false) {
             const bx = p.x + 0.5 + dx * 0.44,
               bz = p.z + 0.5 + dz * 0.44;
             const along = (t: number, y: number, width: number, h: number, depth: number, color: string) =>
-              k.add(bx + dz * t, y, bz + dx * t, dx ? depth : width, h, dx ? width : depth, color);
+              k.add(
+                bx + dz * t,
+                y + deckHeight,
+                bz + dx * t,
+                dx ? depth : width,
+                h,
+                dx ? width : depth,
+                color,
+              );
             for (let j = 0; j < 4; j++)
               along(-0.375 + j * 0.25, 0.345, 0.245, 0.113, 0.265, k.pick(['#d0b790', '#b19373', '#c4a684']));
             along(0, -0.076, 0.995, 0.18, 0.38, '#92755a');
@@ -420,7 +459,7 @@ export function paint(pieces: Piece[], interior = false) {
             for (let j = -1; j <= 1; j++)
               k.add(
                 p.x + 0.5 + dx * 0.44 + dz * j * 0.33,
-                0.15,
+                deckHeight + 0.15,
                 p.z + 0.5 + dz * 0.44 + dx * j * 0.33,
                 dx ? 0.16 : 0.32,
                 0.3,
@@ -433,7 +472,7 @@ export function paint(pieces: Piece[], interior = false) {
                 offset = 0.45 + k.rand() * 0.19;
               k.add(
                 p.x + 0.5 + dx * offset + dz * (j - 2) * 0.2,
-                -0.085,
+                -0.206,
                 p.z + 0.5 + dz * offset + dx * (j - 2) * 0.2,
                 r * 1.35,
                 r,
@@ -448,7 +487,7 @@ export function paint(pieces: Piece[], interior = false) {
                   const angle = t * 2.39;
                   k.add(
                     p.x + 0.5 + dx * (offset + 0.12) + dz * ((j - 2) * 0.2 + 0.12 * Math.sin(angle)),
-                    0.035 + k.rand() * 0.061,
+                    -0.064 + k.rand() * 0.06,
                     p.z + 0.5 + dz * (offset + 0.12) + dx * ((j - 2) * 0.2 + 0.12 * Math.cos(angle)),
                     0.024,
                     0.12 + k.rand() * 0.17,
@@ -479,7 +518,7 @@ export function paint(pieces: Piece[], interior = false) {
     }
   }
   map.needsUpdate = true;
-  return k.build();
+  return dressed(k);
 }
 
 // One shared ridge surface for concave and courtyard footprints.

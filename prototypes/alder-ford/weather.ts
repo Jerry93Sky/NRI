@@ -218,6 +218,11 @@ export function climate(scene: T.Scene) {
       plume.forEach((s, j) => {
         const age = wrap(t * 0.32 + j / 6, 1);
         s.position.copy(o.position);
+        if (kind === 'house') {
+          const side = o.userData.p.flip ? -1 : 1;
+          s.position.x -= 0.663 * scale * side;
+          s.position.z -= 0.438 * scale * side;
+        }
         s.position.y += (kind === 'chimney' ? 0 : kind === 'house' ? 3.76 : 0.76) * scale + age * 1.75;
         s.position.x += age * wind * 0.8 + Math.sin(j + t * 2) * 0.1;
         s.scale.setScalar(0.23 + Math.sin(age * Math.PI) * 0.83);

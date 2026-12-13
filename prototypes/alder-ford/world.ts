@@ -113,6 +113,25 @@ const neighbors = ({ x, z }: Point) => [
   { x, z: z - 1 },
   { x, z: z + 1 },
 ];
+export function foundation(p: Piece) {
+  if (p.kind !== 'house' && p.kind !== 'chapel') return;
+  const scale = p.scale ?? 1;
+  return {
+    x: p.x + 0.5 + (p.dx ?? 0),
+    z: p.z + 0.5 + (p.dz ?? 0),
+    w: (p.kind === 'chapel' ? 1.43 : 1.18) * scale,
+    d: (p.kind === 'chapel' ? 1.46 : 1.12) * scale,
+  };
+}
+export function footprint(p: Piece): Point[] {
+  const f = foundation(p);
+  if (!f) return [p];
+  const points: Point[] = [];
+  for (let x = Math.ceil(f.x - 0.5 - f.w - 0.09); x <= f.x - 0.5 + f.w + 0.09; x++)
+    for (let z = Math.ceil(f.z - 0.5 - f.d - 0.09); z <= f.z - 0.5 + f.d + 0.09; z++)
+      if (!outside({ x, z })) points.push({ x, z });
+  return points;
+}
 export function route(
   start: Point,
   goals: Point[],
@@ -121,7 +140,7 @@ export function route(
   blocked: Point[],
   canStep: (from: Point, to: Point) => boolean = () => true,
 ) {
-  const occupied = new Set([...blocked, ...pieces.filter(solid)].map(cell));
+  const occupied = new Set([...blocked, ...pieces.filter(solid).flatMap(footprint)].map(cell));
   const ground = groundMap(pieces);
   const walls = new Set(pieces.filter((p) => edge(p.kind) && !open.has(key(p))).map(key));
   const queue = [[start]],
@@ -192,9 +211,9 @@ export function village() {
     well: [[8, 2]],
     lamp: [
       [0, 0],
-      [0, 4],
+      [0, 5],
       [5, 0],
-      [5, 4],
+      [6, 4],
       [-9, 0],
       [-2, 0],
       [7, -1],
