@@ -22,11 +22,12 @@ const ru = {
 
 type DoorIntent = { doorId: string; input: PlayerDoorCommand };
 
-export function PlayerDoorActions({ sceneId, socket, connected, tokens }: {
+export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial }: {
   sceneId: string;
   socket: Socket;
   connected: boolean;
   tokens: PublicToken[];
+  spatial?: boolean;
 }) {
   const { i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? ru : en;
@@ -70,12 +71,22 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens }: {
     };
     void refresh();
     socket.on('scene:visibility:invalidated', onChanged);
+    if (spatial) socket.on('spatial:invalidated', onChanged);
     return () => {
       latest.current++;
       window.clearTimeout(retryTimer.current);
       socket.off('scene:visibility:invalidated', onChanged);
+      if (spatial) socket.off('spatial:invalidated', onChanged);
     };
-  }, [refresh, sceneId, socket]);
+  }, [refresh, sceneId, socket, spatial]);
+  // The no-fog demo does not get fog updates after a token moves.
+  const positions = spatial ? tokens.map(t => [t.id,t.x,t.y].join(':')).join('|') : '';
+  const previous = useRef(positions);
+  useEffect(() => {
+    if (!spatial || previous.current === positions) return;
+    const id = window.setTimeout(() => { previous.current = positions; void refresh(); }, 180);
+    return () => window.clearTimeout(id);
+  }, [positions, spatial, refresh]);
 
   useEffect(() => () => { scope.current++; }, [sceneId]);
 

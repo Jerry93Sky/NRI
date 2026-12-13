@@ -34,6 +34,7 @@ import { reportFogPhase } from '../features/tabletop/fogTiming';
 import { SceneLightingEditor } from '../features/tabletop/SceneLightingEditor';
 import { useVisionCanvasTools } from '../features/tabletop/SceneVisionCanvasFields';
 import { StairActions } from '../features/tabletop/StairActions';
+import { isFordScene } from '@nri/contracts/spatial';
 import { PlayerDoorActions } from '../features/tabletop/PlayerDoorActions';
 import { PlayerActionDock, type RailTarget } from '../features/tabletop/PlayerActionDock';
 import { GeometryEditor } from './GeometryEditor';
@@ -356,6 +357,7 @@ export function App() {
   useEffect(() => {
     setTokenClipboard([]); setAssets([]); setAssetFolders([]); setDeletedTokens([]); setArchivedScenes([]); setAssetLibraryOpen(false); setTokenTrashOpen(false); setShowArchivedScenes(false);
   }, [campaign?.campaign.id, campaign?.role]);
+  const spatialDemo = Boolean(scene && !scene.fogEnabled && isFordScene(scene));
   const fogSceneId = !canManage && scene?.fogEnabled ? scene.id : undefined;
   const fogScope = fogSceneId ? `${currentCharacterStudioScope}:${fogSceneId}:${scene?.version}` : '';
   const fog = useSceneFog(socket, fogSceneId, fogScope, connected);
@@ -2016,7 +2018,7 @@ export function App() {
           }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height} tokens={tokens}
               placement={placement} areaTools={areaTools} onPlace={kind => setLightPlacement(kind ? { sceneId: scene.id, kind } : null)} />} />}
           {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
-            sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
+            sceneId={scene.id} socket={socket} connected={connected && (spatialDemo || Boolean(scene.fogEnabled))} spatial={spatialDemo} tokens={tokens} />}
           {scene && (scene.stairsEnabled || objects.some(item => item.mapAppearance?.roof)) && <div className="building-table-tools">
           {scene.stairsEnabled && <StairActions key={scene.id} sceneId={scene.id} tokens={tokens} viewerId={user.id}
             gm={canManage} connected={connected} ru={language === 'ru'} report={setError}
@@ -2036,7 +2038,7 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
+                <TableCanvas spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
                 onObjectCommand={commandForObject}
@@ -2068,7 +2070,7 @@ export function App() {
                 {ru ? 'Повторить загрузку' : 'Retry loading'}
               </button>}
             </div>}
-          {simpleTable && !canManage && scene && (displayState === 'no-sight' || displayState === 'no-map') && <div className="first-board-notice" role="status">
+          {simpleTable && !spatialDemo && !canManage && scene && (displayState === 'no-sight' || displayState === 'no-map') && <div className="first-board-notice" role="status">
             {displayState === 'no-map' ? (ru ? 'Ведущий открыл сцену без изображения.' : 'The GM opened a scene without a map image.')
               : compactHero ? (ru ? 'Туман скрывает всё за пределами обзора токена. Попробуйте приблизиться к свету.' : 'Fog hides the map outside your token’s sight. Try moving closer to a light.')
                 : (ru ? 'Туман закрывает карту. Попросите ведущего назначить вам токен с обзором.' : 'Fog conceals the map. Ask the GM to assign you a token with sight.')}
