@@ -1,0 +1,78 @@
+{
+  "revision": "973d363ccd24416f977a2126d64aa77ddd68337d",
+  "sessions": [
+    {
+      "name": "ship2-first-table-session",
+      "requests": 555,
+      "ms": 1844293,
+      "limited": 0,
+      "serverErrors": 0,
+      "completedRounds": 138,
+      "maxHttpMs": 797.1,
+      "passed": true,
+      "dice": {
+        "rounds": 138,
+        "durationMs": 1801520,
+        "sent": 140,
+        "receipts": 140,
+        "delivered": [
+          140,
+          140
+        ],
+        "unexpected": 0
+      },
+      "database": {
+        "users": 3,
+        "rows": 142,
+        "uniqueRequests": 142,
+        "uniqueRolls": 142,
+        "rollers": 2
+      },
+      "fogStatuses": {
+        "200": 16
+      }
+    },
+    {
+      "name": "ship4-first-table-session",
+      "requests": 867,
+      "ms": 1877947,
+      "limited": 0,
+      "serverErrors": 0,
+      "completedRounds": 138,
+      "maxHttpMs": 1192.1,
+      "passed": true,
+      "dice": {
+        "rounds": 138,
+        "durationMs": 1803648,
+        "sent": 140,
+        "receipts": 140,
+        "delivered": [
+          140,
+          140,
+          140,
+          140
+        ],
+        "unexpected": 0
+      },
+      "database": {
+        "users": 5,
+        "rows": 142,
+        "uniqueRequests": 142,
+        "uniqueRolls": 142,
+        "rollers": 4
+      },
+      "fogStatuses": {
+        "200": 24,
+        "409": 1,
+        "404": 1
+      }
+    }
+  ],
+  "hostCpuPercent": {
+    "intervalSeconds": 5,
+    "samples": 382,
+    "mean": 80.4,
+    "min": 68,
+    "max": 100
+  }
+}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 · Gameplay First 2.1
+
+- Respect Retry-After on HTTP 503 fog reads, expose recovery on the advanced player table and record queue counts and wait time on refusal.
+- Verify protected pixels after automatic and manual recovery. [Evidence and limitations](docs/playtest/GF19.md) · [Playtest form](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
+
 ## 2026-12-13 · GF18
 
 - Settle a pending roll on the matching server result even if the acknowledgement times out. Only the submitting socket receives its request ID. Keep explicit idempotent retry for unresolved outcomes.
