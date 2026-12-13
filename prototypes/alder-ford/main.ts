@@ -119,11 +119,13 @@ function resize() {
 }
 onresize = resize;
 resize();
+const rim = new T.DirectionalLight('#b4ccff', 0.38);
+rim.position.set(6, 4, -12);
 const sun = new T.DirectionalLight('#ffdfaa', 2.45),
   sky = new T.HemisphereLight('#fff5e3', '#9992ac', 1.45);
 sun.position.set(-11, 18, 8);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 15, bottom: -15, near: 0.5, far: 60 });
 sun.shadow.normalBias = 0.028;
 sun.shadow.bias = -0.0002;
@@ -210,7 +212,21 @@ const points = new T.InstancedMesh(
 points.count = 0;
 points.frustumCulled = false;
 scene.add(points);
-scene.add(site, sun.target, field, objects, sun, sky, buildings, grid, active, hint, ...models, ...lights);
+scene.add(
+  site,
+  sun.target,
+  field,
+  objects,
+  sun,
+  sky,
+  rim,
+  buildings,
+  grid,
+  active,
+  hint,
+  ...models,
+  ...lights,
+);
 type Blueprint = { floors: Piece[][]; storey: number };
 type Interior = Blueprint & {
   framed?: boolean;
@@ -629,15 +645,27 @@ function refresh() {
     ) {
       lights[n].position.copy(g.position);
       const light = lights[n++];
+      if (p.kind === 'lamp') light.position.x += (p.flip ? 1 : -1) * 0.44 * (p.scale ?? 1) * g.userData.units;
       light.position.y +=
-        (p.kind === 'hearth' ? 0.62 : p.kind === 'chandelier' ? 2 : 1.28) * (p.scale ?? 1) * g.userData.units;
+        (p.kind === 'hearth'
+          ? 0.62
+          : p.kind === 'chandelier'
+            ? 2
+            : p.kind === 'lamp'
+              ? 1.63
+              : p.kind === 'fire'
+                ? 0.63
+                : 1.28) *
+        (p.scale ?? 1) *
+        g.userData.units;
       if (p.kind === 'hearth') light.position.z += (p.flip ? -1 : 1) * 0.52 * g.userData.units;
       light.color.set(p.kind === 'hearth' ? '#ff8b38' : '#ffb35a');
       light.userData.power = p.kind === 'hearth' ? 5.4 : inside ? 2.36 : 4.7;
       light.intensity = light.userData.power;
     }
   }
-  sky.intensity = night ? 0.55 : 1.13;
+  rim.intensity = inside ? 0.09 : night ? 0.24 : dusk ? 0.46 : 0.34;
+  sky.intensity = night ? 0.55 : 1.04;
   sky.color.set(night ? '#789de4' : '#d8e6ff');
   sun.color.set(night ? '#8aaaff' : '#ffe0ae');
   sun.intensity = night ? 0.74 : 3.13;
@@ -686,8 +714,8 @@ function refresh() {
     : 17;
   Object.assign(sun.shadow.camera, { left: -extent, right: extent, bottom: -extent, top: extent });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = inside ? 0.003 : 0.015;
-  sun.shadow.bias = inside ? -0.00012 : -0.0002;
+  sun.shadow.normalBias = inside ? 0.002 : 0.007;
+  sun.shadow.bias = inside ? -0.0001 : -0.00009;
   hud();
 }
 function move(goal: Point[], action = () => {}) {
@@ -2174,7 +2202,7 @@ renderer.setAnimationLoop((time) => {
     if (lights[i].intensity)
       lights[i].intensity =
         lights[i].userData.power + 0.29 * Math.sin(elapsed * 12 + i) + 0.21 * Math.cos(elapsed * 17);
-  if ((p || entering) && time - shadowAt > 90) {
+  if ((p || entering) && time - shadowAt > 48) {
     renderer.shadowMap.needsUpdate = true;
     shadowAt = time;
   }

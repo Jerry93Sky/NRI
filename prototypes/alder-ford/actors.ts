@@ -11,8 +11,7 @@ const oval = new T.SphereGeometry(0.5, 12, 9),
   coat = new T.CylinderGeometry(0.29, 0.5, 1, 18);
 const leather = '#502d20',
   gold = '#b68852',
-  boot = '#392521',
-  skin = '#d69b72';
+  boot = '#392521';
 export function traveller(i: number) {
   const cloak = ['#69222a', '#293945', '#495636'][i],
     figure = anatomy(i === 1),
@@ -61,7 +60,6 @@ export function traveller(i: number) {
   }
   dress.add(0.012, 0.13, 0.166, 0.064, 0.007, 0.01, gold);
   dress.add(-0.21, 0.094, 0.07, 0.117, 0.17, 0.13, '#986035', oval);
-  dress.add(0, 0.51, 0, 0.151, 0.2, 0.14, skin, tube);
   if (i === 2) {
     dress.add(0, -0.3, 0, 0.59, 0.78, 0.45, cloak, coat);
     dress.add(0, -0.245, 0.164, 0.34, 0.68, 0.092, linen, coat, -0.15);
@@ -319,10 +317,6 @@ export function traveller(i: number) {
       ]),
     );
     d.add(0, -0.224, 0, 0.106, 0.022, 0.112, trim, tube);
-    const axis = side === 1 ? 'l' : 'r';
-    d.add(0, 0, 0, 1, 1, 1, '#ffffff', figure.part(`hand${axis}`));
-    a.add(0, 0, 0, 0.91, 0.94, 0.87, '#483532', figure.part(`leg${axis}`));
-    c.add(0, 0, 0, 0.88, 0.95, 0.87, linen, figure.part(`arm${axis}`));
     for (let n = 0; n < 3; n++) {
       c.add(side * 0.086, -0.043 - n * 0.052, 0.024, 0.009, 0.012, 0.012, trim, oval);
       d.add(0, -0.056 - 0.056 * n, 0, 0.127, 0.013, 0.142, n === 1 ? trim : boot, tube);
@@ -336,7 +330,15 @@ export function traveller(i: number) {
     parts.set(fore, d);
     return { thigh, shin, arm, fore, side };
   });
-  bindFigure(root, parts, i === 1);
+  bindFigure(root, parts, i === 1, figure.body, [
+    pelvis,
+    body,
+    head,
+    ...limbs
+      .slice()
+      .reverse()
+      .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
+  ]);
   root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
   root.rotation.y = i === 1 ? -0.65 : -0.17;
   root.add(contact(0.99, 0.74));

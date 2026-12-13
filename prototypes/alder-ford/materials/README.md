@@ -10,9 +10,10 @@ The offline converter [bake.py](../bake.py) uses these verified inputs in its wo
 
 - `base.obj` from `makehuman/data/3dobjs/base.obj` at the pinned revision.
 - `male.target` and `female.target` from `makehuman/data/targets/macrodetails/caucasian-{male,female}-young.target` at that revision.
+- `weights.json` from [default_weights.mhw](https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default_weights.mhw), CC0, Data Collection AB, Joel Palmius and Jonas Hauquier.
 - `pack.zip` from [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), [CC0 archive](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip). Only the two young adult diffuse maps in `skins/young_caucasian_{female,male}` are read.
 
-Run the converter by absolute path with Python 3.14, NumPy 2.4.4 and Pillow 12.1.1. Input SHA-256 values are checked before parsing. It applies the targets, extracts head, hands and clothed upper limb and thigh sections, transforms them to rig coordinates and stores quantized XYZ, UV and triangle indices in male.json and female.json. The two JPEGs retain the face, neck and hand texture regions with padding. The bulk archive and raw body mesh are excluded. The game uses its own clothing, hair, joints and animation. Normal builds use the baked files without Python or external services.
+Run the converter by absolute path with Python 3.14, NumPy 2.4.4 and Pillow 12.1.1. Input SHA-256 values are checked before parsing. It applies the targets, transforms the entire body group to the prototype bind pose, collapses the source weights onto 11 joint slots with up to four influences per vertex, and stores quantized XYZ, UV, triangle indices, joint slots, weights and surface masks in male.json and female.json. The two JPEGs retain the face, neck and hand texture regions with padding. The bulk archive and raw body mesh are excluded. The game uses its own clothing, hair, joints and animation. Normal builds use the baked files without Python or external services.
 
 ## Environment and fabric
 

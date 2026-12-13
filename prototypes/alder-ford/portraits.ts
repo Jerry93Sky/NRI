@@ -14,14 +14,16 @@ export function portraitKit(male: boolean, keeper = false) {
     const opening = 1.008 * (1 - T.MathUtils.smoothstep(t, 0.52, 0.71));
     for (let j = 0; j <= steps; j++) {
       const u = opening + ((Math.PI * 2 - 2 * opening) * j) / steps;
-      const curve = Math.sqrt(1 - Math.pow(Math.max(0, (t - 0.58) / 0.425), 2));
+      const curve = t === 1 ? 0 : Math.sqrt(1 - Math.pow(Math.max(0, (t - 0.58) / 0.42), 2));
       const fold = Math.sin(11 * u + 3 * t) + 0.47 * Math.sin(23 * u - 4 * t);
-      const width = (male ? 0.146 : 0.171) * curve * (1 + 0.038 * fold);
+      const width = (male ? 0.146 : 0.171) * curve * (1 + (male ? 0.065 : 0.038) * fold);
       const h = (male ? -0.049 : -0.116) + (male ? 0.297 : 0.387) * t;
       const edge = (Math.abs(j - steps / 2) * 2) / steps;
       points.push(
         Math.sin(u) * width,
-        h + 0.018 * Math.sin(u * 2) * curve,
+        h +
+          (male ? 0.028 * Math.sin(3 * u + 1) * (1 - t) ** 3 - 0.021 * t * t : 0) +
+          0.018 * Math.sin(u * 2) * curve,
         (male ? 0.182 : 0.21) * curve * Math.cos(u) -
           0.033 +
           (male ? 0.022 : 0.068) * edge ** 5 * (1 - T.MathUtils.smoothstep(t, 0.69, 0.78)),
@@ -93,7 +95,9 @@ export function portraitKit(male: boolean, keeper = false) {
   const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
   const tones = male
     ? ['#21150f', '#3c261a', '#51372a', '#301f17']
-    : ['#612a19', '#783b20', '#a4552b', '#482015'];
+    : keeper
+      ? ['#3c281c', '#63432f', '#947153', '#58351c']
+      : ['#612a19', '#783b20', '#a4552b', '#482015'];
   for (const s of [-1, 1]) {
     for (let j = 0; j < 22; j++) {
       const f = j / 21,
@@ -114,6 +118,24 @@ export function portraitKit(male: boolean, keeper = false) {
       );
     }
   }
+  // Loose tapered curls at the temples and finer flyaways over the swept fringe.
+  for (const s of [-1, 1])
+    for (let j = 0; j < 20; j++) {
+      const t = j / 19,
+        phase = Math.sin(j * 3.71),
+        drop = male ? 0.03 : 0.13;
+      strand(
+        [
+          v(0.068 * s, 0.172, 0.07),
+          v(s * (0.108 + 0.013 * t), 0.112, 0.119 - 0.057 * t),
+          v(s * (0.122 + 0.009 * phase), 0.041, 0.103 - 0.055 * t),
+          v(s * (0.107 + 0.012 * phase), -0.003 - drop * 0.55, 0.094 - 0.053 * t),
+          v(s * (0.109 + 0.024 * t), -drop + 0.033 * phase, 0.071 - 0.037 * t),
+        ],
+        0.0014 + 0.002 * t,
+        tones[(j + 1) % 4],
+      );
+    }
   for (let n = 0; n < 40; n++) {
     const t = n / 39,
       x0 = 0.049 - 0.067 * t,
@@ -121,9 +143,13 @@ export function portraitKit(male: boolean, keeper = false) {
     strand(
       [
         v(x0, male ? h : 0.149, 0.067),
-        v(0.008 - 0.071 * t, male ? h - 0.012 : 0.138 - 0.045 * t, 0.139 - 0.025 * t),
+        v(
+          0.008 - 0.071 * t,
+          male ? h - 0.012 : 0.138 - 0.045 * t,
+          0.139 - 0.025 * t + 0.007 * Math.sin(n * 2.7),
+        ),
         v(-0.073 - 0.033 * t, 0.147 - 0.055 * t, 0.139 - 0.023 * t),
-        v(-0.123 + 0.014 * Math.sin(n), 0.102 - 0.084 * t, 0.087 + 0.02 * t),
+        v(-0.123 + 0.014 * Math.sin(n), 0.102 - 0.084 * t + 0.015 * Math.cos(n), 0.087 + 0.02 * t),
       ],
       n % 5 === 0 ? 0.022 : 0.004,
       tones[n % 4],

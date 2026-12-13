@@ -163,12 +163,19 @@ export function grove(p: Piece, size: number) {
     for (let m = 0; m < (pine ? 2 : 4); m++) {
       const angle = a + (m - 1) * 1.19;
       const w = pine ? 0.32 * (1 - t) + 0.065 : 0.154 + rand() * 0.137;
+      const shoot = tip
+        .clone()
+        .add(v(0.096 * Math.sin(angle), 0.058 + 0.037 * Math.cos(j + m), 0.096 * Math.cos(angle)));
+      if (!pine || m === 0) limb(tip, shoot, pine ? 0.009 : 0.013);
       const color =
-        '#' + new T.Color(wood.pick(palette)).multiplyScalar(0.42 + 1.24 * t + 0.35 * rand()).getHexString();
+        '#' +
+        new T.Color(wood.pick(palette))
+          .multiplyScalar(0.47 + 1.08 * t + 0.35 * rand() + 0.13 * Math.cos(angle))
+          .getHexString();
       leaves.add(
-        tip.x + 0.078 * Math.sin(angle),
-        tip.y + 0.12 * rand(),
-        tip.z + 0.078 * Math.cos(angle),
+        shoot.x,
+        shoot.y + 0.066 * (rand() - 0.5),
+        shoot.z,
         w,
         pine ? w * 1.35 : w,
         w,

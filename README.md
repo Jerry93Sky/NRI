@@ -1,6 +1,6 @@
 # NRI Platform
 
-[Мастерская карт](prototypes/alder-ford/README.md) · локальный изометрический прототип с видом [«У переправы»](prototypes/alder-ford/screens/detail-start.png), [детализированной травой](prototypes/alder-ford/screens/detail-new-grass.png), анатомическими сетками лиц и кистей, [таблицей размеров 57 позиций](prototypes/alder-ford/SCALE.md), [лодкой в масштабе персонажей](prototypes/alder-ford/screens/scale-after.png), построением по контуру, настройкой крыш, навесов и цветников, раскрытием домов и часовни прямо на карте, планировкой трёх этажей и одиночным или групповым входом.
+[Мастерская карт](prototypes/alder-ford/README.md) · локальный изометрический прототип с видом [«У переправы»](prototypes/alder-ford/screens/volume-start.png), [детализированной травой](prototypes/alder-ford/screens/detail-new-grass.png), [цельными моделями персонажей](prototypes/alder-ford/screens/volume-mira.png), [21 новой 3D-декорацией](prototypes/alder-ford/screens/volume-catalog.png), [таблицей размеров 57 позиций](prototypes/alder-ford/SCALE.md), [лодкой в масштабе персонажей](prototypes/alder-ford/screens/scale-after.png), построением по контуру, настройкой крыш, навесов и цветников, раскрытием домов и часовни прямо на карте, планировкой трёх этажей и одиночным или групповым входом.
 
 [Gameplay First 2.1](docs/playtest/GF19.md) · MANUAL_ACCEPTANCE_PENDING. После временного отказа тумана клиент учитывает паузу сервера. На расширенном столе доступна кнопка «Повторить загрузку». [Отзыв после партии](docs/playtest/MANUAL_PLAYTEST_FEEDBACK.md).
 

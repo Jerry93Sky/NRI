@@ -1,6 +1,9 @@
 import { metre } from './units';
 import { grassLayer } from './meadow';
 import { planks, meadow, meadowNormals, soil, soilNormals } from './surfaces';
+import { prop } from './props';
+import { traveller } from './actors';
+import { roles } from './world';
 import { skiff } from './skiff';
 import { floorShading } from './hall';
 import { furnishing } from './furniture';
@@ -201,11 +204,7 @@ const icons: Kind[] = [
   'reeds',
   ...extras,
 ];
-const sizes = [
-  3.35, 3.8, 1.42, 1.14, 4.45, 3.55, 2.1, 1.94, 1.55, 1.6, 1.46, 1.74, 1.02, 1.05, 1.68, 0.64, 1, 1.35, 1.35,
-  2.1, 1.9, 1.85, 1.65, 1, 2.1, 1.4, 1.15, 1.7, 1.92, 1.25, 1.56, 1.35, 3.8, 3.4, 3.7, 3.1, 2.5, 2.4, 1.6,
-  1.8, 2.7, 1.4, 1.9, 4.6, 1.85, 1, 1.22, 2.3,
-];
+const treeSize: Partial<Record<Kind, number>> = { oak: 3.35, pine: 3.8, willow: 3.7, apple: 3.1 };
 const textures = icons.map((_, i) => {
   const atlas = [original, indoor, outdoor][Math.floor(i / 16)];
   const ctx = surface(304),
@@ -238,55 +237,8 @@ const textures = icons.map((_, i) => {
   t.colorSpace = T.SRGBColorSpace;
   return t;
 });
-export function spriteExtent(kind: Kind) {
-  const i = icons.indexOf(kind);
-  const pixels = pixelsByIcon[i];
-  let lo = 304,
-    hi = 0,
-    left = 304,
-    right = 0;
-  for (let y = 0; y < 304; y++)
-    for (let x = 0; x < 304; x++) {
-      if (pixels[(y * 304 + x) * 4 + 3] < 171) continue;
-      lo = Math.min(lo, y);
-      hi = Math.max(hi, y);
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-    }
-  return [(right - left + 1) / 304, (hi - lo + 1) / 304];
-}
-const pixelsByIcon = textures.map(
-  (t) => (t.image as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 304, 304).data,
-);
-const shadow = surface(96),
-  grad = shadow.createRadialGradient(48, 48, 0, 48, 48, 48);
-grad.addColorStop(0, '#1c1309ab');
-grad.addColorStop(1, '#18100500');
-shadow.fillStyle = grad;
-shadow.fillRect(0, 0, 96, 96);
-const shadowMat = new T.MeshBasicMaterial({
-  map: new T.CanvasTexture(shadow.canvas),
-  transparent: true,
-  depthWrite: false,
-});
-const plane = new T.PlaneGeometry();
-const spriteMats = textures.map((map) => new T.SpriteMaterial({ map, alphaTest: 0.67, transparent: false }));
-const flipped = spriteMats.map((mat) => {
-  const m = mat.clone();
-  m.map = mat.map!.clone();
-  m.map.repeat.x = -1;
-  m.map.offset.x = 1;
-  m.map.needsUpdate = true;
-  return m;
-});
-spriteMats.concat(flipped).forEach(attachSight);
 export function tint(night: boolean, weather: number, dusk: boolean) {
   foliageLight(night, dusk, weather > 0 && weather < 4);
-  const daylight = ['#ffffff', '#b2c4d6', '#dee6fc', '#ced4da', '#ffffff'][weather];
-  for (const [i, mat] of spriteMats.entries())
-    flipped[i].color.copy(
-      mat.color.set(night ? (i >= 8 && i <= 11 ? '#ffdab1' : '#aabbdf') : dusk ? '#ffbf90' : daylight),
-    );
 }
 export function icon(kind: Kind) {
   const i = icons.indexOf(kind);
@@ -315,41 +267,23 @@ export function model(p: Piece, open = false, low = false, ground?: ReadonlyMap<
     group.rotation.y = p.side ? Math.PI / 2 : 0;
     return group;
   }
+  if (edge(p.kind)) return piece(p, open, low);
   if (p.kind === 'house' || p.kind === 'chapel') return building(p, faces, stoneFacade, glass);
-  const index = icons.indexOf(p.kind);
-  if (index < 0 || (p.kind === 'chest' && open)) return piece(p, open, low);
-  const group = new T.Group(),
-    s = (p.scale ?? 1) * sizes[index] * (index < 4 ? 1 + 0.13 * Math.sin(p.x * 87 + p.z * 333) : 1);
-  if (['oak', 'pine', 'apple', 'willow'].includes(p.kind)) return grove(p, s);
-  const sprite = new T.Sprite(spriteMats[index]);
-  sprite.raycast = function (ray, hits) {
-    const candidates: T.Intersection[] = [];
-    T.Sprite.prototype.raycast.call(this, ray, candidates);
-    for (const hit of candidates) {
-      const uv = hit.uv;
-      if (
-        uv &&
-        pixelsByIcon[index][
-          4 * (Math.floor((p.flip ? 1 - uv.x : uv.x) * 304) + 304 * Math.floor((1 - uv.y) * 304)) + 3
-        ] > 170
-      )
-        hits.push(hit);
-    }
-  };
-  sprite.scale.set(s, s, 1);
-  if (p.flip) {
-    sprite.material = flipped[index];
+  const size = treeSize[p.kind];
+  if (size)
+    return grove(
+      p,
+      size *
+        (p.scale ?? 1) *
+        (p.kind === 'pine' || p.kind === 'oak' ? 1 + 0.13 * Math.sin(p.x * 87 + p.z * 333) : 1),
+    );
+  const actor = roles.findIndex((k) => k === p.kind);
+  if (actor >= 0) {
+    const g = traveller(actor).root;
+    g.position.set(p.x + 0.5, 0, p.z + 0.5);
+    return g;
   }
-  sprite.center.set(0.5, index === 4 || index === 5 ? 0.13 : 0.055);
-  sprite.position.y = p.kind === 'chandelier' ? 1.1 : 0.045;
-  const sh = new T.Mesh(plane, shadowMat);
-  sh.rotation.x = -Math.PI / 2;
-  sh.scale.set(s * 0.87, s * 0.62, 1);
-  sh.position.y = 0.026;
-  sh.raycast = () => {};
-  group.add(sprite, sh);
-  group.position.set(p.x + 0.5 + (p.dx ?? 0), 0, p.z + 0.5 + (p.dz ?? 0));
-  return group;
+  return prop(p, outcrop);
 }
 
 const shoreStone = new T.SphereGeometry(1, 16, 10);
@@ -382,6 +316,17 @@ const bankRock = new T.MeshStandardMaterial({
   roughness: 0.72,
 });
 attachSight(bankRock);
+const outcrop = new T.MeshStandardMaterial({
+  map: mineralMap,
+  bumpMap: mineralMap,
+  bumpScale: 0.032,
+  roughness: 0.91,
+  vertexColors: true,
+  color: '#fffefa',
+  side: T.DoubleSide,
+});
+attachSight(outcrop);
+sightline(outcrop);
 const tuft = new T.BufferGeometry();
 const blades: number[] = [];
 for (let i = 0; i < 9; i++) {

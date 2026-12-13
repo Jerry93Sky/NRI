@@ -19,7 +19,7 @@ function hazeTexture() {
   return new T.CanvasTexture(canvas);
 }
 export const soft = hazeTexture();
-const green = new Set(['oak', 'pine', 'willow', 'apple', 'flowers', 'reeds']);
+const green = new Set(['oak', 'pine', 'willow', 'apple']);
 const fireKinds = new Set(['fire', 'hearth', 'lamp', 'candles', 'chandelier']);
 export function climate(scene: T.Scene) {
   let air = 0;
@@ -165,16 +165,15 @@ export function climate(scene: T.Scene) {
     });
     let n = 0;
     for (const [j, o] of trees.entries()) {
-      const sprite = o.children[0] as T.Sprite;
       const a = o.position.x * 0.56 + o.position.z * 0.47,
         sw = Math.sin(air * 1.9 + a) + 0.43 * Math.sin(air * 3.2 + a);
       // A rigid pivot at the roots; the separate leaf canopy responds to gusts.
       const crown = o.userData.crown as T.Group | undefined;
-      const size = crown ? o.scale.y : sprite.scale.y;
+      const size = o.scale.y;
       if (crown) {
         crown.rotation.z = 0.017 * wind * sw;
         crown.rotation.x = 0.014 * wind * Math.cos(air * 1.3 + a);
-      } else sprite.material.rotation = 0.017 * wind * Math.sin(air * 2.15 + size);
+      }
       if (size < 2) continue;
       for (let k = 0; k < 14 && n < leaves.instanceMatrix.count; k++) {
         const r = seed[(j * 14 + k) % seed.length],
@@ -200,16 +199,11 @@ export function climate(scene: T.Scene) {
       const lamp = kind === 'lamp',
         fire = kind === 'fire' || kind === 'hearth';
       const scale = kind === 'house' ? 1 : (o.userData.p?.scale ?? 1) * (o.userData.units ?? 1);
-      const offset = lamp ? 1.23 : kind === 'chandelier' ? 1.63 : kind === 'candles' ? 0.9 : 0.46;
-      light.position.copy(o.position).addScaledVector(front, 0.12 * scale);
-      if (lamp)
-        light.position.addScaledVector(
-          new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion),
-          offset * scale,
-        );
-      else light.position.y += (kind === 'chandelier' ? 2.08 : kind === 'candles' ? 1.11 : offset) * scale;
-      if (lamp)
-        light.position.addScaledVector(new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), -0.22 * scale);
+      light.position.copy(o.position);
+      if (lamp) light.position.x += (o.userData.p.flip ? 1 : -1) * 0.44 * scale;
+      light.position.y +=
+        (lamp ? 1.63 : kind === 'chandelier' ? 2.08 : kind === 'candles' ? 1.11 : 0.46) * scale;
+      light.position.addScaledVector(front, 0.18 * scale);
       light.scale.setScalar((night ? 1.65 : 1.1) * f * scale * (fire ? 1.1 : 0.67));
       if (fire)
         for (let k = 0; k < 13 && n < sparks.instanceMatrix.count; k++) {

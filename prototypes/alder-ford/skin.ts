@@ -1,3 +1,4 @@
+import type { Body } from './anatomy';
 import * as T from 'three';
 import { miraSkin, yanSkin, linen, linenNormals } from './surfaces';
 import { Kit } from './art';
@@ -8,10 +9,27 @@ type Ring = [number, number, number, number?];
 export function form(rings: Ring[], folds = 0, n = 24) {
   const v: number[] = [],
     ix: number[] = [];
+  if (folds) {
+    n = Math.max(n, 36);
+    rings = rings.flatMap(([y, w, d, z = 0], i) => {
+      if (!i) return [[y, w, d, z] as Ring];
+      const [py, pw, pd, pz = 0] = rings[i - 1];
+      const steps = Math.max(1, Math.ceil(Math.abs(y - py) / 0.012));
+      return Array.from({ length: steps }, (_, j): Ring => {
+        const t = (j + 1) / steps;
+        return [py + (y - py) * t, pw + (w - pw) * t, pd + (d - pd) * t, pz + (z - pz) * t];
+      });
+    });
+  }
   rings.forEach(([y, w, d, z = 0], r) => {
     for (let j = 0; j < n; j++) {
       const u = (2 * Math.PI * j) / n,
-        pleat = 1 + folds * Math.sin(7 * u + r * 0.18);
+        pleat =
+          1 +
+          folds *
+            (0.8 * Math.sin(7 * u + y * 6) +
+              0.46 * Math.cos(11 * u - y * 9) +
+              0.72 * Math.sin(y * 94 + 3 * Math.sin(u * 2 + y * 7)));
       v.push(w * Math.sin(u) * pleat, y, z + d * Math.cos(u) * pleat);
       const a = r * n + j,
         b = r * n + ((j + 1) % n);
@@ -78,20 +96,40 @@ fibre.generateMipmaps = true;
 fibre.needsUpdate = true;
 
 // Bake decoration into the same indexed skin as the anatomy. Bind space is relative to the figure.
-export function bindFigure(root: T.Group, parts: Map<T.Bone, Kit>, male: boolean) {
+export function bindFigure(
+  root: T.Group,
+  parts: Map<T.Bone, Kit>,
+  male: boolean,
+  baseMesh: Body,
+  rig: T.Bone[],
+) {
   root.updateMatrixWorld(true);
   const bones: T.Bone[] = [];
   root.traverse((o) => {
     if (o instanceof T.Bone) bones.push(o);
   });
-  const pos: number[] = [],
-    normal: number[] = [],
+  const pos = baseMesh.pos.slice(),
+    normal = Array.from(baseMesh.normals),
     colors: number[] = [],
-    ix: number[] = [],
-    surfaceUV: number[] = [],
-    skinMask: number[] = [],
+    ix = baseMesh.triangles.slice(),
+    surfaceUV = baseMesh.uv.slice(),
+    skinMask = baseMesh.visible.slice(),
     weights: number[] = [],
     indices: number[] = [];
+  const joints = rig.map((b) => bones.indexOf(b));
+  const fabric = new T.Color('#473533'),
+    shirt = new T.Color('#735539');
+  for (let i = 0; i < skinMask.length; i++) {
+    const start = i * 4;
+    let sum = 0;
+    for (let k = start; k < start + 4; k++) sum += baseMesh.weights[k];
+    for (let k = start; k < start + 4; k++) {
+      weights.push(baseMesh.weights[k] / sum);
+      indices.push(joints[baseMesh.slots[k]]);
+    }
+    if (skinMask[i]) colors.push(1, 1, 1);
+    else colors.push(...(pos[i * 3 + 1] > 0.8 ? shirt : fabric).toArray());
+  }
   const x = new T.Vector3(),
     m = new T.Matrix4(),
     nm = new T.Matrix3();

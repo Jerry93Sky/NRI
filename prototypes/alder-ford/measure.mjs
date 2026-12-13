@@ -15,11 +15,41 @@ try {
   const rows = await p.evaluate(async () => {
     const { groups, labels } = await import('/editor.ts');
     const { edge, terrain, roles } = await import('/world.ts');
-    const { model, spriteExtent } = await import('/scenery.ts');
+    const { model } = await import('/scenery.ts');
     const { traveller } = await import('/actors.ts');
     const { metre } = await import('/units.ts');
     const { outdoorScale } = await import('/dimensions.ts');
     const T = await import('/node_modules/three/build/three.module.js');
+    const { anatomy } = await import('/anatomy.ts');
+    for (const male of [false, true]) {
+      const { triangles, slots, weights, pos } = anatomy(male).body;
+      if (
+        triangles.length !== 26756 * 3 ||
+        slots.length !== (pos.length / 3) * 4 ||
+        slots.some((k) => k < 0 || k > 10) ||
+        weights.length !== slots.length ||
+        triangles.some((k) => k * 3 >= pos.length || k < 0)
+      )
+        throw Error('invalid rig');
+      for (let j = 0; j < weights.length; j += 4)
+        if (Math.abs(weights.slice(j, j + 4).reduce((a, b) => a + b, 0) - 10000) > 2)
+          throw Error('invalid weights');
+    }
+    for (let i = 0; i < 3; i++) {
+      const actor = traveller(i);
+      for (let f = 0; f < 6; f++) {
+        actor.update(f * 0.12, 0.12, 0.19, 0.3);
+        actor.root.updateMatrixWorld(true);
+        actor.root.traverse((o) => {
+          if (!o.isSkinnedMesh) return;
+          o.skeleton.update();
+          const box = new T.Box3().setFromObject(o, true),
+            size = box.getSize(new T.Vector3());
+          if (!(size.y > 1.3 && size.y < 2.1 && size.x < 1.6 && size.z < 2))
+            throw Error('walk bounds ' + i + ' ' + size.toArray());
+        });
+      }
+    }
     const kinds = Object.values(groups).flat();
     if (
       new Set(kinds).size !== kinds.length ||
@@ -38,20 +68,21 @@ try {
       } else {
         const role = roles.indexOf(kind);
         const o = role < 0 ? model({ kind, x: 0, z: 0, side: false }) : traveller(role).root;
-        if (edge(kind)) o.scale.y = 0.39;
-        else o.scale.multiplyScalar(role < 0 ? outdoorScale(kind) : metre);
+        if (edge(kind)) {
+          o.scale.y = 0.39;
+          for (const side of [false, true]) {
+            model({ kind, x: 0, z: 0, side }, false, true);
+            if (kind === 'door') model({ kind, x: 0, z: 0, side }, true);
+          }
+        } else o.scale.multiplyScalar(role < 0 ? outdoorScale(kind) : metre);
         o.rotation.y = 0;
         o.updateMatrixWorld(true);
-        const sprite = o.children.find((a) => a.isSprite);
-        if (sprite && o.children.every((child) => child.isSprite || child.material?.transparent)) {
-          const [a, b] = spriteExtent(kind);
-          w = (a * sprite.scale.x * o.scale.x) / metre;
-          h = (b * sprite.scale.y * o.scale.y) / metre;
-          d = null;
-          type = 'проекция';
-        } else {
+        {
           const box = new T.Box3();
           o.traverse((child) => {
+            // A window halo is an additive light effect and has no physical bounds.
+            if (child.isSprite && child.material.blending !== T.AdditiveBlending)
+              throw Error(kind + ' still uses a sprite');
             if (!child.isMesh || child.material.transparent) return;
             if (child.isSkinnedMesh) {
               child.skeleton.update();
@@ -97,10 +128,7 @@ try {
     door: [2.75, 3.3],
   };
   for (const [k, label, type, w, h, d] of rows) {
-    assert.ok(
-      label && w > 0 && (type === 'модуль' ? h === 0 : h > 0) && (type === 'проекция' ? d === null : d > 0),
-      k,
-    );
+    assert.ok(label && w > 0 && (type === 'модуль' ? h === 0 : h > 0) && d > 0, k);
     if (k in ranges) assert.ok(h >= ranges[k][0] && h <= ranges[k][1], k);
     if (k === 'bed') assert.ok(d >= 1.9 && d <= 2.14);
     if (k === 'boat') assert.ok(d >= 2.95 && d <= 3.05);
@@ -111,7 +139,7 @@ try {
     '',
     'Измерения в метрах для слоя деревни, исходный размер 100 %, позиция (0, 0), без отражения. Команда `node measure.mjs` проверяет состав библиотеки и габариты. Для обновления таблицы добавьте `--write`.',
     '',
-    'Для 3D взяты крайние вершины непрозрачных объектов, включая навесы, светильники, шапки и геометрию листвы. У мебели учитывается всё содержимое. У дверей и окон измеряется целая секция стены с обрамлением. Для проекций приведён видимый прямоугольник по порогу прозрачности. Глубина у них отсутствует. Для покрытий приведён шаг сетки, высота зависит от рельефа. Художественные диапазоны в проверке действуют только для указанных в скрипте объектов.',
+    'Для 3D взяты крайние вершины непрозрачных объектов, включая навесы, светильники, шапки и геометрию листвы. У мебели учитывается всё содержимое. У дверей и окон измеряется целая секция стены с обрамлением. Для покрытий приведён шаг сетки, высота зависит от рельефа. Художественные диапазоны в проверке действуют только для указанных в скрипте объектов.',
     '',
     '| Код | Объект | Тип | Ширина | Высота | Глубина |',
     '|---|---|---|---:|---:|---:|',
