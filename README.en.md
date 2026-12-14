@@ -1,5 +1,7 @@
 # NRI Platform
 
+[GitHub repository assessment for December 14](docs/releases/REPOSITORY_ASSESSMENT_2026-12-14.md) · closed alpha and 3D lab. [Design proposal for continuing play in Classic](docs/design/TABLETOP_SESSION_CONTINUITY.md).
+
 [R8 · Alder Ford after rain](docs/releases/R8_VISUALS.md) · 3D tabletop, shared lighting and weather, reflections, new materials and character footing on bridge steps.
 
 [R7.4.2 · Tabletop interface](docs/releases/R742_TABLE.md) · hero portrait, d20, turn order, ability cards and equipment in the 3D scene.
