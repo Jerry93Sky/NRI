@@ -1,3 +1,4 @@
+import { playerSheetControl } from '../tokens/control.js';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -452,7 +453,7 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
       if (token.deletedAt) return { error: 'NOT_FOUND' } as const;
       if (role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
       if (input.expectedVersion !== undefined && token.version !== input.expectedVersion) return { error: 'CONFLICT' } as const;
-      if (input.ownerUserId && !roles.has(input.ownerUserId)) return { error: 'INVALID_OWNER' } as const;
+      if (input.ownerUserId && (!roles.has(input.ownerUserId)||!await playerSheetControl(tx,scene.campaignId,token.characterId,input.ownerUserId))) return { error: 'INVALID_OWNER' } as const;
       const [updated] = await tx.update(tokens).set({ ownerUserId: input.ownerUserId, visionRadius: input.visionRadius, version: token.version + 1 })
         .where(and(eq(tokens.id, tokenId), eq(tokens.version, token.version))).returning();
       if (!updated) throw new Error('Locked token changed before ownership was applied');

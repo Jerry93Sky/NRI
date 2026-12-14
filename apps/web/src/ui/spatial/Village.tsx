@@ -950,10 +950,10 @@ export default function Village(props: Props) {
           )}
           {gm && tracker?.active && (
             <div className="ws-next">
-              <button title="Закончить бой" onClick={ctl.stop}>
-                ■
+              <button title="Закончить бой" onClick={()=>{if(window.confirm("Завершить весь бой? Очередь ходов будет закрыта."))ctl.stop()}}>
+                ■ Завершить бой
               </button>
-              <button onClick={ctl.next}>▶ Следующий ход</button>
+
             </div>
           )}
         </>

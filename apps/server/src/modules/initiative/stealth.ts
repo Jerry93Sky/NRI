@@ -1,3 +1,4 @@
+import { playerSheetControl } from '../tokens/control.js';
 import { and,eq,isNull,sql } from 'drizzle-orm';
 import { dndEditionForPackage } from '@nri/contracts/dnd';
 import { evaluateRuleFields,executeRuleAction } from '@nri/contracts/rules';
@@ -111,6 +112,7 @@ export async function stealthView(ctx:Context,tokenId:string,command?:StealthCom
   const all=await units(tx,map.id);
   const actor=all.find(u=>u.t.id===tokenId);
   if(!actor||(!ctx.manager&&projection&&!projection.tokenIds.has(tokenId)))return null;
+  if(!ctx.manager&&!await playerSheetControl(tx,campaignId,actor.t.characterId,ctx.userId))return null;
   const blocks=await readVisionBlockers(tx,map.id);
   const guards=all.filter(u=>u!==actor&&watching(u)&&(!projection||projection.tokenIds.has(u.t.id)))
     .map(u=>({u,...vision(map,blocks,u)}));
@@ -127,7 +129,7 @@ export async function stealthView(ctx:Context,tokenId:string,command?:StealthCom
       }
       const state=await tokenEconomy(ctx,tokenId);
       if(op==='ready'&&state&&!state.reaction)throw new RulesFault(409,'COMBAT_REACTION');
-      if(state)await tokenEconomy(ctx,tokenId,{operation:'action',entryId:state.entryId,turn:state.turn,version:state.version});
+      if(state)await tokenEconomy(ctx,tokenId,{operation:op==='hide'&&state.cunning&&state.bonus?'bonus':'action',entryId:state.entryId,turn:state.turn,version:state.version});
       if(op==='hide'){
         reveal(actor);
         Object.assign(actor.d,await stats(tx,actor.t,campaignId,true));

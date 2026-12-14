@@ -7,6 +7,7 @@ import type { RuleActionsResponse } from '@nri/contracts/rule-http';
 import type { ActionCard } from './TabletopActionCards';
 import { dndActionDescription, dndActionName, dndOptionName } from './dndPresentationCopy';
 import './battle.css';
+import './turn-ui.css';
 
 export type BattleControls = {
   showZones?:ShowZones; stealth?:StealthControls;
@@ -51,6 +52,8 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   current: string; name: string; close: () => void;
 }) {
   const hp=values['hit-points'];
+  const [price,setPrice]=useState('');
+  useEffect(()=>{setPrice('');setTip('');setPage(0)},[controls.turnVersion]);
   const [filter,setFilter] = useState(0);
   const [order,setOrder] = useState(() => storage ? read(storage) : []);
   const [pins,setPins] = useState(() => storage ? read(storage+'-pins') : []);
@@ -62,8 +65,11 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const drag = useRef('');
   const local = (r:string,e:string) => ru ? r : e;
   const labels = ru ? ['Все','Атаки','Магия','Умения','Проверки','★'] : ['All','Attacks','Spells','Abilities','Checks','★'];
+  const combat=Boolean(controls.turnVersion);
+  if(combat){labels[0]=local('Бой','Combat');labels[4]=local('Броски','Rolls')}
   const slots: Slot[] = [];
   for (const action of actions) {
+    if(controls.turnVersion&&/^(short-rest|long-rest|arcane-recovery|spend-hit-die)/.test(action.id))continue;
     const cost = action.costs.map(c => dndOptionName(c.fieldId,c.label,translated)+' ×'+c.amount+
       (typeof values[c.fieldId] === 'number' ? ' · '+local('осталось ','left ')+String(values[c.fieldId]) : '')).join(' / ');
     const related = cards.filter(c => c.actionId === action.id);
@@ -73,15 +79,16 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
         group:card.style==='weapon'?1:2, icon:info?.icon ?? symbol(card.spellId ?? action.id+' '+(action.attackCard?.name ?? ''),card.spellId?26:0)});
     }
     if (related.length || cards.length && action.spells?.length && action.spells.every(s=>cards.some(c=>c.spellId===s.id))) continue;
-    const group = /-check$|-save$/.test(action.id) ? 4 : action.spells?.length ? 2 : /attack/.test(action.id) ? 1 : 3;
+    const group = /-check$|-save$/.test(action.id)||combat&&/^(weapon-(damage|critical)-|martial-arts-damage)/.test(action.id) ? 4 : action.spells?.length ? 2 : /attack/.test(action.id) ? 1 : 3;
     slots.push({id:'action:'+action.id,action,cost,group,label:dndActionName(action.id,action.label,translated),
       detail:action.description ? dndActionDescription(action.description,translated) : action.label,
       icon:symbol(action.id,group===2?26:group===4?25:29)});
   }
   const rank = (s:Slot) => order.includes(s.id) ? order.indexOf(s.id) : order.length+s.group;
   slots.sort((a,b)=>rank(a)-rank(b));
-  const shown = slots.filter(s=>!filter || (filter===5 ? pins.includes(s.id) : filter===s.group));
-  const count = Math.max(1,Math.min(10,Math.floor((width-210)/50)));
+  const shown = slots.filter(s=>price&&controls.turn?.state?
+    (economy(s)?.key===price||economy(s)?.key==='flame'&&price!=='reaction'):!filter ? (!combat||s.group!==4) : (filter===5 ? pins.includes(s.id) : filter===s.group));
+  const count = Math.max(1,Math.min(10,Math.floor((width-211)/52)));
   const pages = Math.max(1,Math.ceil(shown.length/count));
   const index = Math.min(page,pages-1);
   const row = shown.slice(index*count,(index+1)*count);
@@ -127,10 +134,11 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const utility = (id:number,label:string,run:()=>void,disabled=false)=>
     <button className="r7-art utility" style={paint(id)} aria-label={label} title={label} disabled={disabled} onClick={run}/>;
   return <div ref={root} className={'r7-bar'+(mini?' mini':'')} role="region" aria-label={local('Быстрые действия','Hotbar')}>
-    {controls.stealth&&!mini&&<StealthPanel control={controls.stealth} turn={controls.turn} ru={ru} busy={busy}/>}
-    {controls.turn&&!mini&&<TurnEconomy turn={controls.turn} ru={ru} busy={busy}/>}
+
+    {controls.turn&&!mini&&<TurnEconomy turn={controls.turn} ru={ru} busy={busy} filter={price}
+      choose={key=>{setPrice(v=>v===key?'':key);setFilter(0);setPage(0);setTip('');close()}}/>}
     {hover&&!mini&&<div role="tooltip" id="r7-tip"><i className="r7-art" style={paint(hover.icon)}/>
-      <strong>{hover.label}</strong>{economy(hover)&&<div className="r71-cost">{economy(hover)?.label}</div>}<p>{hover.detail}</p>{hover.cost&&<b>{hover.cost}</b>}
+      <strong>{hover.label}</strong>{economy(hover)&&<div className="r71-cost" data-cost={economy(hover)?.key}>{economy(hover)?.label}</div>}<p>{hover.detail}</p>{hover.cost&&<b>{hover.cost}</b>}
       {economy(hover)?.opportunity&&<p>{local('Мастер определяет, спровоцирована ли атака.','The GM determines whether the attack was provoked.')}</p>}
       {economy(hover)?.reason&&<p className="r71-denied">{economy(hover)?.reason}</p>}
       {exhausted(hover)&&<p>{local('Недостаточно ресурсов','Insufficient resources')}</p>}
@@ -139,8 +147,9 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
       <strong title={name}>{name}</strong>
       {!mini&&typeof hp==='number'&&<small className="r7-health">♥ {hp}</small>}
       {!mini&&!!slots.length&&labels.map((label,i)=>(!i||i===5||slots.some(s=>s.group===i))&&
-        <button key={i} aria-pressed={i===filter} aria-label={i===5?local('Избранное','Favorites'):label}
-          onClick={()=>{setFilter(i);setPage(0);setTip('')}}>{label}</button>)}
+        <button key={i} aria-pressed={!price&&i===filter} aria-label={i===5?local('Избранное','Favorites'):label}
+          onClick={()=>{setPrice('');setFilter(i);setPage(0);setTip('');close()}}>{label}</button>)}
+      {controls.stealth&&!mini&&<StealthPanel control={controls.stealth} turn={controls.turn} ru={ru} busy={busy}/>}
       <button aria-expanded={!mini} aria-label={local('Свернуть или развернуть панель','Toggle hotbar')} onClick={()=>{setMini(!mini);close()}}>{mini?'▲':'▼'}</button>
     </div>
     {!mini&&<div className="r7-line">
@@ -150,7 +159,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
       {!!slots.length&&<span className="r7-divider"/>}
       {pages>1&&<button aria-label={local('Предыдущие действия','Previous actions')} onClick={()=>setPage((index+pages-1)%pages)}>‹</button>}
       {row.map((s,i)=><button key={s.id} draggable={!busy} disabled={busy} className="r7-art" data-empty={exhausted(s)||Boolean(economy(s)?.reason)} style={paint(s.icon)}
-        aria-label={s.label} aria-pressed={current===s.id} aria-describedby={tip===s.id?'r7-tip':undefined}
+        data-cost={economy(s)?.key} aria-description={economy(s)?.label} aria-label={s.label} aria-pressed={current===s.id} aria-describedby={tip===s.id?'r7-tip':undefined}
         onMouseEnter={()=>setTip(s.id)} onMouseLeave={()=>setTip('')} onFocus={()=>setTip(s.id)} onBlur={()=>setTip('')}
         onContextMenu={e=>{e.preventDefault();pin(s.id)}} onKeyDown={e=>{
           if(e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
@@ -165,6 +174,8 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
         onDrop={e=>{e.preventDefault();move(drag.current,s.id)}} onClick={()=>{setTip('');choose(s)}}>
         <kbd>{(i+1)%10}</kbd>{row.some(other=>other!==s&&other.icon===s.icon)&&<span>{s.label.slice(0,5)}</span>}{pins.includes(s.id)&&<b>★</b>}
       </button>)}
+      {combat&&!filter&&!price&&!slots.some(s=>s.group===1||s.group===2)&&<small className="r75-manual">{local('Атаки не заданы · бросок к20 и ручной расход','No attacks configured · roll d20 and spend manually')}</small>}
+      {!row.length&&price&&<small>{local('Нет подходящих умений','No matching abilities')}</small>}
       {!row.length&&filter===5&&<small>{local('ПКМ по умению','Right click an action')}</small>}
       {pages>1&&<button aria-label={local('Следующие действия','Next actions')} onClick={()=>setPage((index+1)%pages)}>›</button>}
       {pages>1&&<small>{index+1}/{pages}</small>}

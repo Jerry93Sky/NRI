@@ -219,29 +219,34 @@ export const ruleReplayResponseSchema = z.strictObject({
 export const combatBudgetSchema = z.strictObject({
   action: z.boolean(), bonus: z.boolean(), reaction: z.boolean(), surge: z.boolean(),
   slotCast:z.boolean().default(false), bonusCast:z.boolean().default(false),
+  objectUsed:z.boolean().optional(), monkFollowUp:z.boolean().optional(), extraAttack:z.boolean().optional(), otherSpell:z.boolean().optional(),
   moved: z.number().nonnegative().finite(), dash: z.number().nonnegative().finite(),
 });
 export type CombatBudget = z.infer<typeof combatBudgetSchema>;
 export const economySchema = combatBudgetSchema.extend({
   entryId:z.uuid(), version:z.int().nonnegative(), turn:z.int().positive(), active:z.boolean(),
+  extraAttackFeature:z.boolean().optional(), bonusDash:z.boolean().optional(), cunning:z.boolean().optional(),
   speed:z.number().nonnegative(), edition:z.enum(['2014','2024']),
 });
 export type Economy = z.infer<typeof economySchema>;
 export const combatEditSchema = z.strictObject({
   entryId:z.uuid(), version:z.int().nonnegative(), turn:z.int().positive(),
-  operation:z.enum(['action','bonus','reaction','dash','restore-action','restore-bonus','restore-reaction','restore-move','reset']),
+  operation:z.enum(['action','bonus','reaction','object','dash','bonus-dash','restore-action','restore-bonus','restore-reaction','restore-move','reset']),
 });
 export type CombatEdit = z.infer<typeof combatEditSchema>;
 
 // The D&D packages opt into turn costs. Saving throws, follow-up damage and adjudication are independent.
 export function dndTurnCost(edition:'2014'|'2024', id:string, spell?:string) {
-  if (/^(short-rest|long-rest|arcane-recovery)/.test(id)) return 'rest';
+  if (/^(short-rest|long-rest|arcane-recovery|spend-hit-die)/.test(id)) return 'rest';
+  if (spell && ['find-familiar','mending'].includes(spell)) return 'long';
   if (id==='action-surge') return 'surge';
   if (['start-rage','second-wind','grant-bardic-inspiration','hunters-mark-free','start-innate-sorcery'].includes(id)
-    || (edition==='2024' && id==='lay-on-hands') || (edition==='2014' && id==='end-rage')) return 'bonus';
+    || (edition==='2024' && ['lay-on-hands','martial-arts-attack'].includes(id)) || (edition==='2014' && id==='end-rage')) return 'bonus';
   if (id.startsWith('cast-') || id==='spell-attack' || id==='guiding-bolt-attack' || id==='armour-of-shadows') {
     if (spell && ['shield','feather-fall','hellish-rebuke'].includes(spell)) return 'reaction';
-    if (spell && ['shield-of-faith','healing-word','hunter-s-mark','hex','expeditious-retreat','divine-favor','shillelagh'].includes(spell)) return 'bonus';
+    if (edition==='2024' && spell==='armor-of-agathys') return 'bonus';
+    if (edition==='2024' && spell==='produce-flame') return id==='spell-attack'?'flame':'bonus';
+    if (spell && ['sanctuary','hunters-mark','shield-of-faith','healing-word','hunter-s-mark','hex','expeditious-retreat','divine-favor','shillelagh'].includes(spell)) return 'bonus';
     return 'magic';
   }
   if (id.includes('attack') || id==='lay-on-hands') return 'action';
@@ -250,11 +255,20 @@ export function dndTurnCost(edition:'2014'|'2024', id:string, spell?:string) {
 
 export function spellLimit(s:Economy,id:string,spell?:string) {
   const castsSlot=['cast-level-one-slot','cast-pact-spell','guiding-bolt-attack'].includes(id);
-  const bonusSpell=Boolean(spell && dndTurnCost(s.edition,id,spell)==='bonus')||id==='hunters-mark-free';
+  const cost=dndTurnCost(s.edition,id,spell);
+  const bonusSpell=Boolean(spell && cost==='bonus')||id==='hunters-mark-free';
+  const otherSpell=!bonusSpell&&(castsSlot||id==='armour-of-shadows');
+  // 2014 restricts spells, even when no slot is used. 2024 restricts slot expenditure.
   // Reactions outside the caster's turn belong to a different turn.
   const blocked=s.active && (s.edition==='2024' ? castsSlot&&s.slotCast :
-    (castsSlot&&s.bonusCast)||(bonusSpell&&s.slotCast));
-  return {blocked,castsSlot,bonusSpell};
+    (otherSpell&&s.bonusCast)||(bonusSpell&&(s.otherSpell||s.slotCast)));
+  return {blocked,castsSlot,bonusSpell,otherSpell};
+}
+
+export function turnPrice(s:Economy,id:string,spell?:string){
+  if(id==='martial-arts-attack'&&s.edition==='2014'&&s.monkFollowUp&&s.bonus)return 'bonus';
+  if(s.extraAttack&&/^(weapon-attack-|unarmed-attack$)/.test(id))return 'extra';
+  return dndTurnCost(s.edition,id,spell);
 }
 
 export const stealthCommandSchema = z.strictObject({

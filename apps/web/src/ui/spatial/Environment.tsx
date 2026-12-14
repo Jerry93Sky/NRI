@@ -20,7 +20,9 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
   const [busy,wait]=useState(false),[error,fail]=useState('');
   const gm=board.canManage;
   const actors=board.tokens.filter(t=>!t.hidden&&t.sceneId===board.sceneId&&(gm||t.ownerUserId===board.viewAsUserId));
-  const actor=actors.find(t=>t.id===board.selectedTokenIds[0])??actors.find(t=>t.ownerUserId===board.viewAsUserId)??actors.find(t=>t.ownerUserId)??actors[0];
+  const initiative=board.studioControls?.initiative;
+  const acting=initiative?.tracker?.active?initiative.entries.find(e=>e.id===initiative.tracker?.currentEntryId)?.tokenId:null;
+  const actor=actors.find(t=>t.id===acting)??actors.find(t=>t.id===board.selectedTokenIds[0])??actors.find(t=>t.ownerUserId===board.viewAsUserId)??actors.find(t=>t.ownerUserId)??actors[0];
   const held=env?.held.filter(item=>item.tokenId===actor?.id)??[];
   const obj=env?.objects.find(o=>o.id===id);
   function reset(){setAim(null);target(null);fail('')}
@@ -57,7 +59,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
     finally{wait(false)}
   }
   if(!env)return {panel:null,inspect:undefined,pick:()=>false,preview:undefined};
-  const action=(op:string,label:string,disabled=false)=><button disabled={disabled||busy} data-env-op={op} onClick={()=>void send(op)}>{label}</button>;
+  const action=(op:string,label:string,disabled=false)=><button disabled={disabled||busy||Boolean(initiative?.tracker?.active&&actor?.id!==acting&&!['place','restore','remove','tick'].includes(op))} data-env-op={op} onClick={()=>void send(op)}>{label}</button>;
   const name=(o:WorldObject)=>environmentNames[o.kind]+(!o.hp?(o.kind==='chandelier'?' · упала':' · обрушение'):o.burning?' · горит':'');
   const range=obj&&actor?reachObject(obj,actor):Infinity;
   const dist=actor&&point?Math.hypot(actor.x-point.x,actor.y-point.y):Infinity;
@@ -73,6 +75,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
       <button className="r73-toggle" aria-expanded={open} onClick={()=>open?close():choose('')}>◇ Окружение <b>{env.objects.length}</b></button>
       {open&&<section aria-label="Интерактивное окружение">
         <header><strong>{actor?.name??'Окружение'}</strong><button onClick={close} aria-label="Закрыть окружение">×</button></header>
+        {actor&&initiative?.tracker?.active&&<small className="r75-env-cost">{actor.id!==acting?'Дождитесь своего хода':'Первое простое взаимодействие с предметом бесплатно. Остальные требуют основного действия.'}</small>}
         {aim?<div>
           <h4>{aim.op==='place'?'Разместить':aim.op==='throw'?'Бросить':'Положить'} · {environmentNames[aim.op==='place'?aim.kind:aim.item.kind]}</h4>
           <p>{aim.op==='place'&&ford&&aim.kind==='bridge'?'Заменит каменный пролёт на переправе.':'Выберите точку на земле или фигуру.'}</p>
@@ -88,7 +91,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
             {obj.hp>0&&actor&&<>
               <p>{obj.kind==='chandelier'?'Подвес · к20 + 5 против 12. Падение наносит 2к6 в радиусе 1,5 клетки.':
                 structure(obj)?'Огонь снимает 2 прочности за раунд. При обрушении — падение и 1к6 урона.':'Можно взять в инвентарь и бросить.'}</p>
-              <p>{range>(obj.kind==='chandelier'?12:1.75)?'Слишком далеко':'В бою стоит действия'}</p>
+              <p>{range>(obj.kind==='chandelier'?12:1.75)?'Слишком далеко':portable(obj.kind)?'Подбор · взаимодействие':'◆ Основное действие'}</p>
               <div className="r73-row">
                 {portable(obj.kind)&&action('take','Подобрать',range>1.75)}
                 {obj.kind==='chandelier'&&action('shoot','Сбить люстру',range>12)}

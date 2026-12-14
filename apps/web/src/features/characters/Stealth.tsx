@@ -74,6 +74,7 @@ export function StealthPanel({control:c,turn,ru,busy}:{control:StealthControls;t
   const t=(r:string,en:string)=>ru?r:en;
   const hidden=v.total!==null;
   const blocked=busy||c.pending||turn?.pending;
+  const quick=turn?.state?.active&&turn.state.cunning&&turn.state.bonus;
   const action=!turn?.state||(turn.state.active&&(turn.state.action||turn.state.surge));
   const seen=v.observers.filter(o=>o.detected&&o.id!==v.tokenId);
   const status=c.npc?t('Обзор','Vision'):hidden?
@@ -90,8 +91,8 @@ export function StealthPanel({control:c,turn,ru,busy}:{control:StealthControls;t
         <button disabled={blocked} aria-label={t('Повернуть влево','Turn left')} onClick={()=>void c.send('left')}>↶</button>
         <span>{Math.round(v.bearing)}°</span><button disabled={blocked} aria-label={t('Повернуть вправо','Turn right')} onClick={()=>void c.send('right')}>↷</button>
       </div>:<>
-        <button disabled={blocked||(!hidden&&(!action||v.exposed))} className="r72-hide" onClick={()=>void c.send(hidden?'reveal':'hide')}>
-          {hidden?t('Выйти из скрытности','Reveal'):t('Спрятаться','Hide')+(turn?.state?t(' · Действие',' · Action'):'')}
+        <button disabled={blocked||(!hidden&&((!quick&&!action)||v.exposed))} className="r72-hide" onClick={()=>void c.send(hidden?'reveal':'hide')}>
+          {hidden?t('Выйти из скрытности','Reveal'):t('Спрятаться','Hide')+(quick?t(' · Бонусное',' · Bonus'):turn?.state?t(' · Действие',' · Action'):'')}
         </button>
         <p>{hidden?t('Скрытность','Stealth')+' · '+(ru?'к20':'d20')+' = '+v.roll+' → '+v.total:
           v.exposed?t('Выйдите из красной зоны.','Leave the red zone.'):t('Спрячьтесь за укрытием или за спиной дозорного.','Break sight or slip behind a guard.')}</p>

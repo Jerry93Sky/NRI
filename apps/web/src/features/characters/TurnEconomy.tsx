@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { spellLimit, dndTurnCost, economySchema, type CombatEdit, type Economy } from '@nri/contracts/rule-http';
+import { spellLimit, turnPrice, economySchema, type CombatEdit, type Economy } from '@nri/contracts/rule-http';
 import type { Socket } from 'socket.io-client';
 import { api } from '../../services/api';
 
@@ -49,6 +49,7 @@ export function useTurnEconomy(socket:Socket, campaignId:string, tokenId:string,
 export type TurnControls=ReturnType<typeof useTurnEconomy>;
 export function combatError(code:string,ru:boolean){
   switch(code){
+    case 'COMBAT_LONG_CAST':return ru?'Длительное сотворение ведёт мастер':'GM resolves longer casting times';
     case 'COMBAT_SPELL':return ru?'Эти заклинания нельзя совместить в одном ходу':'These spells cannot be combined this turn';
     case 'COMBAT_STALE':return ru?'Состояние боя изменилось. Обновите данные.':'Combat state changed. Refresh first.';
     case 'COMBAT_ACTION':return ru?'Основное действие потрачено':'Action spent';
@@ -63,24 +64,29 @@ export function combatError(code:string,ru:boolean){
 export function turnInfo(s:Economy|null,ru:boolean,id:string,spell?:string,melee=false){
   if(!s)return null;
   const t=(r:string,en:string)=>ru?r:en;
-  const required=dndTurnCost(s.edition,id,spell);
-  const opportunity=required==='action'&&!s.active&&melee;
+  const required=turnPrice(s,id,spell);
+  const opportunity=(required==='action'||required==='extra')&&!s.active&&melee&&/^(weapon-attack-|unarmed-attack)/.test(id);
   const cost=opportunity?'reaction':required;
   let reason='';
-  if(spellLimit(s,id,spell).blocked)reason='COMBAT_SPELL';
+  if(cost==='long')reason='COMBAT_LONG_CAST';
   else if(cost==='rest')reason='COMBAT_REST';
   else if(cost==='reaction'){if(!s.reaction)reason='COMBAT_REACTION'}
   else if(cost!=='free'&&!s.active)reason='COMBAT_NOT_TURN';
-  else if(cost==='bonus'&&!s.bonus)reason='COMBAT_BONUS';
-  else if((cost==='action'||cost==='magic')&&!s.action&&!(s.surge&&(cost==='action'||s.edition==='2014')))reason='COMBAT_ACTION';
+  else if((cost==='bonus'||cost==='flame')&&!s.bonus)reason='COMBAT_BONUS';
+  else if((cost==='action'||cost==='magic'||cost==='flame')&&!s.action&&!(s.surge&&(cost==='action'||s.edition==='2014')))reason='COMBAT_ACTION';
+  if(!reason&&spellLimit(s,id,spell).blocked)reason='COMBAT_SPELL';
   const label={
+    long:t('Длительное сотворение','Long casting time'),extra:t('Дополнительная атака','Extra attack'),
+    flame:t('Бонусное · создать + основное · метнуть','Bonus · create + Action · hurl'),
     rest:t('Отдых','Rest'),reaction:opportunity?t('Провоцированная атака · реакция','Opportunity attack · reaction'):t('Реакция','Reaction'),
     bonus:t('Бонусное действие','Bonus action'),action:t('Основное действие','Action'),magic:t('Основное действие · магия','Action · magic'),
-    surge:t('Добавляет действие','Grants an action'),free:t('Без расхода действия','No action cost'),
+    surge:t('Добавляет действие','Grants an action'),free:/-check$/.test(id)?t('Проверка · расход определяет мастер','Check · GM determines cost'):t('Без расхода действия','No action cost'),
   }[cost];
-  return {label,opportunity,reason:combatError(reason,ru)};
+  const key=cost==='magic'||cost==='extra'?'action':cost;
+  const restriction=reason==='COMBAT_SPELL'?(s.edition==='2024'?t('В этот ход уже потрачена ячейка заклинания','One spell slot per turn'):t('С бонусным заклинанием совместим только заговор за действие','Only an action cantrip may accompany a bonus spell')):combatError(reason,ru);
+  return {key,label,opportunity,reason:restriction};
 }
-export function TurnEconomy({turn,ru,busy}:{turn:TurnControls;ru:boolean;busy:boolean}){
+export function TurnEconomy({turn,ru,busy,filter,choose}:{turn:TurnControls;ru:boolean;busy:boolean;filter:string;choose:(key:string)=>void}){
   const [menu,setMenu]=useState(false);
   const t=(r:string,en:string)=>ru?r:en;
   const {state:s,manager,edit,pending}=turn;
@@ -96,21 +102,24 @@ export function TurnEconomy({turn,ru,busy}:{turn:TurnControls;ru:boolean;busy:bo
   ];
   return <section className="r71" aria-label={t('Экономика хода','Turn economy')}>
     <div className="r71-row" aria-live="polite">
-      <strong data-turn={s.active}>{s.active?t('Ваш ход','Your turn'):t('Чужой ход','Off turn')}</strong>
-      {operations.map(([op,name,ready])=><span key={op} data-slot={op} data-ready={ready}
-        aria-label={name+' · '+(ready?t('доступно','available'):t('потрачено','spent'))} title={name+' · '+(ready?t('доступно','available'):t('потрачено','spent'))}>
-        <i>{ready?'◆':'◇'}</i> {name}{op==='action'&&s.surge&&s.action?' ×2':''}
-      </span>)}
+      <strong data-turn={s.active}>{'D&D '+s.edition}</strong>
+      {operations.map(([op,name,ready])=><button type="button" key={op} onClick={()=>choose(op)} aria-pressed={filter===op} data-slot={op} data-ready={ready}
+        aria-label={name+' · '+(ready?t('доступно','available'):t('потрачено','spent'))} title={t('Показать умения · ','Filter actions · ')+name+' · '+(ready?t('доступно','available'):t('потрачено','spent'))}>
+        <i>{op==='action'?'◆':op==='bonus'?'✦':'↶'}</i> {name}{op==='action'&&s.surge&&s.action?' ×2':''}
+      </button>)}
+      {s.extraAttack&&s.active&&<small>{t('+1 атака','+1 attack')}</small>}
       <span className="r71-move" title={t('Пройдено ','Moved ')+fmt(s.moved)}>
         {fmt(left)} / {fmt(total)} {t('фт','ft')}
         <progress value={left} max={total||1}/>
       </span>
       <button disabled={!s.active||(!s.action&&!s.surge)||!s.speed||pending||busy}
         title={t('Потратить действие на дополнительное перемещение','Spend an action for extra movement')}
-        onClick={()=>void edit('dash')}>{t('Рывок','Dash')} +{s.speed}</button>
-      <button aria-expanded={menu} title={t('Ручной расход и поправки','Manual spending and corrections')} onClick={()=>setMenu(!menu)}>•••</button>
+        onClick={()=>void edit('dash')}>{t('◆ Рывок','◆ Dash')}</button>
+      {s.bonusDash&&<button disabled={!s.active||!s.bonus||pending||busy} onClick={()=>void edit('bonus-dash')}>{t('✦ Рывок','✦ Dash')}</button>}
+      <button aria-expanded={menu} title={t('Ручной расход и поправки','Manual spending and corrections')} onClick={()=>setMenu(!menu)}>{manager?t('Вручную','Manual'):'•••'}</button>
     </div>
     {menu&&<div className="r71-menu">
+      <button disabled={pending||busy||!s.active||!!s.objectUsed} onClick={()=>{void edit('object');setMenu(false)}}>{s.objectUsed?t('Взаимодействие потрачено','Interaction spent'):t('Учесть взаимодействие','Spend object interaction')}</button>
       <b>{t('Расход вручную','Manual spending')}</b>
       {operations.map(([op,name,ready])=><button key={op} disabled={pending||busy||!ready||(!s.active&&op!=='reaction')}
         onClick={()=>{void edit(op);setMenu(false)}}>{name}</button>)}

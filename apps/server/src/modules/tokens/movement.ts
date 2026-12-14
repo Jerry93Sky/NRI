@@ -1,3 +1,4 @@
+import { playerSheetControl } from '../tokens/control.js';
 import { crossesGap } from '../geometry/environment.js';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { noticeMovement } from '../initiative/stealth.js';
@@ -103,6 +104,7 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
     const changes = updates.map((update) => ({ ...update, previous: byId.get(update.tokenId)! }));
     for (const { previous, patch } of changes) {
       const moves = patch.x !== undefined || patch.y !== undefined;
+      if (role === 'PLAYER' && !await playerSheetControl(tx,campaignId,previous.characterId,session.userId)) return { error: 'FORBIDDEN' };
       if (moves && (previous.locked || !canMoveToken(role, session.userId, previous.ownerUserId, previous.hidden))) {
         return { error: 'FORBIDDEN' };
       }

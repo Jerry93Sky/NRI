@@ -413,7 +413,7 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         if(effect.type==='addState') baseStates.add(effect.id);
         else if(effect.type==='removeState') baseStates.delete(effect.id);
       }
-      const turnPayment=edition ? await payRule(ctx,row.id,input,edition,Boolean(board&&reach&&reach[1]<=5&&!weapon?.ranged)) : undefined;
+      const turnPayment=edition ? await payRule(ctx,row.id,input,edition,Boolean(board&&reach&&reach[1]<=5&&!weapon?.ranged),weapon?.monk) : undefined;
       const record: ActionRecord = {
         ...(turnPayment && {turnPayment}),
         pin: exactPin(row),

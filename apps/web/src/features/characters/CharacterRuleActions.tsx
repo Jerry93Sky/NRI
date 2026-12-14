@@ -332,6 +332,9 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
   const template=customArea??autoArea;
   const feet=areaFeet??(selfArea?15:20);
   const [slot, setSlot] = useState('');
+  useEffect(()=>{
+    setSlot('');setPickedToken('');setAdvantage(false);setDisadvantage(false);
+  },[hud?.turnVersion]);
   const conceal=hud?.stealth?.view;
   const unaware=action?.id.includes("attack")&&conceal?.total!=null&&conceal.observers.some(o=>o.id===boardTarget?.id&&!o.detected);
   const ready=Boolean(action?.attackCard&&conceal?.ready&&hud?.turn?.state&&!hud.turn.state.active);
@@ -374,7 +377,10 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
     {hud && <button className="r7-close" disabled={busy||Boolean(retry)} onClick={close} aria-label={isRu?'Закрыть действие':'Close action'}>×</button>}
     {unaware&&<p className="r71-cost">{isRu?'Атака из скрытности · преимущество':'Hidden attack · advantage'}</p>}
     {ambush&&<p className="r71-cost">{isRu?'Засада · реакция':'Ambush · reaction'}</p>}
-    {charge&&!ambush&&<p className={charge.reason?'r71-denied':'r71-cost'}>{charge.reason||charge.label}</p>}
+    {charge&&!ambush&&<div className="r75-charge" data-cost={charge.key}>
+      <strong>{charge.label}</strong>{charge.reason&&<p className="r71-denied">{charge.reason}</p>}
+      {charge.opportunity&&!charge.reason&&<small>{isRu?'Только если цель спровоцировала атаку. Уточните у мастера.':'Only if the target provoked an attack. Check with the GM.'}</small>}
+    </div>}
     {hud&&canTemplate&&<div className="r74-template">
       <select aria-label={isRu?'Область 3D':'3D area'} value={template} onChange={e=>setCustomArea(e.target.value as typeof template)}>
         <option value="">{isRu?'Область 3D…':'3D area…'}</option>
@@ -512,7 +518,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
             ...(action.spells && { spellId }),
             ...(canWardSelf && wardSelf && { concentrationTarget: 'self' }),
             ...(targetField && target && { targetCharacterId: target.id, expectedTargetRevision: target.revision }) } })}>
-          {selectedCard?.target === 'board' ? copy.rollAttack : selectedCard ? copy.castSpell : copy.execute}
+          {charge?.opportunity&&!ambush?(isRu?'Использовать реакцию':'Use reaction'):selectedCard?.target === 'board' ? copy.rollAttack : selectedCard ? copy.castSpell : copy.execute}
         </button>
         {action.description && !selectedCard && !usingTypedDamage && !sourceId && officialDnd &&
           <details className="dnd-action-help"><summary>{copy === russian ? 'Как работает действие' : 'How this action works'}</summary>

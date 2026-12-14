@@ -1,3 +1,4 @@
+import { playerSheetControl } from '../tokens/control.js';
 import { randomUUID } from 'node:crypto';
 import { and,eq,isNull,sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -240,9 +241,10 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
           eq(characters.campaignId,campaignId),isNull(characters.archivedAt)));
         if(sheet&&dndEditionForPackage(sheet)&&sheet.values['hit-points']===0)reject('ENV_DOWN');
       }
+      if(!manager&&!await playerSheetControl(tx,campaignId,t.characterId,userId))reject('FORBIDDEN',403);
       const budget=await tokenEconomy(ctx,t.id);
       if(battle&&!budget)reject('ENV_TURN');
-      if(budget)await tokenEconomy(ctx,t.id,{operation:'action',entryId:budget.entryId,turn:budget.turn,version:budget.version});
+      if(budget)await tokenEconomy(ctx,t.id,{operation:op==='take'||op==='drop'?'object':'action',entryId:budget.entryId,turn:budget.turn,version:budget.version});
       const point='point' in cmd?cmd.point:o;
       if(!point)reject('ENV_STALE');
       const range=op==='shoot'?12:op==='throw'?6:op==='drop'?1.5:1.75;

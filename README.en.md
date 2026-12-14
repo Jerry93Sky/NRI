@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R7.4.1 · Player and GM turns](docs/releases/R741_TURNS.md) · end your own turn, GM-controlled NPCs and hotbar filters by action cost.
+
 [R7.4 · 3D combat](docs/releases/R74_COMBAT.md) · targeting, attack animations, spell templates and GM damage review in the opt-in Alder Ford scene.
 
 [R7.3 · Interactive 3D environment](docs/releases/R73_ENVIRONMENT.md) · spreading fires, collapsing spans, falling chandeliers and throwable inventory items in the opt-in Alder Ford scene.

@@ -1486,7 +1486,7 @@ export function App() {
       } catch (e) { setError((e as Error).message); setConfirmAction(null); }
     });
   }
-  async function submitInitiative(action: 'start' | 'advance' | 'stop' | 'entries', body: object) {
+  async function submitInitiative(action: 'end-turn' | 'start' | 'advance' | 'stop' | 'entries', body: object) {
     if (!campaign || initiativeRequest.current) return;
     const campaignId = campaign.campaign.id;
     initiativeRequest.current = true;
@@ -1618,6 +1618,14 @@ export function App() {
     transmitRoll({ campaignId: campaign.campaign.id, requestId: crypto.randomUUID(), expression,
       hidden: hiddenRoll, ...(privateRoll ? { privateRoll: true } : {}), state: 'sending' });
   }
+  const activeEntry = initiative.tracker?.active ? initiative.entries.find(e=>e.id===initiative.tracker?.currentEntryId) : undefined;
+  const turnToken = activeEntry?.tokenId;
+  const actingToken = tokens.find(t=>t.id===turnToken);
+  const ownTurn = !!actingToken && !!user && actingToken.ownerUserId===user.id;
+  // Reset inspection on handoff without arming click-to-move.
+  useEffect(()=>{
+    if(turnToken)setSelectedTokenIds([]);
+  },[turnToken]);
   if (!user) return <SignIn mode={authMode} busy={busy} error={error}
     onSubmit={(event) => void submitAuth(event)}
     onToggle={() => { setError(''); setAuthMode(authMode === 'login' ? 'register' : 'login'); }} />;
@@ -1703,10 +1711,10 @@ export function App() {
     }
   }
   const compactHero = !canManage
-    ? tokens.find(token => token.ownerUserId === user.id && selectedTokenIds.includes(token.id)) ??
+    ? (ownTurn?actingToken:undefined) ?? tokens.find(token => token.ownerUserId === user.id && selectedTokenIds.includes(token.id)) ??
       tokens.find(token => token.ownerUserId === user.id)
     : undefined;
-  const turnToken = initiative.tracker?.active ? initiative.entries.find(e=>e.id===initiative.tracker?.currentEntryId)?.tokenId : null;
+
   const actor = canManage ? tokens.find(t=>t.id===selectedTokenIds[0]) ?? tokens.find(t=>t.id===turnToken) : compactHero;
   const characterBoard = atTable && connected && scene && scene.campaignId === campaign?.campaign.id &&
     (canManage || scene.isActive) ? { sceneId: scene.id, targets: sceneActionTargets(scene.id, tokens, canManage, language === 'ru') } : undefined;
@@ -2119,7 +2127,10 @@ export function App() {
                 : (ru ? 'Туман закрывает карту. Попросите ведущего назначить вам токен с обзором.' : 'Fog conceals the map. Ask the GM to assign you a token with sight.')}
           </div>}
           {scene && connected && <TurnStrip view={initiative} tokens={tokens} ru={ru} manager={canManage}
-            pending={initiativePending} next={()=>void advanceInitiative()}
+            pending={initiativePending} ownTurn={ownTurn} next={()=>{
+              if(canManage)void advanceInitiative();
+              else if(ownTurn&&activeEntry&&initiative.tracker)void submitInitiative('end-turn',{entryId:activeEntry.id,expectedVersion:initiative.tracker.version});
+            }}
             select={id=>{
               if(aimAt){aimAt(id);return}
               const token=tokens.find(t=>t.id===id&&t.sceneId===scene.id);

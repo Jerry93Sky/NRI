@@ -22,3 +22,10 @@
 .r73-pin{visibility:hidden;position:absolute;z-index:4;font:bold 17px Georgia;width:29px;height:29px;transform:translate(-50%,-145%) rotate(0deg);padding:0;cursor:pointer;border-radius:50%}
 .r73-pin[data-fire=true]{background:#a5310f}
 .studio-full:has(.r73 section) .spatial-tools{right:12px;left:auto}
+
+.r73 section .r75-env-cost{float:none;display:block;margin:6px 0 10px;color:#a6e2cb;font:12px/1.45 system-ui}
+.r73 section{background:linear-gradient(160deg,#1b3031fc,#0b171bfc);border-radius:12px}
+.r73 section .r73-list{clear:both;grid-template-columns:minmax(0,1fr)}
+.r73 section .r73-list button{white-space:normal;min-width:0}
+.r73 section .r73-list button[aria-pressed=true]{color:#ffda8a;background:#3a3630;border-color:#c4a06b}
+.studio-full .r73 section{max-height:calc(100dvh - 275px)}
