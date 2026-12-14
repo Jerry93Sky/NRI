@@ -507,7 +507,18 @@ try {
   assert.deepEqual(observerChanges, []);
   const { rows: resourceAudit } = await pool.query("select id from audit_events where action='character.resource.adjust' and target_id=$1", [editedSurvey.id]);
   assert.equal(resourceAudit.length, 1);
-  const { token: reassigned } = await expectStatus(200, owner, '/tokens/' + a.token.id + '/owner', 'POST', { ownerUserId: observer.id });
+  const beforeAssignment = await expectStatus(200, player, a.path);
+  assert.deepEqual(await expectStatus(400, owner, '/tokens/' + a.token.id + '/owner', 'POST', {
+    ownerUserId: observer.id, expectedVersion: beforeAssignment.tokenVersion,
+  }), { error: 'INVALID_OWNER' });
+  assert.deepEqual(await expectStatus(200, player, a.path), beforeAssignment);
+  await expectStatus(404, observer, a.path);
+  // Preserve coverage of legacy placements with mismatched ownership. The assignment API
+  // now rejects creation of that state, but existing rows must still hide the sheet.
+  const { rows: [reassigned] } = await pool.query(
+    'update tokens set owner_user_id=$1, version=version+1 where id=$2 and version=$3 returning version',
+    [observer.id, a.token.id, beforeAssignment.tokenVersion]);
+  assert.ok(reassigned);
   assert.deepEqual(await expectStatus(200, observer, a.path), { tokenVersion: reassigned.version, linked: false, sheet: null });
   assert.equal((await expectStatus(200, owner, a.path)).linked, true);
   await expectStatus(404, player, a.path);
