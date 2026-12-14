@@ -1,3 +1,4 @@
+import { tones,hairs } from '../alder-ford/player-appearance';
 import { preview } from '../alder-ford/player-preview';
 const el = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const stages = ['Облик', 'Класс', 'Предыстория', 'Характеристики', 'История'];
@@ -79,9 +80,7 @@ const abilities = ['Сила', 'Ловкость', 'Телосложение', '
 const short = ['СИЛ', 'ЛОВ', 'ТЕЛ', 'ИНТ', 'МДР', 'ХАР'];
 const outfits = ['Дорожный плащ', 'Мантия'];
 const fabrics = ['Морская волна', 'Сапфир', 'Аметист', 'Бордо', 'Медь', 'Мох', 'Графит'];
-const tones = ['#23616a', '#324988', '#704987', '#8b3042', '#b5622e', '#516435', '#404445'];
 const hairNames = ['Исходный', 'Лён', 'Каштан', 'Рыжий', 'Вороной', 'Серебро', 'Слива'];
-const hairs = ['#928272', '#e5bc7b', '#73442e', '#be562d', '#292329', '#dce1e8', '#773957'];
 const priorities = [
   '321405',
   '021435',
@@ -116,13 +115,16 @@ const defaults = () => ({
   bio: '',
   scores: [8, 14, 13, 15, 12, 10],
 });
+const linked = new URLSearchParams(location.search).has('campaign');
 const key = 'everdoor.player-design.1';
+let saving=false, editing=false;
+let commit: (()=>Promise<void>)|undefined;
 let s = defaults(),
   step = 0,
   zoom = false,
   details = false;
 try {
-  const data = localStorage.getItem(key);
+  const data = !linked && localStorage.getItem(key);
   if (data) s = { ...s, ...JSON.parse(data) };
 } catch {}
 const signed = (n: number) => (n >= 0 ? '+' + n : String(n));
@@ -327,12 +329,16 @@ function panel() {
         prof[s.origin] +
         '</p>' +
         row('Здоровье', hp() + ' ОЗ') +
-        '<p>Черновик хранится только в этом браузере. Здесь можно подготовить портрет для листа игрока.</p></div>'
+        (linked?'<p>Создадим свободный лист и фигуру. Класс и характеристики сохранятся в заметках. Для игры по правилам D&D используйте одобренный лист.</p></div>':'<p>Черновик хранится только в этом браузере. Здесь можно подготовить портрет для листа игрока.</p></div>')
       );
   }
 }
 function persist() {
   el('#name').textContent = s.name.trim() || 'Без имени';
+  if(linked) {
+    if(!saving) el('#status').textContent=editing?'Изменится только облик. Лист и положение сохранятся.':'Свободный лист · характеристики и класс запишутся как заметки';
+    return;
+  }
   try {
     localStorage.setItem(key, JSON.stringify(s));
     el('#status').textContent = 'Черновик сохранён в браузере';
@@ -379,12 +385,14 @@ function render() {
   if (step === 4) {
     el<HTMLInputElement>('#heroName').value = s.name;
     el<HTMLTextAreaElement>('#bio').value = s.bio;
+    if(linked)el<HTMLTextAreaElement>('#bio').maxLength=400;
   }
   el('#back').textContent = step ? '←  Назад' : 'Сбросить облик';
   el('#next').textContent = step === 4 ? 'Готово  ✓' : 'Далее  ·  ' + stages[step + 1] + '   →';
   el('#random').innerHTML = icon(6) + 'Случайный облик';
   el('#zoom').innerHTML = icon(5) + (zoom ? 'В полный рост' : 'Портрет');
   el('#figure').classList.toggle('portrait', zoom);
+  if(commit && (editing || step===4)) el('#next').textContent=editing?'Сохранить облик':'Создать на карте';
   persist();
   void draw();
 }
@@ -447,6 +455,10 @@ document.addEventListener('click', (e) => {
       });
       break;
     case 'next':
+      if (linked && (editing || step===4)) {
+        if(!saving) void commit?.();
+        return;
+      }
       if (step < 4) return go(step + 1);
       if (!s.name.trim()) {
         el('#heroName').focus();
@@ -532,3 +544,26 @@ document.addEventListener('input', (e) => {
   persist();
 });
 render();
+
+type Draft=ReturnType<typeof defaults>;
+export function connectHero(save:()=>Promise<void>){
+  commit=save;
+  return {
+    select(hero?:{name:string;look:Partial<Draft>|null}){
+      editing=!!hero;
+      s={...defaults(),...hero?.look,name:hero?.name??''};
+      document.body.classList.toggle('hero-edit',editing);
+      details=false;zoom=false;
+      go(0);
+    },
+    pending(value:boolean){
+      saving=value;
+      for(const q of ['main','#back','#next','#roster'])el(q).inert=value;
+    },
+    draft(){
+      const {gender,race,skin,eyes,face,cut,hair,cloth,outfit,circlet}=s;
+      return {name:s.name.trim(),look:{gender,race,skin,eyes,face,cut,hair,cloth,outfit,circlet},
+        notes:[kinds[race]+' · '+jobs[s.job]+' · '+origins[s.origin], scores().map((n,i)=>short[i]+' '+n).join(' · '),s.bio].join('\n').trim()};
+    },
+  };
+}

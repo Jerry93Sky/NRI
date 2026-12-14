@@ -1,11 +1,11 @@
 import {combatUnits} from './combat.js';
 import { environmentView } from './environment.js';
 import { noticeMovement } from '../initiative/stealth.js';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import { studioSchema, type Studio, isFordScene, spatialSceneSchema } from '@nri/contracts/spatial';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
-import { sceneObstacles, sceneStudios, type scenes } from '../../db/schema.js';
+import { characterLooks, characters, tokens, sceneObstacles, sceneStudios, type scenes } from '../../db/schema.js';
 import {
   lockCampaignSceneActor,
   commandSessionIsActive,
@@ -62,7 +62,14 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
       await noticeMovement(tx,sceneId);
     }
     const { revision, props, dusk, atmosphere } = studio;
+    // Only cosmetics of already visible placements cross the scene boundary.
+    const looks = await tx.select({id: tokens.id, look:characterLooks.appearance}).from(tokens)
+      .innerJoin(characters,and(eq(characters.id,tokens.characterId),eq(characters.campaignId,scene.campaignId)))
+      .innerJoin(characterLooks,eq(characterLooks.characterId,characters.id))
+      .where(and(eq(tokens.sceneId,sceneId),isNull(tokens.deletedAt),isNull(characters.archivedAt),
+        manager ? undefined : and(eq(tokens.hidden,false),gt(tokens.opacity,0))));
     return spatialSceneSchema.parse({
+      looks:Object.fromEntries(looks.map(row=>[row.id,row.look])),
       sceneId,
       revision: geometry.revision,
       segments,

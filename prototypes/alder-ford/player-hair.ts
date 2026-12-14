@@ -3,7 +3,7 @@ const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const { sin, cos, PI } = Math;
 // Hair clumps follow a scalp part, with a second layer of loose strands.
 // One draw per hair style. The skinning hierarchy moves the group as a whole.
-export function groom(short: boolean) {
+export function groom(short: boolean, tabletop=false) {
   const position: number[] = [],
     uv: number[] = [],
     colors: number[] = [],
@@ -13,8 +13,9 @@ export function groom(short: boolean) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   function lock(points: T.Vector3[], width: number, tone: number) {
     const curve = new T.CatmullRomCurve3(points);
-    const count = points.length * 4,
-      sides = width < 0.003 ? 3 : 8;
+    if(tabletop && width<0.003) return;
+    const count = points.length * (tabletop?1:4),
+      sides = tabletop ? 3 : width < 0.003 ? 3 : 8;
     const frames = curve.computeFrenetFrames(count, false);
     const start = position.length / 3,
       shift = random() * 12;

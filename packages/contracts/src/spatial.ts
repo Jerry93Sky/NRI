@@ -179,7 +179,23 @@ export type CombatAim={
   source:string;selected?:string|undefined;normal:number;limit:number;bonus:number;critical:number;
   advantage:boolean;disadvantage:boolean;unseen:string[];
 };
+const choice = (max:number) => z.int().min(0).max(max);
+export const heroLookSchema = z.strictObject({
+  gender:choice(1),race:choice(2),skin:choice(4),eyes:choice(4),face:choice(2),cut:choice(2),
+  hair:choice(6),cloth:choice(6),outfit:choice(1),circlet:choice(1),
+});
+export type HeroLook = z.infer<typeof heroLookSchema>;
+export const heroCommandSchema = z.discriminatedUnion('action',[
+  z.strictObject({action:z.literal('create'),name:z.string().trim().min(1).max(48).regex(/^[^\p{Cc}\p{Cs}]+$/u),
+    notes:z.string().max(512).regex(/^[^\0\p{Cs}]*$/u),look:heroLookSchema}),
+  z.strictObject({action:z.literal('save'),characterId:z.uuid(),revision:z.int().nonnegative(),look:heroLookSchema}),
+]);
+export const heroListSchema = z.object({
+  viewer:z.uuid(),heroes:z.array(z.object({id:z.uuid(),name:z.string(),manual:z.boolean(),
+    revision:z.int().nonnegative(),look:heroLookSchema.nullable()})),
+});
 export const spatialSceneSchema = z.strictObject({
+  looks:z.record(z.uuid(),heroLookSchema).optional(),
   combat:z.array(combatUnitSchema).optional(),
   environment:environmentSchema.optional(),
   studio: studioSchema.optional(),

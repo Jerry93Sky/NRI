@@ -1,5 +1,7 @@
 # NRI Platform
 
+On the active Alder Ford 3D map, open My heroes (Мои герои) to dress an owned character or create a freeform sheet and figure. [Checks and limits](docs/releases/HERO_FIGURES.md).
+
 [Unified build](docs/releases/UNIFIED_BUILD.md) · server-backed 3D studio and local hero appearance editor. Copies preserve scene layouts. Starting an encounter reveals enemies in a single transaction.
 
 [GitHub repository assessment for December 14](docs/releases/REPOSITORY_ASSESSMENT_2026-12-14.md) · closed alpha and 3D lab. [Design proposal for continuing play in Classic](docs/design/TABLETOP_SESSION_CONTINUITY.md).

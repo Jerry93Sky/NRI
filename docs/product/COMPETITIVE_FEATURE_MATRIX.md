@@ -1,5 +1,7 @@
 # EVERDOOR · матрица функций и зрелости
 
+[Облик и автоматическая фигура](../releases/HERO_FIGURES.md) · L1 · MANUAL_ACCEPTANCE_PENDING · личный герой → серверная карта.
+
 [Единая сборка](../releases/UNIFIED_BUILD.md) · L1 · MANUAL_ACCEPTANCE_PENDING · сборка, редактор героя, копии сцен и совместная подготовка.
 
 [World Studio](../releases/WORLD_STUDIO.md) · L1 · MANUAL_ACCEPTANCE_PENDING · набор → настройка → встреча → игра в лаборатории.

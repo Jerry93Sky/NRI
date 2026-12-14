@@ -3,7 +3,8 @@ import {understory} from './understory';
 import {daylight} from './daylight';
 import {riverReflection} from './rainlight';
 import { environmentLayer } from './environment';
-import type { Environment } from '../../packages/contracts/src/spatial';
+import { heroRig } from './player-appearance';
+import type { Environment,HeroLook } from '../../packages/contracts/src/spatial';
 import { visionMesh, type SightZones } from './vision-mesh';
 import { frameClock } from './frame-clock';
 import * as T from 'three';
@@ -51,7 +52,7 @@ type Board = {
   tokens: Token[];
   selectedTokenIds: string[];
 };
-type Snapshot = { combat?:CombatUnit[]; environment?: Environment | undefined; studio?: Layout; segments: { kind: string; start: Point; end: Point; open: boolean }[] };
+type Snapshot = { looks?:Record<string,HeroLook>; combat?:CombatUnit[]; environment?: Environment | undefined; studio?: Layout; segments: { kind: string; start: Point; end: Point; open: boolean }[] };
 // One authored tile spans two campaign cells. Only the server accepts movement.
 const px = 64;
 const toWorld = (n: number) => n / px - 15;
@@ -143,7 +144,44 @@ function village(scene: T.Scene, blank: boolean) {
   };
 }
 
-function actor(marker: string,player:boolean) {
+let raiderSource:Promise<()=>T.Object3D>|undefined;
+async function loadRaider(){
+  const [{GLTFLoader},{clone}]=await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'),import('three/examples/jsm/utils/SkeletonUtils.js')]);
+  const {scene}=await new GLTFLoader().loadAsync(new URL('./raider.glb',import.meta.url).href);
+  return ()=>clone(scene);
+}
+type Motion=(time:number,dt:number,distance:number,heading:number)=>void;
+function raider(root:T.Object3D,fallback:Motion):Motion{
+  let tick=fallback;
+  (raiderSource??=loadRaider()).then(make=>{
+    if(!root.parent)return;
+    const figure=make();
+    figure.scale.setScalar(1.28/1.169/1.57);
+    figure.traverse(n=>{if(n instanceof T.Mesh){n.castShadow=true;n.receiveShadow=true}});
+    const joints=['ThighL','ThighR','UpperArmL','UpperArmR','CalfL','CalfR','Spine','Head'].map(name=>{
+      const joint=figure.getObjectByName(name)!;
+      const rest=joint.quaternion.clone();
+      return (x:number)=>{joint.quaternion.copy(rest);joint.rotateX(x)};
+    });
+    for(const child of [...root.children])release(child);
+    root.add(figure);
+    root.userData.raider=true;
+    let cycle=0,weight=0;
+    tick=(time,dt,distance,heading)=>{
+      root.rotation.y=heading;
+      cycle+=distance*8;
+      weight+=((distance>0.0001?1:0)-weight)*Math.min(1,dt*14);
+      const step=Math.sin(cycle)*weight,breath=Math.sin(time*2.7)*.025;
+      joints[0]!(step*.51);joints[1]!(-step*.51);
+      joints[2]!(-step*.28+breath);joints[3]!(step*.28-breath);
+      joints[4]!(Math.max(0,step)*.67);joints[5]!(Math.max(0,-step)*.67);
+      joints[6]!(breath-.17*root.userData.recoil);joints[7]!(-breath);
+    };
+  }).catch(()=>{raiderSource=undefined;console.warn('Raider unavailable, keeping fallback')});
+  return (...args)=>tick(...args);
+}
+
+function actor(marker: string,player:boolean,appearance?:HeroLook) {
   const look = lookKeys.find((k) => 'ford:' + k === marker);
   const form = look
     ? looks[look].form
@@ -152,11 +190,12 @@ function actor(marker: string,player:boolean) {
       : marker === 'ford:ruta'
         ? 'ruta'
         : 'mira';
-  const rig = form === 'wolf' ? undefined : traveller(form === 'yan' ? 1 : form === 'ruta' ? 2 : 0, look,player);
+  const rig = appearance ? heroRig(appearance) : form === 'wolf' ? undefined : traveller(form === 'yan' ? 1 : form === 'ruta' ? 2 : 0, look,player);
   const root = rig?.root ?? model({ kind: 'wolf', side: false, x: 0, z: 0 });
   const update = rig?.update ?? wolfRig(root, look);
   root.scale.multiplyScalar(metre*(rig?1.57:1.39));
   const dest = new T.Vector3();
+  if(marker==='ford:raider') return {root,update:raider(root,update),marker,player,dest,down:false,heading:0,hit:0,hp:undefined as number|undefined};
   return { root, update, marker, player, dest, down: false, heading: 0, hit: 0, hp: undefined as number | undefined };
 }
 function release(root: T.Object3D) {
@@ -164,6 +203,7 @@ function release(root: T.Object3D) {
   root.traverse((n) => {
     if (n instanceof T.SkinnedMesh) n.skeleton.dispose();
     if (n instanceof T.InstancedMesh) n.dispose();
+    if (n instanceof T.Mesh && n.userData.ownMaterial) n.material.dispose();
     if (n instanceof T.Mesh && n.userData.unique) n.geometry.dispose();
   });
 }
@@ -371,10 +411,11 @@ export function startVillage(
       if (t.sceneId !== board.sceneId || !t.opacity) continue;
       alive.add(t.id);
       let a = figures.get(t.id);
-      const marker = t.marker ?? '';
+      const appearance=projection.looks?.[t.id];
+      const marker = appearance ? JSON.stringify(appearance) : t.marker ?? '';
       if (a?.marker !== marker || a.player!==Boolean(t.ownerUserId)) {
         if (a) release(a.root);
-        a = actor(marker,Boolean(t.ownerUserId));
+        a = actor(marker,Boolean(t.ownerUserId),appearance);
         figures.set(t.id, a);
         scene.add(a.root);
         a.root.position.set(t.x / 2 - 15, 0, t.y / 2 - 15);
@@ -416,6 +457,7 @@ export function startVillage(
         if(board.combatFocus)follow=from.clone().lerp(to,.55);
       }
     }
+    canvas.dataset.heroFigures=String([...figures.values()].filter(f=>f.marker.startsWith('{')).length);
     land.change(board, projection);
     schedule();
   }
@@ -493,6 +535,7 @@ export function startVillage(
         ring.position.copy(p);
         ring.position.y += 0.028;
       }
+      if(root.userData.raider && !canvas.dataset.raider)canvas.dataset.raider='ready';
       posture(root, a.down, dt, reduced);
       pose(root,a.dest,fx.active,fx.progress,false);
       root.userData.combat=Boolean(fx.active&&(same(a.dest,fx.active.from)||same(a.dest,fx.active.to)));

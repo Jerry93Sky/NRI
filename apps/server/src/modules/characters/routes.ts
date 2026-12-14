@@ -14,6 +14,7 @@ import { applyRulesMigration, previewRulesMigration } from '../rulesets/campaign
 import { actor, command, param, parse } from './request.js';
 import { changeAdvancement, readAdvancement, readAdvancementDraft, saveAdvancementDraft } from './progression.js';
 import { registerSheetProfile } from './profile.js';
+import { registerHeroFigures, placeApprovedHero } from './heroFigures.js';
 import { registerCharacterCreation } from './creation.js';
 import { registerRulesRoutes } from '../rulesets/routes.js';
 import { RulesFault } from '../rulesets/packages.js';
@@ -45,6 +46,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     throw error;
   });
 
+  registerHeroFigures(app,io);
   const advancement = path + '/characters/:id/advancement';
   app.get(advancement + '/draft', async request => dndAdvancementDraftViewSchema.parse(
     await campaignScope(actor(request), param(request, 'campaignId'), false,
@@ -136,8 +138,14 @@ export async function registerCharacterRoutes(app: FastifyInstance, io: Server) 
     const id = param(request, 'id');
     const campaignId = param(request, 'campaignId');
     const input = parse(decideCharacterAdmissionSchema, request.body);
-    const result = await campaignScope(actor(request), campaignId, true,
-      (ctx) => decideAdmission(ctx, command(request), id, input), { admissionId: id });
+    const {result,figure} = await campaignScope(actor(request), campaignId, true, async ctx=>{
+      const result=await decideAdmission(ctx,command(request),id,input);
+      const figure=result.id && result.data.admission.characterId && input.decision==='APPROVE'
+        ? await placeApprovedHero(ctx,result.data.admission.characterId) : null;
+      return { result,figure };
+    }, { admissionId: id });
+    if(figure) void publishTokenState(io,campaignId,figure.sceneId,[{...figure,publication:'create'}])
+      .catch(()=>request.log.warn('Approved figure refresh failed'));
     if (result.id && result.data.admission.characterId) invalidateSheet(request, campaignId, result.data.admission.characterId);
     return reply.code(result.status).send(responses.admission.parse(result.data));
   });

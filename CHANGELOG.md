@@ -1,5 +1,9 @@
 # Changelog
 
+## Spatial review · 2026-12-14
+
+[Server-backed hero appearances and automatic placement](docs/releases/HERO_FIGURES.md), migration 0059, optional owner-created Raider V5.
+
 ## 2026-12-14 · Единая сборка
 
 [Объединены](docs/releases/UNIFIED_BUILD.md) R8 и конструктор героя. Исправлены разрешение типов Three.js, перенос плана и инициативы в копию, конфликт правок мастера, частичное раскрытие врагов и задержка при первом лечении. Временный отказ 3D больше не перезаписывает выбранное качество.

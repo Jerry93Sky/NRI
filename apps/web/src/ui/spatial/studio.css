@@ -21,6 +21,7 @@
 .studio-full .spatial-anchor:not(:hover):not([aria-pressed='true']) span {
   visibility: hidden;
 }
+.ws-hero,
 .ws-open,
 .ws :is(button, input, textarea),
 .ws {
@@ -30,6 +31,7 @@
     serif;
   color: #fff1cf;
 }
+.ws-hero,
 .ws-open,
 .ws header,
 .ws aside,
@@ -56,6 +58,7 @@
     inset 0 0 0 3px #08130db3,
     inset 0 0 0 4px #b58b454d;
 }
+.ws-hero,
 .ws-open {
   left: 122px;
   top: 8px;
@@ -563,3 +566,5 @@
 }
 
 .ws .ed-hero-link{color:#ffe1a0;text-decoration:none;white-space:nowrap;font-size:14px;padding:6px;border:1px solid #977b48;border-radius:5px}
+
+.ws-hero{left:292px;text-decoration:none}@media(max-width:480px){.ws-hero{left:122px;top:56px}}

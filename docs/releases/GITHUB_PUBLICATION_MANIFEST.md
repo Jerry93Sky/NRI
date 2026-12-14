@@ -1,5 +1,7 @@
 # Публикация EVERDOOR
 
+Hero figures · [evidence](HERO_FIGURES.md). After fetch, 15 worktrees inspected, other 14 clean, stash empty, same 32 historical local commits (30 patch equivalents and two adaptations). Network experiments and design branches stay separate. Only the runtime derivative from 6c11594 is included. Excluded NRI-closure, local data, accounts, backups and logs.
+
 ## 14.12.2026 · Единая сборка
 
 [Код и проверка](UNIFIED_BUILD.md) · codex/unified-build, игровая ревизия d4d63fc. Включены 0bb5221, b3b681c и проект 2739508. Сохранены три альтернативных эксперимента R3. При сверке 32 исторических локальных коммитов 30 имеют эквивалентные патчи, e16ed62 и 95f5752 перенесены с адаптацией в 15e09e4 и e816f26. Проверено 14 рабочих деревьев, stash пуст. Отдельный NRI-closure, незавершённые материалы соседнего рабочего дерева, журналы, профили, резервные копии и пользовательские данные исключены.

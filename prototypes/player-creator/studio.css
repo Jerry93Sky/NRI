@@ -607,3 +607,10 @@ dialog::backdrop {
   width: 100%;
   color: var(--g);
 }
+
+.hero-server #roster { width:min(32vw,320px);padding:8px 14px;background:#102426;color:var(--g);border:1px solid var(--line);font:1rem Georgia }
+.hero-server a { color:var(--g);font-size:.95rem;text-decoration:none }
+.hero-server dialog a { display:block;margin-top:1.2rem }
+.hero-edit nav button:not(:first-child), .hero-edit #summary {display:none}
+.hero-server #status {display:block;text-align:center;max-width:45vw;font-size:.9rem}
+@media(max-width:900px){.hero-server .headerTitle {display:block}.hero-server header .brand {font-size:0}.hero-server header a {font-size:.76rem}.hero-server #status {font-size:.75rem;max-width:38vw}}

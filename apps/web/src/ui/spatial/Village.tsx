@@ -20,7 +20,7 @@ function Art({ i }: { i: number }) {
 }
 function Portrait({ marker }: { marker: string | undefined }) {
   const i = ['ford:mira', 'ford:yan', 'ford:ruta', ...beasts.map((b) => b.marker)].indexOf(marker ?? '');
-  return i < 0 ? (
+  return marker==='ford:raider' || i < 0 ? (
     <span>♟</span>
   ) : (
     <span
@@ -420,7 +420,7 @@ export default function Village(props: Props) {
             ),
         )}
         <div className="ws-space" />
-        <a className="ed-hero-link" href="/hero.html" target="_blank" rel="noopener noreferrer" title="Открыть редактор внешности. Черновик хранится в браузере">Облик героя ↗</a>
+        {ctl.active && <a className="ed-hero-link" href={`/hero.html?campaign=${board.spatialCampaignId}&scene=${board.sceneId}`} target="_blank" rel="noopener noreferrer" title="Выбрать героя или создать фигуру на активной карте">Облик героя ↗</a>}
         {mode===2&&<button title="Скрыть интерфейс · H. Вернуть · H или Esc" aria-label="Скрыть интерфейс" onClick={()=>setPhoto(true)}>
           <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M2 5h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="11" r="4"/>
@@ -1043,6 +1043,7 @@ export default function Village(props: Props) {
         photo={photo}
         overlay={full ? controls : null}
       />
+      {!full && ctl.active && <a className="ws-hero" href={`/hero.html?campaign=${board.spatialCampaignId}&scene=${board.sceneId}`} target="_blank" rel="noopener noreferrer" title="Выбрать героя или создать фигуру на активной карте">Мои герои ↗</a>}
       {!full && (
         <button className="ws-open" onClick={() => setFull(true)}>
           {gm ? '⚒ Мастерская' : '⚔ Игра'}
