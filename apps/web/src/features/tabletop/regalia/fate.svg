@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+ <defs>
+ <radialGradient id="sky"><stop stop-color="#f8ffff"/><stop offset=".48" stop-color="#16c7d6"/><stop offset=".77" stop-color="#164469"/><stop offset="1" stop-color="#070d21"/></radialGradient>
+ <linearGradient id="cut" x2=".28" y2="1"><stop stop-color="#d7fffc"/><stop offset=".24" stop-color="#5aeee7"/><stop offset=".54" stop-color="#00b6c8"/><stop offset=".88" stop-color="#154278"/><stop offset="1" stop-color="#00142f"/></linearGradient>
+ <radialGradient id="core" cx=".49" cy=".2" r=".75"><stop stop-color="#2496a9"/><stop offset=".78" stop-color="#034462"/><stop offset="1" stop-color="#072945"/></radialGradient>
+ <linearGradient id="edge" x2=".6" y2="1"><stop stop-color="#fffadf"/><stop offset=".34" stop-color="#fffcc4"/><stop offset=".63" stop-color="#84dbf8"/><stop offset=".85" stop-color="#42a6c4"/><stop offset="1" stop-color="#aaffed"/></linearGradient>
+ <path id="ray" d="M80 0L82 45L80 71L78 45Z"/>
+ <path id="star" d="M0 -7L1 -1L6 0L1 1L0 7L-1 1L-6 0L-1 -1Z"/>
+ </defs>
+ <circle fill="url(#sky)" cx="80" cy="80" r="80"/>
+ <g fill="#4afffc" opacity=".34"><use href="#ray" transform="rotate(0 80 80)"/><use href="#ray" transform="rotate(11.25 80 80)"/><use href="#ray" transform="rotate(22.5 80 80)"/><use href="#ray" transform="rotate(33.75 80 80)"/><use href="#ray" transform="rotate(45 80 80)"/><use href="#ray" transform="rotate(56.25 80 80)"/><use href="#ray" transform="rotate(67.5 80 80)"/><use href="#ray" transform="rotate(78.75 80 80)"/><use href="#ray" transform="rotate(90 80 80)"/><use href="#ray" transform="rotate(101.25 80 80)"/><use href="#ray" transform="rotate(112.5 80 80)"/><use href="#ray" transform="rotate(123.75 80 80)"/><use href="#ray" transform="rotate(135 80 80)"/><use href="#ray" transform="rotate(146.25 80 80)"/><use href="#ray" transform="rotate(157.5 80 80)"/><use href="#ray" transform="rotate(168.75 80 80)"/><use href="#ray" transform="rotate(180 80 80)"/><use href="#ray" transform="rotate(191.25 80 80)"/><use href="#ray" transform="rotate(202.5 80 80)"/><use href="#ray" transform="rotate(213.75 80 80)"/><use href="#ray" transform="rotate(225 80 80)"/><use href="#ray" transform="rotate(236.25 80 80)"/><use href="#ray" transform="rotate(247.5 80 80)"/><use href="#ray" transform="rotate(258.75 80 80)"/><use href="#ray" transform="rotate(270 80 80)"/><use href="#ray" transform="rotate(281.25 80 80)"/><use href="#ray" transform="rotate(292.5 80 80)"/><use href="#ray" transform="rotate(303.75 80 80)"/><use href="#ray" transform="rotate(315 80 80)"/><use href="#ray" transform="rotate(326.25 80 80)"/><use href="#ray" transform="rotate(337.5 80 80)"/><use href="#ray" transform="rotate(348.75 80 80)"/></g>
+ <g fill="none" stroke="#bafcfa" stroke-width=".6"><circle cx="80" cy="80" r="68" stroke-dasharray="17 6 1 4"/><circle cx="80" cy="80" r="71" stroke-dasharray="1 9"/></g>
+ <g stroke="url(#edge)" stroke-linejoin="round" stroke-width="2">
+ <path fill="url(#cut)" d="M80 17L134 49L133 111L80 143L27 111L26 49Z"/>
+ <path fill="#165388" d="M80 17L112 60L48 60Z"/>
+ <path fill="#a5fffc" d="M26 49L80 17L48 60Z"/>
+ <path fill="#029298" d="M80 17L134 49L112 60Z"/>
+ <path fill="#268eb3" d="M26 49L48 60L27 111Z"/>
+ <path fill="url(#cut)" d="M27 111L48 60L80 116Z"/>
+ <path fill="#035188" d="M27 111L80 116L80 143Z"/>
+ <path fill="#144771" d="M134 49L133 111L112 60Z"/>
+ <path fill="#087193" d="M112 60L133 111L80 116Z"/>
+ <path fill="#0d365d" d="M133 111L80 143L80 116Z"/>
+ <path fill="url(#core)" d="M48 60L112 60L80 116Z"/>
+ </g>
+ <path fill="#acfffc" opacity=".58" d="M80 20L53 57L80 46L107 57ZM31 108L47 77L48 64ZM85 111L113 69L129 107L111 86Z"/>
+ <path fill="none" stroke="#fff9cd" stroke-width="4" d="M66 74C66 65 78 66 78 73C78 78 67 83 66 86H78M95 77C95 64 83 64 83 77S95 90 95 77Z"/>
+ <g fill="#fffdf3"><use href="#star" transform="translate(48 59) scale(2.6)"/><use href="#star" transform="translate(133 109) scale(1.7)"/><use href="#star" transform="translate(31 39)"/><use href="#star" transform="translate(121 35)"/><use href="#star" transform="translate(78 19)"/></g>
+</svg>

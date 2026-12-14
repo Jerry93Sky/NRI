@@ -70,18 +70,27 @@ const prop = z.strictObject({
   y: z.number().min(0).max(1920),
   angle: z.number().min(-360).max(360),
   scale: z.number().min(0.35).max(2),
+  coverWidth: z.number().min(0).max(8).optional(),
   material: z.int().min(0).max(3),
 });
 const props = z
   .array(prop)
   .max(256)
   .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length);
+export const atmosphereSchema = z.strictObject({
+  time: z.enum(['dawn','day','sunset','night']),
+  weather: z.enum(['clearing','clear','rain','snow','mist','wind','storm']),
+  intensity: z.int().min(1).max(3),
+});
+export type Atmosphere = z.infer<typeof atmosphereSchema>;
 export const studioSchema = z.strictObject({
   revision: z.int().nonnegative(),
   props,
   dusk: z.boolean(),
+  atmosphere: atmosphereSchema.optional(),
   private: z
     .strictObject({
+      shareNpcDefence:z.boolean().optional(),
       kits: z
         .array(z.strictObject({ name: z.string().trim().min(1).max(32), parts: props.min(1).max(40) }))
         .max(12),
@@ -103,7 +112,71 @@ export const studioSchema = z.strictObject({
 });
 export type Studio = z.infer<typeof studioSchema>;
 export type Prop = Studio['props'][number];
+// Width is in unscaled five-foot cells. Village Studio uses 32 pixels per cell.
+export function coverCorners(p:Pick<Prop,'x'|'y'|'scale'|'angle'|'coverWidth'>):ScenePoint[]{
+  if(!p.coverWidth)return [];
+  const angle=p.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const w=p.coverWidth*16*p.scale,h=Math.min(8*p.scale,w);
+  return [[-w,-h],[w,-h],[w,h],[-w,h]].map(([x=0,y=0])=>({x:p.x+x*c-y*s,y:p.y+x*s+y*c}));
+}
+export const environmentKind=z.enum(['bridge','deck','chandelier','book','bottle','stone']);
+export type EnvironmentKind=z.infer<typeof environmentKind>;
+const point=z.strictObject({x:z.number().min(0).max(60),y:z.number().min(0).max(60)});
+export const worldObjectSchema=point.extend({
+  id:z.uuid(),kind:environmentKind,hp:z.int().min(0).max(6),burning:z.boolean(),across:z.boolean(),
+});
+export type WorldObject=z.infer<typeof worldObjectSchema>;
+export const environmentSchema=z.strictObject({
+  flight:z.strictObject({id:z.uuid(),kind:environmentKind,from:point,to:point}).optional(),
+  version:z.int().nonnegative(),objects:z.array(worldObjectSchema).max(96),
+  held:z.array(z.strictObject({id:z.uuid(),kind:environmentKind,tokenId:z.uuid(),version:z.int()})),
+  log:z.array(z.string().max(250)).max(8),
+});
+export type Environment=z.infer<typeof environmentSchema>;
+const stamp={version:z.int().nonnegative()};
+const actor={...stamp,tokenId:z.uuid(),tokenVersion:z.int().positive()};
+export const environmentCommand=z.discriminatedUnion('op',[
+  z.strictObject({...stamp,op:z.literal('place'),kind:environmentKind,point,across:z.boolean()}),
+  z.strictObject({...stamp,op:z.enum(['restore','remove']),id:z.uuid()}),
+  z.strictObject({...stamp,op:z.literal('tick')}),
+  z.strictObject({...actor,op:z.enum(['take','ignite','break','douse','shoot','cut']),id:z.uuid()}),
+  z.strictObject({...actor,op:z.enum(['throw','drop']),id:z.uuid(),itemVersion:z.int().positive(),point}),
+]);
+export type EnvironmentCommand=z.infer<typeof environmentCommand>;
+export const structure=(o:WorldObject)=>o.kind==='bridge'||o.kind==='deck';
+export const portable=(k:EnvironmentKind)=>k==='book'||k==='bottle'||k==='stone';
+export const durability=(k:EnvironmentKind)=>k==='bridge'?6:k==='deck'?4:1;
+export function extent(o:WorldObject){
+  const [a,b]=o.kind==='bridge'?[4,3]:o.kind==='deck'?[2,1]:[0,0];
+  return o.across?{x:b,y:a}:{x:a,y:b};
+}
+export function reachObject(o:WorldObject,p:ScenePoint){
+  const e=extent(o);
+  return Math.hypot(Math.max(0,Math.abs(p.x-o.x)-e.x),Math.max(0,Math.abs(p.y-o.y)-e.y));
+}
+export const environmentNames:Record<EnvironmentKind,string>={bridge:'Деревянный мост',deck:'Настил',chandelier:'Люстра',book:'Книга',bottle:'Бутылка',stone:'Камень'};
+export const combatCueSchema=z.strictObject({
+  id:z.uuid(),sceneId:z.uuid(),source:z.uuid(),target:z.uuid(),
+  kind:z.enum(['strike','shot','flare','ice','calm','guard','heal','impact']),
+  tint:z.enum(['radiant','lightning','nature']).optional(),
+  result:z.enum(['miss','hit','critical','cast']),
+});
+export type CombatCue=z.infer<typeof combatCueSchema>;
+export const combatUnitSchema=z.strictObject({
+  id:z.uuid(),hp:z.int().optional(),maximum:z.int().positive().optional(),temp:z.int().optional(),
+  armour:z.int().optional(),dead:z.boolean().optional(),conditions:z.array(z.string()),
+  feetPerCell:z.number().positive().optional(),visibleTargets:z.array(z.uuid()).optional(),
+});
+export type CombatUnit=z.infer<typeof combatUnitSchema>;
+export type SpellTemplate={source:string;shape:'AREA_CONE'|'AREA_CIRCLE'|'AREA_SQUARE';feet:number;origin:boolean};
+export type CombatPreview=CombatAim|SpellTemplate;
+export type CombatAim={
+  source:string;selected?:string|undefined;normal:number;limit:number;bonus:number;critical:number;
+  advantage:boolean;disadvantage:boolean;unseen:string[];
+};
 export const spatialSceneSchema = z.strictObject({
+  combat:z.array(combatUnitSchema).optional(),
+  environment:environmentSchema.optional(),
   studio: studioSchema.optional(),
   sceneId: z.uuid(),
   revision: z.int().nonnegative(),

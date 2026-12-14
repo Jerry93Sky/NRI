@@ -1,4 +1,7 @@
+import {CombatTag} from './CombatTag';
+import { useEnvironment } from './Environment';
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import {areaContains} from '@nri/contracts';
 import { type SpatialScene } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
 import type { TableCanvasProps } from '../TableCanvas';
@@ -10,12 +13,14 @@ export type Props = {
   create?: typeof startBoard;
   editingWorld?: boolean;
   enterStudio?: boolean;
+  photo?: boolean;
   placeWorld?: ((p: { x: number; y: number }, add: boolean) => void) | undefined;
   wheelMenu?: (() => void) | undefined;
   overlay?: React.ReactNode;
   board: TableCanvasProps;
   scene: SpatialScene;
   quality: Quality;
+  setQuality?: (quality:Quality)=>void;
   fallback: () => void;
   ru: boolean;
 };
@@ -23,6 +28,7 @@ export default function SpatialBoard({
   board,
   scene,
   quality,
+  photo,
   fallback,
   ru,
   editingWorld,
@@ -34,6 +40,22 @@ export default function SpatialBoard({
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof startBoard> | null>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
+  const world=useEnvironment(board,board.village&&!editingWorld&&!placeWorld?scene.environment:undefined,anchors.current,scene.segments.length>0);
+  const template=board.village&&!editingWorld&&!placeWorld&&board.combatAim&&'shape' in board.combatAim?board.combatAim:null;
+  const origin=board.tokens.find(t=>t.id===template?.source);
+  const [cursor,setCursor]=useState<{x:number;y:number;locked:boolean}>();
+  useLayoutEffect(()=>setCursor(undefined),[template]);
+  function area(){
+    if(!origin||!template)return;
+    const size=template.feet/(scene.combat?.find(u=>u.id===origin.id)?.feetPerCell??5);
+    const width=template.shape==='AREA_CIRCLE'?size*2:size;
+    const p=cursor??{x:origin.x+size/2,y:origin.y};
+    const angle=template.origin?Math.atan2(p.y-origin.y,p.x-origin.x):0;
+    const x=template.origin?origin.x+width/2*Math.cos(angle):p.x;
+    const y=template.origin?origin.y+width/2*Math.sin(angle):p.y;
+    return {kind:template.shape,width,height:width,x:x-width/2,y:y-width/2,rotation:angle*180/Math.PI};
+  }
+  const spellArea=area();
   const [pick, setPick] = useState<TokenPick | null>(null);
   const [instant, setInstant] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,7 +67,7 @@ export default function SpatialBoard({
     id: number;
     x: number;
     y: number;
-    distance: number;
+    distance: number; orbit:boolean;
     token?: PublicToken | undefined;
   } | null>(null);
   const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
@@ -88,27 +110,43 @@ export default function SpatialBoard({
     fallback,
   ]);
   useLayoutEffect(() => {
-    engine.current?.update(board, scene, instant);
+    const state={...board,spellArea,environmentPreview:world.preview};
+    engine.current?.update(state, scene, instant);
     if (pick && !board.tokens.some((t) => pick.ids.includes(t.id))) setPick(null);
-  }, [board, scene, instant, quality]);
+  }, [board, scene, instant, quality,world.preview,cursor]);
   function select(t: PublicToken, hud = false) {
+    if(board.aimAt){board.aimAt(t.id);return;}
     board.onSelectObjects?.([]);
     board.onSelectTokens([t.id]);
     setFailure(false);
     setPick(hud ? { ids: [t.id], x: 10, y: 74, scope: board.interactionScope } : null);
   }
+  function inspect(x:number,y:number){
+    if(!canvas.current||!engine.current||!world.inspect||board.aimAt||board.onPlaceAt)return false;
+    const rect=canvas.current.getBoundingClientRect();
+    const projection=engine.current.projection as {pickObject?:(p:{x:number;y:number})=>string|undefined};
+    const id=projection.pickObject?.({x:x-rect.left,y:y-rect.top});
+    if(!id)return false;
+    world.inspect(id);return true;
+  }
   function down(e: PointerEvent<HTMLElement>, token?: PublicToken) {
-    if (e.button !== 0 || busy) return;
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0, token };
+    if ((e.button !== 0 && (e.button!==1 || token)) || busy) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0, orbit:!token&&(e.button===1||e.altKey), token };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent<HTMLElement>) {
     const d = drag.current;
+    if(!d&&template&&!cursor?.locked&&engine.current&&canvas.current){
+      const b=canvas.current.getBoundingClientRect();
+      const p=engine.current.projection.world({x:e.clientX-b.left,y:e.clientY-b.top});
+      setCursor({x:p.x/board.gridSize,y:p.y/board.gridSize,locked:false});
+    }
     if (!d || d.id !== e.pointerId) return;
     const x = e.clientX - d.x,
       y = e.clientY - d.y;
     d.distance += Math.hypot(x, y);
-    if (!d.token && d.distance > 4) engine.current?.pan(x, y);
+    if(d.orbit)engine.current?.orbit(-x*.009);
+    else if (!d.token && d.distance > 4) engine.current?.pan(x, y);
     d.x = e.clientX;
     d.y = e.clientY;
   }
@@ -116,14 +154,23 @@ export default function SpatialBoard({
     const d = drag.current;
     if (!d || d.id !== e.pointerId || busy || !engine.current || !canvas.current) return;
     drag.current = null;
-    if (!d.token && d.distance > 4) return;
+    if (photo || d.orbit || (!d.token && d.distance > 4)) return;
+    if(template){
+      const rect=canvas.current.getBoundingClientRect();
+      const p=engine.current.projection.world({x:e.clientX-rect.left,y:e.clientY-rect.top});
+      setCursor({x:d.token?.x??p.x/board.gridSize,y:d.token?.y??p.y/board.gridSize,locked:!cursor?.locked});
+      return;
+    }
     if (d.token && d.distance <= 4) {
+      if(world.pick({x:d.token.x*32,y:d.token.y*32}))return;
       select(d.token, d.token.id === selected?.id);
       return;
     }
     const bounds = canvas.current.getBoundingClientRect();
     const p = engine.current.projection.world({ x: e.clientX - bounds.left, y: e.clientY - bounds.top });
     if (p.x < 0 || p.y < 0 || p.x > board.sceneWidth || p.y > board.sceneHeight) return;
+    if(board.aimAt||world.pick(p))return;
+    if(!d.token&&!selected&&inspect(e.clientX,e.clientY))return;
     if (!d.token && placeWorld) {
       placeWorld(p, e.shiftKey);
       return;
@@ -170,13 +217,16 @@ export default function SpatialBoard({
       }
     >
       {overlay}
+      {world.panel}
       <canvas
         key={quality}
         data-testid="spatial-board"
         ref={canvas}
         aria-label={ru ? 'Открытая сцена 3D' : 'Open 3D scene'}
-        onPointerDown={(e) => down(e)}
+        onPointerDown={(e) => {if(e.button===1)e.preventDefault();down(e)}}
         onContextMenu={(e) => {
+          if(photo){e.preventDefault();return}
+          if(inspect(e.clientX,e.clientY)){e.preventDefault();return}
           if (wheelMenu) {
             e.preventDefault();
             wheelMenu();
@@ -205,6 +255,8 @@ export default function SpatialBoard({
               data-y={t.y}
               data-look={t.marker}
               data-hp={bar?.current}
+              data-in-area={spellArea&&!(template?.origin&&t.id===origin?.id)&&areaContains(spellArea,t)}
+              data-party={Boolean(t.ownerUserId)}
               data-movable={access(t)}
               onPointerDown={(e) => down(e, t)}
               {...events}
@@ -216,6 +268,8 @@ export default function SpatialBoard({
                 if (e.detail === 0) select(t, true);
               }}
             >
+              {board.village&&!editingWorld&&scene.combat&&<CombatTag token={t} units={scene.combat}
+                aim={board.combatAim&&'bonus' in board.combatAim?board.combatAim:null} cue={board.combatCue} tokens={board.tokens} ru={ru}/>}
               <span>
                 <b>{t.showName ? t.name : '◆'}</b>
                 {bar && (
@@ -234,7 +288,7 @@ export default function SpatialBoard({
         <button onClick={() => engine.current?.camera('out')} aria-label={ru ? 'Отдалить' : 'Zoom out'}>
           −
         </button>
-        <button onClick={() => engine.current?.camera('rotate')} aria-label={ru ? 'Повернуть' : 'Rotate'}>
+        <button title={ru?'Свободное вращение · Alt + перетаскивание или средняя кнопка':'Orbit · Alt + drag or middle button'} onClick={() => engine.current?.camera('rotate')} aria-label={ru ? 'Повернуть' : 'Rotate'}>
           ↻
         </button>
         <button onClick={() => engine.current?.camera('fit')}>{board.fitLabel}</button>

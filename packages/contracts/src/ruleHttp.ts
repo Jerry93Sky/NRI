@@ -57,6 +57,7 @@ export const ruleActionsResponseSchema = z.strictObject({
       d20: z.literal(true).optional(),
       manualDifficulty: z.enum(['armour-class', 'health']).optional(),
       typedDamage: z.literal(true).optional(),
+      aimProfile: z.strictObject({bonus:integer,critical:integer,advantage:z.boolean()}).optional(),
       attackCard: z.strictObject({
         name: z.string(),
         ability: z.enum(['strength', 'dexterity']),
@@ -85,12 +86,17 @@ export const ruleCommandSchema = z
     targetCharacterId: z.uuid().optional(),
     expectedTargetRevision: revision.optional(),
     boardTarget: ruleBoardTargetSchema.optional(),
+    opportunity: z.literal(true).optional(),
+    ambush: z.literal(true).optional(),
+    turnStamp:z.strictObject({entryId:z.uuid(),turn:z.int().positive(),version:z.int().nonnegative()}).optional(),
     d20: dndD20ContextSchema.optional(),
     spendInspiration: z.literal(true).optional(),
     spellId: ruleId.optional(),
     concentrationTarget: z.literal('self').optional(),
     damageComponents: dndDamageComponentsSchema.optional(),
   })
+  .refine(v=>!v.ambush || Boolean(!v.opportunity && v.boardTarget && /^(weapon-attack|unarmed-attack)/.test(v.actionId)))
+  .refine(v=>!v.opportunity || Boolean(v.boardTarget && /^(weapon-attack|unarmed-attack)/.test(v.actionId)))
   .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision) &&
     (!v.boardTarget || (!v.targetCharacterId && v.difficulty === undefined &&
       (v.actionId === 'guiding-bolt-attack' && v.spellId === 'guiding-bolt' ? v.mode !== 'calculate' : v.mode === 'calculate'))) &&
@@ -209,3 +215,75 @@ export const ruleReplayResponseSchema = z.strictObject({
   damage: z.strictObject({ total: integer.min(0).max(800), breakdown: z.array(z.strictObject({ type: dndDamageTypeSchema,
     original: integer.min(1).max(400), applied: integer.min(0).max(800) })).min(1).max(8) }).optional(),
 });
+
+export const combatBudgetSchema = z.strictObject({
+  action: z.boolean(), bonus: z.boolean(), reaction: z.boolean(), surge: z.boolean(),
+  slotCast:z.boolean().default(false), bonusCast:z.boolean().default(false),
+  objectUsed:z.boolean().optional(), monkFollowUp:z.boolean().optional(), extraAttack:z.boolean().optional(), otherSpell:z.boolean().optional(),
+  moved: z.number().nonnegative().finite(), dash: z.number().nonnegative().finite(),
+});
+export type CombatBudget = z.infer<typeof combatBudgetSchema>;
+export const economySchema = combatBudgetSchema.extend({
+  entryId:z.uuid(), version:z.int().nonnegative(), turn:z.int().positive(), active:z.boolean(),
+  extraAttackFeature:z.boolean().optional(), bonusDash:z.boolean().optional(), cunning:z.boolean().optional(),
+  speed:z.number().nonnegative(), edition:z.enum(['2014','2024']),
+});
+export type Economy = z.infer<typeof economySchema>;
+export const combatEditSchema = z.strictObject({
+  entryId:z.uuid(), version:z.int().nonnegative(), turn:z.int().positive(),
+  operation:z.enum(['action','bonus','reaction','object','dash','bonus-dash','restore-action','restore-bonus','restore-reaction','restore-move','reset']),
+});
+export type CombatEdit = z.infer<typeof combatEditSchema>;
+
+// The D&D packages opt into turn costs. Saving throws, follow-up damage and adjudication are independent.
+export function dndTurnCost(edition:'2014'|'2024', id:string, spell?:string) {
+  if (/^(short-rest|long-rest|arcane-recovery|spend-hit-die)/.test(id)) return 'rest';
+  if (spell && ['find-familiar','mending'].includes(spell)) return 'long';
+  if (id==='action-surge') return 'surge';
+  if (['start-rage','second-wind','grant-bardic-inspiration','hunters-mark-free','start-innate-sorcery'].includes(id)
+    || (edition==='2024' && ['lay-on-hands','martial-arts-attack'].includes(id)) || (edition==='2014' && id==='end-rage')) return 'bonus';
+  if (id.startsWith('cast-') || id==='spell-attack' || id==='guiding-bolt-attack' || id==='armour-of-shadows') {
+    if (spell && ['shield','feather-fall','hellish-rebuke'].includes(spell)) return 'reaction';
+    if (edition==='2024' && spell==='armor-of-agathys') return 'bonus';
+    if (edition==='2024' && spell==='produce-flame') return id==='spell-attack'?'flame':'bonus';
+    if (spell && ['sanctuary','hunters-mark','shield-of-faith','healing-word','hunter-s-mark','hex','expeditious-retreat','divine-favor','shillelagh'].includes(spell)) return 'bonus';
+    return 'magic';
+  }
+  if (id.includes('attack') || id==='lay-on-hands') return 'action';
+  return 'free';
+}
+
+export function spellLimit(s:Economy,id:string,spell?:string) {
+  const castsSlot=['cast-level-one-slot','cast-pact-spell','guiding-bolt-attack'].includes(id);
+  const cost=dndTurnCost(s.edition,id,spell);
+  const bonusSpell=Boolean(spell && cost==='bonus')||id==='hunters-mark-free';
+  const otherSpell=!bonusSpell&&(castsSlot||id==='armour-of-shadows');
+  // 2014 restricts spells, even when no slot is used. 2024 restricts slot expenditure.
+  // Reactions outside the caster's turn belong to a different turn.
+  const blocked=s.active && (s.edition==='2024' ? castsSlot&&s.slotCast :
+    (otherSpell&&s.bonusCast)||(bonusSpell&&(s.otherSpell||s.slotCast)));
+  return {blocked,castsSlot,bonusSpell,otherSpell};
+}
+
+export function turnPrice(s:Economy,id:string,spell?:string){
+  if(id==='martial-arts-attack'&&s.edition==='2014'&&s.monkFollowUp&&s.bonus)return 'bonus';
+  if(s.extraAttack&&/^(weapon-attack-|unarmed-attack$)/.test(id))return 'extra';
+  return dndTurnCost(s.edition,id,spell);
+}
+
+export const stealthCommandSchema = z.strictObject({
+  version:z.int().nonnegative(), tokenVersion:z.int().nonnegative(),
+  operation:z.enum(['hide','reveal','ready','cancel','watch','neutral','left','right']),
+  target:z.uuid().optional(),
+});
+export type StealthCommand=z.infer<typeof stealthCommandSchema>;
+export const stealthViewSchema=z.strictObject({
+  version:z.int().nonnegative(), tokenId:z.uuid(),tokenVersion:z.int().nonnegative(),
+  roll:z.int().nullable(), total:z.int().nullable(), ready:z.uuid().nullable(),
+  watcher:z.boolean(), bearing:z.number(), exposed:z.boolean(),
+  observers:z.array(z.strictObject({
+    id:z.uuid(), zone:z.enum(['clear','cover','edge','center']), detected:z.boolean(),
+    outer:z.array(z.number()).max(180), inner:z.array(z.number()).max(180),
+  })),
+});
+export type StealthView=z.infer<typeof stealthViewSchema>;

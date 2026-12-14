@@ -9,6 +9,7 @@ async function sample(url: string, srgb = false) {
   return t;
 }
 export const [
+  riparian,
   meadow,
   meadowNormals,
   soil,
@@ -21,6 +22,7 @@ export const [
   planks,
   wood,
 ] = await Promise.all([
+  sample(new URL('./materials/riparian.png',import.meta.url).href,true),
   sample(new URL('./materials/grass_ground-Diffuse.jpg', import.meta.url).href, true),
   sample(new URL('./materials/grass_ground-nor_gl.jpg', import.meta.url).href),
   sample(new URL('./materials/grass-Diffuse.jpg', import.meta.url).href, true),
@@ -33,3 +35,7 @@ export const [
   sample(new URL('./materials/medieval_wood-Diffuse.jpg', import.meta.url).href, true),
   sample(new URL('./materials/fine_grained_wood-Diffuse.jpg', import.meta.url).href),
 ]);
+
+export const stoneOak=await sample(new URL('./materials/ford-stone-oak.png',import.meta.url).href,true);
+stoneOak.flipY=false;stoneOak.needsUpdate=true;
+stoneOak.wrapS=stoneOak.wrapT=T.MirroredRepeatWrapping;

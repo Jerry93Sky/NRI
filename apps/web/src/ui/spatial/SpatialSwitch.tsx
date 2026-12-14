@@ -1,7 +1,7 @@
-import { lazy, Suspense, useState, useCallback, useEffect, type ReactNode } from 'react';
+import { useRef, lazy, Suspense, useState, useCallback, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Socket } from 'socket.io-client';
-import { spatialSceneSchema, type SpatialScene } from '@nri/contracts/spatial';
+import { combatCueSchema, type CombatCue, spatialSceneSchema, type SpatialScene } from '@nri/contracts/spatial';
 import { api } from '../../services/api';
 import type { TableCanvasProps } from '../TableCanvas';
 import './spatial.css';
@@ -15,7 +15,7 @@ const Village = lazy(() =>
   })),
 );
 const SimpleBoard = lazy(() => import('./SpatialBoard'));
-const profiles = ['classic', 'low', 'balanced', 'ultra'] as const;
+const profiles = ['classic', 'low', 'balanced', 'high', 'ultra'] as const;
 type Profile = (typeof profiles)[number];
 export type Quality = Exclude<Profile, 'classic'>;
 const valid = (value: string | null): value is Profile => profiles.some((p) => p === value);
@@ -41,6 +41,12 @@ export function SpatialSwitch({
   });
   const [enter, setEnter] = useState(false);
   const [error, setError] = useState(false);
+  const [cue,setCue]=useState<CombatCue>();
+  useEffect(()=>{
+    if(!cue)return;
+    const timer=setTimeout(()=>setCue(undefined),2600);
+    return ()=>clearTimeout(timer);
+  },[cue]);
   const [snapshot, setSnapshot] = useState<SpatialScene>();
   const change = useCallback(
     (profile: Profile) => {
@@ -67,8 +73,18 @@ export function SpatialSwitch({
     board.selectionMode;
   const active = choice !== 'classic' && board.connected && !editing;
   const id = board.sceneId;
+  const refreshPositions=useRef<()=>void>(()=>{});
+  const positions=active&&board.village?board.tokens.map(t=>t.id+':'+t.version).join(','):'';
+  const lastPositions=useRef(positions);
+  useEffect(()=>{
+    const initial=!lastPositions.current;
+    lastPositions.current=positions;
+    if(initial||!positions)return;
+    const later=setTimeout(()=>refreshPositions.current(),160);
+    return ()=>clearTimeout(later);
+  },[positions]);
   useEffect(() => {
-    setSnapshot(undefined);
+    setSnapshot(undefined);setCue(undefined);
     if (!active) return;
     let current: AbortController | undefined;
     const refresh = async () => {
@@ -88,10 +104,22 @@ export function SpatialSwitch({
       if (e.sceneId === id) void refresh();
     };
     socket.on('spatial:invalidated', update);
+    const combat=(raw:unknown)=>{
+      const parsed=combatCueSchema.safeParse(raw);
+      if(parsed.success&&parsed.data.sceneId===id)setCue(parsed.data);
+    };
+    socket.on('spatial:combat',combat);
+    socket.on('character:changed',refresh);
+    refreshPositions.current=refresh;
+    socket.on('connect',refresh);
     void refresh();
     return () => {
+      refreshPositions.current=()=>{};
       current?.abort();
       socket.off('spatial:invalidated', update);
+      socket.off('spatial:combat',combat);
+      socket.off('character:changed',refresh);
+      socket.off('connect',refresh);
     };
   }, [active, id, socket, fallback]);
   return (
@@ -117,9 +145,9 @@ export function SpatialSwitch({
           <SpatialBoard
             enterStudio={enter}
             key={id}
-            board={board}
+            board={{...board,combatCue:cue}}
             scene={snapshot}
-            quality={choice}
+            quality={choice} setQuality={change}
             fallback={fallback}
             ru={ru}
           />
@@ -136,7 +164,7 @@ export function SpatialSwitch({
         >
           {profiles.map((q) => (
             <option key={q} value={q}>
-              {q === 'classic' ? 'Classic' : '3D ' + q.charAt(0).toUpperCase() + q.slice(1)}
+              {q === 'classic' ? 'Classic' : q === 'balanced' ? '3D Medium' : '3D ' + q.charAt(0).toUpperCase() + q.slice(1)}
             </option>
           ))}
         </select>

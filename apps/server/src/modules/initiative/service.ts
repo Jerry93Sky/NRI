@@ -1,3 +1,8 @@
+import { playerSheetControl } from '../tokens/control.js';
+import { isPlayerScene } from '../../domain/sceneLevels.js';
+import { readPlayerSceneProjection } from '../visibility/projection.js';
+import { advanceFire } from '../geometry/environment.js';
+import { beginTurn } from './economy.js';
 import { idSchema } from '@nri/contracts';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -11,6 +16,7 @@ const initiativeEntrySchema = z.object({
 });
 export const startInitiativeSchema = z.object({ sceneId: idSchema, entries: z.array(initiativeEntrySchema).min(1).max(100) });
 export const initiativeVersionSchema = z.object({ expectedVersion: z.number().int().positive() });
+export const endTurnSchema = initiativeVersionSchema.extend({ entryId: idSchema }).strict();
 export const editInitiativeSchema = z.discriminatedUnion('operation', [
   initiativeVersionSchema.extend({ operation: z.literal('add'), entry: initiativeEntrySchema }),
   initiativeVersionSchema.extend({ operation: z.literal('score'), id: idSchema, score: initiativeEntrySchema.shape.score }),
@@ -21,6 +27,7 @@ type Tracker = typeof initiatives.$inferSelect;
 type Entry = typeof initiativeEntries.$inferSelect;
 type Snapshot = { tracker: Tracker | undefined; entries: Entry[]; available: boolean };
 type Command = { action: 'start'; input: z.infer<typeof startInitiativeSchema> }
+  | { action: 'end-turn'; input: z.infer<typeof endTurnSchema> }
   | { action: 'entries'; input: z.infer<typeof editInitiativeSchema> }
   | { action: 'advance' | 'stop'; input: z.infer<typeof initiativeVersionSchema> };
 
@@ -65,7 +72,7 @@ export function initiativeProjection({ tracker, entries, available }: Snapshot, 
     tracker: { id: tracker.id, active: available && tracker.active, round: available ? tracker.round : 1, version: tracker.version,
       ...(manager && available ? { activeIndex: tracker.activeIndex } : {}),
       currentEntryId: current && (manager || isVisible(current)) ? current.id : null },
-    entries: entries.filter((entry) => manager || isVisible(entry)).map(({ hidden: _hidden, ...entry }) => entry),
+    entries: entries.filter((entry) => manager || isVisible(entry)).map(({ hidden: _hidden, economy: _private, economyRevision: _revision, ...entry }) => entry),
   };
 }
 
@@ -73,7 +80,7 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
   return db.transaction(async (tx) => {
     const actor = await lockCampaignActor(tx, tokenHash, campaignId, { strength: 'no key update' });
     if ('error' in actor) return { error: actor.error } as const;
-    if (actor.role === 'PLAYER') return { error: 'FORBIDDEN' } as const;
+    if (actor.role === 'PLAYER' && command.action !== 'end-turn') return { error: 'FORBIDDEN' } as const;
     const [previous] = await tx.select().from(initiatives).where(eq(initiatives.campaignId, campaignId)).limit(1);
     const sceneId = command.action === 'start' ? command.input.sceneId : previous?.sceneId;
     if (!sceneId) return { error: 'CONFLICT' } as const;
@@ -87,6 +94,8 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       if (previous?.active) return { error: 'CONFLICT' } as const;
       const current = await scopedTokens(tx, scene.id, command.input.entries);
       const supplied = command.input.entries.map((entry) => ({ ...entry, tokenId: entry.tokenId?.toLowerCase() ?? null }));
+      const ids=supplied.flatMap(e=>e.tokenId?[e.tokenId]:[]);
+      if(new Set(ids).size!==ids.length)return {error:'INVALID_TOKEN'} as const;
       if (supplied.some(({ tokenId }) => tokenId && !current.has(tokenId))) return { error: 'INVALID_TOKEN' } as const;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
       const state = { sceneId: scene.id, active: true, round: 1, activeIndex: 0 };
@@ -104,8 +113,19 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
     } else {
       if (!previous?.active || previous.version !== command.input.expectedVersion) return { error: 'CONFLICT' } as const;
       entries = await entriesFor(tx, previous.id);
+      if (command.action === 'end-turn') {
+        const current = entries[previous.activeIndex];
+        if (!current?.tokenId || current.hidden || current.id !== command.input.entryId ||
+            !await isPlayerScene(tx, { id: sceneId, campaignId }, actor.userId)) return { error: 'FORBIDDEN' } as const;
+        const [own] = await tx.select({ characterId: tokens.characterId }).from(tokens).where(and(
+          eq(tokens.sceneId, sceneId), eq(tokens.id, current.tokenId), eq(tokens.ownerUserId, actor.userId),
+          eq(tokens.hidden, false), isNull(tokens.deletedAt),
+        )).for('share');
+        if (!own || !await playerSheetControl(tx, campaignId, own.characterId, actor.userId)) return { error: 'FORBIDDEN' } as const;
+      }
       if (command.action === 'advance' && entries.length === 0) return { error: 'CONFLICT' } as const;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
+      const priorEntry = entries[previous.activeIndex]?.id;
       let patch: Partial<Pick<Tracker, 'active' | 'activeIndex' | 'round'>>;
       if (command.action === 'entries') {
         const input = command.input;
@@ -143,10 +163,22 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       [next] = await tx.update(initiatives).set({ ...patch, version: previous.version + 1 })
         .where(and(eq(initiatives.id, previous.id), eq(initiatives.version, previous.version))).returning();
       if (!next) throw new Error('Initiative changed while holding the campaign gate');
+      const incoming=entries[next.activeIndex];
+      if(next.active && incoming && (command.action==='advance'||command.action==='end-turn'||incoming.id!==priorEntry))await beginTurn(tx,incoming.id);
     }
-    const action = { start: 'started', advance: 'advanced', stop: 'stopped', entries: 'entries_changed' }[command.action];
+    const action = { start: 'started', advance: 'advanced', 'end-turn':'ended_own_turn', stop: 'stopped', entries: 'entries_changed' }[command.action];
     await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action: `initiative.${action}`, targetId: next.id });
-    return { version: next.version, view: initiativeProjection({ tracker: next, entries, available: true }, true) };
+    const fire=next.active&&previous&&command.action!=='start'&&next.round>previous.round?
+      await advanceFire(tx,campaignId,sceneId):undefined;
+    if (command.action === 'end-turn') {
+      // Re-read hidden flags and tactical sight after any round-start effects.
+      const snapshot = await readInitiative(tx, campaignId, next.version);
+      const [map] = await tx.select().from(scenes).where(eq(scenes.id, sceneId));
+      if (!snapshot || !map) throw Error('Initiative scene changed inside transaction');
+      const sight = await readPlayerSceneProjection(tx, map, actor.userId);
+      return { fire, version: next.version, view: initiativeProjection(snapshot, false, sight?.tokenIds) };
+    }
+    return { fire,version: next.version, view: initiativeProjection({ tracker: next, entries, available: true }, true) };
   }, { isolationLevel: 'read committed' });
 }
 

@@ -20,6 +20,11 @@ import { measureSceneDistance, zoomToPointer } from './canvasMath';
 import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
 export type TableCanvasProps = {
+  stealthZones?:import('@nri/contracts/rule-http').StealthView['observers']|undefined;
+  aimAt?: ((id:string)=>void)|null;
+  combatAim?:import('@nri/contracts/spatial').CombatPreview|null;
+  combatCue?:import('@nri/contracts/spatial').CombatCue|undefined;
+  combatFocus?:boolean;
   spatialSocket?: Socket | undefined;
   village?: boolean;
   studioMode?:boolean;studioPlay?:boolean;
@@ -125,6 +130,7 @@ function ClassicBoard(props: Props) {
     const rulerDisplay = new Container();
     const selectionDisplay = new Graphics();
     const objectsDisplay = new Container();
+    const cones = new Graphics({eventMode:"none"});
     const pieces = new Container();
     const pointerDisplay = new Container();
     const obstacleDisplay = new Graphics();
@@ -281,7 +287,7 @@ function ClassicBoard(props: Props) {
         unloadingAssetUrls.set(url, unloading);
       }
     };
-    world.addChild(base, mapLayer, grid, rulerDisplay, objectsDisplay, pieces, selectionDisplay, pointerDisplay,
+    world.addChild(base, mapLayer, grid, rulerDisplay, objectsDisplay, cones, pieces, selectionDisplay, pointerDisplay,
       obstacleDisplay, obstacleHandles, obstaclePreview, lightDisplay);
     camera.addChild(world);
     app.stage.addChild(camera);
@@ -744,6 +750,7 @@ function ClassicBoard(props: Props) {
           const token = latest.current.tokens.find((item) => item.id === tokenId);
           if (!token) return;
           const state = latest.current;
+          if (state.aimAt) { event.stopPropagation(); state.aimAt(token.id); return; }
           if (state.canManage && isAdditive(event)) {
             event.stopPropagation();
             state.onSelectTokens(state.selectedTokenIds.includes(token.id)
@@ -839,6 +846,15 @@ function ClassicBoard(props: Props) {
         clearRemotePointers();
         for (const { node } of tokenNodes.values()) node.destroy({ children: true });
         tokenNodes.clear();
+      }
+      if(sceneChanged||props.tokens!==prior?.tokens||props.stealthZones!==prior?.stealthZones){
+        cones.clear();
+        for(const guard of props.stealthZones??[]){
+          if(!props.tokens.some(t=>t.id===guard.id))continue;
+          if(guard.outer.length>5)cones.poly(guard.outer).fill({color:0xff9d36,alpha:.24}).stroke({color:0xffbf63,alpha:.9,width:2});
+          if(guard.inner.length>5)cones.poly(guard.inner).fill({color:0xff303c,alpha:.42}).stroke({color:0xff5d47,alpha:.85,width:2});
+        }
+        requestFrame();
       }
       const projectionChanged = sceneChanged || props.projection !== prior?.projection;
       if (projectionChanged) world.setFromMatrix(props.projection === 'DIMETRIC' ? new Matrix(1, .5, -1, .5, 0, 0) : Matrix.IDENTITY);
@@ -1421,7 +1437,7 @@ function ClassicBoard(props: Props) {
   useEffect(() => {
     const canvas = host.current?.querySelector('canvas');
     if (canvas) canvas.dispatchEvent(new Event('nri-refresh'));
-  }, [tokens, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.buildingView, props.focusFloorToken, props.lighting, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
+  }, [tokens, props.stealthZones, props.selectedTokenIds, props.selectedObjectIds, props.objects, props.canManage, props.canEditObject, props.activeLayerId, props.layerSortOrder, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, props.calibrationActive, props.gridPreviewSize, props.gridPreviewOffsetX, props.gridPreviewOffsetY, props.rulerActive, props.unitsPerCell, props.unitLabel, props.selectionMode, props.pointerActive, props.connected, props.projection, props.viewAsUserId, props.interactionScope, props.drawMode, props.buildingView, props.focusFloorToken, props.lighting, props.geometry?.mode, props.geometry?.obstacles, props.geometry?.selectedId, props.geometry?.editable]);
 
   const contextual = props.connected && !props.previewOnly && !props.onPlaceAt;
   const ru = i18n.language.startsWith('ru');

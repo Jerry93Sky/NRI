@@ -1,3 +1,6 @@
+import { paint, symbol } from './actionArt';
+import shield from '../tabletop/regalia/shield.svg';
+import armour from '../tabletop/regalia/armour.svg';
 import {useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {itemArtUrl,type ItemRecord} from '@nri/contracts/item-studio';
@@ -9,6 +12,18 @@ import './inventory.css';
 
 type Props={campaignId:string;characterId:string;manager:boolean;equipment?:boolean;packageId?:string;onChange?:()=>void};
 const refOf=(item:InventoryItem)=>({id:item.id,expectedVersion:item.version});
+
+function PackArt({spec}:Pick<InventoryItem,'spec'>) {
+  // Retain authored images. The starter kit otherwise uses the generic wax seal.
+  if (!spec.image && spec.art==='seal' && isOfficialDnd(spec.rulesPin?.packageId)) {
+    const tag=spec.tags.find(t=>t.startsWith('dnd-weapon-'));
+    if (tag) return <i className="ed-item-art" aria-hidden="true" style={paint(symbol(tag,0))}/>;
+    if (spec.category==='armour') {
+      return <img alt="" src={spec.slots.includes('off-hand') ? shield : armour}/>;
+    }
+  }
+  return <img alt="" src={itemArtUrl(spec)}/>;
+}
 
 export function InventoryPanel({campaignId,characterId,manager,equipment=false,packageId,onChange}:Props){
   const ru=useTranslation().i18n.language.startsWith('ru');
@@ -75,9 +90,12 @@ export function InventoryPanel({campaignId,characterId,manager,equipment=false,p
     {!view&&!error&&<p role="status">{t('Открываем инвентарь…','Loading inventory…')}</p>}
     {view&&<>
       {equipment&&<div className="pack-slots">{view.slots.map(s=>{
-        const item=items.find(i=>i.equippedSlot===s);return <div key={s}><small>{systemName(s)}</small>{item?<button type="button" onClick={()=>setDetail(item.id)}>{itemText(item).title}</button>:<span>{t('Свободно','Available')}</span>}</div>;
+        const item=items.find(i=>i.equippedSlot===s);return <div key={s}><small>{systemName(s)}</small>{item?<button type="button" onClick={()=>setDetail(item.id)}><PackArt spec={item.spec}/>{itemText(item).title}</button>:<span>{t('Свободно','Available')}</span>}</div>;
       })}{!view.slots.length&&<p>{t('У этой системы нет слотов экипировки.','This ruleset has no equipment slots.')}</p>}</div>}
-      {equipment&&Object.keys(view.effectiveValues).length>0&&<dl className="pack-stats">{Object.entries(view.effectiveValues).map(([field,value])=><div key={field}><dt>{systemName(field,view.effectiveLabels[field])}</dt><dd>{value}</dd></div>)}</dl>}
+      {equipment&&Object.keys(view.effectiveValues).length>0&&<details className="pack-attributes">
+        <summary>{t('Все характеристики с учётом экипировки','All stats with equipment')}</summary>
+        <dl className="pack-stats">{Object.entries(view.effectiveValues).map(([field,value])=><div key={field}><dt>{systemName(field,view.effectiveLabels[field])}</dt><dd>{value}</dd></div>)}</dl>
+      </details>}
       <div className="pack-tools">
         <input type="search" aria-label={t('Поиск в инвентаре','Search inventory')} placeholder={t('Найти предмет','Find an item')} value={query} onChange={e=>setQuery(e.target.value)}/>
         <select aria-label={t('Тип предмета','Item category filter')} value={category} onChange={e=>setCategory(e.target.value)}><option value="">{t('Все типы','All types')}</option>{[...new Set(items.map(i=>i.spec.category))].map(s=><option key={s} value={s}>{systemName(s)}</option>)}</select>
@@ -90,7 +108,7 @@ export function InventoryPanel({campaignId,characterId,manager,equipment=false,p
         onDragOver={e=>{if(i.spec.containerCapacity)e.preventDefault();}} onDrop={e=>{if(i.spec.containerCapacity)drop(e,i.id);}}>
         <input type="checkbox" aria-label={t('Отметить ','Mark ')+itemText(i).title} checked={selected.includes(i.id)} onChange={e=>setSelected(s=>e.target.checked?[...s,i.id]:s.filter(id=>id!==i.id))}/>
         <button type="button" aria-pressed={i.id===detail} onClick={()=>{setDetail(i.id);setSlot('');setMerge('');setQty(1);setConfirmDelete('');}}>
-          <img alt="" src={itemArtUrl(i.spec)}/><span><strong>{itemText(i).title}</strong><small>{i.equippedSlot?systemName(i.equippedSlot):items.find(p=>p.id===i.parentId)?.spec.title??systemName(i.spec.category)}</small></span><b>×{i.quantity}</b>
+          <PackArt spec={i.spec}/><span><strong>{itemText(i).title}</strong><small>{i.equippedSlot?systemName(i.equippedSlot):items.find(p=>p.id===i.parentId)?.spec.title??systemName(i.spec.category)}</small></span><b>×{i.quantity}</b>
         </button>
       </article>)}</div>
       {!equipment&&<div className="pack-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>drop(e,null)}>{t('Корень инвентаря','Inventory root')}</div>}

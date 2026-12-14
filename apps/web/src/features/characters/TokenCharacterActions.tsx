@@ -1,3 +1,6 @@
+import { useStealth } from './Stealth';
+import { useTurnEconomy } from './TurnEconomy';
+import { BattleBar, type BattleControls } from './BattleBar';
 import { hasExpandedDndRules } from '@nri/contracts/dnd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,13 +21,13 @@ type Link = ReturnType<typeof characterPersistenceResponses.tokenCharacter.parse
 type Cards = ReturnType<typeof characterPersistenceResponses.characters.parse>;
 type Intent = { method: 'PATCH' | 'POST'; path: string; body: BindTokenCharacter | AdjustLinkedCharacterResource };
 
-export function TokenCharacterActions({ campaignId, tokens, socket, connected, canManage, initialToken, onOpenSheet, onTrade, viewerId, boardTokens, pickBoardTarget }: {
+export function TokenCharacterActions({ hud, campaignId, tokens, socket, connected, canManage, initialToken, onOpenSheet, onTrade, viewerId, boardTokens, pickBoardTarget }: {
   campaignId: string; tokens: PublicToken[]; socket: Socket; connected: boolean; canManage: boolean;
-  initialToken?: string; onTrade?:(characterId:string)=>void;
+  hud?: BattleControls; initialToken?: string; onTrade?:(characterId:string)=>void;
   viewerId?: string;
   boardTokens?: readonly PublicToken[];
   pickBoardTarget?: (select: (id: string) => void) => void;
-  onOpenSheet: (characterId: string, tokenId: string) => void;
+  onOpenSheet: (characterId: string, tokenId: string, tab?: 'sheet' | 'inventory') => void;
 }) {
   const { t, i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
@@ -95,7 +98,7 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
   }, [campaignId, connected, load, open, selected?.id, selected?.version, socket]);
 
   useEffect(() => {
-    if (!initialToken || !open || !connected || !sheet) return;
+    if (hud || !initialToken || !open || !connected || !sheet) return;
     const characterId = sheet.character.id;
     const controller = new AbortController();
     void api(`${base}/characters/${characterId}/profile`, { signal: controller.signal }).then(value => {
@@ -162,8 +165,26 @@ export function TokenCharacterActions({ campaignId, tokens, socket, connected, c
     } finally { sending.current = false; setBusy(false); }
   }
 
+  const stealth=useStealth(socket,campaignId,selected,boardTokens,hud?.showZones,
+    [journalRevision,hud?.turnVersion].join('/'),canManage,i18n.language.startsWith('ru'));
+  const turn=useTurnEconomy(socket,campaignId,tokenId,connected ? hud?.turnVersion??0 : 0,
+    [journalRevision,selected?.version,sheet?.character.revision].join('/'),canManage);
   if (!tokens.length) return null;
   const disabled = !connected || busy || Boolean(intent);
+  if (hud) {
+    if (!selected || !connected) return null;
+    const ru = i18n.language.startsWith('ru');
+    if (!sheet || sheet.character.pin.formatVersion !== 2 || sheet.character.archivedAt)
+      return <BattleBar controls={{...hud,stealth,turn,portrait:selected.imageAssetId}} storage="" name={selected.name} actions={[]} cards={[]} values={{}} ru={ru}
+        translated={false} choose={()=>{}} close={()=>{}} busy={disabled} current="" />;
+    return <CharacterRuleActions key={sheet.character.id} path={base+'/characters/'+sheet.character.id}
+      hud={{...hud,stealth,turn,portrait:selected.imageAssetId,
+        maximum:sheet.character.derived['hit-points-max'],defence:sheet.character.derived['armour-class'],
+        inventory:()=>onOpenSheet(sheet.character.id,tokenId,'inventory'),
+        sheet:()=>onOpenSheet(sheet.character.id,tokenId),name:sheet.character.name,values:sheet.character.values}} revision={sheet.character.revision}
+      manager={canManage} disabled={disabled} refresh={journalRevision} onCommitted={()=>void load()}
+      viewerId={viewerId} board={board} packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}/>;
+  }
   return <details open={initialToken?true:undefined} className="token-character-panel" onToggle={(event) => {
     const shown = event.currentTarget.open;
     setOpen(shown);

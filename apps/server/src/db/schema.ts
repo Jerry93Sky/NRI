@@ -194,6 +194,15 @@ export const tokens = pgTable('tokens', {
 }, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId),
   index('tokens_character_idx').on(t.characterId).where(sql`${t.characterId} IS NOT NULL`),
   check('tokens_dimensions_check', sql`${t.width} BETWEEN 0.25 AND 100 AND ${t.height} BETWEEN 0.25 AND 100 AND ${t.opacity} BETWEEN 0 AND 1 AND ${t.rotation} BETWEEN -360000 AND 360000`), check('tokens_vision_radius_check', sql`${t.visionRadius} BETWEEN 0 AND 64`), check('tokens_resources_check', sql`jsonb_typeof(${t.resources}) = 'array' AND jsonb_array_length(${t.resources}) = 2 AND (${t.resources}->0->>'current')::integer BETWEEN 0 AND (${t.resources}->0->>'maximum')::integer AND (${t.resources}->1->>'current')::integer BETWEEN 0 AND (${t.resources}->1->>'maximum')::integer`)]);
+export const tokenStealth = pgTable('token_stealth', {
+  tokenId: uuid('token_id').primaryKey().references(()=>tokens.id,{onDelete:'cascade'}),
+  sceneId: uuid('scene_id').notNull().references(()=>scenes.id,{onDelete:'cascade'}),
+  version:integer('version').notNull().default(1),
+  data:jsonb('data').$type<{
+    owner:string|null; character:string|null; watch?:boolean; bearing?:number;
+    roll?:number; total?:number; spotted?:string[]; ready?:string;
+  }>().notNull(),
+},t=>[index('token_stealth_scene_idx').on(t.sceneId)]);
 export const sceneBuildingLevels = pgTable('scene_building_levels', {
   sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
   rootSceneId: uuid('root_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),
@@ -235,6 +244,8 @@ export const initiatives = pgTable('initiative_trackers', {
   round: integer('round').notNull().default(1), activeIndex: integer('active_index').notNull().default(0), active: boolean('active').notNull().default(false), version: integer('version').notNull().default(1),
 });
 export const initiativeEntries = pgTable('initiative_entries', {
+  economy: jsonb('economy').$type<import('@nri/contracts/rule-http').CombatBudget>(),
+  economyRevision: integer('economy_revision').notNull().default(0),
   id: uuid('id').defaultRandom().primaryKey(), trackerId: uuid('tracker_id').notNull().references(() => initiatives.id, { onDelete: 'cascade' }),
   tokenId: uuid('token_id').references(() => tokens.id, { onDelete: 'cascade' }), label: varchar('label', { length: 64 }).notNull(), score: integer('score').notNull(), tieOrder: integer('tie_order').notNull().default(0), hidden: boolean('hidden').notNull().default(false),
 }, (t) => [index('initiative_entries_tracker_idx').on(t.trackerId, t.score)]);
@@ -413,6 +424,12 @@ export const dndInspiration = pgTable('dnd_inspiration', {
 });
 
 export const sceneStudios = pgTable('scene_studios', {
+  sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  document: jsonb('document').notNull(),
+});
+
+export const sceneEnvironment = pgTable('scene_environment', {
   sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull(),
   document: jsonb('document').notNull(),

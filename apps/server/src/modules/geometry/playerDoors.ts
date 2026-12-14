@@ -1,3 +1,4 @@
+import { noticeMovement } from '../initiative/stealth.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -95,6 +96,7 @@ async function changePlayerDoor(tokenHash: string, sceneId: string, doorId: stri
         detail: input.state });
     }
     if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [door.id]);
+    if(changed)await noticeMovement(tx,sceneId);
     return { campaignId, changed } as const;
   });
 }

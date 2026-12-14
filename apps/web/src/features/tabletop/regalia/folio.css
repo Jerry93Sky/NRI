@@ -1,0 +1,94 @@
+/* Show the same paintings on cards, in the quick bar, and in the hero's folio. */
+.ed-card-art,.ed-item-art {
+  display:block;flex:none;width:40px;height:40px;
+  background:url('../../characters/abilities.png') 0/600% 600%;
+  box-shadow:0 2px 6px #0008;border:1px solid #e4be76;border-radius:10px 3px;
+}
+.tabletop-action-card:has(.ed-card-art) {
+  grid-template-columns:42px minmax(0,1fr);align-items:center;gap:6px;
+}
+.tabletop-action-card .ed-card-art+strong+span {grid-column:1/-1}
+.pack-items.cards .ed-item-art {width:72px;height:72px;margin-inline:auto}
+.pack-slots button:has(.ed-item-art,img) {display:flex;align-items:center;gap:7px}
+.pack-slots button img {width:40px;height:40px;object-fit:contain}
+body.studio-open dialog:is(.character-studio-dialog,.item-exchange-dialog) {
+  --bg:#070f1e;--panel:#0d1928;--panel2:#14293a;
+  --line:#816742;--cream:#fff0d6;--text:#f4e3c9;--muted:#bad0d9;
+  --accent:#f7ce84;
+  color-scheme:dark;
+  background:url('./flourish.svg') top center/min(50%,540px) 25px no-repeat,var(--ed-enamel);
+  padding-top:26px;
+  border:1px solid var(--ed-gold);border-radius:20px 6px;
+  box-shadow:var(--ed-rim);scrollbar-width:thin;scrollbar-color:#ad8e5c var(--bg);
+  &::backdrop {background:#020812b8}
+  & header {background:transparent}
+  & :is(h2,h3,h4,legend){font-family:var(--ed-display);color:var(--ed-light)}
+  & :is(.sheet-toolbar,.character-studio-navigation) {background:transparent}
+  & :is(.pack-tabs,.sheet-mode-picker) button {
+    border:1px solid #9474468c;background:#0b1524;color:var(--cream);border-radius:9px 3px;
+  }
+  & :is(.pack-tabs,.sheet-mode-picker) button:is([aria-pressed=true],[aria-selected=true],:hover) {
+    background:linear-gradient(#1a3749,#184655);
+    color:#b3fff0;border-color:#76cdbf;box-shadow:inset 0 -2px #6fe7cf;
+  }
+  & :is(.sheet-identity,.dnd-play-resources section,.dnd-sheet-abilities>div,.pack-slots>div,.pack-items article,.tabletop-action-card) {
+    background:linear-gradient(145deg,#172e42,#091522);
+    border:1px solid #a87b406e;border-top-color:#c49b58;
+    border-radius:12px 4px;box-shadow:inset 0 2px 6px #77d9fc0d,0 3px 8px #0003;
+  }
+  & .sheet-identity {background:radial-gradient(ellipse at top left,#194554,#08131f 71%)}
+  & .sheet-identity-portrait {
+    outline:1px solid #be904f;outline-offset:2px;border-radius:14px 4px;overflow:hidden;
+  }
+  & .sheet-identity-tracks div {background:#0613219e;border-color:#97733588}
+  & .sheet-identity-tracks dd {color:#b4ffed;font:18px var(--ed-display)}
+  & .tabletop-action-card strong {hyphens:auto;font:15px/1.15 var(--ed-display);color:var(--ed-light)}
+  & .tabletop-action-card {padding-inline:7px}
+  & .tabletop-action-card span {color:var(--muted)}
+  & .tabletop-action-card:is(:hover,[aria-pressed=true]), & .pack-items article:is(:hover,.active) {
+    border-color:#84e2d1;box-shadow:inset 0 0 22px #36cdbc23;
+  }
+  & .pack-items article button {background:none;color:#f8dfaf}
+  & .pack-items.cards article button {justify-content:center;text-align:center}
+  & .pack-items.cards article b {position:absolute;top:8px;right:6px;font-size:13px}
+  & .pack-items.cards article span {width:100%}
+  & .pack-items.cards img {background:none}
+  & .pack-items small {margin-top:5px;color:var(--muted)}
+  & .pack-attributes summary {cursor:pointer;color:var(--ed-light);padding:9px 0}
+  & .pack-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px}
+  & .pack-stats div {background:var(--panel);border-color:#9c794a}
+  & .pack-slots>div {padding:8px 12px}
+  & .pack-slots button {margin-top:6px;color:var(--cream)}
+  & :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea) {
+    background:#091321;color:var(--cream);border:1px solid #957349;min-height:32px;
+    padding:4px 8px;border-radius:7px 3px;
+  }
+}
+
+@media(min-width:1000px){
+  body.studio-open dialog.character-studio-dialog:not([data-compact=true]):has(.shared-character-sheet>.item-pack) {
+    max-width:min(1100px,96vw);
+    & .shared-character-sheet:has(>.sheet-identity) {
+      grid-template-columns:255px minmax(0,1fr);align-items:start;gap:14px;
+      & > :not(.sheet-identity,.item-pack) {grid-column:1/-1}
+      & > .sheet-identity {
+        display:flex;flex-direction:column;text-align:center;padding:16px;gap:12px;
+        border-radius:65px 65px 12px 12px;
+      }
+      & > .sheet-identity .sheet-identity-portrait {
+        width:min(190px,24vh);border-radius:50%;border:3px solid #d5ab66;
+        outline:1px solid #ffe4a0;box-shadow:0 6px 16px #020916;
+      }
+      & > .sheet-identity .sheet-identity-tracks {display:grid;grid-template-columns:repeat(2,1fr);width:100%}
+      & > .sheet-identity .sheet-identity-tracks div:last-child:nth-child(odd) {grid-column:1/-1}
+    }
+    & .pack-slots {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:stretch}
+    & .pack-slots button {width:100%;padding-inline:4px;text-align:left;overflow-wrap:anywhere}
+    & .pack-items.cards {grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+    & .pack-items.cards article {max-width:260px}
+    & .pack-tools input {flex:1}
+    & .pack-items.cards article button {align-content:center}
+    & .pack-items.cards article span {font:17px var(--ed-display)}
+    & .pack-items.cards small {font:13px system-ui}
+  }
+}

@@ -1,3 +1,6 @@
+import {combatUnits} from './combat.js';
+import { environmentView } from './environment.js';
+import { noticeMovement } from '../initiative/stealth.js';
 import { asc, eq } from 'drizzle-orm';
 import { studioSchema, type Studio, isFordScene, spatialSceneSchema } from '@nri/contracts/spatial';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
@@ -64,13 +67,16 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
         .insert(sceneStudios)
         .values({ sceneId, ...data })
         .onConflictDoUpdate({ target: sceneStudios.sceneId, set: data });
+      await noticeMovement(tx,sceneId);
     }
-    const { revision, props, dusk } = studio;
+    const { revision, props, dusk, atmosphere } = studio;
     return spatialSceneSchema.parse({
       sceneId,
       revision: geometry.revision,
       segments,
-      studio: manager ? studio : { revision, props, dusk },
+      combat: await combatUnits(tx,scene,manager,actor.userId,studio.private?.shareNpcDefence),
+      environment: await environmentView(tx,sceneId,scene.campaignId,manager,actor.userId),
+      studio: manager ? studio : { revision, props, dusk, atmosphere },
     });
   });
 }

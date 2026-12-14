@@ -22,7 +22,9 @@ const ru = {
 
 type DoorIntent = { doorId: string; input: PlayerDoorCommand };
 
-export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial }: {
+export function PlayerDoorActions({ campaignId, viewerId, sceneId, socket, connected, tokens, spatial }: {
+  campaignId: string;
+  viewerId: string;
   sceneId: string;
   socket: Socket;
   connected: boolean;
@@ -38,6 +40,8 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial 
   const [notice, setNotice] = useState<'unavailable' | 'unknown'>();
   const [retry, setRetry] = useState<DoorIntent>();
   const latest = useRef(0);
+  const reading = useRef<AbortController | null>(null);
+  const inScene = useRef(true);
   const sending = useRef(false);
   const scope = useRef(0);
   const base = `/api/scenes/${sceneId}/doors`;
@@ -45,11 +49,14 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial 
   const retryTimer = useRef<number | undefined>(undefined);
   const refresh = useCallback(async function loadDoors(attempts = 2): Promise<void> {
     window.clearTimeout(retryTimer.current);
-    if (!connected) { setDoors([]); return; }
     const request = ++latest.current;
+    reading.current?.abort();
+    if (!connected || !inScene.current) { setDoors([]); return; }
+    const controller = new AbortController();
+    reading.current = controller;
     try {
       const [response, { playerDoorListSchema }] = await Promise.all([
-        api<unknown>(base, { cache: 'no-store' }),
+        api<unknown>(base, { cache: 'no-store', signal: controller.signal }),
         import('@nri/contracts/player-doors'),
       ]);
       const { doors } = playerDoorListSchema.parse(response);
@@ -66,6 +73,32 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial 
   }, [base, connected]);
 
   useEffect(() => {
+    const invalidate = () => {
+      latest.current++;
+      scope.current++;
+      reading.current?.abort();
+      window.clearTimeout(retryTimer.current);
+      setDoors([]); setRetry(undefined); setNotice(undefined); setExpanded(false);
+    };
+    const activate = (event: { campaignId: string; sceneId: string }) => {
+      if (event.campaignId !== campaignId || !event.sceneId) return;
+      inScene.current = event.sceneId === sceneId;
+      if (!inScene.current) invalidate();
+      else void refresh();
+    };
+    const membership = (event: { campaignId: string; userId: string }) => {
+      if (event.campaignId !== campaignId || event.userId !== viewerId) return;
+      invalidate();
+      void refresh();
+    };
+    const removed = (event: { campaignId: string; userId: string }) => {
+      if (event.campaignId !== campaignId || event.userId !== viewerId) return;
+      inScene.current = false;
+      invalidate();
+    };
+    socket.on('scene:activated', activate);
+    socket.on('membership:changed', membership);
+    socket.on('membership:removed', removed);
     const onChanged = (event: { sceneId: string }) => {
       if (event.sceneId === sceneId) void refresh();
     };
@@ -75,10 +108,14 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial 
     return () => {
       latest.current++;
       window.clearTimeout(retryTimer.current);
+      reading.current?.abort();
+      socket.off('scene:activated', activate);
+      socket.off('membership:changed', membership);
+      socket.off('membership:removed', removed);
       socket.off('scene:visibility:invalidated', onChanged);
       if (spatial) socket.off('spatial:invalidated', onChanged);
     };
-  }, [refresh, sceneId, socket, spatial]);
+  }, [campaignId, viewerId, refresh, sceneId, socket, spatial]);
   // The no-fog demo does not get fog updates after a token moves.
   const positions = spatial ? tokens.map(t => [t.id,t.x,t.y].join(':')).join('|') : '';
   const previous = useRef(positions);
@@ -91,7 +128,7 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial 
   useEffect(() => () => { scope.current++; }, [sceneId]);
 
   async function send(intent: DoorIntent) {
-    if (!connected || sending.current) return;
+    if (!connected || !inScene.current || sending.current) return;
     sending.current = true;
     const originalScope = scope.current;
     setBusy(true);
@@ -109,8 +146,8 @@ export function PlayerDoorActions({ sceneId, socket, connected, tokens, spatial 
       } else setNotice('unavailable');
     } finally {
       sending.current = false;
+      setBusy(false);
       if (scope.current === originalScope) {
-        setBusy(false);
         void refresh();
       }
     }

@@ -1,9 +1,11 @@
+import { coverCorners, studioSchema, isFordScene } from '@nri/contracts/spatial';
+import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { sceneGeometryScale, type LinkedSceneSight, type SceneLighting, type ScenePoint, type SceneVision } from '@nri/contracts/geometry';
 import type { MapSceneAppearance } from '@nri/contracts/map-studio';
 import type { VisionBlocker } from '../geometry/lineOfSight.js';
 import { createSceneSight, footprintCorners } from './sight.js';
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
-import { memberships, sceneGeometry, sceneLayers, sceneObjects, sceneObstacles, scenes, tokens } from '../../db/schema.js';
+import { memberships, sceneStudios, sceneGeometry, sceneLayers, sceneObjects, sceneObstacles, scenes, tokens } from '../../db/schema.js';
 import type { Transaction } from '../../security/commandAccess.js';
 import { readSceneLighting } from '../geometry/lightingState.js';
 import { createSceneIllumination, fogAreaIntersects, resolveTokenLights } from './illumination.js';
@@ -30,12 +32,25 @@ type VisionScene = Pick<typeof scenes.$inferSelect, 'id' | 'width' | 'height' | 
 
 export async function readVisionBlockers(tx: Transaction, sceneId: string): Promise<VisionBlocker[]> {
   const rows = await tx.select().from(sceneObstacles).where(eq(sceneObstacles.sceneId, sceneId));
-  return rows.map((obstacle) => ({
+  const segments:VisionBlocker[]=rows.map((obstacle) => ({
     id: obstacle.id,
     start: { x: obstacle.startX / sceneGeometryScale, y: obstacle.startY / sceneGeometryScale },
     end: { x: obstacle.endX / sceneGeometryScale, y: obstacle.endY / sceneGeometryScale },
     kind: obstacle.kind, doorState: obstacle.doorState, visibility: obstacle.visibility, blocksVision: obstacle.blocksVision,
   }));
+  if(spatialDemoCampaignId){
+    const [studio]=await tx.select({scene:scenes,doc:sceneStudios.document}).from(sceneStudios)
+      .innerJoin(scenes,eq(sceneStudios.sceneId,scenes.id))
+      .where(and(eq(scenes.id,sceneId),eq(scenes.campaignId,spatialDemoCampaignId)));
+    if(studio&&isFordScene(studio.scene)&&studio.scene.gridSize===32){
+      for(const prop of studioSchema.parse(studio.doc).props){
+        const corners=coverCorners(prop);
+        corners.forEach((start,i)=>segments.push({id:prop.id+'-'+i,start,end:corners[(i+1)%4]!,
+          kind:'WALL',doorState:null,visibility:'STANDARD',blocksVision:true}));
+      }
+    }
+  }
+  return segments;
 }
 
 type SightToken = Pick<VisionToken, 'id' | 'ownerUserId' | 'hidden' | 'deletedAt' | 'x' | 'y' | 'visionRadius'>;

@@ -41,8 +41,9 @@ export function footTarget(
   const width = side * (0.163 + brace * 0.071);
   const heel = groundDelta(root, width, depth - 0.075),
     toe = groundDelta(root, width, depth + 0.19);
-  const pitch = clamp(Math.atan2(heel - toe, 0.265), -0.43, 0.43);
-  const y = lerp(heel, toe, 0.075 / 0.265) + 0.087 + lift;
+  const step=Math.abs(heel-toe)>.12;
+  const pitch = step ? 0 : clamp(Math.atan2(heel - toe, 0.265), -0.43, 0.43);
+  const y = (step?Math.max(heel,toe):lerp(heel, toe, 0.075 / 0.265)) + 0.092 + lift;
   const lateral = width - side * 0.107;
   const maxY = y + Math.sqrt(Math.max(0, 0.694 ** 2 - depth ** 2 - lateral ** 2));
   return { depth, y, pitch, lateral, maxY };

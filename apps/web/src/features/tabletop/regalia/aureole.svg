@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="228" height="184" viewBox="0 0 228 184">
+<defs>
+ <linearGradient id="sun" x2="0" y2="1">
+ <stop stop-color="#fff5c3"/><stop offset=".14" stop-color="#966435"/><stop offset=".29" stop-color="#f8d794"/><stop offset=".42" stop-color="#b17b42"/><stop offset=".64" stop-color="#72441d"/><stop offset=".76" stop-color="#f4cb7c"/><stop offset=".87" stop-color="#b47433"/><stop offset="1" stop-color="#fff4bc"/>
+ </linearGradient>
+ <linearGradient id="gold">
+ <stop stop-color="#fff7c0"/><stop offset=".13" stop-color="#946029"/><stop offset=".46" stop-color="#fddc98"/><stop offset=".75" stop-color="#99713a"/><stop offset="1" stop-color="#ffebae"/>
+ </linearGradient>
+ <linearGradient id="jade" x2=".6" y2=".9"><stop stop-color="#c5fff3"/><stop offset=".4" stop-color="#21f2dd"/><stop offset=".62" stop-color="#0b989f"/><stop offset="1" stop-color="#08344b"/></linearGradient>
+ <radialGradient id="enamel"><stop stop-color="#199b9c"/><stop offset=".62" stop-color="#103945"/><stop offset="1" stop-color="#06121d"/></radialGradient>
+ <g id="wing" stroke-linejoin="round">
+ <path fill="#101819" stroke="#291608" stroke-width="3" d="M66 54Q26 57 5 19Q7 46 20 60L10 55Q17 77 30 85L19 83Q33 101 47 104L34 110Q55 118 68 114Z"/>
+ <path fill="url(#sun)" stroke="#ffe0a2" stroke-width=".6" d="M70 56C45 47 25 57 4 17Q7 51 24 61L11 55Q21 79 36 85L19 82Q38 105 53 103L33 110Q65 120 74 105Z"/>
+ <path fill="#241c15" stroke="#5b3a19" d="M66 60Q26 55 10 34Q22 65 58 71L60 76Q30 73 18 63Q35 85 60 85L60 89L30 88Q37 97 60 99L60 106L45 110L62 109Z"/>
+ <path fill="url(#gold)" d="M66 69Q30 61 14 42Q28 65 64 73ZM68 82Q40 82 25 69Q39 85 69 87Z"/>
+ <path stroke="url(#gold)" stroke-width="2" fill="none" d="M11 39C28 61 56 50 53 67C52 76 41 74 43 68Q44 65 48 67M25 86C46 92 42 110 64 112"/>
+ <path fill="#092126" stroke="url(#sun)" stroke-width="1.5" d="M62 50Q39 50 25 31C27 61 50 57 57 81L37 74Q55 84 54 99Q53 117 41 114Q50 120 62 108Z"/>
+ <path fill="url(#jade)" d="M31 42L53 55L47 58Z"/>
+ <path stroke="url(#sun)" stroke-width="1.5" fill="#19282d" d="M67 106Q49 136 31 130C51 154 67 131 88 150L80 158Q102 149 101 134Z"/>
+ <path fill="none" stroke="url(#gold)" stroke-width="1.4" d="M39 135C66 146 55 117 70 122C77 124 72 135 67 130Q67 128 70 127M91 141Q72 132 61 137"/>
+ <path fill="url(#gold)" d="M106 35Q85 38 76 11C68 32 91 40 95 59ZM86 40Q65 30 60 19Q59 39 80 49Z"/>
+ <path fill="#12212a" d="M81 26L98 39L94 43Z"/>
+ </g>
+ <g id="leaf" fill="url(#sun)" stroke="#211207" stroke-width=".65">
+  <path d="M114 2L120 19L137 10Q132 35 114 42Q96 35 91 10L108 19Z"/>
+  <path fill="#122831" d="M95 17L114 31L133 17Q129 32 114 40Q99 32 95 17"/>
+  <path d="M114 6L125 25L114 41L103 25Z"/>
+  <path fill="url(#jade)" stroke="#ffffc3" d="M114 12L121.5 25L114 36L106.5 25Z"/>
+  <path fill="#eafffd" stroke="none" d="M114 12L114 23L107 25Z"/>
+ </g>
+ <g id="tick"><path d="M114 24L116 30L114 33L112 30Z" fill="#ffdb8d"/></g>
+<clipPath id="outside"><path clip-rule="evenodd" d="M0 0h228v184H0zM59 92a55 55 0 1 0 110 0 55 55 0 1 0-110 0"/></clipPath>
+</defs>
+<g clip-path="url(#outside)"><use href="#wing"/><use href="#wing" transform="translate(228) scale(-1 1)"/></g>
+<g fill="none" cx="114" cy="92">
+ <circle cx="114" cy="92" r="63" stroke="#200f08" stroke-width="16"/>
+ <circle cx="114" cy="92" r="64" stroke="url(#sun)" stroke-width="11"/>
+ <circle cx="114" cy="92" r="64" stroke="#19232b" stroke-width="7"/>
+ <circle cx="114" cy="92" r="64" stroke="url(#gold)" stroke-width="5" stroke-dasharray=".8 3.389"/>
+ <circle cx="114" cy="92" r="67.8" stroke="#fff1ba" stroke-width=".7"/>
+ <circle cx="114" cy="92" r="59" stroke="#25170d" stroke-width="3"/>
+ <circle cx="114" cy="92" r="57" stroke="url(#gold)" stroke-width="1.8"/>
+ <circle cx="114" cy="92" r="55" stroke="#f8e398" stroke-width=".45"/>
+</g>
+<use href="#tick" transform="rotate(0 114 92)"/><use href="#tick" transform="rotate(22.5 114 92)"/><use href="#tick" transform="rotate(45 114 92)"/><use href="#tick" transform="rotate(67.5 114 92)"/><use href="#tick" transform="rotate(90 114 92)"/><use href="#tick" transform="rotate(112.5 114 92)"/><use href="#tick" transform="rotate(135 114 92)"/><use href="#tick" transform="rotate(157.5 114 92)"/><use href="#tick" transform="rotate(180 114 92)"/><use href="#tick" transform="rotate(202.5 114 92)"/><use href="#tick" transform="rotate(225 114 92)"/><use href="#tick" transform="rotate(247.5 114 92)"/><use href="#tick" transform="rotate(270 114 92)"/><use href="#tick" transform="rotate(292.5 114 92)"/><use href="#tick" transform="rotate(315 114 92)"/><use href="#tick" transform="rotate(337.5 114 92)"/>
+<use href="#leaf"/><use href="#leaf" transform="translate(0 184) scale(1 -1)"/>
+<g fill="url(#jade)" stroke="#d7a254" stroke-width="1.5"><path d="M38 92L49 84L56 92L49 100Z"/><path d="M190 92L179 84L172 92L179 100Z"/></g>
+</svg>

@@ -172,6 +172,8 @@ export function lamps(f: Fight, b: Board) {
     .sort((a, c) => dist(a, f.foe) - dist(c, f.foe));
 }
 export type Effect = {
+  tint?:number;
+  critical?:boolean;
   hits?: Point[];
   miss?: boolean;
   kind: 'impact' | Action | 'shot' | 'bite' | 'run';

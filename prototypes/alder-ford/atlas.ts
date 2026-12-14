@@ -196,7 +196,7 @@ export function heightSampler(world: Atlas, level: number, riverbed = false) {
         if (strength > (pads.get(id)?.strength ?? 0)) pads.set(id, { y: target, strength });
       }
   }
-  const sample = (x: number, z: number) => {
+  const lattice = (x: number, z: number) => {
     x = Math.max(-15, Math.min(14, x));
     z = Math.max(-15, Math.min(14, z));
     const id = cell({ x, z });
@@ -207,6 +207,12 @@ export function heightSampler(world: Atlas, level: number, riverbed = false) {
       pad = pads.get(id);
     return pad ? base + (pad.y - base) * pad.strength : base;
   };
+  // Geometry, grass and actors repeatedly read the same clamped 30x30 lattice.
+  const values = Float64Array.from({ length: 900 }, (_, i) =>
+    lattice((i % 30) - 15, Math.floor(i / 30) - 15),
+  );
+  const sample = (x: number, z: number) =>
+    values[index(Math.max(-15, Math.min(14, x)), Math.max(-15, Math.min(14, z)))];
   const mix = (a: number, b: number, t: number) => a + (b - a) * t * t * (3 - 2 * t);
   return (x: number, z: number) => {
     const a = Math.floor(x - 0.5),

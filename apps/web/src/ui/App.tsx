@@ -1,3 +1,5 @@
+import { combatError } from '../features/characters/TurnEconomy';
+import { TurnStrip } from '../features/tabletop/TurnStrip';
 import { PlayerDisplays } from '../features/tabletop/PlayerDisplays';
 import { sceneActionTargets } from '../features/characters/boardActionTargets';
 import { CampaignRuleSettings } from '../features/characters/CampaignRuleSettings';
@@ -205,6 +207,10 @@ export function App() {
   },[destinationId,destinationArea,loadingCampaigns,campaigns,user?.id,language]);
   useWorkspaceGuard(language==='ru');
   const [editingTokenId,setEditingTokenId]=useState('');
+  const [stealthZones,setStealthZones]=useState<Parameters<import('../features/characters/Stealth').ShowZones>[0]>(null);
+  const [combatAim,setCombatAim]=useState<import('@nri/contracts/spatial').CombatPreview|null>(null);
+  const [aimAt, setAimAt] = useState<((id:string)=>void)|null>(null);
+  const armHotbar = useCallback((pick:((id:string)=>void)|null)=>setAimAt(()=>pick),[]);
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
   const [assets, setAssets] = useState<CampaignAsset[]>([]);
@@ -1221,6 +1227,7 @@ export function App() {
   }
 
   function movementMessage(reason: string) {
+    if(combatError(reason,ru))return combatError(reason,ru);
     if (reason === 'MOVE_BLOCKED') return t('movementBlocked');
     if (reason === 'MOVEMENT_OUTCOME_UNKNOWN') return t('movementUnknown');
     if (reason === 'CONFLICT') return t('historyConflict');
@@ -1479,7 +1486,7 @@ export function App() {
       } catch (e) { setError((e as Error).message); setConfirmAction(null); }
     });
   }
-  async function submitInitiative(action: 'start' | 'advance' | 'stop' | 'entries', body: object) {
+  async function submitInitiative(action: 'end-turn' | 'start' | 'advance' | 'stop' | 'entries', body: object) {
     if (!campaign || initiativeRequest.current) return;
     const campaignId = campaign.campaign.id;
     initiativeRequest.current = true;
@@ -1555,10 +1562,10 @@ export function App() {
       commandHistory.record({before,after,undo:apply(target,from,source.x,source.y),redo});
     }catch(e){setError((e as Error).message==='IN_INITIATIVE'?(language==='ru'?'Завершите инициативу перед переносом':'End initiative before transferring this token'):(e as Error).message);}
   }
-  function openTokenSheet(characterId:string,tokenId:string){
+  function openTokenSheet(characterId:string,tokenId:string,tab:typeof studioTab='sheet'){
     setStudioSection('characters');
     setPortraitToken(tokenId);
-    setStudioTab('sheet');
+    setStudioTab(tab);
     setCharacterStudioSheet(characterId);
     setCharacterStudioScope(currentCharacterStudioScope);
   }
@@ -1611,6 +1618,14 @@ export function App() {
     transmitRoll({ campaignId: campaign.campaign.id, requestId: crypto.randomUUID(), expression,
       hidden: hiddenRoll, ...(privateRoll ? { privateRoll: true } : {}), state: 'sending' });
   }
+  const activeEntry = initiative.tracker?.active ? initiative.entries.find(e=>e.id===initiative.tracker?.currentEntryId) : undefined;
+  const turnToken = activeEntry?.tokenId;
+  const actingToken = tokens.find(t=>t.id===turnToken);
+  const ownTurn = !!actingToken && !!user && actingToken.ownerUserId===user.id;
+  // Reset inspection on handoff without arming click-to-move.
+  useEffect(()=>{
+    if(turnToken)setSelectedTokenIds([]);
+  },[turnToken]);
   if (!user) return <SignIn mode={authMode} busy={busy} error={error}
     onSubmit={(event) => void submitAuth(event)}
     onToggle={() => { setError(''); setAuthMode(authMode === 'login' ? 'register' : 'login'); }} />;
@@ -1696,9 +1711,11 @@ export function App() {
     }
   }
   const compactHero = !canManage
-    ? tokens.find(token => token.ownerUserId === user.id && selectedTokenIds.includes(token.id)) ??
+    ? (ownTurn?actingToken:undefined) ?? tokens.find(token => token.ownerUserId === user.id && selectedTokenIds.includes(token.id)) ??
       tokens.find(token => token.ownerUserId === user.id)
     : undefined;
+
+  const actor = canManage ? tokens.find(t=>t.id===selectedTokenIds[0]) ?? tokens.find(t=>t.id===turnToken) : compactHero;
   const characterBoard = atTable && connected && scene && scene.campaignId === campaign?.campaign.id &&
     (canManage || scene.isActive) ? { sceneId: scene.id, targets: sceneActionTargets(scene.id, tokens, canManage, language === 'ru') } : undefined;
   const playControls = <>
@@ -2050,7 +2067,7 @@ export function App() {
             setConfirmAction(() => () => { setConfirmAction(null); geometry.resetFog(); });
           }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height} tokens={tokens}
               placement={placement} areaTools={areaTools} onPlace={kind => setLightPlacement(kind ? { sceneId: scene.id, kind } : null)} />} />}
-          {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
+          {!canManage && scene?.isActive && <PlayerDoorActions campaignId={campaign.campaign.id} viewerId={user.id} key={[user.id, campaign.campaign.id, scene.id].join(':')}
             sceneId={scene.id} socket={socket} connected={connected && (spatialDemo || Boolean(scene.fogEnabled))} spatial={spatialDemo} tokens={tokens} />}
           {scene && (scene.stairsEnabled || objects.some(item => item.mapAppearance?.roof)) && <div className="building-table-tools">
           {scene.stairsEnabled && <StairActions key={scene.id} sceneId={scene.id} tokens={tokens} viewerId={user.id}
@@ -2071,7 +2088,7 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas studioControls={studioBindings(scene)}
+                <TableCanvas combatAim={combatAim} stealthZones={connected&&stealthZones?.id===actor?.id?stealthZones?.zones:undefined} aimAt={aimAt} studioControls={studioBindings(scene)}
                   village={scene.title.startsWith('Ольховый брод · 3D · ') && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
@@ -2109,6 +2126,30 @@ export function App() {
               : compactHero ? (ru ? 'Туман скрывает всё за пределами обзора токена. Попробуйте приблизиться к свету.' : 'Fog hides the map outside your token’s sight. Try moving closer to a light.')
                 : (ru ? 'Туман закрывает карту. Попросите ведущего назначить вам токен с обзором.' : 'Fog conceals the map. Ask the GM to assign you a token with sight.')}
           </div>}
+          {scene && connected && <TurnStrip view={initiative} tokens={tokens} ru={ru} manager={canManage}
+            pending={initiativePending} ownTurn={ownTurn} next={()=>{
+              if(canManage)void advanceInitiative();
+              else if(ownTurn&&activeEntry&&initiative.tracker)void submitInitiative('end-turn',{entryId:activeEntry.id,expectedVersion:initiative.tracker.version});
+            }}
+            select={id=>{
+              if(aimAt){aimAt(id);return}
+              const token=tokens.find(t=>t.id===id&&t.sceneId===scene.id);
+              if(!token)return;
+              if(canManage||token.ownerUserId===user.id)setSelectedTokenIds([id]);
+              window.dispatchEvent(new CustomEvent('nri-focus-camera',{detail:{
+                id:scene.id,cameraX:token.x*scene.gridSize,cameraY:token.y*scene.gridSize,cameraZoom:scene.cameraZoom||1
+              }}));
+            }}/>}
+          {scene && actor && connected && actor.sceneId===scene.id && <Suspense fallback={null}>
+            <TokenCharacterActions key={scene.id+actor.id+role} initialToken={actor.id} campaignId={campaign.campaign.id}
+              tokens={[actor]} socket={socket} connected={connected} canManage={canManage} viewerId={user.id}
+              boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
+                showZones:setStealthZones,turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
+                preview:setCombatAim,aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>{rollDice();window.dispatchEvent(new Event('everdoor:show-roll'))},
+                sheet:()=>{openCharacters();setPortraitToken(actor.id)},
+                inventory:()=>{openCharacters('characters','inventory');setPortraitToken(actor.id)}
+              }}/>
+          </Suspense>}
           {!simpleTable && !canManage && scene && <PlayerActionDock onSheet={() => openCharacters()} onInspect={focusWorkspaceTab} />}
           {!canManage && (simpleTable ? Boolean(compactHero) : layout === 'compact') && scene && <PlayerHeroCard hero={compactHero} ru={language === 'ru'}
             collapsed={workspace.heroCollapsed} disabled={!connected || Boolean(pendingRoll)}

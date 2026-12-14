@@ -28,7 +28,7 @@ export function climate(scene: T.Scene) {
   rainGeo.setAttribute('position', new T.BufferAttribute(rainArray, 3).setUsage(T.DynamicDrawUsage));
   const rain = new T.LineSegments(
     rainGeo,
-    new T.LineBasicMaterial({ color: '#d2e8ff', transparent: true, opacity: 0.43, depthWrite: false }),
+    new T.LineBasicMaterial({ color: '#d2e8ff', transparent: true, opacity: 0.145, depthWrite: false }),
   );
   const snowGeo = new T.BufferGeometry(),
     snowArray = new Float32Array(1800 * 3);
@@ -161,8 +161,9 @@ export function climate(scene: T.Scene) {
           rainArray[n] = x;
           rainArray[n + 1] = h;
           rainArray[n + 2] = z;
-          rainArray[n + 3] = x - 0.065;
-          rainArray[n + 4] = h + 0.38;
+          const streak=.095+.185*((j*73)%127)/127;
+          rainArray[n + 3] = x - streak*.18;
+          rainArray[n + 4] = h + streak;
           rainArray[n + 5] = z;
         } else {
           const n = j * 3;
@@ -260,5 +261,13 @@ export function climate(scene: T.Scene) {
     sparks.count = n;
     sparks.instanceMatrix.needsUpdate = true;
   }
-  return { bind, update };
+  return { bind, update, dispose(){
+    for(const n of [rain,snow,sparks,leaves]){
+      n.removeFromParent();n.geometry.dispose();n.material.dispose();
+      if(n instanceof T.InstancedMesh)n.dispose();
+    }
+    for(const bank of banks)bank.removeFromParent();
+    effects.removeFromParent();
+    mistMat.dispose();blaze.dispose();smokeMat.dispose();
+  }};
 }

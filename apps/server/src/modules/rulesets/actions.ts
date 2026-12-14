@@ -1,3 +1,5 @@
+import { attackStealth } from '../initiative/stealth.js';
+import { payRule, settleRule } from '../initiative/economy.js';
 import { randomUUID } from 'node:crypto';
 import { rollServerDie } from '../../domain/serverDice.js';
 import {activeRuleEffects,applyModifiers,baseAfterAction,effectiveRuleValues} from '../inventory/effective.js';
@@ -35,6 +37,7 @@ type Computed = Extract<ReturnType<typeof executeRuleAction>, { ok: true }>['val
 type Character = typeof characters.$inferSelect;
 type Run = typeof ruleRuns.$inferSelect;
 export type ActionRecord = {
+  turnPayment?: {entryId:string;turn:number};
   damage?: ReturnType<typeof resolveTypedDndDamage>;
   boardTarget?: NonNullable<RuleCommand['boardTarget']>;
   hitDamage?: NonNullable<RuleRun['hitDamage']>;
@@ -192,6 +195,12 @@ export async function availableActions(ctx: CampaignContext, id: string, sceneId
         })
         .map((a) => {
           const presentation = dndLevelOneActionInput(d, a.id, values);
+          // Probe only standard d20 attacks with a fixed roll. Never consume a real die during preview.
+          const probe=levelOne&&presentation.manualDifficulty==='armour-class'&&isDndD20Action(d,a)?
+            executeRuleAction(d,{formId:row.formId,actionId:a.id,values,states,difficulty:10},()=>10):undefined;
+          const aimProfile=probe?.ok?{bonus:probe.value.score-10,
+            critical:hasExpandedDndRules(d.version)&&Number(values['fighter-champion'])===1&&/^(weapon-|unarmed-)/.test(a.id)?19:20,
+            advantage:Boolean(dndActionCircumstances(d,a.id,values,states)?.advantage)}:undefined;
           const weaponReach = weapon && edition && a.id.startsWith('weapon-attack-') ? boardAttackReach(edition, weapon) : null;
           const spells = presentation.spells?.map(spell => {
             const reach = edition && presentation.manualDifficulty === 'armour-class' ? boardAttackReach(edition, null, spell.id) : null;
@@ -210,6 +219,7 @@ export async function availableActions(ctx: CampaignContext, id: string, sceneId
             audience: a.audience,
             ...(isDndD20Action(d, a) && { d20: true as const }),
             ...presentation,
+            ...(aimProfile&&{aimProfile}),
             ...(spells && { spells }),
             ...(weapon && weaponReach && { attackCard: {
               name: weapon.label,
@@ -289,6 +299,7 @@ async function recordPublicResult(ctx: CampaignContext, run: Run) {
 async function applyResult(ctx: CampaignContext, row: Character, run: Run) {
   if (row.revision !== run.expectedRevision || row.archivedAt) fail(409, 'REVISION_CONFLICT');
   if (row.revision === 2147483647) fail(409, 'INVALID_TRANSITION');
+  if(dndEditionForPackage(row))await settleRule(ctx,row.id,run.actionId,run.record.spellId,run.record.turnPayment);
   const result = run.record.result;
   const [updated] = await ctx.tx
     .update(characters)
@@ -372,8 +383,9 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
           throw new RulesFault(422, 'INVALID_ACTION_INPUT');
         await spendInspiration(ctx, id);
       }
-      const circumstances = board?.longRange || input.spendInspiration ? {
-        advantage: Boolean(input.spendInspiration || input.d20?.advantage), disadvantage: Boolean(board?.longRange || input.d20?.disadvantage),
+      const unseen=edition&&await attackStealth(ctx,row.id,input);
+      const circumstances = unseen || board?.longRange || input.spendInspiration ? {
+        advantage: Boolean(unseen || input.spendInspiration || input.d20?.advantage), disadvantage: Boolean(board?.longRange || input.d20?.disadvantage),
       } : input.d20;
       const d20 = dndActionCircumstances(def, action.id, values, states, circumstances);
       const result = runtimeValue(
@@ -401,7 +413,9 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         if(effect.type==='addState') baseStates.add(effect.id);
         else if(effect.type==='removeState') baseStates.delete(effect.id);
       }
+      const turnPayment=edition ? await payRule(ctx,row.id,input,edition,Boolean(board&&reach&&reach[1]<=5&&!weapon?.ranged),weapon?.monk) : undefined;
       const record: ActionRecord = {
+        ...(turnPayment && {turnPayment}),
         pin: exactPin(row),
         audience: action.audience,
         ownerAtExecution: row.ownerUserId,

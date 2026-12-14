@@ -1,8 +1,16 @@
+import {finishPass} from './finish-pass';
+import {understory} from './understory';
+import {daylight} from './daylight';
+import {riverReflection} from './rainlight';
+import { environmentLayer } from './environment';
+import type { Environment } from '../../packages/contracts/src/spatial';
+import { visionMesh, type SightZones } from './vision-mesh';
+import { frameClock } from './frame-clock';
 import * as T from 'three';
 import { fordPlan } from './ford-plan';
 import { studioLayer, type Layout } from './studio-layer';
 import { flat, demo, heightSampler } from './atlas';
-import { cell, key, terrain, edge, role, foundation, groundMap } from './world';
+import { same, cell, key, terrain, edge, role, foundation, groundMap } from './world';
 import { field, model, rooms, paint, bridgeModel, tint } from './scenery';
 import { outdoorScale } from './dimensions';
 import { metre, sill } from './units';
@@ -17,25 +25,33 @@ import { wolfRig } from './wolf-rig';
 import { looks, lookKeys } from './powers';
 import { setFootSurface } from './footing';
 import { clearView } from './sight';
-import { posture } from './combat-view';
+import {magic} from './magic';
+import type { CombatCue, CombatUnit } from '../../packages/contracts/src/spatial';
+import { pose, posture } from './combat-view';
 
 type Point = { x: number; y: number };
 type Token = Point & {
   id: string;
   sceneId: string;
+  ownerUserId?:string|null;
   marker?: string;
   rotation: number;
   opacity: number;
   resources: ({ label: string; current: number; maximum: number } | null)[];
 };
 type Board = {
+  spellArea?:{x:number;y:number;width:number;rotation:number;kind:string}|undefined;
+  combatCue?:CombatCue;
+  combatFocus?:boolean;
+  environmentPreview?: (Point & {radius:number;from?:Point}) | undefined;
+  stealthZones?: SightZones | undefined;
   studioPlay?: boolean;
   studioMode?: boolean;
   sceneId: string;
   tokens: Token[];
   selectedTokenIds: string[];
 };
-type Snapshot = { studio?: Layout; segments: { kind: string; start: Point; end: Point; open: boolean }[] };
+type Snapshot = { combat?:CombatUnit[]; environment?: Environment | undefined; studio?: Layout; segments: { kind: string; start: Point; end: Point; open: boolean }[] };
 // One authored tile spans two campaign cells. Only the server accepts movement.
 const px = 64;
 const toWorld = (n: number) => n / px - 15;
@@ -47,8 +63,11 @@ function village(scene: T.Scene, blank: boolean) {
     ground = groundMap(map);
   const surface = heightSampler(atlas, 1, true),
     height = heightSampler(atlas, 1);
-  const floor = (x: number, z: number) =>
+  const groundHeight = (x: number, z: number) =>
     ground.get(cell({ x: Math.floor(x), z: Math.floor(z) })) === 'bridge' ? deckHeight : height(x, z);
+  const bridge=bridgeModel(map);
+  const props=environmentLayer(scene,groundHeight,bridge,blank);
+  const floor=props.floor;
   setFootSurface(floor);
   const geo = field.geometry,
     v = geo.attributes.position;
@@ -60,7 +79,11 @@ function village(scene: T.Scene, blank: boolean) {
     staticParts = new T.Group(),
     objects = new T.Group(),
     interior = new T.Group();
-  scene.add(field, paint(map, false, height), bridgeModel(map), objects, staticParts, interior);
+  const landscape=paint(map,false,height);
+  const rail=landscape.getObjectByName('ford-parapet');
+  if(rail)bridge.add(rail);
+  scene.add(field,landscape,bridge,objects,staticParts,interior);
+  if(!blank) scene.add(understory(ground,height,blank));
   const door = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0)!;
   const leaves = (blank ? [] : [false, true]).map((open) => {
     const g = model(door, open);
@@ -93,7 +116,8 @@ function village(scene: T.Scene, blank: boolean) {
   air.bind(objects, map, [], scene);
   tint(false, 0, false);
   return {
-    air,
+    air,objects,
+    props,
     floor,
     change(board: Board, snapshot: Snapshot) {
       if (blank) return;
@@ -119,7 +143,7 @@ function village(scene: T.Scene, blank: boolean) {
   };
 }
 
-function actor(marker: string) {
+function actor(marker: string,player:boolean) {
   const look = lookKeys.find((k) => 'ford:' + k === marker);
   const form = look
     ? looks[look].form
@@ -128,12 +152,12 @@ function actor(marker: string) {
       : marker === 'ford:ruta'
         ? 'ruta'
         : 'mira';
-  const rig = form === 'wolf' ? undefined : traveller(form === 'yan' ? 1 : form === 'ruta' ? 2 : 0, look);
+  const rig = form === 'wolf' ? undefined : traveller(form === 'yan' ? 1 : form === 'ruta' ? 2 : 0, look,player);
   const root = rig?.root ?? model({ kind: 'wolf', side: false, x: 0, z: 0 });
   const update = rig?.update ?? wolfRig(root, look);
-  root.scale.multiplyScalar(metre);
+  root.scale.multiplyScalar(metre*(rig?1.57:1.39));
   const dest = new T.Vector3();
-  return { root, update, marker, dest, down: false, heading: 0, hit: 0, hp: undefined as number | undefined };
+  return { root, update, marker, player, dest, down: false, heading: 0, hit: 0, hp: undefined as number | undefined };
 }
 function release(root: T.Object3D) {
   root.removeFromParent();
@@ -147,7 +171,7 @@ export function startVillage(
   canvas: HTMLCanvasElement,
   initial: Board,
   snapshot: Snapshot,
-  q: 'low' | 'balanced' | 'ultra',
+  q: 'low' | 'balanced' | 'high' | 'ultra',
   project: (points: Map<string, Point>) => void,
   failed: () => void,
 ) {
@@ -160,6 +184,7 @@ export function startVillage(
   graphics.choose(q);
   const settings = graphics.settings;
   const renderer = new T.WebGLRenderer({ canvas, antialias: !!settings.antialias });
+  const finish=finishPass(renderer,q);
   renderer.setPixelRatio(Math.min(devicePixelRatio, settings.pixelRatio) * settings.scale);
   renderer.shadowMap.enabled = !!settings.shadows;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -174,11 +199,33 @@ export function startVillage(
   if (settings.shadows) {
     sun.shadow.mapSize.setScalar(settings.shadows);
     Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, far: 48 });
+
+    sun.shadow.normalBias = 0.008;
+    sun.shadow.bias=-.00016;
+    sun.shadow.radius=2;
+    sun.shadow.camera.far=70;
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = 0.012;
   }
   scene.add(new T.HemisphereLight('#d8e6ff', '#9992ac', 1.04), sun, rim);
   const land = village(scene, blank);
+  const fx=magic(scene,new T.Group(),p=>new T.Vector3(p.x,land.floor(p.x,p.z),p.z));
+  const template=new T.Group();
+  scene.add(template);
+  const surface=new T.MeshBasicMaterial({color:0xff9f35,transparent:true,opacity:.23,side:T.DoubleSide,depthTest:false,depthWrite:false});
+  const border=new T.LineBasicMaterial({color:0xffde81,transparent:true,depthTest:false,depthWrite:false});
+  const shapes=['AREA_CIRCLE','AREA_CONE','AREA_SQUARE'].map(kind=>{
+    const corners=kind==='AREA_CIRCLE'?Array.from({length:64},(_,i)=>new T.Vector2(Math.cos(i*Math.PI/32),Math.sin(i*Math.PI/32))):
+      [new T.Vector2(-1,kind==='AREA_CONE'?0:-1),new T.Vector2(1,-1),new T.Vector2(1,1),...(kind==='AREA_CONE'?[]:[new T.Vector2(-1,1)])];
+    const fill=new T.Mesh(new T.ShapeGeometry(new T.Shape(corners)),surface);
+    const line=new T.LineLoop(new T.BufferGeometry().setFromPoints(corners),border);
+    fill.renderOrder=9;line.renderOrder=10;
+    fill.rotation.x=line.rotation.x=Math.PI/2;
+    template.add(fill,line);
+    return {fill,line,kind};
+  });
+  const recent=new Set<string>();
+  let follow:T.Vector3|undefined;
+  const sight=visionMesh(scene,toWorld,land.floor);
   const layer = studioLayer(scene, land.floor, sun);
   const figures = new Map<string, ReturnType<typeof actor>>();
   const ring = new T.Mesh(
@@ -187,6 +234,10 @@ export function startVillage(
   );
   ring.rotation.x = -Math.PI / 2;
   scene.add(ring);
+  const arc=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:0xffe6a3,dashSize:.089,gapSize:.042}));
+  scene.add(arc);
+  const area=new T.Mesh(new T.RingGeometry(.87,1,48),new T.MeshBasicMaterial({color:0xffbd54,transparent:true,opacity:.88,side:T.DoubleSide,depthWrite:false}));
+  area.rotation.x=-Math.PI/2;scene.add(area);
   const focus = new T.Vector3(0.5, 0, 0.4),
     ray = new T.Raycaster();
   let span = 18,
@@ -197,6 +248,9 @@ export function startVillage(
     elapsed = 0,
     selected: string | undefined;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const light=daylight(scene,sun,rim,land.objects,land.floor,reduced);
+  const reflect=riverReflection(blank?0:q==='ultra'?1024:q==='high'?640:0);
+  let desiredSpan=span,desiredAngle=angle;
   const screen = (p: Point) => {
     const x = toWorld(p.x),
       z = toWorld(p.y);
@@ -205,6 +259,10 @@ export function startVillage(
   };
   const projection = {
     screen,
+    pickObject(p:Point){
+      ray.setFromCamera(new T.Vector2(p.x*2/canvas.clientWidth-1,1-p.y*2/canvas.clientHeight),camera);
+      return land.props.pick(ray);
+    },
     world(p: Point) {
       ray.setFromCamera(
         new T.Vector2((p.x * 2) / canvas.clientWidth - 1, 1 - (p.y * 2) / canvas.clientHeight),
@@ -223,7 +281,9 @@ export function startVillage(
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
+    const ratio=renderer.getPixelRatio();
+    if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
+    canvas.parentElement?.style.setProperty('--miniature-height',Math.max(46,w*.58/span)+'px');
     const dy = (span * h) / w / 2;
     Object.assign(camera, { left: -span / 2, right: span / 2, top: dy, bottom: -dy });
     camera.position.set(28 * Math.sin(angle), 23, 28 * Math.cos(angle)).add(focus);
@@ -234,13 +294,20 @@ export function startVillage(
 
   let studioMode = false,
     playing = false;
+  let dynamic:Environment|undefined;
+  const falls=new Map<string,{origin:T.Vector3;elapsed:number}>();
+
   function update(board: Board, projection: Snapshot, instant: boolean) {
     if (Boolean(board.studioMode) !== studioMode || Boolean(board.studioPlay) !== playing) {
       playing = !!board.studioPlay;
       studioMode = !!board.studioMode;
       focus.set(studioMode && !blank ? -3.45 : 0.5, 0, studioMode && !blank ? 2 : 0.4);
+      const hero=playing&&board.tokens.find(t=>t.id===board.selectedTokenIds[0]||t.ownerUserId);
+      if(hero)focus.set(hero.x/2-15,0,hero.y/2-15);
       span = studioMode ? 13.5 : playing ? (blank ? 8.2 : 13) : 18;
       angle = studioMode ? -0.45 : playing ? -0.38 : 0.46;
+      if(playing&&!blank){span=12.8;angle=-.37;focus.x+=.43;focus.z-=.68}
+      desiredSpan=span;desiredAngle=angle;
       view();
     }
     if (projection.segments !== checked) {
@@ -255,7 +322,49 @@ export function startVillage(
       }
       checked = projection.segments;
     }
+    if(!instant&&!reduced&&dynamic&&projection.environment?.version!==dynamic.version){
+      for(const o of projection.environment?.objects??[]){
+        if(o.hp||!['bridge','deck'].includes(o.kind)||!dynamic.objects.find(p=>p.id===o.id)?.hp)continue;
+        for(const [id,a] of figures){
+          const p=a.root.position,dx=Math.abs(2*p.x+30-o.x),dz=Math.abs(2*p.z+30-o.y);
+          if((o.across?dz:dx)<(o.kind==='bridge'?4:2)&&(o.across?dx:dz)<(o.kind==='bridge'?3:1))
+            falls.set(id,{origin:p.clone(),elapsed:0});
+        }
+      }
+    }
+    land.props.sync(projection.environment);
+    dynamic=projection.environment;
+    const zone=board.spellArea;
+    template.visible=!!zone;
+    if(zone){
+      const x=(zone.x+zone.width/2)/2-15,z=(zone.y+zone.width/2)/2-15;
+      template.position.set(x,land.floor(x,z)+.04,z);
+      template.scale.setScalar(zone.width/4);
+      template.rotation.y=-zone.rotation*Math.PI/180;
+      for(const {fill,line,kind} of shapes)fill.visible=line.visible=kind===zone.kind;
+    }
+    const preview=board.environmentPreview;
+    arc.visible=Boolean(preview?.from);
+    if(preview?.from){
+      const x=preview.from.x/2-15,z=preview.from.y/2-15,a=preview.x/2-15,b=preview.y/2-15;
+      const y=land.floor(x,z)+.42,end=land.floor(a,b)+.03;
+      arc.geometry.setFromPoints(Array.from({length:25},(_,i)=>{
+        const u=i/24;
+        return new T.Vector3(x+(a-x)*u,y+(end-y)*u+4*u*(1-u),z+(b-z)*u);
+      }));
+      arc.geometry.computeBoundingSphere();arc.computeLineDistances();
+    }
+    area.visible=Boolean(preview);
+    if(preview){
+      const x=preview.x/2-15,z=preview.y/2-15;
+      area.position.set(x,land.floor(x,z)+.045,z);
+      area.scale.setScalar(preview.radius/2);
+    }
     layer.sync(projection.studio);
+    light.change(projection.studio);
+    canvas.dataset.fordTime=projection.studio?.atmosphere?.time??'day';
+    canvas.dataset.fordWeather=projection.studio?.atmosphere?.weather??'clearing';
+    sight(board.studioMode?undefined:board.stealthZones,board.tokens);
     selected = board.selectedTokenIds[0];
     const alive = new Set<string>();
     for (const t of board.tokens) {
@@ -263,17 +372,26 @@ export function startVillage(
       alive.add(t.id);
       let a = figures.get(t.id);
       const marker = t.marker ?? '';
-      if (a?.marker !== marker) {
+      if (a?.marker !== marker || a.player!==Boolean(t.ownerUserId)) {
         if (a) release(a.root);
-        a = actor(marker);
+        a = actor(marker,Boolean(t.ownerUserId));
         figures.set(t.id, a);
         scene.add(a.root);
         a.root.position.set(t.x / 2 - 15, 0, t.y / 2 - 15);
         a.heading = (t.rotation * Math.PI) / 180;
         a.root.rotation.y = a.heading;
       }
+      const fan=board.stealthZones?.find(g=>g.id===t.id)?.outer;
+      if(fan&&fan.length>5){
+        const index=Math.floor(fan.length/4)*2;
+        const dx=fan[index]!-fan[0]!,dz=fan[index+1]!-fan[1]!;
+        if(dx||dz)a.heading=Math.atan2(dx,dz);
+      }
       a.dest.set(t.x / 2 - 15, 0, t.y / 2 - 15);
-      const hp = t.resources.find((r) => r && r.maximum > 0 && /^(hp|оз|хиты)$/i.test(r.label))?.current;
+      const stats=projection.combat?.find(unit=>unit.id===t.id);
+      const hp = stats?.hp??t.resources.find((r) => r && r.maximum > 0 && /^(hp|оз|хиты)$/i.test(r.label))?.current;
+      if(hp!==undefined&&a.hp!==undefined&&hp>a.hp&&!instant&&!reduced&&!fx.busy)
+        fx.push({kind:'heal',from:a.dest.clone(),to:a.dest.clone()});
       if (hp !== undefined && a.hp !== undefined && hp < a.hp) a.hit = 0.33;
       a.hp = hp;
       a.down = hp === 0;
@@ -282,24 +400,61 @@ export function startVillage(
     for (const [id, a] of figures)
       if (!alive.has(id)) {
         release(a.root);
-        figures.delete(id);
+        figures.delete(id);falls.delete(id);
       }
+    const cue=board.combatCue;
+    if(!board.combatFocus)follow=undefined;
+    if(cue&&cue.sceneId===board.sceneId&&!recent.has(cue.id)){
+      recent.add(cue.id);
+      if(recent.size>80)recent.delete(recent.values().next().value!);
+      const attacker=figures.get(cue.source),victim=figures.get(cue.target);
+      if(attacker&&victim&&!board.studioMode&&!reduced&&!instant){
+        const from=attacker.dest.clone(),to=victim.dest.clone();
+        const tint=cue.tint&&{radiant:0xffcb45,lightning:0x5affff,nature:0x7ffc47}[cue.tint];
+        fx.push({kind:cue.kind,from,to,miss:cue.result==='miss',critical:cue.result==='critical',
+          ...(tint&&{tint}),...(cue.result==='hit'||cue.result==='critical'?{hits:[to]}:{})});
+        if(board.combatFocus)follow=from.clone().lerp(to,.55);
+      }
+    }
     land.change(board, projection);
     schedule();
   }
+  const clock = frameClock();
+  function visibility() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    previous = 0;
+    clock.reset();
+    if (!document.hidden) schedule();
+  }
+  document.addEventListener('visibilitychange', visibility);
   function schedule() {
-    if (!raf && !stop) raf = requestAnimationFrame(draw);
+    if (!raf && !stop && !document.hidden) raf = requestAnimationFrame(draw);
   }
   function draw(now: number) {
     raf = 0;
     if (stop) return;
-    if (now - previous < 1000 / Math.min(30, settings.fps) - 1) {
+    if (!clock.tick(now, Math.min(30, settings.fps))) {
       schedule();
       return;
     }
-    const dt = Math.min(0.09, (now - previous) / 1000);
+    const dt = previous ? Math.min(0.09, (now - previous) / 1000) : 0;
     previous = now;
     elapsed += dt;
+    fx.frame(dt);
+    if(Math.abs(span-desiredSpan)+Math.abs(angle-desiredAngle)>1e-5){
+      const blend=reduced?1:1-Math.exp(-dt*15);
+      span+=(desiredSpan-span)*blend;
+      angle+=(desiredAngle-angle)*blend;
+      view();
+    }
+    light.frame(elapsed,focus);
+    if(follow){
+      focus.lerp(follow,1-Math.exp(-dt*9));
+      camera.position.set(28*Math.sin(angle),23,28*Math.cos(angle)).add(focus);
+      camera.lookAt(focus);camera.updateMatrixWorld();
+      if(focus.distanceTo(follow)<.01)follow=undefined;
+    }
     const points = new Map<string, Point>(),
       visible: T.Group[] = [];
     ring.visible = false;
@@ -315,35 +470,64 @@ export function startVillage(
         p.z += (dz * distance) / d;
         a.heading = Math.atan2(dx, dz);
       }
-      p.y = land.floor(p.x, p.z) + 0.012;
+      const fall=falls.get(id);
+      if(fall){
+        fall.elapsed+=dt;
+        const u=Math.min(1,fall.elapsed/.52),v=T.MathUtils.smoothstep(fall.elapsed,.52,1.42);
+        p.lerpVectors(fall.origin,a.dest,v);
+        const low=land.floor(fall.origin.x,fall.origin.z);
+        p.y=T.MathUtils.lerp(fall.origin.y,low,u*u)*(1-v)+v*land.floor(a.dest.x,a.dest.z)+.012;
+        if(v===1)falls.delete(id);
+      }else {
+        // Follow the centre of the moving stance over a riser. Feet still solve
+        // independently against the actual tread under each sole.
+        const level=land.floor(p.x,p.z);
+        if(!reduced&&d>.00001&&d>distance&&Math.abs(level-p.y)<.2){
+          const stride=Math.min(.083,d-distance),ux=dx*stride/d,uz=dz*stride/d;
+          const front=land.floor(p.x+ux,p.z+uz),back=land.floor(p.x-ux,p.z-uz);
+          p.y=level+.012+(Math.abs(front-back)<.16?(front+back-2*level)*.32:0);
+        }else p.y=level+.012;
+      }
       if (id === selected) {
         ring.visible = true;
         ring.position.copy(p);
         ring.position.y += 0.028;
       }
       posture(root, a.down, dt, reduced);
-      root.userData.recoil = reduced ? 0 : a.hit / 0.33;
+      pose(root,a.dest,fx.active,fx.progress,false);
+      root.userData.combat=Boolean(fx.active&&(same(a.dest,fx.active.from)||same(a.dest,fx.active.to)));
+      root.userData.recoil=reduced?0:Math.max(root.userData.recoil,a.hit/.33);
       a.hit = Math.max(0, a.hit - dt);
-      a.update(elapsed, dt, distance / metre, a.heading);
+      a.update(elapsed, dt, distance / metre, root.userData.face??a.heading);
       points.set(id, screen({ x: toPixel(p.x), y: toPixel(p.z) }));
       if (id === selected) visible.unshift(root);
       else visible.push(root);
     }
+    land.props.animate(reduced?1:dt,elapsed);
+    for(const o of dynamic?.objects??[]){
+      const x=o.x/2-15,z=o.y/2-15;
+      const offset=land.props.display(o,visible.some(r=>Math.hypot(r.position.x-x,r.position.z-z)<.215));
+      const v=offset ? offset.clone() : new T.Vector3(x,land.floor(x,z),z);
+      v.y+=o.kind==='chandelier'&&o.hp?1.5:.15;
+      v.project(camera);
+      points.set(o.id,{x:(1+v.x)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2});
+    }
     project(points);
     clearView(camera, visible, visible.length >= 2);
     land.air.update(
-      elapsed,
+      reduced?0:elapsed,
       reduced ? 0 : dt,
-      0,
+      light.mode,
       true,
-      false,
+      light.night,
       camera,
-      settings.particles,
+      light.density,
       Boolean(settings.atmosphere),
       focus,
       settings.range,
     );
-    drawSpatial(renderer, scene, camera);
+    reflect.paint(renderer,scene,camera,field,elapsed,reduced);
+    finish.paint(camera,()=>drawSpatial(renderer,scene,camera));
     canvas.dataset.spatialReady = 'true';
     canvas.dataset.fordFigures = String(figures.size);
     canvas.dataset.fordDown = String(
@@ -367,6 +551,7 @@ export function startVillage(
     projection,
     update,
     pan(dx: number, dy: number) {
+      follow=undefined;
       const f = span / canvas.clientWidth;
       focus.x = T.MathUtils.clamp(
         focus.x - f * (dx * Math.cos(angle) + dy * Math.sin(angle) * 1.58),
@@ -381,21 +566,34 @@ export function startVillage(
       view();
       schedule();
     },
+    orbit(delta:number) {
+      follow=undefined;
+      desiredAngle+=delta;
+      angle=desiredAngle;
+      view();schedule();
+    },
     camera(action: string) {
       if (action === 'fit') {
-        span = 18;
-        angle = 0.46;
+        desiredSpan = 18;
+        desiredAngle = 0.46;
         focus.set(0.5, 0, 0.4);
-      } else if (action === 'rotate') angle += Math.PI / 2;
-      else span = T.MathUtils.clamp(span * (action === 'in' ? 0.75 : 4 / 3), 3, 52);
+      } else if (action === 'rotate') desiredAngle += Math.PI / 2;
+      else desiredSpan = T.MathUtils.clamp(desiredSpan * (action === 'in' ? 0.75 : 4 / 3), 3, 52);
       view();
       schedule();
     },
     dispose() {
       stop = true;
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', visibility);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
+      for(const {fill,line} of shapes){fill.geometry.dispose();line.geometry.dispose()}
+      template.removeFromParent();surface.dispose();border.dispose();
+      finish.dispose();fx.dispose();light.dispose();reflect.dispose();
+      land.props.clear();land.air.dispose();
+      arc.geometry.dispose();arc.material.dispose();
+      area.geometry.dispose();area.material.dispose();
       layer.dispose();
       release(scene);
       sun.shadow.dispose();

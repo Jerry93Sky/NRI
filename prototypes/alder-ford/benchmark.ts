@@ -6,6 +6,7 @@ const unknown = 'UNKNOWN';
 const version = 'ford-1';
 const build = import.meta.env.VITE_SPATIAL_SHA ?? 'development';
 type Actions = {
+  models: () => number;
   pan: () => void;
   interior: (i: number) => void;
   street: () => void;
@@ -112,6 +113,8 @@ export function performanceTest(renderer: WebGLRenderer, a: Actions) {
     textures: number;
     size: number[];
     heap: number | string;
+    intervals: number[];
+    models: number;
   }[] = [];
   const interactions: Record<string, number> = {};
   const click = (s: string) => {
@@ -130,11 +133,14 @@ export function performanceTest(renderer: WebGLRenderer, a: Actions) {
   async function timed(name: string, run: () => void) {
     const start = performance.now(),
       prev = frames.length;
+    performance.mark('ford.' + name);
     run();
+    performance.mark('ford.' + name + '.sync');
     while (frames.length === prev) {
       if (performance.now() - start > 8000) throw Error('Нет кадров');
       await wait(5);
     }
+    performance.mark('ford.' + name + '.frame');
     interactions[name] = Math.round(performance.now() - start);
   }
   async function step(name: string, run: () => Promise<void>) {
@@ -155,6 +161,8 @@ export function performanceTest(renderer: WebGLRenderer, a: Actions) {
     const elapsed = performance.now() - s;
     rows.push({
       name,
+      intervals: frames.map((x) => +x.toFixed(2)),
+      models: a.models(),
       elapsed: Math.round(elapsed),
       fps: frames.length ? +((1000 * frames.length) / elapsed).toFixed(1) : null,
       frameMs: sample(frames),
@@ -252,6 +260,10 @@ export function performanceTest(renderer: WebGLRenderer, a: Actions) {
       size: windowSize(),
       initialMs: first || null,
       interactions,
+      marks: performance
+        .getEntriesByType('mark')
+        .filter((e) => e.name.startsWith('ford.'))
+        .map((e) => [e.name, +e.startTime.toFixed(2)]),
       rows,
       errors,
       losses: graphics.losses,

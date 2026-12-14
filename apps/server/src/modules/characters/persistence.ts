@@ -562,6 +562,7 @@ export async function bindCharacterPlacement(ctx: CampaignContext, key: string, 
     if (token.version === 2147483647) fail(409, 'INVALID_TRANSITION');
     const row = await activeCharacter(ctx, input.characterId);
     if (input.characterId && !row) fail(404, 'NOT_FOUND');
+    if (row?.kind==='NPC' && token.ownerUserId) fail(409, 'INVALID_TRANSITION');
     const [updated] = await ctx.tx.update(tokens).set({ characterId: input.characterId,manualCharacter:row?.packageId===manualSheet.pin.packageId, version: token.version + 1 })
       .where(and(eq(tokens.id, token.id), eq(tokens.version, token.version))).returning({ version: tokens.version });
     if (!updated) fail(409, 'REVISION_CONFLICT');

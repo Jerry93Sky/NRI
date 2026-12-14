@@ -1,5 +1,6 @@
+import { signIn } from './ford-lab-session.mjs';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const { chromium, expect } = createRequire(process.cwd() + '/apps/web/package.json')('@playwright/test');
 const home = '.data/spatial-lab/',
@@ -8,22 +9,64 @@ const { creds, campaignId } = JSON.parse(readFileSync(home + 'demo.json', 'utf8'
 assert.ok(creds.every((u) => u.email.endsWith('@example.test')));
 const browser = await chromium.launch({ args: ['--enable-gpu', '--use-angle=d3d11'] });
 const errors = [];
+const race = process.argv.includes('--door-race');
+let door404 = 0,
+  aborted = 0;
 async function open(i) {
   const p = await browser.newPage({ viewport: { width: 1600, height: 940 }, locale: 'ru-RU' });
+  if (i && race) {
+    // Deterministic transport queue at scene boundaries. Preserve the native abort signal.
+    await p.addInitScript(() => {
+      const send = window.fetch;
+      window.fetch = async (path, init) => {
+        if (String(path).endsWith('/doors') && (!init?.method || init.method === 'GET')) {
+          await new Promise((resolve) => setTimeout(resolve, 1100));
+          if (init?.signal?.aborted) console.debug('door request cancelled');
+        }
+        return send(path, init);
+      };
+    });
+    p.on('console', (m) => {
+      if (m.text() === 'door request cancelled') aborted++;
+    });
+    p.on('response', (res) => {
+      if (res.status() === 404 && res.url().endsWith('/doors')) door404++;
+    });
+  }
   p.on('pageerror', (e) => {
     errors.push(e.name);
     console.log(String(e).slice(0, 200));
   });
+  if (process.argv.includes('--audit')) {
+    const log = (...args) => console.log('scope', Date.now(), i, ...args);
+    p.on('websocket', (ws) =>
+      ws.on('framereceived', ({ payload }) => {
+        if (typeof payload !== 'string' || !payload.startsWith('42[')) return;
+        const [event, data] = JSON.parse(payload.slice(2));
+        if (
+          [
+            'scene:activated',
+            'scene:visibility:invalidated',
+            'spatial:invalidated',
+            'campaign:membership_changed',
+          ].includes(event)
+        )
+          log(event, data?.sceneId ?? data?.scene?.id);
+      }),
+    );
+    p.on('request', (req) => {
+      if (req.url().endsWith('/doors')) log('read', new URL(req.url()).pathname);
+    });
+    p.on('response', (res) => {
+      if (res.url().endsWith('/doors')) log('status', res.status(), new URL(res.url()).pathname);
+    });
+  }
   p.on('response', (r) => {
     if (r.status() >= 400) console.log(r.status(), new URL(r.url()).pathname.split('/').pop());
   });
   p.setDefaultTimeout(7500);
   const { email, password } = creds[i];
-  const r = await p.request.post(origin + '/api/auth/login', {
-    data: { email, password },
-    headers: { Origin: origin },
-  });
-  assert.ok(r.ok(), 'login ' + r.status());
+  await signIn(p, origin, { email, password });
   await p.goto(origin + '/#campaigns/' + campaignId + '/table');
   await p.getByTestId('spatial-profile').selectOption(i ? 'low' : 'balanced');
   await p.locator('[data-spatial-ready=true]').waitFor({ timeout: 26000 });
@@ -69,8 +112,10 @@ try {
   await expect(g.locator('.ws header')).toContainText(title);
   const draft = (await scenes()).find((s) => s.title.endsWith(title));
   const url = origin + '/api/scenes/' + draft.id;
+  if (process.argv.includes('--audit')) console.log('maps', original.id, draft.id);
   const read = async (p) => (await (await p.request.get(url + '/spatial')).json()).studio;
-  const rev = async (n) => expect(g.locator('.ws')).toHaveAttribute('data-revision', String(n));
+  let extra = 0;
+  const rev = async (n) => expect(g.locator('.ws')).toHaveAttribute('data-revision', String(n + extra));
   const canvas = g.getByTestId('spatial-board');
   await g.locator('.ws-library').click();
   await click('Мои наборы');
@@ -112,6 +157,11 @@ try {
   await shot(g, 'detail');
   await g.locator('.ws-right').waitFor();
   await g.locator('[title="Материал 2"]').click();
+  if (process.argv.includes('--audit')) {
+    const fields = g.locator('.ws-right input[type=range]');
+    await fields.nth(0).press('ArrowRight');
+    await fields.nth(1).press('ArrowRight');
+  }
   await click('Готово');
   await rev(2);
   await g.locator('button[title="Отменить правку карты"]').click();
@@ -126,6 +176,47 @@ try {
   });
   assert.equal(result.status(), 409);
   console.log('edit and history ok');
+  if (process.argv.includes('--audit')) {
+    const edited = now.props.find((p) => p.material === 1);
+    assert.ok(edited.scale !== 1 && edited.angle !== 0);
+    const next = async () => {
+      extra++;
+      await rev(4);
+    };
+    const hit = async () => {
+      await g.waitForTimeout(640);
+      await g.mouse.click(694, 421);
+    };
+    await hit();
+    await click('Копировать');
+    await click('Поставить');
+    await next();
+    assert.equal((await read(g)).props.length, 14);
+    await hit();
+    await click('Удалить');
+    await next();
+    assert.equal((await read(g)).props.length, 7);
+    const undo = async () => {
+      await g.locator('button[title="Отменить правку карты"]').click();
+      await next();
+    };
+    await undo();
+    await undo();
+    await hit();
+    await click('Разгруппировать');
+    await next();
+    assert.equal(new Set((await read(g)).props.map((p) => p.group)).size, 7);
+    await undo();
+    await g.locator('.ws-library').click();
+    await click('Отдельные предметы →');
+    await g.locator('.ws-shelf button').first().click();
+    await g.locator('.ws-right .ws-gold, .ws-actions .ws-gold').first().click();
+    await next();
+    assert.equal((await read(g)).props.length, 8);
+    await undo();
+    console.log('scale, rotation, copy, delete, ungroup, item OK');
+  }
+
   await g.locator('.ws nav button').nth(2).click();
   await click('Лесная поляна с домом');
   await click('Поставить');
@@ -168,6 +259,8 @@ try {
     frames.at(-1),
     frames.filter((t) => t > 250).length,
   );
+  if (process.argv.includes('--audit'))
+    writeFileSync(home + 'studio-' + Date.now() + '.json', JSON.stringify({ raf: samples, canvas: frames }));
   console.log('draft ready', title);
   const a = await open(1),
     b = await open(2);
@@ -208,6 +301,12 @@ try {
     if (current && !current.isActive)
       await api('scenes/' + current.id + '/archive', { expectedVersion: current.version }, 'PUT');
     console.log('village restored');
+    if (race) {
+      await g.waitForTimeout(1700);
+      console.log('delayed doors', door404, aborted);
+      assert.equal(door404, 0);
+      assert.ok(aborted > 0);
+    }
   };
   try {
     for (const [i, t] of heroes.entries()) {

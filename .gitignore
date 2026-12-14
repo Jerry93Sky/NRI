@@ -28,3 +28,13 @@ Thumbs.db
 *.tmp
 .idea/
 .vscode/
+/apps/server/dist-r71/
+/apps/web/dist-r71/
+/apps/server/dist-r72/
+/apps/web/dist-r72/
+/apps/server/dist-r73/
+/apps/web/dist-r73/
+/apps/server/dist-r74/
+/apps/web/dist-r74/
+/apps/server/dist-r75/
+/apps/web/dist-r75/

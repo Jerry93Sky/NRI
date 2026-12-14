@@ -1,5 +1,27 @@
 # NRI Platform
 
+[R8 · Alder Ford after rain](docs/releases/R8_VISUALS.md) · 3D tabletop, shared lighting and weather, reflections, new materials and character footing on bridge steps.
+
+[R7.4.2 · Tabletop interface](docs/releases/R742_TABLE.md) · hero portrait, d20, turn order, ability cards and equipment in the 3D scene.
+
+[R7.4.1 · Player and GM turns](docs/releases/R741_TURNS.md) · end your own turn, GM-controlled NPCs and hotbar filters by action cost.
+
+[R7.4 · 3D combat](docs/releases/R74_COMBAT.md) · targeting, attack animations, spell templates and GM damage review in the opt-in Alder Ford scene.
+
+[R7.3 · Interactive 3D environment](docs/releases/R73_ENVIRONMENT.md) · spreading fires, collapsing spans, falling chandeliers and throwable inventory items in the opt-in Alder Ford scene.
+
+[R7.2 · 3D stealth](docs/releases/R72_STEALTH.md) · sight cones, cover, readied ambushes and attacks with advantage in Alder Ford.
+
+[R7.1 · Turn economy](docs/releases/R71_ECONOMY.md) · actions, reactions, Dash and remaining movement on the D&D tabletop.
+
+[R7.0 · Combat HUD](docs/releases/R7_HOTBAR.md) · tabletop character actions, painted icons, tooltips and a turn order strip.
+
+[Friends session audit in Russian](docs/releases/FRIENDS_SESSION_AUDIT.md) · six local scenarios and an [interactive combat HUD concept](docs/releases/session-hud.html).
+
+[Alder Ford and World Studio performance](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · incremental object updates, frame pacing and Low measurements on Radeon RX Vega M GL and Intel HD 630. Isolated lab, manual acceptance pending.
+
+[Local performance audit](docs/testing/FORD_LOCAL_AUDIT.md) · repeatable standalone village, tabletop and World Studio measurements, long-session logging and individual graphics setting trials.
+
 [World Studio](docs/releases/WORLD_STUDIO.md) · in the lab the GM can create a map, place a camp, prepare an encounter and run combat on one board. [In-app capture](docs/releases/world-wheel.png)
 
 [Alder Ford in a server campaign](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · two heroes and six animated bestiary figures share server positions and access control in the open lab. The GM can change appearances and read ability cards. [Setup](docs/architecture/SPATIAL_INTEGRATION.md) · [Player view](docs/releases/ford-player.png)

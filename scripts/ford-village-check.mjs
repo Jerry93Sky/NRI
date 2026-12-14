@@ -1,3 +1,4 @@
+import { signIn } from './ford-lab-session.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -17,6 +18,13 @@ const browser = await chromium.launch({
 const errors = [];
 try {
   const pages = [];
+  const timing = [];
+  const measure = async (name, fn) => {
+    const start = performance.now();
+    const value = await fn();
+    timing.push([name, Math.round(performance.now() - start)]);
+    return value;
+  };
   const canvas = (p) => p.getByTestId('spatial-board');
   const token = (p, name) => p.locator('[data-spatial-token]').filter({ hasText: name });
   for (const [i, { email, password }] of creds.entries()) {
@@ -29,11 +37,7 @@ try {
     p.on('console', (m) => {
       if (m.type() === 'error') console.log(m.text().slice(0, 200));
     });
-    const res = await p.request.post(base + '/api/auth/login', {
-      data: { email, password },
-      headers: { Origin: base },
-    });
-    assert.ok(res.ok(), 'lab sign-in ' + res.status());
+    await signIn(p, base, { email, password });
     await p.goto(base + '/#campaigns/' + campaignId + '/table');
     await expect(p.locator('.live-status')).toHaveText('Live', { timeout: 20000 });
     const q = ['balanced', 'low', 'ultra'][i];
@@ -75,6 +79,7 @@ try {
   const get = async (p, name) => (await tokens(p)).find((t) => t.name === name);
   const api = async (p, id, body) =>
     p.request.patch(base + '/api/tokens/' + id, { headers: { Origin: base }, data: body });
+  let rolled = false;
   const move = async (x, y) => {
     const v = await get(mira, 'Мира');
     const s = io(base, {
@@ -90,9 +95,18 @@ try {
       s.connect();
       await once(s, 'connect', { signal: AbortSignal.timeout(6000) });
       assert.ok((await s.timeout(5000).emitWithAck('campaign:join', campaignId)).ok);
-      return await s
-        .timeout(6000)
-        .emitWithAck('token:move', { tokenId: v.id, expectedVersion: v.version, x, y });
+      if (!rolled) {
+        const input = { campaignId, expression: '1d20', requestId: crypto.randomUUID() };
+        const roll = () => s.timeout(6000).emitWithAck('dice:roll', input);
+        const first = await roll();
+        assert.ok(first.ok);
+        assert.equal((await roll()).roll.id, first.roll.id);
+        rolled = true;
+        console.log('D20 and duplicate request passed');
+      }
+      return await measure('move ACK', () =>
+        s.timeout(6000).emitWithAck('token:move', { tokenId: v.id, expectedVersion: v.version, x, y }),
+      );
     } finally {
       s.disconnect();
     }
@@ -138,8 +152,10 @@ try {
     if (action === 'Open') assert.equal((await move(21, 29)).error, 'MOVE_BLOCKED');
     await door(action).waitFor();
     {
+      const before = performance.now();
       await door(action).click();
       await expect(door(next)).toBeVisible();
+      timing.push([action + ' UI', Math.round(performance.now() - before)]);
       await yan.waitForTimeout(800);
       assert.equal(
         (await (await yan.request.get(sp + '/spatial')).json()).segments.find((s) => s.kind === 'DOOR').open,
@@ -158,13 +174,18 @@ try {
   const m = token(mira, 'Мира');
   await m.click();
   const box = await m.boundingBox();
+  const clickTime = performance.now();
   await mira.mouse.click(box.x + box.width / 2 + 40, box.y + box.height * 0.8 + 50);
   await expect(m).not.toHaveAttribute('data-y', '31');
   const current = await m.getAttribute('data-y');
   await expect(token(yan, 'Мира')).toHaveAttribute('data-y', current);
+  timing.push(['click to peer DOM confirmed', Math.round(performance.now() - clickTime)]);
+  const reloadTime = performance.now();
   await yan.reload();
   await expect(canvas(yan)).toHaveAttribute('data-ford-figures', '8', { timeout: 25000 });
   await expect(token(yan, 'Мира')).toHaveAttribute('data-y', current);
+  timing.push(['reload to figures', Math.round(performance.now() - reloadTime)]);
+  console.log('local timing ms', JSON.stringify(timing));
   await yan.getByTestId('spatial-profile').selectOption('classic');
   await yan.locator('.table-canvas canvas').waitFor();
   await yan.getByTestId('spatial-profile').selectOption('balanced');

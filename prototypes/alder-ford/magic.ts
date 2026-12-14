@@ -51,10 +51,27 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
   const pose = new T.Object3D();
   batch.add(core, wave, particles);
   batch.visible = false;
+  const glow=new T.PointLight(0xffdb94,0,2.1);
+  batch.add(glow);
+  const tail=new T.PlaneGeometry(1,1,16,1);
+  const trail=new T.Mesh(tail,mat);
+  const cast=new T.Mesh(new T.RingGeometry(.92,1,8,1),mat);
+  const inner=new T.Mesh(new T.RingGeometry(.71,.74,32),mat);
+  cast.add(inner);
+  trail.frustumCulled=false;
+  batch.add(trail,cast);
+  const knot=new T.Vector3();
   const queue: Effect[] = [];
   let clock = 0,
     progress = 0;
   return {
+    dispose(){
+      batch.removeFromParent();
+      tail.dispose();cast.geometry.dispose();inner.geometry.dispose();
+      particles.dispose();particles.geometry.dispose();
+      core.geometry.dispose();core.material.dispose();wave.geometry.dispose();
+      mat.dispose();aura.material.map?.dispose();aura.material.dispose();glow.dispose();
+    },
     get active() {
       return queue[0];
     },
@@ -91,11 +108,11 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
           b.x += 0.22;
           b.z -= 0.14;
         }
-        mat.color.setHex(hues[e.kind]);
-        mat.opacity = Math.min(1, (1 - t) * 3.3) * (melee ? 0.48 : 1);
+        mat.color.setHex(e.critical&&t>.45?0xffbe29:e.tint??hues[e.kind]);
+        mat.opacity = Math.min(1, (1 - t) * 3.3) * (melee&&!e.critical ? 0.48 : 1);
         const hit = Math.max(0, (t - 0.45) / 0.55),
           fly = T.MathUtils.smoothstep(t, melee ? 0.23 : 0.12, 0.48);
-        wave.visible = !e.miss && !melee && e.kind !== 'shot';
+        wave.visible = !e.miss && (Boolean(e.critical)||(!melee && e.kind !== 'shot'));
         particles.visible = !melee || (!e.miss && t > 0.39 && t < 0.69);
         core.visible = !melee;
         aura.visible = !melee || (!e.miss && hit > 0 && hit < 0.43);
@@ -110,6 +127,25 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
           p.y += (e.kind === 'shot' ? 0.035 : e.kind === 'strike' ? 0.12 : 0.32) * Math.sin(Math.PI * u);
         };
         path(core.position, fly);
+        const spell=!melee&&e.kind!=='shot'&&graphics.settings.magic>0;
+        cast.visible=spell&&t<.39;
+        cast.position.copy(a);
+        cast.rotation.set(Math.PI/2,0,t*6);
+        cast.scale.setScalar(.24*Math.sin(Math.PI*Math.min(1,t/.39)));
+        trail.visible=spell&&fly>0&&hit<.44;
+        if(trail.visible){
+          const vertices=tail.attributes.position;
+          for(let j=0;j<=16;j++){
+            const fraction=j/16;
+            path(knot,Math.max(0,fly-(1-fraction)*.45*(1-hit/.44)));
+            const width=.037*fraction*(1-hit/.44);
+            vertices.setXYZ(j,knot.x,knot.y+width,knot.z);
+            vertices.setXYZ(j+17,knot.x,knot.y-width,knot.z);
+          }
+          vertices.needsUpdate=true;
+        }
+        glow.position.copy(core.position);glow.color.copy(mat.color);
+        glow.intensity=(e.critical ? 2.2 : melee ? .16 : 1.55)*mat.opacity*Math.sin(Math.PI*t);
         aura.position.copy(core.position);
         aura.material.color.copy(mat.color);
         aura.scale.setScalar(melee ? 0.34 : 0.68 + hit * 0.72);
@@ -118,7 +154,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         core.scale.set(1 - hit, 1 - hit, (e.kind === 'shot' ? 4 : e.kind === 'ice' ? 2.9 : 1) * (1 - hit));
         wave.position.copy(b);
         wave.position.y -= 0.14;
-        wave.scale.setScalar(0.61 * Math.sqrt(hit));
+        wave.scale.setScalar((e.critical ? .92 : .61) * Math.sqrt(hit));
         particles.count = graphics.settings.magic;
         for (let j = 0; j < particles.count; j++) {
           const h = j * 2.39996,

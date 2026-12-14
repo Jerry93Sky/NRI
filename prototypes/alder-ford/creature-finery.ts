@@ -267,6 +267,8 @@ export function robes(look: CreatureLook, head: Kit, chest: Kit, pendants: Kit) 
 }
 
 // Animal adornments are pooled with the rig, never added to the terrain or collision map.
+// Tapered, recurved tufts. The same geometry is reused across each animated mane.
+const tuft=form([[-.52,.25,.23],[-.23,.47,.42],[.07,.39,.33,.06],[.35,.17,.19,.2],[.52,.01,.01,.36]],0,9);
 export function crown(look: CreatureLook, neck: T.Bone, body: T.Bone) {
   const head = new Kit(),
     back = new Kit();
@@ -301,16 +303,23 @@ export function crown(look: CreatureLook, neck: T.Bone, body: T.Bone) {
             side * 0.37,
           );
       }
+      for(let j=0;j<68;j++){
+        const along=back.rand(), down=back.rand();
+        const fur=back.pick(['#3f392d','#57533a','#473d31','#63603d','#62563d','#332d26']);
+        back.add(side*(.09+down*.068),.259-.198*down-.15*along,.273-along*.53,
+          .019+.024*back.rand(),.089+.059*back.rand(),.024,fur,tuft,
+          -1.72-.43*down,side*.13,-side*(.21+back.rand()*.23));
+      }
       for (let j = 0; j < 9; j++) {
         back.add(
           0.162 * side,
           0.128 - 0.063 * (j % 3),
           0.253 - 0.059 * j,
-          0.087,
-          0.266,
-          0.136,
-          j % 3 ? '#5c632c' : '#899341',
-          leaf,
+          0.056,
+          0.207,
+          0.062,
+          j % 3 ? '#756340' : '#aea471',
+          tuft,
           -1.02,
           0,
           -side * 0.77,

@@ -1,0 +1,37 @@
+.table-main .studio-full .ws > header .ed-season {font:14px Georgia;color:#e4c995}
+.table-main .studio-full .ws > header .ed-quality {padding:5px 8px;border:1px solid #bd955d8c;border-radius:8px 3px;background:#0b1828;color:#fce5b5;font:13px system-ui}
+.table-main .studio-full .ws .ed-climate {
+  z-index:12;top:118px;left:15px;width:min(360px,92vw);max-height:calc(100dvh - 149px);gap:10px;
+  & h2 {font:22px Georgia;color:var(--ed-light)}
+  & button {font:14px Georgia;padding:8px 4px;cursor:pointer}
+  & h2 button {border-radius:50%;width:30px;font:18px/12px Georgia}
+  & label, & small {font:13px system-ui;color:#c2d5dd}
+  & input {display:block;width:100%;accent-color:var(--ed-aqua);padding:0;margin:6px 0}
+  & .ed-cycle,& .ed-skies {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  & .ed-cycle {grid-template-columns:repeat(4,1fr)}
+  & .ed-cycle button::before {content:"";height:42px;display:block;margin:-6px -2px 6px;border-radius:8px 2px;background:radial-gradient(circle at 54% var(--rise),#fffee6 6%,transparent 9%),linear-gradient(var(--upper),var(--lower))}
+  & [data-time=dawn]{--rise:76%;--upper:#405782;--lower:#f8bc97}
+  & [data-time=day]{--rise:32%;--upper:#347998;--lower:#bbe3d8}
+  & [data-time=sunset]{--rise:80%;--upper:#703849;--lower:#ffac39}
+  & [data-time=night]{--rise:45%;--upper:#080a21;--lower:#2a4779}
+  & [data-weather=clearing]{grid-column:span 2}
+  & .ed-apply:enabled {font-weight:bold;background:var(--ed-gilding);color:#28180e;padding:11px}
+}
+.table-main .studio-full:has(.ed-climate) .ws-dock {visibility:hidden}
+@media(max-width:1420px){.table-main .studio-full .ws > header .ed-season{display:none}}
+@media(max-width:1170px){.table-main .studio-full .ws > header strong {font-size:0;padding:0;min-width:36px}}
+@media(max-width:1010px){.table-main .studio-full .ws .ed-climate {top:158px;max-height:calc(100dvh - 185px)}}
+
+.studio-full .spatial-anchor:has(.r74-stats) {height:var(--miniature-height,48px);transform:translate(-50%,-92%)}
+.studio-full .spatial-anchor:has(.r74-stats) .r74-stats {bottom:calc(100% + 6px)}
+.table-main:has(.studio-full .ws[data-photo=true]) {
+  & :is(.r7-bar,.r7-turn,.r7-command,.r74-review,.r7-retry),
+  & .studio-full > :not(.ws,canvas), & .ws[data-photo=true] > :not(.ed-return) {display:none!important}
+  & .ws::before {display:none}
+}
+.studio-full .ws .ed-return {
+  position:absolute;right:12px;top:10px;padding:8px 14px;opacity:0;
+  background:#101f2a;border-color:#ffc875;transition:opacity .2s;
+}
+.studio-full .ws .ed-return:is(:hover,:focus-visible) {opacity:1}
+@media(hover:none){.studio-full .ws .ed-return{opacity:.9}}

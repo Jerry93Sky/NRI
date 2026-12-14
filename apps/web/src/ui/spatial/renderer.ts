@@ -1,3 +1,4 @@
+import { visionMesh } from '../../../../../prototypes/alder-ford/vision-mesh';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PublicToken } from '@nri/contracts';
@@ -10,6 +11,7 @@ const shade = (color: string) => new T.Color(color);
 const budget = {
   low: { resolution: 0.75, shadow: 0, foliage: 1, fps: 30 },
   balanced: { resolution: 1, shadow: 512, foliage: 2, fps: 45 },
+  high: { resolution: 1.4, shadow: 1024, foliage: 3, fps: 60 },
   ultra: { resolution: 1.75, shadow: 1024, foliage: 3, fps: 60 },
 };
 function release(node: T.Object3D) {
@@ -328,6 +330,7 @@ export function startBoard(
     onFailure();
   };
   canvas.addEventListener('webglcontextlost', lost);
+  const sight=visionMesh(world,n=>n*scale.pixel,()=>0);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last = p.objects,
     lastScene = scene;
@@ -342,6 +345,7 @@ export function startBoard(
         last = next.objects;
         lastScene = projection;
       }
+      sight(next.stealthZones,next.tokens);
       const present = new Set<string>();
       for (const t of next.tokens) {
         if (t.sceneId !== next.sceneId) continue;
@@ -380,6 +384,7 @@ export function startBoard(
       focus.z = T.MathUtils.clamp(focus.z + (a.y - b.y) * scale.pixel, 0, h);
       view();
     },
+    orbit(delta:number){angle+=delta;view()},
     camera(action: string) {
       if (action === 'fit') {
         zoom = 1;
