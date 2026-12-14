@@ -195,6 +195,12 @@ export async function availableActions(ctx: CampaignContext, id: string, sceneId
         })
         .map((a) => {
           const presentation = dndLevelOneActionInput(d, a.id, values);
+          // Probe only standard d20 attacks with a fixed roll. Never consume a real die during preview.
+          const probe=levelOne&&presentation.manualDifficulty==='armour-class'&&isDndD20Action(d,a)?
+            executeRuleAction(d,{formId:row.formId,actionId:a.id,values,states,difficulty:10},()=>10):undefined;
+          const aimProfile=probe?.ok?{bonus:probe.value.score-10,
+            critical:hasExpandedDndRules(d.version)&&Number(values['fighter-champion'])===1&&/^(weapon-|unarmed-)/.test(a.id)?19:20,
+            advantage:Boolean(dndActionCircumstances(d,a.id,values,states)?.advantage)}:undefined;
           const weaponReach = weapon && edition && a.id.startsWith('weapon-attack-') ? boardAttackReach(edition, weapon) : null;
           const spells = presentation.spells?.map(spell => {
             const reach = edition && presentation.manualDifficulty === 'armour-class' ? boardAttackReach(edition, null, spell.id) : null;
@@ -213,6 +219,7 @@ export async function availableActions(ctx: CampaignContext, id: string, sceneId
             audience: a.audience,
             ...(isDndD20Action(d, a) && { d20: true as const }),
             ...presentation,
+            ...(aimProfile&&{aimProfile}),
             ...(spells && { spells }),
             ...(weapon && weaponReach && { attackCard: {
               name: weapon.label,

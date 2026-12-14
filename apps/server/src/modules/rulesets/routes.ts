@@ -1,3 +1,4 @@
+import {publishCombat} from '../geometry/combat.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { randomInt } from 'node:crypto';
@@ -194,7 +195,7 @@ export function registerRulesRoutes(app: FastifyInstance, io: Server) {
     ),
   );
   async function notify(campaignId: string, characterId: string, runId: string, applied: boolean) {
-    await publishCharacterChanged(io, campaignId, characterId, undefined, applied ? undefined : runId);
+    await Promise.all([publishCombat(io,campaignId,runId),publishCharacterChanged(io, campaignId, characterId, undefined, applied ? undefined : runId)]);
     const [row] = await db
       .select({ msg: messages, name: users.displayName })
       .from(messages)

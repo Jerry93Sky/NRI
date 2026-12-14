@@ -83,6 +83,7 @@ export const studioSchema = z.strictObject({
   dusk: z.boolean(),
   private: z
     .strictObject({
+      shareNpcDefence:z.boolean().optional(),
       kits: z
         .array(z.strictObject({ name: z.string().trim().min(1).max(32), parts: props.min(1).max(40) }))
         .max(12),
@@ -147,7 +148,27 @@ export function reachObject(o:WorldObject,p:ScenePoint){
   return Math.hypot(Math.max(0,Math.abs(p.x-o.x)-e.x),Math.max(0,Math.abs(p.y-o.y)-e.y));
 }
 export const environmentNames:Record<EnvironmentKind,string>={bridge:'Деревянный мост',deck:'Настил',chandelier:'Люстра',book:'Книга',bottle:'Бутылка',stone:'Камень'};
+export const combatCueSchema=z.strictObject({
+  id:z.uuid(),sceneId:z.uuid(),source:z.uuid(),target:z.uuid(),
+  kind:z.enum(['strike','shot','flare','ice','calm','guard','heal','impact']),
+  tint:z.enum(['radiant','lightning','nature']).optional(),
+  result:z.enum(['miss','hit','critical','cast']),
+});
+export type CombatCue=z.infer<typeof combatCueSchema>;
+export const combatUnitSchema=z.strictObject({
+  id:z.uuid(),hp:z.int().optional(),maximum:z.int().positive().optional(),temp:z.int().optional(),
+  armour:z.int().optional(),dead:z.boolean().optional(),conditions:z.array(z.string()),
+  feetPerCell:z.number().positive().optional(),visibleTargets:z.array(z.uuid()).optional(),
+});
+export type CombatUnit=z.infer<typeof combatUnitSchema>;
+export type SpellTemplate={source:string;shape:'AREA_CONE'|'AREA_CIRCLE'|'AREA_SQUARE';feet:number;origin:boolean};
+export type CombatPreview=CombatAim|SpellTemplate;
+export type CombatAim={
+  source:string;selected?:string|undefined;normal:number;limit:number;bonus:number;critical:number;
+  advantage:boolean;disadvantage:boolean;unseen:string[];
+};
 export const spatialSceneSchema = z.strictObject({
+  combat:z.array(combatUnitSchema).optional(),
   environment:environmentSchema.optional(),
   studio: studioSchema.optional(),
   sceneId: z.uuid(),

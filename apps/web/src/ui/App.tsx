@@ -208,6 +208,7 @@ export function App() {
   useWorkspaceGuard(language==='ru');
   const [editingTokenId,setEditingTokenId]=useState('');
   const [stealthZones,setStealthZones]=useState<Parameters<import('../features/characters/Stealth').ShowZones>[0]>(null);
+  const [combatAim,setCombatAim]=useState<import('@nri/contracts/spatial').CombatPreview|null>(null);
   const [aimAt, setAimAt] = useState<((id:string)=>void)|null>(null);
   const armHotbar = useCallback((pick:((id:string)=>void)|null)=>setAimAt(()=>pick),[]);
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
@@ -2079,7 +2080,7 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas stealthZones={connected&&stealthZones?.id===actor?.id?stealthZones?.zones:undefined} aimAt={aimAt} studioControls={studioBindings(scene)}
+                <TableCanvas combatAim={combatAim} stealthZones={connected&&stealthZones?.id===actor?.id?stealthZones?.zones:undefined} aimAt={aimAt} studioControls={studioBindings(scene)}
                   village={scene.title.startsWith('Ольховый брод · 3D · ') && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
@@ -2133,7 +2134,7 @@ export function App() {
               tokens={[actor]} socket={socket} connected={connected} canManage={canManage} viewerId={user.id}
               boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
                 showZones:setStealthZones,turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
-                aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>rollDice(),
+                preview:setCombatAim,aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>rollDice(),
                 sheet:()=>{openCharacters();setPortraitToken(actor.id)},
                 inventory:()=>{openCharacters('characters','inventory');setPortraitToken(actor.id)}
               }}/>

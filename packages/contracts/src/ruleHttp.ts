@@ -57,6 +57,7 @@ export const ruleActionsResponseSchema = z.strictObject({
       d20: z.literal(true).optional(),
       manualDifficulty: z.enum(['armour-class', 'health']).optional(),
       typedDamage: z.literal(true).optional(),
+      aimProfile: z.strictObject({bonus:integer,critical:integer,advantage:z.boolean()}).optional(),
       attackCard: z.strictObject({
         name: z.string(),
         ability: z.enum(['strength', 'dexterity']),

@@ -1,5 +1,7 @@
+import {CombatTag} from './CombatTag';
 import { useEnvironment } from './Environment';
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import {areaContains} from '@nri/contracts';
 import { type SpatialScene } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
 import type { TableCanvasProps } from '../TableCanvas';
@@ -36,6 +38,21 @@ export default function SpatialBoard({
   const engine = useRef<ReturnType<typeof startBoard> | null>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
   const world=useEnvironment(board,board.village&&!editingWorld&&!placeWorld?scene.environment:undefined,anchors.current,scene.segments.length>0);
+  const template=board.village&&!editingWorld&&!placeWorld&&board.combatAim&&'shape' in board.combatAim?board.combatAim:null;
+  const origin=board.tokens.find(t=>t.id===template?.source);
+  const [cursor,setCursor]=useState<{x:number;y:number;locked:boolean}>();
+  useLayoutEffect(()=>setCursor(undefined),[template]);
+  function area(){
+    if(!origin||!template)return;
+    const size=template.feet/(scene.combat?.find(u=>u.id===origin.id)?.feetPerCell??5);
+    const width=template.shape==='AREA_CIRCLE'?size*2:size;
+    const p=cursor??{x:origin.x+size/2,y:origin.y};
+    const angle=template.origin?Math.atan2(p.y-origin.y,p.x-origin.x):0;
+    const x=template.origin?origin.x+width/2*Math.cos(angle):p.x;
+    const y=template.origin?origin.y+width/2*Math.sin(angle):p.y;
+    return {kind:template.shape,width,height:width,x:x-width/2,y:y-width/2,rotation:angle*180/Math.PI};
+  }
+  const spellArea=area();
   const [pick, setPick] = useState<TokenPick | null>(null);
   const [instant, setInstant] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,10 +107,10 @@ export default function SpatialBoard({
     fallback,
   ]);
   useLayoutEffect(() => {
-    const state={...board,environmentPreview:world.preview};
+    const state={...board,spellArea,environmentPreview:world.preview};
     engine.current?.update(state, scene, instant);
     if (pick && !board.tokens.some((t) => pick.ids.includes(t.id))) setPick(null);
-  }, [board, scene, instant, quality,world.preview]);
+  }, [board, scene, instant, quality,world.preview,cursor]);
   function select(t: PublicToken, hud = false) {
     if(board.aimAt){board.aimAt(t.id);return;}
     board.onSelectObjects?.([]);
@@ -116,6 +133,11 @@ export default function SpatialBoard({
   }
   function move(e: PointerEvent<HTMLElement>) {
     const d = drag.current;
+    if(!d&&template&&!cursor?.locked&&engine.current&&canvas.current){
+      const b=canvas.current.getBoundingClientRect();
+      const p=engine.current.projection.world({x:e.clientX-b.left,y:e.clientY-b.top});
+      setCursor({x:p.x/board.gridSize,y:p.y/board.gridSize,locked:false});
+    }
     if (!d || d.id !== e.pointerId) return;
     const x = e.clientX - d.x,
       y = e.clientY - d.y;
@@ -129,6 +151,12 @@ export default function SpatialBoard({
     if (!d || d.id !== e.pointerId || busy || !engine.current || !canvas.current) return;
     drag.current = null;
     if (!d.token && d.distance > 4) return;
+    if(template){
+      const rect=canvas.current.getBoundingClientRect();
+      const p=engine.current.projection.world({x:e.clientX-rect.left,y:e.clientY-rect.top});
+      setCursor({x:d.token?.x??p.x/board.gridSize,y:d.token?.y??p.y/board.gridSize,locked:!cursor?.locked});
+      return;
+    }
     if (d.token && d.distance <= 4) {
       if(world.pick({x:d.token.x*32,y:d.token.y*32}))return;
       select(d.token, d.token.id === selected?.id);
@@ -222,6 +250,8 @@ export default function SpatialBoard({
               data-y={t.y}
               data-look={t.marker}
               data-hp={bar?.current}
+              data-in-area={spellArea&&!(template?.origin&&t.id===origin?.id)&&areaContains(spellArea,t)}
+              data-party={Boolean(t.ownerUserId)}
               data-movable={access(t)}
               onPointerDown={(e) => down(e, t)}
               {...events}
@@ -233,6 +263,8 @@ export default function SpatialBoard({
                 if (e.detail === 0) select(t, true);
               }}
             >
+              {board.village&&!editingWorld&&scene.combat&&<CombatTag token={t} units={scene.combat}
+                aim={board.combatAim&&'bonus' in board.combatAim?board.combatAim:null} cue={board.combatCue} tokens={board.tokens} ru={ru}/>}
               <span>
                 <b>{t.showName ? t.name : '◆'}</b>
                 {bar && (

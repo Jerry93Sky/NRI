@@ -48,6 +48,7 @@ export default function Village(props: Props) {
   const { board, scene } = props;
   const ctl = board.studioControls!;
   const gm = board.canManage && !!scene.studio?.private;
+  const [follow,setFollow]=useState(()=>localStorage.getItem('everdoor.camera.follow')!=='off');
   const [full, setFull] = useState(!!props.enterStudio);
   const [mode, setMode] = useState(gm && !ctl.initiative.tracker?.active ? 0 : 2);
   const [panel, setPanel] = useState<Panel>('');
@@ -374,6 +375,17 @@ export default function Village(props: Props) {
             ),
         )}
         <div className="ws-space" />
+        {mode===2&&<>
+          {gm&&<button disabled={busy} aria-pressed={!!secret?.shareNpcDefence}
+            title="Показывать игрокам ОЗ и класс защиты видимых NPC"
+            onClick={()=>privateEdit({shareNpcDefence:!secret?.shareNpcDefence})}>
+            {secret?.shareNpcDefence?'ОЗ и КЗ NPC видны':'Скрыты ОЗ и КЗ NPC'}
+          </button>}
+          <button aria-pressed={follow} title="Переводить камеру к участникам атаки"
+            onClick={()=>{localStorage.setItem('everdoor.camera.follow',follow?'off':'on');setFollow(!follow)}}>
+            {follow?'◉ Автофокус':'○ Автофокус'}
+          </button>
+        </>}
         {gm && mode !== 2 && (
           <>
             <button
@@ -952,7 +964,7 @@ export default function Village(props: Props) {
     <>
       <SpatialBoard
         {...props}
-        board={{ ...screenBoard, studioMode: full && mode === 0, studioPlay: full && mode !== 0 }}
+        board={{ ...screenBoard, combatFocus:follow&&full&&mode===2, studioMode: full && mode === 0, studioPlay: full && mode !== 0 }}
         scene={shown}
         create={startVillage}
         wheelMenu={editing ? () => tool(5) : undefined}

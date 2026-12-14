@@ -143,14 +143,14 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Intent | null>(null);
-  const [journalOpen, setJournalOpen] = useState(true);
+  const [journalOpen, setJournalOpen] = useState(!hud);
   const favoritesKey = viewerId ? `everdoor.rule-favorites:${viewerId}:${path}` : '';
   const [favorites, setFavorites] = useState(() => readFavorites(favoritesKey));
   const command = useRef<AbortController | null>(null);
   const actionPicker = useRef<HTMLSelectElement | null>(null);
   const appliedShortcut = useRef<number | null>(null);
   const available = book?.actions.filter(item => !magicOnly || Boolean(item.spells)) ?? [];
-  const action = available.find(item => item.id === actionId) ?? available[0];
+  const action = available.find(item => item.id === actionId) ?? (hud&&actionId ? undefined : available[0]);
   const actionCards = officialDnd ? getTabletopActionCards(available, localizedDnd, expandedDnd) : [];
   const selectedCard = actionCards.find(card => card.id === pickedCard && card.actionId === action?.id);
   const selectedSpell = action?.spells?.find(spell => spell.id === spellId);
@@ -224,6 +224,8 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
   }
 
   function chooseAction(id: string, card?: ActionCard) {
+    if(hud)setJournalOpen(false);
+    setCustomArea(undefined);setAreaFeet(undefined);
     setActionId(id); setTargetId(''); setPickedToken(''); setPage(''); setMode('');
     setPickedCard(card?.id ?? '');
     setError('');
@@ -322,6 +324,13 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
     <div>{entries.map(entry => <button key={entry.id} type="button" className="quiet-button"
       aria-pressed={entry.id === action?.id} onClick={() => { chooseAction(entry.id); actionPicker.current?.focus(); }}>{dndActionName(entry.id, entry.label, localizedDnd)}</button>)}</div>
   </div>;
+  const [customArea,setCustomArea]=useState<import('@nri/contracts/spatial').SpellTemplate['shape']|''>();
+  const [areaFeet,setAreaFeet]=useState<number>();
+  const autoArea=spellId==='burning-hands'?'AREA_CONE':spellId==='fog-cloud'?'AREA_CIRCLE':
+    ['thunderwave','faerie-fire','entangle'].includes(spellId)?'AREA_SQUARE':'';
+  const selfArea=spellId==='burning-hands'||spellId==='thunderwave';
+  const template=customArea??autoArea;
+  const feet=areaFeet??(selfArea?15:20);
   const [slot, setSlot] = useState('');
   const conceal=hud?.stealth?.view;
   const unaware=action?.id.includes("attack")&&conceal?.total!=null&&conceal.observers.some(o=>o.id===boardTarget?.id&&!o.detected);
@@ -335,10 +344,28 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
     aim(id => { if (id !== sourceId) { setPickedToken(id); setError(''); } });
     return () => aim(null);
   }, [aim, aiming, sourceId, slot]);
+  const preview=hud?.preview;
+  const reach=selectedSpell?.reach??action?.attackCard?.reach;
+  const profile=action?.aimProfile;
+  useEffect(()=>{
+    if(charge?.reason||!preview||!slot||!sourceId||!supportsBoardTarget||!profile||busy||retry||disabled)return;
+    preview({source:sourceId,selected:boardTarget?.id,normal:reach?.[0]??5,limit:reach?.[1]??5,
+      ...profile,advantage:profile.advantage||advantage||Boolean(useClassicInspiration&&spendInspiration),
+      disadvantage,unseen:conceal?.total!=null?conceal.observers.filter(o=>!o.detected).map(o=>o.id):[]});
+    return ()=>preview(null);
+  },[charge?.reason,preview,slot,sourceId,supportsBoardTarget,profile,busy,retry,disabled,boardTarget?.id,reach?.[0],reach?.[1],advantage,disadvantage,useClassicInspiration,spendInspiration,conceal]);
+  const canTemplate=Boolean(selectedSpell&&autoArea&&!supportsBoardTarget&&sourceId&&!charge?.reason);
+  useEffect(()=>{
+    if(!canTemplate||!slot||!sourceId||!preview||!template||busy||disabled||retry)return;
+    preview({source:sourceId,shape:template,feet,origin:template==='AREA_CONE'||(template==='AREA_SQUARE'&&selfArea)});
+    return ()=>preview(null);
+  },[canTemplate,slot,sourceId,preview,template,feet,selfArea,busy,disabled,retry]);
   const close = () => setSlot('');
   const isRu = copy === russian;
   if (hud && !slot && error && !book) return <button className="r7-retry" onClick={()=>setAttempt(n=>n+1)}>{copy.refresh}</button>;
   return <>
+    {manager&&hud&&<aside className="r74-review"><PendingDamagePanel live campaign={campaign} version={refresh+attempt}
+      copy={copy} disabled={disabled||busy} onCommitted={onCommitted}/></aside>}
     {hud && <BattleBar controls={hud} name={hud.name} actions={available} cards={actionCards}
       ru={isRu} translated={localizedDnd} values={hud.values} storage={'r7:'+viewerId+':'+path}
       choose={s=>{if(slot===s.id){close();return} chooseAction(s.action.id,s.card);setSlot(s.id)}}
@@ -348,6 +375,18 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
     {unaware&&<p className="r71-cost">{isRu?'Атака из скрытности · преимущество':'Hidden attack · advantage'}</p>}
     {ambush&&<p className="r71-cost">{isRu?'Засада · реакция':'Ambush · reaction'}</p>}
     {charge&&!ambush&&<p className={charge.reason?'r71-denied':'r71-cost'}>{charge.reason||charge.label}</p>}
+    {hud&&canTemplate&&<div className="r74-template">
+      <select aria-label={isRu?'Область 3D':'3D area'} value={template} onChange={e=>setCustomArea(e.target.value as typeof template)}>
+        <option value="">{isRu?'Область 3D…':'3D area…'}</option>
+        <option value="AREA_CONE">{isRu?'Конус':'Cone'}</option>
+        <option value="AREA_CIRCLE">{isRu?'Круг · радиус':'Circle · radius'}</option>
+        <option value="AREA_SQUARE">{isRu?'Квадрат':'Square'}</option>
+      </select>
+      {template&&<><select aria-label={isRu?'Размер в футах':'Size in feet'} value={feet} onChange={e=>setAreaFeet(Number(e.target.value))}>
+        {[5,10,15,20,25,30,40,60].map(n=><option key={n} value={n}>{n}{isRu?' фт':' ft'}</option>)}
+      </select>
+      <small>{isRu?'Наведите на землю в 3D. Щелчок закрепляет или снимает шаблон. Эффекты определяет мастер.':'Aim on 3D ground. Click to pin or release. GM resolves effects.'}</small></>}
+    </div>}
     {hud && aiming && <p className="r7-aim">{isRu?'Укажите цель на карте или в очереди':'Pick a target on the map or turn strip'}</p>}
     {!hud && <h3>{copy.title}</h3>}
     {error && <p role="alert">{reason} <button type="button" className="quiet-button" onClick={() => {
@@ -447,7 +486,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
             value={manualDifficulty} onChange={(e) => setManualDifficulty(e.target.value)} />
         </label>}
         {action.spells && !selectedCard && <label>{copy.spell}
-          <select aria-label={copy.spell} value={validSpell ? spellId : ''} onChange={(e) => { setSpellId(e.target.value); setWardSelf(false); }}>
+          <select aria-label={copy.spell} value={validSpell ? spellId : ''} onChange={(e) => { setCustomArea(undefined); setAreaFeet(undefined); setSpellId(e.target.value); setWardSelf(false); }}>
             <option value="">{copy.chooseSpell}</option>
             {action.spells.map(spell => <option key={spell.id} value={spell.id}>{dndOptionName(spell.id, spell.label, localizedDnd)}</option>)}
           </select>
@@ -537,8 +576,8 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
   }
 }
 
-function PendingDamagePanel({ campaign, version, copy, disabled, onCommitted }: {
-  campaign: string; version: number; copy: typeof english; disabled: boolean; onCommitted: () => void;
+function PendingDamagePanel({ live, campaign, version, copy, disabled, onCommitted }: {
+  live?:boolean; campaign: string; version: number; copy: typeof english; disabled: boolean; onCommitted: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<PendingHitDamage['items'] | null>(null);
@@ -547,13 +586,13 @@ function PendingDamagePanel({ campaign, version, copy, disabled, onCommitted }: 
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!open) return;
+    if (!open&&!live) return;
     const controller = new AbortController();
     void api(campaign + '/hit-damage', { signal: controller.signal }).then(value => {
       if (!controller.signal.aborted) setItems(pendingHitDamageSchema.parse(value).items);
     }).catch((reason: Error) => { if (!controller.signal.aborted) { setItems(null); setError(reason.message); } });
     return () => controller.abort();
-  }, [campaign, open, version, reload]);
+  }, [campaign, open, live, version, reload]);
 
   async function decide(item: PendingHitDamage['items'][number], decision: HitDamageDecision) {
     if (inFlight.current) return;
@@ -575,7 +614,7 @@ function PendingDamagePanel({ campaign, version, copy, disabled, onCommitted }: 
   }
 
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{copy.hitDamage}</summary>
+    <summary>{copy.hitDamage}{live&&items?.length? " · "+items.length:""}</summary>
     {open && <div role="group" aria-label={copy.hitDamage}>
       <button className="quiet-button" type="button" onClick={() => { setError(''); setReload(value => value + 1); }}>{copy.refresh}</button>
       {error && <p role="alert">{error === 'REVISION_CONFLICT' ? copy.conflict : error === 'OUTCOME_UNKNOWN' ? copy.unknown :
@@ -603,7 +642,7 @@ function PendingDamageForm({ item, copy, disabled, onDecision }: {
   }}>
     <fieldset disabled={disabled}>
       <legend>{item.source} → {item.target}</legend>
-      <p>{item.action} · {item.damage.rolls.map(({ sides, value }) => `D${sides} → ${value}`).join(', ')}</p>
+      <p>{item.spellId?dndOptionName(item.spellId,item.action,copy===russian):item.action} · {item.damage.rolls.map(({ sides, value }) => `D${sides} → ${value}`).join(', ')}</p>
       {rows.map(({ id, type, amount }, index) => <div className="rules-damage-row" key={id}>
         <label>{copy.damageType}<select aria-label={`${copy.damageType} ${index + 1}`} value={type}
           onChange={event => update(id, { type: dndDamageTypeSchema.parse(event.target.value) })}>

@@ -1,3 +1,4 @@
+import {combatUnits} from './combat.js';
 import { environmentView } from './environment.js';
 import { noticeMovement } from '../initiative/stealth.js';
 import { asc, eq } from 'drizzle-orm';
@@ -73,6 +74,7 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
       sceneId,
       revision: geometry.revision,
       segments,
+      combat: await combatUnits(tx,scene,manager,actor.userId,studio.private?.shareNpcDefence),
       environment: await environmentView(tx,sceneId,scene.campaignId,manager,actor.userId),
       studio: manager ? studio : { revision, props, dusk },
     });

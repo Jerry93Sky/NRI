@@ -16,6 +16,7 @@ export type BattleControls = {
   inventory: () => void;
   dice: () => void;
   rollPending: boolean;
+  preview?: (data:import('@nri/contracts/spatial').CombatPreview|null)=>void;
   aim: (select: ((id: string) => void) | null) => void;
 };
 type Action = RuleActionsResponse['actions'][number];

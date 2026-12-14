@@ -1,6 +1,7 @@
+import {spatialDemoCampaignId} from '../config/runtime.js';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Server } from 'socket.io';
-import { characters, ruleRuns, sceneGeometry, scenes, tokens } from '../db/schema.js';
+import { characters, sceneStudios, ruleRuns, sceneGeometry, scenes, tokens } from '../db/schema.js';
 import { lockCampaignRoles } from '../security/commandAccess.js';
 import { withCampaignAudience, withSceneAudience } from './campaignAudience.js';
 
@@ -15,6 +16,7 @@ function invalidate(campaignId: string, scope: Audience, playerIds: Set<string>)
 }
 
 export async function publishCharacterChanged(io: Server, campaignId: string, characterId: string, previousOwnerId?: string | null, journalRunId?: string) {
+  let refreshScene:string|undefined;
   await withCampaignAudience(io, campaignId, async (tx, scope) => {
     const [row] = await tx.select({ ownerUserId: characters.ownerUserId, archivedAt: characters.archivedAt, packageId: characters.packageId })
       .from(characters).where(and(eq(characters.campaignId, campaignId), eq(characters.id, characterId))).limit(1);
@@ -32,6 +34,15 @@ export async function publishCharacterChanged(io: Server, campaignId: string, ch
     // A previous owner must invalidate a displayed sheet after an archive or reassignment.
     if (previousOwnerId) players.add(previousOwnerId);
     invalidate(campaignId, scope, players);
+    if(!journalRunId&&campaignId===spatialDemoCampaignId){
+      const [shared]=await tx.select({sceneId:scenes.id}).from(scenes)
+        .innerJoin(sceneStudios,eq(sceneStudios.sceneId,scenes.id)).innerJoin(tokens,eq(tokens.sceneId,scenes.id))
+        .innerJoin(characters,eq(characters.id,tokens.characterId))
+        .where(and(eq(scenes.campaignId,campaignId),eq(scenes.isActive,true),isNull(scenes.archivedAt),eq(characters.kind,'NPC'),
+          eq(tokens.characterId,characterId),eq(tokens.hidden,false),isNull(tokens.ownerUserId),isNull(tokens.deletedAt),
+          sql`${sceneStudios.document}->'private'->>'shareNpcDefence'='true'`));
+      refreshScene=shared?.sceneId;
+    }
     if (journalRunId || (row.packageId !== 'everdoor.dnd-2014' && row.packageId !== 'everdoor.dnd-2024')) return;
     const placements = await tx.select({ tokenId: tokens.id, sceneId: scenes.id, userId: tokens.ownerUserId, lighting: sceneGeometry.lighting })
       .from(tokens).innerJoin(scenes, eq(scenes.id, tokens.sceneId)).innerJoin(sceneGeometry, eq(sceneGeometry.sceneId, scenes.id))
@@ -55,6 +66,12 @@ export async function publishCharacterChanged(io: Server, campaignId: string, ch
         }
       }
     }
+  });
+  const sceneId=refreshScene;
+  if(sceneId)await withSceneAudience(io,campaignId,sceneId,async(_tx,scope)=>{
+    if(!scope.isActive||scope.tacticalVisibilityEnabled)return;
+    for(const who of scope.recipients)if(who.role==='PLAYER'&&scope.canSend(who))
+      who.socket.emit('spatial:invalidated',{sceneId});
   });
 }
 
