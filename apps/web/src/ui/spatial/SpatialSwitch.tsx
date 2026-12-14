@@ -88,10 +88,12 @@ export function SpatialSwitch({
       if (e.sceneId === id) void refresh();
     };
     socket.on('spatial:invalidated', update);
+    socket.on('connect',refresh);
     void refresh();
     return () => {
       current?.abort();
       socket.off('spatial:invalidated', update);
+      socket.off('connect',refresh);
     };
   }, [active, id, socket, fallback]);
   return (

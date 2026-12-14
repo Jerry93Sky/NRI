@@ -428,3 +428,9 @@ export const sceneStudios = pgTable('scene_studios', {
   revision: integer('revision').notNull(),
   document: jsonb('document').notNull(),
 });
+
+export const sceneEnvironment = pgTable('scene_environment', {
+  sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  document: jsonb('document').notNull(),
+});

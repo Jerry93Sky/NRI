@@ -1,3 +1,5 @@
+import { crossesGap } from '../geometry/environment.js';
+import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { noticeMovement } from '../initiative/stealth.js';
 import { payMovement } from '../initiative/economy.js';
 import { canMoveToken, idSchema, moveTokenSchema, tokenGroupPatchSchema, updateTokenGroupSchema } from '@nri/contracts';
@@ -118,6 +120,12 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
       const settings = await readGeometrySettings(tx, sceneId);
       if (movement.expectedGeometryRevision !== undefined && settings.revision !== movement.expectedGeometryRevision) {
         return { error: 'CONFLICT' };
+      }
+      if(campaignId===spatialDemoCampaignId){
+        for(const {previous,patch} of paths){
+          if(await crossesGap(tx,sceneId,[previous,...(movement.kind==='single'?movement.waypoints:[]),
+            {x:patch.x??previous.x,y:patch.y??previous.y}]))return {error:'MOVE_BLOCKED'};
+        }
       }
       if (settings.obstacleMovementEnabled && paths.length) {
         const blockers = movementBlockers(await readMovementObstacles(tx, sceneId));

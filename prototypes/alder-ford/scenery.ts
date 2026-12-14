@@ -740,6 +740,7 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
   const group = dressed(k);
   const parapet = rail.build();
   for (const mesh of parapet.children) if (mesh instanceof T.InstancedMesh) mesh.material = fieldstone;
+  parapet.name='ford-parapet';
   group.add(parapet);
   for (const o of group.children)
     if (o instanceof T.InstancedMesh) {

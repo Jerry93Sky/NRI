@@ -1,3 +1,6 @@
+import { interact,publishEnvironment } from './environment.js';
+import { RulesFault } from '../rulesets/packages.js';
+import { environmentCommand } from '@nri/contracts/spatial';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Server } from 'socket.io';
 import { z } from 'zod';
@@ -49,6 +52,20 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     return reply.code(created && !result.replayed ? 201 : 200).send({ obstacle: result.obstacle });
   }
 
+  app.post('/api/scenes/:sceneId/environment',async(request,reply)=>{
+    const cookie=request.cookies[cookieName];
+    if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
+    const {sceneId}=parseBody(sceneParams,request.params);
+    const command=parseBody(environmentCommand,request.body);
+    try{
+      const {campaignId,changes}=await interact(digest(cookie),sceneId,command);
+      void publishEnvironment(io,campaignId,changes).catch(()=>request.log.warn('Environment refresh failed'));
+      return reply.code(204).send();
+    }catch(error){
+      if(error instanceof RulesFault)return reply.code(error.status).send({error:error.code});
+      throw error;
+    }
+  });
   app.put('/api/scenes/:sceneId/spatial', async (request, reply) => {
     reply.header('Cache-Control','private, no-store');
     const cookie=request.cookies[cookieName];

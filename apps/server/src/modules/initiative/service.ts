@@ -1,3 +1,4 @@
+import { advanceFire } from '../geometry/environment.js';
 import { beginTurn } from './economy.js';
 import { idSchema } from '@nri/contracts';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
@@ -152,7 +153,9 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
     }
     const action = { start: 'started', advance: 'advanced', stop: 'stopped', entries: 'entries_changed' }[command.action];
     await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action: `initiative.${action}`, targetId: next.id });
-    return { version: next.version, view: initiativeProjection({ tracker: next, entries, available: true }, true) };
+    const fire=next.active&&previous&&command.action!=='start'&&next.round>previous.round?
+      await advanceFire(tx,campaignId,sceneId):undefined;
+    return { fire,version: next.version, view: initiativeProjection({ tracker: next, entries, available: true }, true) };
   }, { isolationLevel: 'read committed' });
 }
 

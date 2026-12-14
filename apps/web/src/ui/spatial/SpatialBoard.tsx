@@ -1,3 +1,4 @@
+import { useEnvironment } from './Environment';
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { type SpatialScene } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
@@ -34,6 +35,7 @@ export default function SpatialBoard({
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof startBoard> | null>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
+  const world=useEnvironment(board,board.village&&!editingWorld&&!placeWorld?scene.environment:undefined,anchors.current,scene.segments.length>0);
   const [pick, setPick] = useState<TokenPick | null>(null);
   const [instant, setInstant] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,15 +90,24 @@ export default function SpatialBoard({
     fallback,
   ]);
   useLayoutEffect(() => {
-    engine.current?.update(board, scene, instant);
+    const state={...board,environmentPreview:world.preview};
+    engine.current?.update(state, scene, instant);
     if (pick && !board.tokens.some((t) => pick.ids.includes(t.id))) setPick(null);
-  }, [board, scene, instant, quality]);
+  }, [board, scene, instant, quality,world.preview]);
   function select(t: PublicToken, hud = false) {
     if(board.aimAt){board.aimAt(t.id);return;}
     board.onSelectObjects?.([]);
     board.onSelectTokens([t.id]);
     setFailure(false);
     setPick(hud ? { ids: [t.id], x: 10, y: 74, scope: board.interactionScope } : null);
+  }
+  function inspect(x:number,y:number){
+    if(!canvas.current||!engine.current||!world.inspect||board.aimAt||board.onPlaceAt)return false;
+    const rect=canvas.current.getBoundingClientRect();
+    const projection=engine.current.projection as {pickObject?:(p:{x:number;y:number})=>string|undefined};
+    const id=projection.pickObject?.({x:x-rect.left,y:y-rect.top});
+    if(!id)return false;
+    world.inspect(id);return true;
   }
   function down(e: PointerEvent<HTMLElement>, token?: PublicToken) {
     if (e.button !== 0 || busy) return;
@@ -119,13 +130,15 @@ export default function SpatialBoard({
     drag.current = null;
     if (!d.token && d.distance > 4) return;
     if (d.token && d.distance <= 4) {
+      if(world.pick({x:d.token.x*32,y:d.token.y*32}))return;
       select(d.token, d.token.id === selected?.id);
       return;
     }
     const bounds = canvas.current.getBoundingClientRect();
     const p = engine.current.projection.world({ x: e.clientX - bounds.left, y: e.clientY - bounds.top });
     if (p.x < 0 || p.y < 0 || p.x > board.sceneWidth || p.y > board.sceneHeight) return;
-    if(board.aimAt)return;
+    if(board.aimAt||world.pick(p))return;
+    if(!d.token&&!selected&&inspect(e.clientX,e.clientY))return;
     if (!d.token && placeWorld) {
       placeWorld(p, e.shiftKey);
       return;
@@ -172,6 +185,7 @@ export default function SpatialBoard({
       }
     >
       {overlay}
+      {world.panel}
       <canvas
         key={quality}
         data-testid="spatial-board"
@@ -179,6 +193,7 @@ export default function SpatialBoard({
         aria-label={ru ? 'Открытая сцена 3D' : 'Open 3D scene'}
         onPointerDown={(e) => down(e)}
         onContextMenu={(e) => {
+          if(inspect(e.clientX,e.clientY)){e.preventDefault();return}
           if (wheelMenu) {
             e.preventDefault();
             wheelMenu();

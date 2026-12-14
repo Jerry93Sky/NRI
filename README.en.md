@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R7.3 · Interactive 3D environment](docs/releases/R73_ENVIRONMENT.md) · spreading fires, collapsing spans, falling chandeliers and throwable inventory items in the opt-in Alder Ford scene.
+
 [R7.2 · 3D stealth](docs/releases/R72_STEALTH.md) · sight cones, cover, readied ambushes and attacks with advantage in Alder Ford.
 
 [R7.1 · Turn economy](docs/releases/R71_ECONOMY.md) · actions, reactions, Dash and remaining movement on the D&D tabletop.

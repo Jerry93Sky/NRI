@@ -1,3 +1,5 @@
+import { environmentLayer } from './environment';
+import type { Environment } from '../../packages/contracts/src/spatial';
 import { visionMesh, type SightZones } from './vision-mesh';
 import { frameClock } from './frame-clock';
 import * as T from 'three';
@@ -32,6 +34,7 @@ type Token = Point & {
   resources: ({ label: string; current: number; maximum: number } | null)[];
 };
 type Board = {
+  environmentPreview?: (Point & {radius:number;from?:Point}) | undefined;
   stealthZones?: SightZones | undefined;
   studioPlay?: boolean;
   studioMode?: boolean;
@@ -39,7 +42,7 @@ type Board = {
   tokens: Token[];
   selectedTokenIds: string[];
 };
-type Snapshot = { studio?: Layout; segments: { kind: string; start: Point; end: Point; open: boolean }[] };
+type Snapshot = { environment?: Environment | undefined; studio?: Layout; segments: { kind: string; start: Point; end: Point; open: boolean }[] };
 // One authored tile spans two campaign cells. Only the server accepts movement.
 const px = 64;
 const toWorld = (n: number) => n / px - 15;
@@ -51,8 +54,11 @@ function village(scene: T.Scene, blank: boolean) {
     ground = groundMap(map);
   const surface = heightSampler(atlas, 1, true),
     height = heightSampler(atlas, 1);
-  const floor = (x: number, z: number) =>
+  const groundHeight = (x: number, z: number) =>
     ground.get(cell({ x: Math.floor(x), z: Math.floor(z) })) === 'bridge' ? deckHeight : height(x, z);
+  const bridge=bridgeModel(map);
+  const props=environmentLayer(scene,groundHeight,bridge,blank);
+  const floor=props.floor;
   setFootSurface(floor);
   const geo = field.geometry,
     v = geo.attributes.position;
@@ -64,7 +70,10 @@ function village(scene: T.Scene, blank: boolean) {
     staticParts = new T.Group(),
     objects = new T.Group(),
     interior = new T.Group();
-  scene.add(field, paint(map, false, height), bridgeModel(map), objects, staticParts, interior);
+  const landscape=paint(map,false,height);
+  const rail=landscape.getObjectByName('ford-parapet');
+  if(rail)bridge.add(rail);
+  scene.add(field,landscape,bridge,objects,staticParts,interior);
   const door = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0)!;
   const leaves = (blank ? [] : [false, true]).map((open) => {
     const g = model(door, open);
@@ -98,6 +107,7 @@ function village(scene: T.Scene, blank: boolean) {
   tint(false, 0, false);
   return {
     air,
+    props,
     floor,
     change(board: Board, snapshot: Snapshot) {
       if (blank) return;
@@ -192,6 +202,10 @@ export function startVillage(
   );
   ring.rotation.x = -Math.PI / 2;
   scene.add(ring);
+  const arc=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:0xffe6a3,dashSize:.089,gapSize:.042}));
+  scene.add(arc);
+  const area=new T.Mesh(new T.RingGeometry(.87,1,48),new T.MeshBasicMaterial({color:0xffbd54,transparent:true,opacity:.88,side:T.DoubleSide,depthWrite:false}));
+  area.rotation.x=-Math.PI/2;scene.add(area);
   const focus = new T.Vector3(0.5, 0, 0.4),
     ray = new T.Raycaster();
   let span = 18,
@@ -210,6 +224,10 @@ export function startVillage(
   };
   const projection = {
     screen,
+    pickObject(p:Point){
+      ray.setFromCamera(new T.Vector2(p.x*2/canvas.clientWidth-1,1-p.y*2/canvas.clientHeight),camera);
+      return land.props.pick(ray);
+    },
     world(p: Point) {
       ray.setFromCamera(
         new T.Vector2((p.x * 2) / canvas.clientWidth - 1, 1 - (p.y * 2) / canvas.clientHeight),
@@ -239,6 +257,9 @@ export function startVillage(
 
   let studioMode = false,
     playing = false;
+  let dynamic:Environment|undefined;
+  const falls=new Map<string,{origin:T.Vector3;elapsed:number}>();
+
   function update(board: Board, projection: Snapshot, instant: boolean) {
     if (Boolean(board.studioMode) !== studioMode || Boolean(board.studioPlay) !== playing) {
       playing = !!board.studioPlay;
@@ -261,6 +282,35 @@ export function startVillage(
         return;
       }
       checked = projection.segments;
+    }
+    if(!instant&&!reduced&&dynamic&&projection.environment?.version!==dynamic.version){
+      for(const o of projection.environment?.objects??[]){
+        if(o.hp||!['bridge','deck'].includes(o.kind)||!dynamic.objects.find(p=>p.id===o.id)?.hp)continue;
+        for(const [id,a] of figures){
+          const p=a.root.position,dx=Math.abs(2*p.x+30-o.x),dz=Math.abs(2*p.z+30-o.y);
+          if((o.across?dz:dx)<(o.kind==='bridge'?4:2)&&(o.across?dx:dz)<(o.kind==='bridge'?3:1))
+            falls.set(id,{origin:p.clone(),elapsed:0});
+        }
+      }
+    }
+    land.props.sync(projection.environment);
+    dynamic=projection.environment;
+    const preview=board.environmentPreview;
+    arc.visible=Boolean(preview?.from);
+    if(preview?.from){
+      const x=preview.from.x/2-15,z=preview.from.y/2-15,a=preview.x/2-15,b=preview.y/2-15;
+      const y=land.floor(x,z)+.42,end=land.floor(a,b)+.03;
+      arc.geometry.setFromPoints(Array.from({length:25},(_,i)=>{
+        const u=i/24;
+        return new T.Vector3(x+(a-x)*u,y+(end-y)*u+4*u*(1-u),z+(b-z)*u);
+      }));
+      arc.geometry.computeBoundingSphere();arc.computeLineDistances();
+    }
+    area.visible=Boolean(preview);
+    if(preview){
+      const x=preview.x/2-15,z=preview.y/2-15;
+      area.position.set(x,land.floor(x,z)+.045,z);
+      area.scale.setScalar(preview.radius/2);
     }
     layer.sync(projection.studio);
     sight(board.studioMode?undefined:board.stealthZones,board.tokens);
@@ -296,7 +346,7 @@ export function startVillage(
     for (const [id, a] of figures)
       if (!alive.has(id)) {
         release(a.root);
-        figures.delete(id);
+        figures.delete(id);falls.delete(id);
       }
     land.change(board, projection);
     schedule();
@@ -338,7 +388,15 @@ export function startVillage(
         p.z += (dz * distance) / d;
         a.heading = Math.atan2(dx, dz);
       }
-      p.y = land.floor(p.x, p.z) + 0.012;
+      const fall=falls.get(id);
+      if(fall){
+        fall.elapsed+=dt;
+        const u=Math.min(1,fall.elapsed/.52),v=T.MathUtils.smoothstep(fall.elapsed,.52,1.42);
+        p.lerpVectors(fall.origin,a.dest,v);
+        const low=land.floor(fall.origin.x,fall.origin.z);
+        p.y=T.MathUtils.lerp(fall.origin.y,low,u*u)*(1-v)+v*land.floor(a.dest.x,a.dest.z)+.012;
+        if(v===1)falls.delete(id);
+      }else p.y = land.floor(p.x, p.z) + 0.012;
       if (id === selected) {
         ring.visible = true;
         ring.position.copy(p);
@@ -351,6 +409,12 @@ export function startVillage(
       points.set(id, screen({ x: toPixel(p.x), y: toPixel(p.z) }));
       if (id === selected) visible.unshift(root);
       else visible.push(root);
+    }
+    land.props.animate(reduced?1:dt,elapsed);
+    for(const o of dynamic?.objects??[]){
+      const x=o.x/2-15,z=o.y/2-15;
+      const v=new T.Vector3(x,land.floor(x,z)+(o.kind==='chandelier'&&o.hp?1.5:.15),z).project(camera);
+      points.set(o.id,{x:(1+v.x)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2});
     }
     project(points);
     clearView(camera, visible, visible.length >= 2);
@@ -420,6 +484,9 @@ export function startVillage(
       document.removeEventListener('visibilitychange', visibility);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
+      land.props.clear();
+      arc.geometry.dispose();arc.material.dispose();
+      area.geometry.dispose();area.material.dispose();
       layer.dispose();
       release(scene);
       sun.shadow.dispose();

@@ -111,7 +111,44 @@ export function coverCorners(p:Pick<Prop,'x'|'y'|'scale'|'angle'|'coverWidth'>):
   const w=p.coverWidth*16*p.scale,h=Math.min(8*p.scale,w);
   return [[-w,-h],[w,-h],[w,h],[-w,h]].map(([x=0,y=0])=>({x:p.x+x*c-y*s,y:p.y+x*s+y*c}));
 }
+export const environmentKind=z.enum(['bridge','deck','chandelier','book','bottle','stone']);
+export type EnvironmentKind=z.infer<typeof environmentKind>;
+const point=z.strictObject({x:z.number().min(0).max(60),y:z.number().min(0).max(60)});
+export const worldObjectSchema=point.extend({
+  id:z.uuid(),kind:environmentKind,hp:z.int().min(0).max(6),burning:z.boolean(),across:z.boolean(),
+});
+export type WorldObject=z.infer<typeof worldObjectSchema>;
+export const environmentSchema=z.strictObject({
+  flight:z.strictObject({id:z.uuid(),kind:environmentKind,from:point,to:point}).optional(),
+  version:z.int().nonnegative(),objects:z.array(worldObjectSchema).max(96),
+  held:z.array(z.strictObject({id:z.uuid(),kind:environmentKind,tokenId:z.uuid(),version:z.int()})),
+  log:z.array(z.string().max(250)).max(8),
+});
+export type Environment=z.infer<typeof environmentSchema>;
+const stamp={version:z.int().nonnegative()};
+const actor={...stamp,tokenId:z.uuid(),tokenVersion:z.int().positive()};
+export const environmentCommand=z.discriminatedUnion('op',[
+  z.strictObject({...stamp,op:z.literal('place'),kind:environmentKind,point,across:z.boolean()}),
+  z.strictObject({...stamp,op:z.enum(['restore','remove']),id:z.uuid()}),
+  z.strictObject({...stamp,op:z.literal('tick')}),
+  z.strictObject({...actor,op:z.enum(['take','ignite','break','douse','shoot','cut']),id:z.uuid()}),
+  z.strictObject({...actor,op:z.enum(['throw','drop']),id:z.uuid(),itemVersion:z.int().positive(),point}),
+]);
+export type EnvironmentCommand=z.infer<typeof environmentCommand>;
+export const structure=(o:WorldObject)=>o.kind==='bridge'||o.kind==='deck';
+export const portable=(k:EnvironmentKind)=>k==='book'||k==='bottle'||k==='stone';
+export const durability=(k:EnvironmentKind)=>k==='bridge'?6:k==='deck'?4:1;
+export function extent(o:WorldObject){
+  const [a,b]=o.kind==='bridge'?[4,3]:o.kind==='deck'?[2,1]:[0,0];
+  return o.across?{x:b,y:a}:{x:a,y:b};
+}
+export function reachObject(o:WorldObject,p:ScenePoint){
+  const e=extent(o);
+  return Math.hypot(Math.max(0,Math.abs(p.x-o.x)-e.x),Math.max(0,Math.abs(p.y-o.y)-e.y));
+}
+export const environmentNames:Record<EnvironmentKind,string>={bridge:'Деревянный мост',deck:'Настил',chandelier:'Люстра',book:'Книга',bottle:'Бутылка',stone:'Камень'};
 export const spatialSceneSchema = z.strictObject({
+  environment:environmentSchema.optional(),
   studio: studioSchema.optional(),
   sceneId: z.uuid(),
   revision: z.int().nonnegative(),
