@@ -1,5 +1,9 @@
 # Current execution state
 
+## Performance Engineering Phase 1 · MANUAL_ACCEPTANCE_PENDING
+
+Ветка codex/low-end-performance, [PR №12](https://github.com/Jerry93Sky/NRI/pull/12). [Замеры и ограничения](../releases/PERFORMANCE_ENGINEERING_PHASE_1.md). Ветка Spatial Integration, основной стенд и серверные правила не изменялись. Результаты относятся к двум адаптерам одного компьютера.
+
 ## World Studio · MANUAL_ACCEPTANCE_PENDING
 
 [Trial route](../releases/WORLD_STUDIO.md) · 3D props, encounter setup and initiative on one lab map. Earlier preset-only limitations below describe 2714d20.

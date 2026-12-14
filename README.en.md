@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Alder Ford and World Studio performance](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · incremental object updates, frame pacing and Low measurements on Radeon RX Vega M GL and Intel HD 630. Isolated lab, manual acceptance pending.
+
 [Local performance audit](docs/testing/FORD_LOCAL_AUDIT.md) · repeatable standalone village, tabletop and World Studio measurements, long-session logging and individual graphics setting trials.
 
 [World Studio](docs/releases/WORLD_STUDIO.md) · in the lab the GM can create a map, place a camp, prepare an encounter and run combat on one board. [In-app capture](docs/releases/world-wheel.png)
