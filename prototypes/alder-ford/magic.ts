@@ -53,12 +53,21 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
   batch.visible = false;
   const glow=new T.PointLight(0xffdb94,0,2.1);
   batch.add(glow);
+  const tail=new T.PlaneGeometry(1,1,16,1);
+  const trail=new T.Mesh(tail,mat);
+  const cast=new T.Mesh(new T.RingGeometry(.92,1,8,1),mat);
+  const inner=new T.Mesh(new T.RingGeometry(.71,.74,32),mat);
+  cast.add(inner);
+  trail.frustumCulled=false;
+  batch.add(trail,cast);
+  const knot=new T.Vector3();
   const queue: Effect[] = [];
   let clock = 0,
     progress = 0;
   return {
     dispose(){
       batch.removeFromParent();
+      tail.dispose();cast.geometry.dispose();inner.geometry.dispose();
       particles.dispose();particles.geometry.dispose();
       core.geometry.dispose();core.material.dispose();wave.geometry.dispose();
       mat.dispose();aura.material.map?.dispose();aura.material.dispose();glow.dispose();
@@ -118,6 +127,23 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
           p.y += (e.kind === 'shot' ? 0.035 : e.kind === 'strike' ? 0.12 : 0.32) * Math.sin(Math.PI * u);
         };
         path(core.position, fly);
+        const spell=!melee&&e.kind!=='shot'&&graphics.settings.magic>0;
+        cast.visible=spell&&t<.39;
+        cast.position.copy(a);
+        cast.rotation.set(Math.PI/2,0,t*6);
+        cast.scale.setScalar(.24*Math.sin(Math.PI*Math.min(1,t/.39)));
+        trail.visible=spell&&fly>0&&hit<.44;
+        if(trail.visible){
+          const vertices=tail.attributes.position;
+          for(let j=0;j<=16;j++){
+            const fraction=j/16;
+            path(knot,Math.max(0,fly-(1-fraction)*.45*(1-hit/.44)));
+            const width=.037*fraction*(1-hit/.44);
+            vertices.setXYZ(j,knot.x,knot.y+width,knot.z);
+            vertices.setXYZ(j+17,knot.x,knot.y-width,knot.z);
+          }
+          vertices.needsUpdate=true;
+        }
         glow.position.copy(core.position);glow.color.copy(mat.color);
         glow.intensity=(e.critical ? 2.2 : melee ? .16 : 1.55)*mat.opacity*Math.sin(Math.PI*t);
         aura.position.copy(core.position);

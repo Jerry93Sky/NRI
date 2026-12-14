@@ -9,13 +9,14 @@ type Part = { coverWidth?:number | undefined; id: string; kind: Kind; x: number;
 export type Layout = {
   props: Part[];
   dusk: boolean;
+  atmosphere?: import('../../packages/contracts/src/spatial').Atmosphere | undefined;
   highlight?: string[];
   area?: { x: number; y: number; radius: number } | null;
 };
 export function studioLayer(
   scene: T.Scene,
   floor: (x: number, z: number) => number,
-  sun: T.DirectionalLight,
+  _sun: T.DirectionalLight,
 ) {
   const paintPaths = studioPaths();
   let oldPath = '';
@@ -35,7 +36,7 @@ export function studioLayer(
   scene.add(line);
   const fire = new T.PointLight(0xff9f40, 0, 3.8, 1.8);
   scene.add(fire);
-  const sky = scene.children.find((n) => n instanceof T.HemisphereLight) as T.HemisphereLight;
+
   let previous: Layout | undefined;
   const palette = [0xffffff, 0x88af69, 0xe25b45, 0x669de2];
   const originals = new WeakMap<T.Mesh, T.MeshStandardMaterial>();
@@ -102,10 +103,6 @@ export function studioLayer(
     if (doc === previous) return;
     previous = doc;
     doc ??= { props: [], dusk: false };
-    sun.intensity = doc.dusk ? 0.66 : 3.13;
-    sun.color.set(doc.dusk ? 0xff9958 : 0xffe0ae);
-    sky.intensity = doc.dusk ? 0.72 : 1.04;
-    sky.color.set(doc.dusk ? 0x93aaff : 0xd8e6ff);
     const keep = new Set<string>(),
       box = new T.Box3();
     fire.intensity = 0;

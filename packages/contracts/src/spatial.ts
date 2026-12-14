@@ -77,10 +77,17 @@ const props = z
   .array(prop)
   .max(256)
   .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length);
+export const atmosphereSchema = z.strictObject({
+  time: z.enum(['dawn','day','sunset','night']),
+  weather: z.enum(['clearing','clear','rain','snow','mist','wind','storm']),
+  intensity: z.int().min(1).max(3),
+});
+export type Atmosphere = z.infer<typeof atmosphereSchema>;
 export const studioSchema = z.strictObject({
   revision: z.int().nonnegative(),
   props,
   dusk: z.boolean(),
+  atmosphere: atmosphereSchema.optional(),
   private: z
     .strictObject({
       shareNpcDefence:z.boolean().optional(),

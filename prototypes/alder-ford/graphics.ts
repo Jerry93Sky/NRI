@@ -1,6 +1,6 @@
 import type * as T from 'three';
 
-type Profile = 'low' | 'balanced' | 'ultra';
+type Profile = 'low' | 'balanced' | 'high' | 'ultra';
 type Choice = Profile | 'auto';
 const labels = {
   scale: ['Масштаб рендера', '65%|75%|85%|100%', 0.65, 0.75, 0.85, 1],
@@ -62,6 +62,11 @@ const presets: Record<Profile, Options> = {
     animation: 1,
     antialias: 1,
   },
+  high: {
+    scale: 1, pixelRatio: 1.25, fps: 60, shadows: 2048, shadowRange: 17,
+    lights: 3, models: 1, grass: 9, foliage: 1, texture: 8, range: 18,
+    post: 1, particles: 0.75, atmosphere: 1, magic: 54, animation: 1, antialias: 1,
+  },
   ultra: {
     scale: 1,
     pixelRatio: 1.5,
@@ -85,6 +90,7 @@ const presets: Record<Profile, Options> = {
 const descriptions = {
   low: 'Для встроенной графики. Снижает разрешение и убирает динамические тени.',
   balanced: 'Для обычной игры. Умеренная детализация и мягкие тени.',
+  high: 'Отражения в воде, объёмный свет и подробные тени.',
   ultra: 'Для мощной видеокарты. Полная детализация и плотная трава.',
 };
 const key = 'everdoor.ford.display.v1';

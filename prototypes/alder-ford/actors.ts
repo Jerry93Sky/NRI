@@ -17,8 +17,34 @@ const leather = '#502d20',
   boot = '#392521';
 const sideBias = (i: number, look?: CreatureLook) =>
   look === 'witch' || look === 'bell' || (!look && i === 0) ? -1 : 1;
-export function traveller(i: number, look?: CreatureLook) {
-  const cloak = look ? cloth[look] : ['#69222a', '#293945', '#495636'][i],
+// Tailored hood skinned to the head joint. Sweep each ring around the exposed face.
+function travellingHood(face:Kit, dye:string) {
+  const pos:number[]=[], colors:number[]=[], indices:number[]=[];
+  const base=new T.Color(dye).multiplyScalar(.82), edge=new T.Color('#dda856');
+  const steps=48;
+  for(let row=0;row<=28;row++){
+    const t=row/28, gap=1.14*(1-T.MathUtils.smoothstep(t,.59,.78));
+    const r=Math.sqrt(Math.max(0,1-Math.max(0,(t-.59)/.41)**2));
+    for(let i=0;i<=steps;i++){
+      const a=gap+(Math.PI*2-2*gap)*i/steps;
+      const fold=1+.046*Math.cos(a*11+t*4)+.036*Math.sin(a*7-t);
+      const brim=i===0||i===steps;
+      pos.push(Math.sin(a)*(.248-.048*t)*fold*r,-.21+.536*t+.025*Math.cos(2*a)*r,
+        -.028+Math.cos(a)*r*(.284+.058*t)*fold+.065*t*t);
+      colors.push(...(brim&&gap>.05||row===1?edge:base).clone().multiplyScalar(fold).toArray());
+      const n=row*(steps+1)+i;
+      if(row&&i)indices.push(n-steps-2,n-steps-1,n,n-steps-2,n,n-1);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  face.add(0,0,0,1,1,1,'#ffffff',geo);
+}
+export function traveller(i: number, look?: CreatureLook, player=false) {
+  const dyes:Record<string,string>={bell:'#185344',witch:'#543058',dew:'#286571',reed:'#575737',yan:'#344b61',ruta:'#873d2c',mira:'#503054'};
+  const cloak = player ? (dyes[look??['mira','yan','ruta'][i]]??'#185344') : look ? cloth[look] : ['#69222a', '#293945', '#495636'][i],
     figure = anatomy(i === 1),
     linen = i === 2 ? '#f8ddaf' : '#826747';
   const root = new T.Group();
@@ -41,7 +67,7 @@ export function traveller(i: number, look?: CreatureLook) {
     i === 1 ? 1.09 : 1,
     1,
     1,
-    i === 2 ? linen : leather,
+    i === 2 && !player ? linen : leather,
     form(
       [
         [-0.145, 0.233, 0.176],
@@ -65,7 +91,7 @@ export function traveller(i: number, look?: CreatureLook) {
   }
   dress.add(0.012, 0.13, 0.166, 0.064, 0.007, 0.01, gold);
   dress.add(-0.21, 0.094, 0.07, 0.117, 0.17, 0.13, '#986035', oval);
-  if (i === 2) {
+  if (i === 2 && !player) {
     dress.add(0, -0.3, 0, 0.59, 0.78, 0.45, cloak, coat);
     dress.add(0, -0.245, 0.164, 0.34, 0.68, 0.092, linen, coat, -0.15);
   }
@@ -79,7 +105,7 @@ export function traveller(i: number, look?: CreatureLook) {
     1,
     1,
     1,
-    look ? cloth[look] : i === 1 ? '#354353' : i === 2 ? linen : '#783822',
+    player ? cloak : look ? cloth[look] : i === 1 ? '#354353' : i === 2 ? linen : '#783822',
     form([
       [0.164, 0.202, 0.152],
       [0.193, 0.196, 0.16],
@@ -170,12 +196,12 @@ export function traveller(i: number, look?: CreatureLook) {
     );
   }
   dress.add(0, 0, 0, 1, 1, 1, cloak, cowl);
-  if (i === 2) {
+  if (i === 2 && !player) {
     dress.add(0, 0.141, 0, 0.419, 0.107, 0.342, '#823523', tube);
     dress.add(0.084, -0.095, 0.203, 0.121, 0.511, 0.047, '#a0452d', oval, -0.16, 0, 0.17);
   }
   // Overlapping padded skirt with leather binding follows the hips.
-  if (i !== 2) {
+  if (i !== 2 || player) {
     dress.add(
       0,
       0,
@@ -183,7 +209,7 @@ export function traveller(i: number, look?: CreatureLook) {
       1,
       1,
       1,
-      i === 1 ? '#354552' : '#572d27',
+      player?cloak:i === 1 ? '#354552' : '#572d27',
       form(
         [
           [-0.17, 0.251, 0.19],
@@ -214,7 +240,7 @@ export function traveller(i: number, look?: CreatureLook) {
       dress.add(0.089 * s, -0.034, 0.176, 0.022, 0.253, 0.023, boot, undefined, -0.06, 0, s * 0.14);
   }
   // Leather baldric, shoulder fastening and a heavier drape at the left shoulder.
-  if (i !== 2) {
+  if (i !== 2 || player) {
     // A continuous strip of leather instead of overlapping discs.
     for (const side of [-1, 1]) {
       dress.add(
@@ -238,7 +264,7 @@ export function traveller(i: number, look?: CreatureLook) {
   }
   for (const s of [-1, 1]) {
     dress.add(0.158 * s, 0.433, 0, 0.235, 0.149, 0.242, cloak, oval, 0, 0, -0.13 * s);
-    if (i !== 2) {
+    if (i !== 2 || player) {
       for (let n = 0; n < 19; n++) {
         const d = (n - 9) * 0.019;
         dress.add(
@@ -275,7 +301,7 @@ export function traveller(i: number, look?: CreatureLook) {
   head.scale.set(0.88, 0.7, 0.779);
   const faceKit = portraitKit(i === 1, i === 2);
   const sway = joint(body, 0, 0.446, 0.14);
-  if (look) {
+  if (look && !player) {
     const charms = new Kit();
     robes(look, faceKit, dress, charms);
     for (const byType of charms.batches.values())
@@ -286,8 +312,31 @@ export function traveller(i: number, look?: CreatureLook) {
         }
     parts.set(sway, charms);
   }
+  if(player){
+    travellingHood(faceKit,cloak);
+    // Graduated folds of the hood over the collar, bound in ochre piping.
+    for(let n=0;n<3;n++){
+      const y=.385+n*.047, radius=.273-n*.031;
+      const shape=(d:number)=>new T.CatmullRomCurve3(Array.from({length:48},(_,j)=>{
+        const a=Math.PI*j/24;
+        return new T.Vector3((radius+d)*Math.sin(a),y-.062*Math.cos(a)+.018*Math.sin(a*2+n*.78),(.212+d)*Math.cos(a));
+      }),true);
+      dress.add(0,0,0,1,1,1,n===0?boot:cloak,new T.TubeGeometry(shape(0),64,.033,9,true));
+      dress.add(0,-.013,0,1,1,1,'#e6b458',new T.TubeGeometry(shape(.031),64,.005,6,true));
+    }
+    for(const s of [-1,1]){
+      dress.add(.114*s,-.12,.154,1,1,1,cloak,form([
+        [-.229,.089,.022],[-.196,.115,.033],[-.107,.11,.041],[.16,.072,.036],[.199,.05,.024]
+      ],.071),-.16,0,.12*s);
+      dress.add(.044*s,-.12,.205,.009,.388,.011,'#d4a554',tube,-.146,0,.12*s);
+      dress.add(.113*s,.095,.173,.033,.036,.023,'#ffcb71',oval);
+      dress.add(.113*s,.095,.189,.018,.02,.012,'#168e80',oval);
+    }
+    dress.add(.097,.345,.248,.085,.085,.03,'#e8c271',oval);
+    dress.add(.097,.345,.265,.054,.054,.022,'#408578',oval);
+  }
   parts.set(head, faceKit);
-  if (i !== 2) parts.set(cape, mantle(cloak, trim));
+  if (i !== 2 || player) parts.set(cape, mantle(cloak, player?'#ffcd70':trim));
   const limbs = [-1, 1].map((side) => {
     const thigh = joint(pelvis, 0.107 * side, 0, 0),
       shin = joint(thigh, 0, -0.365, 0),
@@ -384,7 +433,7 @@ export function traveller(i: number, look?: CreatureLook) {
       0.04,
       32,
     );
-    c.add(0, 0, 0, 1, 1, 1, i === 1 ? '#46505a' : cloak, sleeve);
+    c.add(0, 0, 0, 1, 1, 1, player?cloak:i === 1 ? '#46505a' : cloak, sleeve);
     c.add(0, -0.18, 0, 0.175, 0.012, 0.184, trim, tube);
     d.add(
       0,
@@ -409,6 +458,22 @@ export function traveller(i: number, look?: CreatureLook) {
     b.add(0, -0.326, 0.054, 0.167, 0.043, 0.278, '#241918', oval);
     b.add(0, -0.257, 0.003, 0.15, 0.044, 0.177, boot, tube);
     b.add(side * 0.075, -0.255, 0.02, 0.025, 0.033, 0.036, trim);
+    if(player || !look){
+      // Three overlapping leather lames, with a bright outer edge and rivets.
+      for(let j=0;j<3;j++){
+        const radius=.107+j*.006,y=.048-j*.055;
+        c.add(.016*side,y,0,1,1,1,j===0?'#986440':'#5d3525',form([
+          [-.075,radius,radius*1.07],[-.046,radius*1.03,radius*1.12],[.006,radius*.92,radius],[.042,radius*.57,radius*.58],
+        ]),0,0,-side*.19);
+        c.add(.009*side,y-.067,0,radius*2.08,.012,radius*2.21,'#c6a066',tube,0,0,-side*.19);
+        for(const z of [-1,1])c.add(.111*side,y-.071,z*.063,.017,.017,.017,'#e7bd77',oval);
+      }
+      for(let j=0;j<4;j++){
+        b.add(0,-.098-j*.043,-.004,.162-j*.008,.013,.19-j*.008,j===0?trim:boot,tube,.1,0,side*.19);
+        b.add(side*.07,-.103-j*.043,.042,.016,.018,.018,'#ba8752',oval);
+      }
+      shoe.add(0,-.071,.058,.176,.027,.311,'#201713',oval);
+    }
     parts.set(thigh, a);
     parts.set(shin, b);
     parts.set(foot, shoe);
@@ -431,10 +496,10 @@ export function traveller(i: number, look?: CreatureLook) {
         .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
     ],
     i === 2,
-    i + ':' + (look ?? 'base'),
+    i + ':' + (look ?? 'base') + (player?':traveller':''),
   );
   root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
-  if (look === 'bell') {
+  if (!player && look === 'bell') {
     root.scale.x *= 1.13;
     root.scale.z *= 1.07;
   }

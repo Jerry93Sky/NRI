@@ -1,0 +1,115 @@
+import * as T from 'three';
+import { stoneOak } from './surfaces';
+import { waterHeight } from './spans';
+
+// Shared by the ground and the individually instanced planks. The two halves of the atlas
+// have independent repeat lengths. The sky term is also used without the reflection pass.
+export const rainLight={
+  fordAtlas:{value:stoneOak},
+  piers:{value:new T.Vector3()},
+  damp:{value:0},
+  frost:{value:0},
+  skylight:{value:new T.Color('#a5c4d6')},
+  riverMirror:{value:null as T.Texture|null},
+  reflectionVP:{value:new T.Matrix4()},
+  hasMirror:{value:0},
+  sunMod:{value:0},
+};
+export const weatherGLSL = `
+uniform float damp, frost, hasMirror, sunMod;
+uniform sampler2D fordAtlas, riverMirror;
+uniform vec3 skylight,piers;
+uniform mat4 reflectionVP;
+float pool(vec2 p) {
+  vec2 q=vec2(dot(p,vec2(2.15,3.8)),dot(p,vec2(3.2,-2.62)));
+  return smoothstep(.58,.91,.35+.26*sin(q.x+1.12*cos(q.y))+.18*cos(q.y)+.08*sin(p.x*19.+sin(p.y*23.))+.07*cos(p.x*37.+p.y*21.)+.085*sin(p.y*79.+sin(p.x*67.)));
+}
+float canopy(vec2 p) {
+  float s=sin(p.x*1.7+p.y*.92+1.3*sin(p.y*2.7)) + .72*sin(p.y*4.3+cos(p.x*4.))+.38*cos(p.x*9.3-p.y*8.9);
+  return 1.-sunMod*smoothstep(.22,1.56,s);
+}
+vec3 skyGleam(vec2 p,float grain) {
+  return skylight * max(.0,.28+.13*sin(p.x*11.+p.y*6.+grain)+.08*cos(4.*p.y+grain*5.));
+}
+`;
+
+// One extra, lower-resolution colour pass on High and Ultra. The reflected camera has
+// reversed handedness on one axis. Sampling by its actual view-projection avoids sliding.
+export function riverReflection(size:number) {
+  const target=size ? new T.WebGLRenderTarget(size,Math.round(size*.65),{depthBuffer:true}):undefined;
+  const mirror=new T.OrthographicCamera();
+  const clip=[new T.Plane(new T.Vector3(0,1,0),-waterHeight-.01)];
+  const gaze=new T.Vector3();
+  let stamp=-1;
+  return {
+    paint(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.OrthographicCamera, ground:T.Mesh, time:number, force:boolean) {
+      rainLight.hasMirror.value=0;
+      if(!target) return;
+      if(stamp<0 || force || time-stamp>1/12){
+        stamp=time;
+        mirror.copy(camera);
+        mirror.position.y=waterHeight*2-camera.position.y;
+        camera.getWorldDirection(gaze);
+        gaze.y*=-1;
+        mirror.lookAt(gaze.add(mirror.position));
+        mirror.updateMatrixWorld();
+        rainLight.reflectionVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+        const saved=renderer.getRenderTarget(), planes=renderer.clippingPlanes, shadow=renderer.shadowMap.autoUpdate;
+        const show=ground.visible;
+        try {
+          ground.visible=false;
+          renderer.shadowMap.autoUpdate=false;
+          renderer.clippingPlanes=clip;
+          renderer.setRenderTarget(target);
+          renderer.render(scene,mirror);
+        } finally {
+          renderer.setRenderTarget(saved);
+          renderer.clippingPlanes=planes;
+          ground.visible=show;
+          renderer.shadowMap.autoUpdate=shadow;
+        }
+      }
+      rainLight.hasMirror.value=1;
+      rainLight.riverMirror.value=target.texture;
+    },
+    dispose(){target?.dispose();rainLight.hasMirror.value=0;rainLight.riverMirror.value=null}
+  };
+}
+
+export const oakFinish=new T.MeshStandardMaterial({roughness:.71,metalness:.015});
+oakFinish.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,rainLight);
+  shader.vertexShader='varying vec3 timberPos; varying vec2 grainUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    vec3 loc=(instanceMatrix*vec4(transformed,1.)).xyz;
+    timberPos=(modelMatrix*vec4(loc,1.)).xyz;
+    float id=instanceMatrix[3].x*31.427+instanceMatrix[3].z*10.15;
+    vec3 axis=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+    float l=axis.x>axis.z?loc.x:loc.z;
+    if(axis.y>max(axis.x,axis.z))l=loc.y;
+    grainUV=vec2(l*.32+fract(id*.37),.518+fract(id)*.39+(uv.y-.5)*.043);
+    if(axis.y>max(axis.x,axis.z)) grainUV.y=.55+fract(id)*.39+(uv.x-.5)*.049;
+    if(abs(normal.y)>.5) grainUV.y=.55+fract(id)*.39+position.x*.051;
+  `);
+  shader.fragmentShader=weatherGLSL+'varying vec3 timberPos; varying vec2 grainUV;\n'+shader.fragmentShader
+    .replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 oak=texture2D(fordAtlas,grainUV).rgb;
+      float puddle=pool(timberPos.xz)*damp;
+      diffuseColor.rgb*=oak*vec3(1.09,1.27,1.55)*(1.-damp*.21);
+      float stain=1.-smoothstep(-.44,-.13,timberPos.y+oak.g*.32);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.29,.51,.31),stain);
+      float lichen=smoothstep(.22,.38,oak.g)*smoothstep(.76,.97,pool(timberPos.zx*2.7));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.117,.134,.051),lichen*.69);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.77,.84),frost*smoothstep(.02,.19,oak.g)*.79);
+    `)
+    .replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.79-damp*.28-puddle*.32+oak.g*.45,.16,.98);
+    `)
+    .replace('#include <opaque_fragment>',`
+      outgoingLight*=canopy(timberPos.xz);
+      outgoingLight+=skyGleam(timberPos.xz,oak.g*15.)*(puddle*.49+damp*.032)*smoothstep(.48,.97,abs(inverseTransformDirection(normal,viewMatrix).y));
+      #include <opaque_fragment>
+    `);
+};

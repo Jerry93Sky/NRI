@@ -1,40 +1,65 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { oakFinish,rainLight } from './rainlight';
+const oakBoard=new RoundedBoxGeometry(1,1,1,1,.038);
 import * as T from 'three';
 import type { Environment,WorldObject } from '../../packages/contracts/src/spatial';
 import { Kit } from './art';
 import { deckHeight,waterHeight } from './spans';
 
 const sphere=new T.DodecahedronGeometry(.5),tube=new T.CylinderGeometry(.5,.5,1,10);
+const pebble=new T.IcosahedronGeometry(.5,2);
 const flame=new T.ConeGeometry(.5,1,6);
 const tau=Math.PI*2;
 const platform=(o:WorldObject)=>o.kind==='bridge'||o.kind==='deck';
-function make(o:WorldObject){
+// Surface heights and rendered treads use the same local coordinates.
+const tread=.2, stairCount=5, stairHalfWidth=1.485;
+const stepTop=(rise:number, index:number)=>-rise*index/stairCount;
+function make(o:WorldObject,rise=0,omitPost?:(x:number,z:number)=>boolean){
   const k=new Kit(),lamp=o.kind==='chandelier',bridge=o.kind==='bridge';
   const rim='#463026',gold='#e3af54';
   if(platform(o)){
     const half=bridge?2:1,depth=bridge?3:1;
-    for(let i=0;i<half*10;i++){
-      const x=-half+.1+.2*i;
-      const wood=k.pick(o.burning?['#6d311e','#542a1a','#873c1e']:['#ae7040','#96633b','#bc8251','#87502c']);
-      k.add(x,-.045,0,.191,.09,depth+.025*k.rand(),wood);
+    const boards=half*14;
+    const width=half*2/boards;
+    for(let i=0;i<boards;i++){
+      const x=-half+width*(i+.5), y=-.049+k.rand()*.006;
+      const wood=k.pick(o.burning?['#8e5536','#522e1d','#a67657']:['#dbc9b0','#cbc1b4','#fbf1dd','#d6d5d3','#f8e2c6']);
+      k.add(x,y,0,width-.004,.09,depth+.045*k.rand(),wood,oakBoard,.003*(k.rand()-.5),0,.017*(k.rand()-.5));
       for(const side of [-1,1]){
-        k.add(x,0,side*(depth/2-.14),.026,.009,.026,rim,tube);
-        k.add(x,-.012,side*k.rand()*.35,.011,.029,k.rand()*.62,'#623a28');
+        for(const pin of [-1,1])k.add(x+pin*.036,y+.046,side*(depth/2-.14),.016,.009,.016,'#3f372c',tube);
+        if(k.rand()<.52)k.add(x+.035,y+.045,side*(depth/2-.14),.003,.003,k.rand()*.32,'#332621');
       }
     }
     if(bridge)for(const side of [-1,1]){
-      for(let j=0;j<4;j++)k.add(side*(2.08+j*.14),-.13*(j+1),0,.152,.14,2.77,'#8e5632');
-      for(const z of [-1.34,1.34])k.add(side*1.83,-.63,z,.155,1.21,.155,'#563925');
+      for(let j=0;j<stairCount;j++){
+        const top=stepTop(rise,j), h=rise+top+.028, x=side*(2+(j+.5)*tread);
+        k.add(x,top-h/2,0,tread,h,stairHalfWidth*2,'#ac9882',oakBoard);
+        k.add(x,top-.026,0,tread+.008,.052,stairHalfWidth*2+.01,'#e1cbb1',oakBoard);
+        for(const z of [-1.34,-.67,0,.67,1.34])k.add(x,top,z,.017,.007,.017,'#443933',tube);
+      }
+      for(const z of [-1.34,1.34])k.add(side*1.83,-.63,z,.155,1.21,.155,'#927b68',oakBoard);
     }
     for(const side of [-1,1]){
       const z=side*(depth/2-.09);
-      k.add(0,-.153,z,half*2,.14,.15,rim);
-      for(let x=-half+.1;x<=half;x+=.95){
-        k.add(x,.035,z,.107,.82,.107,'#60391f');
-        k.add(x,.36,z,.116,.067,.117,'#b88e56');
-      }
-      if(bridge)for(let i=0;i<40;i++){
-        const x=i*.095;
-        k.add(x-1.855,.35-.08*Math.sin((x%.95)*Math.PI/.95),z,.105,.032,.032,'#d7ad76',undefined,0,0,-.25*Math.cos(x*Math.PI*2/.95));
+      k.add(0,-.153,z,half*2,.14,.15,'#baa188',oakBoard);
+      const bays=bridge?5:3, span=(2*half-.2)/bays;
+      for(let j=0;j<=bays;j++){
+        if(!bridge&&j!==0&&j!==bays)continue;
+        const x=-half+.1+j*span;
+        if(!bridge&&omitPost?.(x,z))continue;
+        k.add(x,-.37,z,.113,1.55,.113,'#eddabe',oakBoard);
+        k.add(x,.375,z,.126,.041,.126,'#6d5940',oakBoard);
+        for(let l=0;l<4;l++)k.add(x,.286+l*.018,z,.168,.021,.168,l%2?'#9e7d51':'#d7ad76',tube);
+        for(const h of [-.118,.039]){
+          k.add(x,h,z,.129,.054,.13,'#433c35');
+          k.add(x,h,z+side*.067,.022,.022,.014,'#ae966d',sphere);
+        }
+        if(!bridge||j===bays)continue;
+        for(let i=0;i<24;i++){
+          const u=(i+.5)/24;
+          k.add(x+span*u,.31-.091*Math.sin(u*Math.PI),z,.032,span/24+.009,.032,
+            i%2?'#a88252':'#e6c691',tube,0,0,Math.PI/2-Math.atan(.091*Math.PI/span*Math.cos(Math.PI*u)));
+        }
       }
     }
   }else if(lamp){
@@ -52,15 +77,29 @@ function make(o:WorldObject){
     k.add(0,.048,0,.27,.055,.34,'#f9d99b');
     for(const y of [.015,.083])k.add(0,y,0,.3,.022,.36,'#8d231c');
     k.add(-.14,.047,0,.04,.09,.36,rim);
-    k.add(0,.099,0,.095,.009,.095,gold,undefined,0,.785);
+    for(const side of [-1,1]){
+      k.add(.123*side,.096,0,.004,.004,.326,gold);
+      k.add(0,.096,.16*side,.254,.004,.004,gold);
+      for(const end of [-1,1])k.add(.125*side,.098,.15*end,.032,.006,.032,gold,undefined,0,.785);
+      for(let j=0;j<3;j++)k.add(-.15,.049,side*(.11+j*.019),.032,.095,.009,'#b58647');
+    }
+    for(let i=0;i<8;i++){
+      const a=i*tau/8;
+      k.add(.044*Math.sin(a),.098,.044*Math.cos(a),.013,.004,i%2?.052:.09,gold,undefined,0,a);
+    }
+    k.add(0,.103,0,.053,.012,.053,gold,tube);
+    k.add(0,.11,0,.032,.012,.032,'#42b7ac',sphere);
+    k.add(.14,.059,0,.047,.09,.04,'#ba8342');
   }else if(o.kind==='bottle'){
     k.add(0,.107,0,.17,.205,.17,'#1c7759',tube);
     k.add(0,.21,0,.17,.108,.17,'#368c70',sphere);
     k.add(0,.27,0,.071,.122,.071,'#215138',tube);
     k.add(0,.345,0,.064,.045,.064,'#ac7445',tube);
     k.add(0,.11,0,.173,.068,.173,'#f6df9f',tube);
-  }else k.add(0,.105,0,.285,.215,.248,'#827c71',sphere,.3,.7);
-  return k.build();
+  }else k.add(0,.067,0,.212,.145,.186,'#807664',pebble,.3,.7);
+  const group=k.build();
+  for(const node of group.children) if(node instanceof T.InstancedMesh && node.geometry===oakBoard)node.material=oakFinish;
+  return group;
 }
 
 
@@ -113,15 +152,23 @@ export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>numbe
   function base(o:WorldObject){
     return o.kind==='bridge'&&!blank?deckHeight:ground(coord(o.x),coord(o.y))+(o.kind==='deck' ? .18 : o.kind==='bridge' ? .4 : 0);
   }
+  const rise=()=>blank ? .4 : deckHeight;
   function floor(x:number,z:number){
+    let support=-Infinity, hole=-Infinity;
     for(const o of objects){
       if(!platform(o))continue;
       const dx=Math.abs(x-coord(o.x)),dz=Math.abs(z-coord(o.y));
-      if((o.across?dz:dx)<(o.kind==='bridge'?2:1)&&(o.across?dx:dz)<(o.kind==='bridge'?1.5:.5))
-        return o.hp?base(o):o.kind==='bridge'&&!blank?waterHeight:ground(x,z)-.06;
+      const u=o.across?dz:dx,v=o.across?dx:dz,bridge=o.kind==='bridge';
+      if(u<=(bridge?2:1)&&v<=(bridge?1.5:.5)){
+        if(o.hp)support=Math.max(support,base(o));
+        else hole=Math.max(hole,bridge&&!blank?waterHeight:ground(x,z)-.06);
+      }else if(o.hp&&bridge&&v<=stairHalfWidth&&u>2&&u<=2+tread*stairCount){
+        support=Math.max(support,base(o)+stepTop(rise(),Math.min(stairCount-1,Math.floor((u-2)/tread))));
+      }
     }
-    return ground(x,z);
+    return Number.isFinite(support)?support:Number.isFinite(hole)?hole:ground(x,z);
   }
+  rainLight.piers.value.z=0;
   const roots=new Map<string,T.Group>();
   const falling=new Map<string,number>();
   function clear(){
@@ -138,6 +185,8 @@ export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>numbe
     clear();
     flight=version>=0?state.flight:undefined;travel=0;
     objects=state.objects;version=state.version;
+    const ford=objects.find(o=>o.kind==='bridge'&&o.hp);
+    rainLight.piers.value.set(ford?coord(ford.x):0,ford?coord(ford.y):0,ford&&!blank?1:0);
     original.visible=!objects.some(o=>o.kind==='bridge');
     for(const o of objects){
       const lamp=o.kind==='chandelier',g=new T.Group();
@@ -145,11 +194,19 @@ export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>numbe
       const dropping=!o.hp&&before.some(a=>a.id===o.id&&a.hp);
       if(dropping)falling.set(o.id,0);
       if(o.hp||lamp||dropping){
-        const body=make(o);
+        const body=make(o,rise(),(u,v)=>floor(x+(o.across?v:u),z+(o.across?-u:v))>base(o)+.005);
         body.name='body';g.add(body);
+        if(lamp)body.scale.setScalar(.68);
         if(lamp&&!o.hp&&!dropping)body.rotation.z=.23;
         if(lamp&&o.hp){
-          const chain=new Kit();chain.add(0,.64,0,.043,.71,.043,'#352822',tube);g.add(chain.build());
+          const chain=new Kit();
+          chain.add(0,.47,0,.026,.55,.026,'#352822',tube);
+          // A cantilever keeps the lamp suspended even on an open outdoor map.
+          chain.add(0,-.32,-.57,.087,2.14,.087,'#57392b',oakBoard);
+          chain.add(0,.704,-.247,.085,.078,.86,'#614234',oakBoard);
+          chain.add(0,.52,-.389,.054,.51,.055,'#855c3c',oakBoard,.79);
+          for(const y of [.23,.4,.69,-1.28])chain.add(0,y,-.57,.105,.043,.105,'#322822');
+          g.add(chain.build());
           g.add(new T.PointLight(0xffaf47,1.3,2.4));
         }
       }
@@ -203,6 +260,19 @@ export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>numbe
       g.rotation.z=travel*tau;g.visible=travel<1;
     }
   }
+  // A token and an item can legally occupy one cell. Keep a small offset in
+  // presentation space only. Ray picking and the projected label follow the mesh.
+  function display(o:WorldObject,occupied:boolean){
+    const g=roots.get(o.id);
+    if(!g||!o.hp||!(o.kind==='stone'||o.kind==='book'||o.kind==='bottle'))return;
+    const x=coord(o.x),z=coord(o.y);
+    const shift=occupied ? .19 : 0;
+    const side=Math.abs(floor(x,z-shift)-floor(x,z))<=Math.abs(floor(x,z+shift)-floor(x,z))?-1:1;
+    g.position.set(x,floor(x,z+side*shift)+.005,z+side*shift);
+    g.scale.setScalar(occupied ? .62 : 1);
+    g.updateMatrixWorld();
+    return g.position;
+  }
   function pick(ray:T.Raycaster){
     let best=Infinity,hit:string|undefined;
     for(const o of objects){
@@ -215,5 +285,5 @@ export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>numbe
     }
     return hit;
   }
-  return {sync,floor,animate,clear,pick};
+  return {sync,floor,animate,clear,pick,display};
 }

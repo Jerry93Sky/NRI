@@ -69,14 +69,14 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
         .onConflictDoUpdate({ target: sceneStudios.sceneId, set: data });
       await noticeMovement(tx,sceneId);
     }
-    const { revision, props, dusk } = studio;
+    const { revision, props, dusk, atmosphere } = studio;
     return spatialSceneSchema.parse({
       sceneId,
       revision: geometry.revision,
       segments,
       combat: await combatUnits(tx,scene,manager,actor.userId,studio.private?.shareNpcDefence),
       environment: await environmentView(tx,sceneId,scene.campaignId,manager,actor.userId),
-      studio: manager ? studio : { revision, props, dusk },
+      studio: manager ? studio : { revision, props, dusk, atmosphere },
     });
   });
 }

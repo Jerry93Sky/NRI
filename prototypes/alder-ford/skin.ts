@@ -66,7 +66,9 @@ export function mantle(color: string, trim: string) {
       if (j && r) ix.push(a - cols - 2, a - cols - 1, a, a - cols - 2, a, a - 1);
       // Inlaid border and diamond motif follow the folds and skin weights.
       const border = r === rows - 1 || j === 1 || j === cols - 1;
-      const motif = Math.abs(j - cols / 2) + Math.abs(r - 14) === 6 || (r === rows - 4 && j % 4 === 0);
+      const motif = Math.abs(j - cols / 2) + Math.abs(r - 14) === 6 ||
+          (r === rows - 4 && j % 4 === 0) || (r>4 && r<27 && (j===4+Math.round(Math.sin(r*.77))||j===cols-4-Math.round(Math.sin(r*.77)))) ||
+          (j===cols/2 && r>=8 && r<=25);
       thread.push(...(border || motif ? edging : dye).toArray());
     }
   }
@@ -296,6 +298,9 @@ export function bindFigure(
       float edgeGlow=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
       outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.85+.24*length(irradiance)),.12*skin);
       outgoingLight+=edgeGlow*(.29+hair*.68+wool*.19)*reflectedLight.indirectDiffuse;
+      vec3 key=vec3(1.,.72,.41)*pow(max(0.,dot(normal,normalize(vec3(-.5,.9,-.35)))),2.);
+      outgoingLight+=key*(.06+.23*edgeGlow)*(.24+diffuseColor.rgb);
+      outgoingLight*=.92+.19*smoothstep(.15,1.52,restPoint.y);
       outgoingLight+=skin*edgeGlow*diffuseColor.rgb*vec3(.12,.046,.031);
       float sight=texture2D`,
       );

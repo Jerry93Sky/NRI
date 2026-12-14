@@ -1,13 +1,14 @@
 import { Glyph } from '../../features/tabletop/regalia/Glyph';
 import '../../features/tabletop/regalia/table.css';
 import { useEffect, useRef, useState } from 'react';
-import { spatialSceneSchema, studioSchema, type Studio, type Prop } from '@nri/contracts/spatial';
+import { type Atmosphere, spatialSceneSchema, studioSchema, type Studio, type Prop } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
 import { api } from '../../services/api';
 import SpatialBoard, { type Props } from './SpatialBoard';
 import { beasts, startVillage } from './village-runtime.js';
 import { labels, pieces, clearing, transform, center, singles, type Point } from './kits';
 import './studio.css';
+import './season.css';
 
 function Art({ i }: { i: number }) {
   return (
@@ -28,6 +29,9 @@ function Portrait({ marker }: { marker: string | undefined }) {
     />
   );
 }
+const times = {dawn:'Рассвет', day:'День', sunset:'Закат', night:'Ночь'};
+const skies = {clearing:'После дождя',clear:'Ясно',rain:'Дождь',snow:'Снег',mist:'Туман',wind:'Ветер',storm:'Гроза'};
+const detailLevels = {low:'Low',balanced:'Medium',high:'High',ultra:'Ultra'};
 const tabs = ['Строить', 'Встреча', 'Игра'];
 const tools = ['Рельеф', 'Здания', 'Природа', 'Свет', 'Существа', 'Наборы'];
 const uid = () => crypto.randomUUID();
@@ -51,6 +55,7 @@ export default function Village(props: Props) {
   const ctl = board.studioControls!;
   const gm = board.canManage && !!scene.studio?.private;
   const [follow,setFollow]=useState(()=>localStorage.getItem('everdoor.camera.follow')!=='off');
+  const [photo, setPhoto]=useState(false);
   const [full, setFull] = useState(!!props.enterStudio);
   const [mode, setMode] = useState(gm && !ctl.initiative.tracker?.active ? 0 : 2);
   const [panel, setPanel] = useState<Panel>('');
@@ -63,6 +68,12 @@ export default function Village(props: Props) {
   const [local, setLocal] = useState<Studio>();
   const doc = local && local.revision >= (scene.studio?.revision ?? 0) ? local : scene.studio!;
   const secret = doc.private;
+  const [trial, setTrial] = useState<{revision:number; value:Atmosphere}>();
+  const live:Atmosphere=doc.atmosphere??{time:doc.dusk?'sunset':'day',weather:'clearing',intensity:2};
+  const testing=gm && panel==='light' && trial?.revision===doc.revision;
+  const sky=testing ? trial.value : live;
+  const adjust=(patch:Partial<Atmosphere>)=>setTrial({revision:doc.revision,value:{...sky,...patch}});
+  useEffect(()=>{ if(panel!=='light')setTrial(undefined) },[panel]);
   const [selected, select] = useState<Prop[]>([]);
   const [single, setSingle] = useState(false);
   const [snap, setSnap] = useState(false);
@@ -105,6 +116,8 @@ export default function Village(props: Props) {
     ...scene,
     studio: {
       ...doc,
+      atmosphere:sky,
+      dusk:sky.time==='night'||sky.time==='sunset',
       props: visible,
       highlight: editing ? selected.map((p) => p.id) : [],
       area: mode === 1 && full && !preview ? armed : null,
@@ -312,11 +325,17 @@ export default function Village(props: Props) {
   useEffect(() => {
     if (!full) return;
     function cancel(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !lock.current) clear();
+      if(document.querySelector('dialog[open],.modal-backdrop')||e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+      if(e.code==='KeyH' && mode===2 && !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+        e.preventDefault();e.stopImmediatePropagation();setPhoto(v=>!v);
+      }else if(photo&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^F\d+$/.test(e.key)&&e.key!=='Tab'){
+        if(e.key==='Escape')setPhoto(false);
+        e.preventDefault();e.stopImmediatePropagation();
+      }else if(e.key==='Escape'&&!lock.current)clear();
     }
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [full]);
+    window.addEventListener('keydown', cancel,true);
+    return () => window.removeEventListener('keydown', cancel,true);
+  }, [full,mode,photo]);
   const artButton = (i: number) => (
     <button
       key={i}
@@ -363,7 +382,8 @@ export default function Village(props: Props) {
                   ? 'Герой вошёл в область засады'
                   : '');
   const controls = (
-    <div className="ws" data-mode={mode} data-revision={doc.revision}>
+    <div className="ws" data-photo={photo} data-mode={mode} data-revision={doc.revision}>
+      {photo&&<button className="ed-return" onClick={()=>setPhoto(false)}>Вернуть интерфейс · H</button>}
       <header>
         <strong>EVERDOOR</strong>
         <button
@@ -384,6 +404,17 @@ export default function Village(props: Props) {
             ),
         )}
         <div className="ws-space" />
+        {mode===2&&<button title="Скрыть интерфейс · H. Вернуть · H или Esc" aria-label="Скрыть интерфейс" onClick={()=>setPhoto(true)}>
+          <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M2 5h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="11" r="4"/>
+          </svg></button>}
+        <span className="ed-season" title={times[sky.time]+' · '+skies[sky.weather]}>
+          {times[sky.time]} · {skies[sky.weather]}
+        </span>
+        {props.setQuality&&<select className="ed-quality" aria-label="Качество 3D" value={props.quality}
+          onChange={e=>props.setQuality?.(e.target.value as keyof typeof detailLevels)}>
+          {Object.entries(detailLevels).map(([v,label])=><option key={v} value={v}>3D {label}</option>)}
+        </select>}
         {mode===2&&<>
           {gm&&<button disabled={busy} aria-pressed={!!secret?.shareNpcDefence}
             title="Показывать игрокам ОЗ и класс защиты видимых NPC"
@@ -705,13 +736,22 @@ export default function Village(props: Props) {
         </aside>
       )}
       {panel === 'light' && gm && (
-        <aside>
-          <h2>
-            Освещение<button onClick={clear}>×</button>
-          </h2>
-          <button onClick={() => void action(() => write({ ...doc, dusk: !doc.dusk }))}>
-            {doc.dusk ? 'Включить день' : 'Включить сумерки'}
+        <aside className="ed-climate">
+          <h2>Свет и погода<button aria-label="Закрыть настройки погоды" onClick={clear}>×</button></h2>
+          <div className="ed-cycle">{(Object.keys(times) as Array<Atmosphere['time']>).map(t=>
+            <button key={t} data-time={t} aria-pressed={t===sky.time} onClick={()=>adjust({time:t})}>{times[t]}</button>)}</div>
+          <div className="ed-skies">{(Object.keys(skies) as Array<Atmosphere['weather']>).map(t=>
+            <button key={t} data-weather={t} aria-pressed={t===sky.weather} onClick={()=>adjust({weather:t})}>{skies[t]}</button>)}</div>
+          <label>Интенсивность · {['Лёгкая','Обычная','Сильная'][sky.intensity-1]}
+            <input type="range" min="1" max="3" step="1" value={sky.intensity}
+              onChange={e=>adjust({intensity:e.target.valueAsNumber})}/>
+          </label>
+          <small>{testing?'Предпросмотр виден только вам.':'Сейчас за столом · '+times[live.time]+' · '+skies[live.weather]}</small>
+          <button className="ed-apply" disabled={busy||!testing}
+            onClick={()=>void action(()=>write({...doc,atmosphere:sky,dusk:sky.time==='sunset'||sky.time==='night'}))}>
+            Применить для всех
           </button>
+          <button onClick={clear}>Отмена</button>
         </aside>
       )}
       {mode === 1 && secret && gm && (
@@ -944,7 +984,7 @@ export default function Village(props: Props) {
               )}
             </aside>
           )}
-          {dock(gm ? ['Кубики', 'Существа', 'Свет'] : ['Кубики'], (i) => {
+          {dock(gm ? ['Кубики', 'Существа', 'Погода'] : ['Кубики'], (i) => {
             if (i === 0) {
               ctl.roll();
               setPanel('roll');
@@ -979,6 +1019,7 @@ export default function Village(props: Props) {
         wheelMenu={editing ? () => tool(5) : undefined}
         editingWorld={editing}
         placeWorld={full && (editing || zone || source || spawn !== undefined || preview) ? place : undefined}
+        photo={photo}
         overlay={full ? controls : null}
       />
       {!full && (

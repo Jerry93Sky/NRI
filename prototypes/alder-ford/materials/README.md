@@ -2,6 +2,15 @@
 
 The third-party assets below use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). This record applies only to the listed assets. See [SHA256SUMS](SHA256SUMS) for the runtime files.
 
+## Original R8 textures
+
+The two new textures were generated for EVERDOOR with OpenAI ImageGen. No external photographs, models or game screenshots were supplied as source images for these sheets. The CC0 notices below apply only to the listed third-party resources.
+
+- ford-stone-oak.png supplies the wet street and sawn oak grain.
+- riparian.png supplies eight isolated plant sprays. The renderer extracts foliage from the neutral background and places it on crossed, curved meshes.
+
+The R8 target illustration in docs/releases is an original generated concept for visual comparison. It is not a game texture.
+
 ## Original animal studies
 
 `herd.json` contains original horse, sheep and wolf geometry. Run [sculpt.py](../sculpt.py) with the Python package versions in its header to rebuild these indexed surfaces from the authored volumes. The offline tools are not bundled. Coat maps, colours and details are generated locally in [herd.ts](../herd.ts). The CC0 notices below concern the external assets only.

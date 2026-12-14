@@ -13,12 +13,14 @@ export type Props = {
   create?: typeof startBoard;
   editingWorld?: boolean;
   enterStudio?: boolean;
+  photo?: boolean;
   placeWorld?: ((p: { x: number; y: number }, add: boolean) => void) | undefined;
   wheelMenu?: (() => void) | undefined;
   overlay?: React.ReactNode;
   board: TableCanvasProps;
   scene: SpatialScene;
   quality: Quality;
+  setQuality?: (quality:Quality)=>void;
   fallback: () => void;
   ru: boolean;
 };
@@ -26,6 +28,7 @@ export default function SpatialBoard({
   board,
   scene,
   quality,
+  photo,
   fallback,
   ru,
   editingWorld,
@@ -64,7 +67,7 @@ export default function SpatialBoard({
     id: number;
     x: number;
     y: number;
-    distance: number;
+    distance: number; orbit:boolean;
     token?: PublicToken | undefined;
   } | null>(null);
   const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
@@ -127,8 +130,8 @@ export default function SpatialBoard({
     world.inspect(id);return true;
   }
   function down(e: PointerEvent<HTMLElement>, token?: PublicToken) {
-    if (e.button !== 0 || busy) return;
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0, token };
+    if ((e.button !== 0 && (e.button!==1 || token)) || busy) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0, orbit:!token&&(e.button===1||e.altKey), token };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent<HTMLElement>) {
@@ -142,7 +145,8 @@ export default function SpatialBoard({
     const x = e.clientX - d.x,
       y = e.clientY - d.y;
     d.distance += Math.hypot(x, y);
-    if (!d.token && d.distance > 4) engine.current?.pan(x, y);
+    if(d.orbit)engine.current?.orbit(-x*.009);
+    else if (!d.token && d.distance > 4) engine.current?.pan(x, y);
     d.x = e.clientX;
     d.y = e.clientY;
   }
@@ -150,7 +154,7 @@ export default function SpatialBoard({
     const d = drag.current;
     if (!d || d.id !== e.pointerId || busy || !engine.current || !canvas.current) return;
     drag.current = null;
-    if (!d.token && d.distance > 4) return;
+    if (photo || d.orbit || (!d.token && d.distance > 4)) return;
     if(template){
       const rect=canvas.current.getBoundingClientRect();
       const p=engine.current.projection.world({x:e.clientX-rect.left,y:e.clientY-rect.top});
@@ -219,8 +223,9 @@ export default function SpatialBoard({
         data-testid="spatial-board"
         ref={canvas}
         aria-label={ru ? 'Открытая сцена 3D' : 'Open 3D scene'}
-        onPointerDown={(e) => down(e)}
+        onPointerDown={(e) => {if(e.button===1)e.preventDefault();down(e)}}
         onContextMenu={(e) => {
+          if(photo){e.preventDefault();return}
           if(inspect(e.clientX,e.clientY)){e.preventDefault();return}
           if (wheelMenu) {
             e.preventDefault();
@@ -283,7 +288,7 @@ export default function SpatialBoard({
         <button onClick={() => engine.current?.camera('out')} aria-label={ru ? 'Отдалить' : 'Zoom out'}>
           −
         </button>
-        <button onClick={() => engine.current?.camera('rotate')} aria-label={ru ? 'Повернуть' : 'Rotate'}>
+        <button title={ru?'Свободное вращение · Alt + перетаскивание или средняя кнопка':'Orbit · Alt + drag or middle button'} onClick={() => engine.current?.camera('rotate')} aria-label={ru ? 'Повернуть' : 'Rotate'}>
           ↻
         </button>
         <button onClick={() => engine.current?.camera('fit')}>{board.fitLabel}</button>

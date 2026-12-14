@@ -15,7 +15,7 @@ const Village = lazy(() =>
   })),
 );
 const SimpleBoard = lazy(() => import('./SpatialBoard'));
-const profiles = ['classic', 'low', 'balanced', 'ultra'] as const;
+const profiles = ['classic', 'low', 'balanced', 'high', 'ultra'] as const;
 type Profile = (typeof profiles)[number];
 export type Quality = Exclude<Profile, 'classic'>;
 const valid = (value: string | null): value is Profile => profiles.some((p) => p === value);
@@ -147,7 +147,7 @@ export function SpatialSwitch({
             key={id}
             board={{...board,combatCue:cue}}
             scene={snapshot}
-            quality={choice}
+            quality={choice} setQuality={change}
             fallback={fallback}
             ru={ru}
           />
@@ -164,7 +164,7 @@ export function SpatialSwitch({
         >
           {profiles.map((q) => (
             <option key={q} value={q}>
-              {q === 'classic' ? 'Classic' : '3D ' + q.charAt(0).toUpperCase() + q.slice(1)}
+              {q === 'classic' ? 'Classic' : q === 'balanced' ? '3D Medium' : '3D ' + q.charAt(0).toUpperCase() + q.slice(1)}
             </option>
           ))}
         </select>

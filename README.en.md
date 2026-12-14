@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R8 · Alder Ford after rain](docs/releases/R8_VISUALS.md) · 3D tabletop, shared lighting and weather, reflections, new materials and character footing on bridge steps.
+
 [R7.4.2 · Tabletop interface](docs/releases/R742_TABLE.md) · hero portrait, d20, turn order, ability cards and equipment in the 3D scene.
 
 [R7.4.1 · Player and GM turns](docs/releases/R741_TURNS.md) · end your own turn, GM-controlled NPCs and hotbar filters by action cost.

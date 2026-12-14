@@ -1,3 +1,4 @@
+import {rainLight,weatherGLSL} from './rainlight';
 import { metre } from './units';
 import { grassLayer } from './meadow';
 import { planks, meadow, meadowNormals, soil, soilNormals } from './surfaces';
@@ -62,13 +63,13 @@ const faces = [0, 1, 2, 3].map((i) => {
       Math.sin(4 * v + Math.cos(u * 7)) +
       0.43 * Math.cos(9 * u + 11 * v) +
       0.24 * Math.sin(29 * v + 19 * u);
-    const moss = i === 3 ? T.MathUtils.smoothstep(tide, 1.1, 2.4) : 0;
+    const moss = i === 3 ? T.MathUtils.smoothstep(tide, .66, 2.22) : 0;
     for (let k = 0; k < 3; k++) {
       const channel = pixels.data[j + k];
       const neutral = pixels.data[j + 1];
       pixels.data[j + k] =
-        (channel + (neutral - channel) * (i === 3 ? 0.24 : 0.08)) * (0.96 + tide * 0.057) +
-        moss * [-36, 6, -5][k];
+        (channel + (neutral - channel) * (i === 3 ? 0.24 : 0.08)) * (0.91 + tide * 0.087) +
+        moss * [-65, 16, -12][k];
     }
   }
   c.putImageData(pixels, 0, 0);
@@ -391,7 +392,7 @@ const sightHook = material.onBeforeCompile;
 material.onBeforeCompile = (shader, renderer) => {
   sightHook.call(material, shader, renderer);
   Object.assign(shader.uniforms, {
-    mapUnit,
+    ...rainLight, mapUnit,
     tufts: { value: turfLayer },
     planks: { value: planks },
     meadow: { value: meadow },
@@ -406,7 +407,7 @@ material.onBeforeCompile = (shader, renderer) => {
     track: { value: track },
   });
   shader.fragmentShader =
-    'uniform float gridOn,clock,gust,mapUnit; uniform sampler2D tufts,planks,terrainMask,river,track,meadow,meadowNormals,soil,soilNormals;\n' +
+    weatherGLSL + 'uniform float gridOn,clock,gust,mapUnit; uniform sampler2D tufts,planks,terrainMask,river,track,meadow,meadowNormals,soil,soilNormals;\n' +
     shader.fragmentShader
       .replace(
         '#include <map_fragment>',
@@ -422,12 +423,13 @@ material.onBeforeCompile = (shader, renderer) => {
     vec2 eddy=texture2D(river,flow.yx*5.7+vec2(-.14,.036)*clock+wobble*.02).gb;
     float shoal=1.-smoothstep(.45,.98,cover.r);
     float crest=smoothstep(.11,.37,length(eddy-ripple));
-    current*=vec3(.33,.69,.86);
+    current*=vec3(.22,.51,.63);
     current+=vec3(.013,.072,.077)*shoal;
     current+=vec3(.16,.29,.31)*crest*crest*(.25+.75*shoal);
     float foam=1.-smoothstep(.014,.092,abs(cover.r-.505+eddy.x*.12));
     current+=vec3(.35,.47,.42)*foam*(.18+.82*crest);
-    current+=vec3(.28,.44,.49)*pow(max(0.,.5*wobble.x),7.)*.6;
+    float lace=1.-smoothstep(.004,.045,abs(eddy.g-ripple.r+.045*sin(g.x*9.+clock+eddy.x*12.)));
+    current+=vec3(.17,.34,.35)*lace*crest*(.27+shoal);
     current+=vec3(.12,.22,.21)*(1.-smoothstep(.46,.59,cover.r))*(.8+.2*sin(clock*3.+g.x*7.));
     vec4 groundTex=texture2D(map,vMapUv);
     float variation=.5+.24*sin(g.x*.859+sin(g.y*1.58))+.24*cos(g.y*1.21+sin(g.x*2.15));
@@ -487,6 +489,35 @@ material.onBeforeCompile = (shader, renderer) => {
     groundTex.rgb=mix(groundTex.rgb,stems,sprigs.a*lawn*(.31+.47*clump));
     groundTex.rgb*=1.-.52*cover.b;
     groundTex.rgb*=1.-.085*verge;
+
+    vec2 street=(g+vec2(.007*sin(g.y*5.),.013*cos(g.x*4.)))*vec2(.315,.632);
+    vec2 atlasUV=vec2(street.x,.004+.489*(1.-abs(mod(street.y,2.)-1.)));
+    vec3 slabs=texture2D(fordAtlas,atlasUV).rgb;
+    float cobbles=smoothstep(.22,.88,cover.a+grit*.16)*step(.89,panel);
+    cobbles=max(cobbles,verge*.86);
+    float wet=pool(g+.07*grit)*damp*cobbles;
+    groundTex.rgb=mix(groundTex.rgb,slabs*vec3(1.,1.05,1.14)*(.91+.42*variation),cobbles);
+    groundTex.rgb*=mix(vec3(1.),vec3(.62,.85,.82),lawn)* (1.-.24*damp);
+    groundTex.rgb=mix(groundTex.rgb,vec3(.72,.79,.87),frost*(.72+.26*grit-.42*cobbles));
+    vec2 curl=vec2(sin(29.*g.x+5.*wobble.x),cos(31.*g.y+4.*wobble.y));
+    float foamRim=1.-smoothstep(.0,.11,abs(cover.r-.59+.083*curl.y+.03*curl.x));
+    current*=vec3(.21,.56,.47);
+    current+=vec3(.035,.17,.122)*shoal + vec3(.36,.39,.39)*foamRim*(.25+.75*crest);
+
+    float rapid=abs(sin(g.x*13.+clock*.97+sin(g.y*3.1-clock*.6)+eddy.r*6.));
+    current+=vec3(.19,.28,.26)*smoothstep(.85,1.,rapid)*smoothstep(.18,.37,length(eddy-ripple))*shoal;
+    float froth=0.;
+    if(piers.z>.5 && water>.0){
+      vec2 relative=g-piers.xy;
+      float bay=clamp(floor((relative.x+1.9)/.76+.5),0.,5.);
+      vec2 column=vec2(relative.x+1.9-bay*.76,abs(relative.y)-1.41);
+      float radius=length(column*vec2(1.,.76));
+      float phase=radius*39.-clock*4.+curl.y*.94+eddy.x*15.+ripple.g*7.;
+      float ring=smoothstep(.71,.99,sin(phase));
+      float wash=1.-smoothstep(.07,.38+eddy.g*.39,radius);
+      froth=(.086+ring*.59+crest*.48)*wash;
+      current*=1.-.44*(1.-smoothstep(1.3,1.81,abs(relative.y)))*(1.-smoothstep(1.75,2.1,abs(relative.x)));
+    }
     diffuseColor*=mix(groundTex,vec4(current,1.),water);
     `,
       )
@@ -495,6 +526,8 @@ material.onBeforeCompile = (shader, renderer) => {
         `
       #include <normal_fragment_maps>
       vec2 relief=(texture2D(meadowNormals,sod).xy-.5)*lawn+(texture2D(soilNormals,silt).xy-.5)*(verge+.65*exposed);
+      vec2 chips=vec2(texture2D(fordAtlas,atlasUV+vec2(.0018,0.)).g,texture2D(fordAtlas,atlasUV+vec2(0.,.0018)).g)-slabs.gg;
+      relief+=chips*cobbles*2.9*(1.-wet);
       normal=normalize(normal+mat3(viewMatrix)*vec3(relief.x,0.,relief.y)*.86);
       vec3 flowNormal=normalize(vec3(.33*(eddy.x-ripple.x),1.,.51*(eddy.y-ripple.y)));
       normal=normalize(mix(normal,mat3(viewMatrix)*flowNormal,water));
@@ -504,11 +537,26 @@ material.onBeforeCompile = (shader, renderer) => {
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(roughnessFactor,.24+.19*shoal,water);`,
+      roughnessFactor=mix(clamp(roughnessFactor-.29*damp-.4*wet,.13,1.),.21+.19*shoal,water);`,
       )
       .replace(
         '#include <opaque_fragment>',
         `
+
+ outgoingLight*=canopy(worldXZ);
+ outgoingLight+=skyGleam(g,slabs.g*16.)*(wet*.44+.027*damp*cobbles);
+ if(water>.01){
+    vec3 skySpec=skylight*(.008+.035*crest);
+    if(hasMirror>.5) {
+      vec4 viewHit=reflectionVP*vec4(g.x,-.58,g.y,1.);
+      vec2 uvHit=.5+.5*viewHit.xy/viewHit.w+(eddy-ripple)*.027+.0018*curl;
+      vec3 mirrored=texture2D(riverMirror,clamp(uvHit,vec2(.001),vec2(.999))).rgb;
+      skySpec=mix(skySpec,mirrored*vec3(.21,.41,.42),.34);
+    }
+    outgoingLight+=water*skylight*vec3(.69,.85,.82)*(froth+foamRim*(.15+.29*crest));
+    outgoingLight+=skySpec*water*(.72-.33*shoal);
+    outgoingLight+=water*skylight*lace*crest*crest*.35;
+ }
  vec2 distGrid=abs(fract(worldXZ+.5)-.5)/max(fwidth(worldXZ),vec2(.0001));
  float line=1.-smoothstep(.0,.85,min(distGrid.x,distGrid.y));
  if(diffuseColor.a<.5)outgoingLight=vec3(.012,.018,.032)+.017*exp(-length(worldXZ)*.18);
