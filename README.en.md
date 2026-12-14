@@ -1,6 +1,6 @@
 # NRI Platform
 
-[Player character creation concept](prototypes/player-creator/README.md) · local 3D preview and a level-one draft.
+[Player character creation concept](prototypes/player-creator/README.md) · local 3D preview with detailed faces and costumes and a level-one draft.
 
 [Alder Ford and World Studio performance](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · incremental object updates, frame pacing and Low measurements on Radeon RX Vega M GL and Intel HD 630. Isolated lab, manual acceptance pending.
 

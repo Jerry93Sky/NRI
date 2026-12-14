@@ -17,7 +17,13 @@ const leather = '#502d20',
   boot = '#392521';
 const sideBias = (i: number, look?: CreatureLook) =>
   look === 'witch' || look === 'bell' || (!look && i === 0) ? -1 : 1;
-export function traveller(i: number, look?: CreatureLook, playerMale?: boolean, cut?: number) {
+export function traveller(
+  i: number,
+  look?: CreatureLook,
+  playerMale?: boolean,
+  cut?: number,
+  costume?: typeof import('./player-costume').tailor,
+) {
   const male = playerMale ?? i === 1;
   const cloak = look ? cloth[look] : ['#69222a', '#293945', '#495636'][i],
     figure = anatomy(male),
@@ -417,6 +423,7 @@ export function traveller(i: number, look?: CreatureLook, playerMale?: boolean, 
     parts.set(fore, d);
     return { thigh, shin, foot, arm, fore, side };
   });
+  costume?.(parts, body, limbs, male, i === 2);
   bindFigure(
     root,
     parts,
@@ -432,7 +439,10 @@ export function traveller(i: number, look?: CreatureLook, playerMale?: boolean, 
         .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
     ],
     playerMale === undefined && i === 2,
-    i + ':' + (look ?? 'base') + (playerMale === undefined ? '' : ':player:' + male + ':' + cut),
+    i +
+      ':' +
+      (look ?? 'base') +
+      (playerMale === undefined ? '' : ':player:' + Number(!!costume) + ':' + male + ':' + cut),
   );
   root.scale.set(male ? 0.815 : 0.721, male ? 1.134 : 1.069, 0.822);
   if (look === 'bell') {
@@ -448,6 +458,7 @@ export function traveller(i: number, look?: CreatureLook, playerMale?: boolean, 
   return {
     root,
     head,
+    limbs,
     update(time: number, dt: number, distance: number, dir: number | undefined) {
       const {
         down = 0,

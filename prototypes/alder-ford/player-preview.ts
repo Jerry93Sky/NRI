@@ -1,3 +1,8 @@
+import { anatomy } from './anatomy';
+import { eyelids } from './player-lids';
+import { tailor } from './player-costume';
+import { playerMaterial } from './player-finishes';
+import { groom } from './player-hair';
 import * as T from 'three';
 import { traveller } from './actors';
 import { frameClock } from './frame-clock';
@@ -32,9 +37,9 @@ function ancestry(head: T.Bone, race: number, skin: T.Color, circlet: number) {
           const a = (i * 2 * Math.PI) / rings;
           const radius = Math.pow(1 - t, 0.87);
           p.push(
-            s * (0.087 + 0.146 * t),
+            s * (0.083 + 0.15 * t),
             0.013 + 0.113 * t * t + 0.052 * radius * Math.sin(a),
-            0.004 - 0.086 * t + 0.022 * radius * Math.cos(a) - 0.023 * radius * Math.max(0, Math.cos(a)) ** 4,
+            -0.034 - 0.05 * t + 0.019 * radius * Math.cos(a) - 0.023 * radius * Math.max(0, Math.cos(a)) ** 4,
           );
           colors.push(
             ...skin
@@ -57,7 +62,7 @@ function ancestry(head: T.Bone, race: number, skin: T.Color, circlet: number) {
         new T.Mesh(surface, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide })),
       );
       const hoop = new T.Mesh(new T.TorusGeometry(0.023, 0.003, 8, 24), gold);
-      hoop.position.set(0.138 * s, -0.023, -0.017);
+      hoop.position.set(0.125 * s, -0.023, -0.039);
       accents.add(hoop);
     }
     if (race === 2) {
@@ -118,22 +123,34 @@ function ancestry(head: T.Bone, race: number, skin: T.Color, circlet: number) {
 }
 export function preview(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(1.7, devicePixelRatio));
+  renderer.setPixelRatio(Math.min(2, Math.max(1.4, devicePixelRatio)));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(26, 1, 0.02, 16);
   const pivot = new T.Group();
   scene.add(pivot);
-  scene.add(new T.HemisphereLight('#fff1dc', '#b5b4aa', 1.25));
+  scene.add(new T.HemisphereLight('#fff1dc', '#b5b4aa', 1.05));
   for (const [color, power, x, y, z] of [
-    ['#fff1d9', 2.1, 3, 5, 4],
-    ['#ffcc7c', 3.3, 1, 3, -3],
-    ['#bde6ff', 1.1, -3, 1, 1],
+    ['#fff1d9', 2.75, 4, 4, 4],
+    ['#ffcf91', 4.2, 1, 2, -3],
+    ['#abd9ff', 1.38, -3, 1, 0.6],
   ] as const) {
     const l = new T.DirectionalLight(color, power);
     l.position.set(x, y, z);
+    if (x === 4) {
+      l.castShadow = true;
+      l.shadow.mapSize.set(1024, 1024);
+      l.shadow.normalBias = 0.0025;
+      l.shadow.bias = -0.00032;
+      l.target.position.set(0, 1, 0);
+      scene.add(l.target);
+      Object.assign(l.shadow.camera, { left: -1, right: 1, top: 1.18, bottom: -1.18, near: 3, far: 10 });
+      l.shadow.camera.updateProjectionMatrix();
+    }
     scene.add(l);
   }
-  let yaw = -0.18,
+  let yaw = -0.31,
     drag = false,
     pressed = false,
     start = 0,
@@ -158,6 +175,9 @@ export function preview(canvas: HTMLCanvasElement) {
     signature = '',
     portrait = false;
   let details: T.Group | undefined;
+  let eyeColor: T.Color, gaze: T.Vector2, lids: ReturnType<typeof eyelids>;
+  let shut = -1;
+  const styles = new Map<number, ReturnType<typeof groom>>();
   const clock = frameClock();
   let previous = 0,
     time = 0,
@@ -171,8 +191,19 @@ export function preview(canvas: HTMLCanvasElement) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) time += dt;
     actor.update(time, dt, 0, 0);
     actor.root.rotation.y = 0;
+    for (const limb of actor.limbs) {
+      limb.foot.rotation.y = limb.side * 0.24;
+      limb.arm.rotation.z += limb.side * 0.063;
+    }
     actor.head.rotation.x = -0.045;
     actor.head.rotation.y = 0.04 * Math.sin(time * 0.73);
+    const phase = time % 4.73;
+    const blink = Math.max(0, 1 - Math.abs(phase - 3.3) / 0.115);
+    if (blink !== shut) {
+      lids.blink(blink);
+      shut = blink;
+    }
+    gaze.set(-0.0016 * Math.sin(yaw) + 0.00085 * Math.sin(time * 0.91), 0.00031 * Math.sin(time * 1.35));
     pivot.rotation.y = yaw;
     zoom = matchMedia('(prefers-reduced-motion: reduce)').matches
       ? Number(portrait)
@@ -224,7 +255,7 @@ export function preview(canvas: HTMLCanvasElement) {
       paint(zoom);
     },
     show(s: Look, dye: string, hair: string, close: boolean) {
-      if (close !== portrait) yaw = -0.18;
+      if (close !== portrait) yaw = -0.31;
       portrait = close;
       const state = [
         s.race,
@@ -248,28 +279,46 @@ export function preview(canvas: HTMLCanvasElement) {
           mesh.geometry.dispose();
           (mesh.material as T.Material).dispose();
           mesh.skeleton.dispose();
+          lids.mesh.geometry.dispose();
+          lids.mesh.material.dispose();
         }
-        actor = traveller(s.outfit ? 2 : s.gender, undefined, !!s.gender, s.cut);
+        actor = traveller(s.outfit ? 2 : s.gender, undefined, !!s.gender, s.cut, tailor);
         signature = id;
         pivot.add(actor.root);
         mesh = actor.root.children.find((n) => n instanceof T.SkinnedMesh) as T.SkinnedMesh;
         original = mesh.geometry.attributes.color;
         mesh.geometry = mesh.geometry.clone();
+        // Remove covered feet below the boot cuffs. Retain the ankles and the separate garment.
+        const triangles = mesh.geometry.index!.array,
+          pos = mesh.geometry.attributes.position;
+        const keep: number[] = [],
+          bodyCount = anatomy(!!s.gender).body.triangles.length;
+        for (let j = 0; j < triangles.length; j += 3) {
+          if (
+            j < bodyCount &&
+            Math.max(pos.getY(triangles[j]), pos.getY(triangles[j + 1]), pos.getY(triangles[j + 2])) < 0.22
+          )
+            continue;
+          keep.push(triangles[j], triangles[j + 1], triangles[j + 2]);
+        }
+        mesh.geometry.setIndex(keep);
         const base = mesh.material as T.MeshStandardMaterial;
-        const mat = base.clone();
-        mat.onBeforeCompile = (shader, webgl) => {
-          base.onBeforeCompile(shader, webgl);
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              'vec3(.043,.024,.016),hairline',
-              'vec3(.043,.024,.016),hairline*smoothstep(.15,.19,face.y)',
-            )
-            .replace('brow*.49', 'brow*.9')
-            .replace('vec3(1.,.75,.76),mouth', 'vec3(1.,.58,.65),mouth')
-            .replace('1.-.39*socket*frontal', '1.-.26*socket*frontal');
-        };
-        mat.customProgramCacheKey = () => 'player-portrait';
-        mesh.material = mat;
+        const finish = playerMaterial(base);
+        mesh.material = finish.mat;
+        eyeColor = finish.iris;
+        gaze = finish.gaze;
+        lids = eyelids(!!s.gender);
+        actor.head.add(lids.mesh);
+        shut = -1;
+        if (s.cut !== 2) {
+          let hair = styles.get(s.cut);
+          if (!hair) {
+            hair = groom(s.cut === 1);
+            styles.set(s.cut, hair);
+          }
+          hair.castShadow = true;
+          actor.head.add(hair);
+        }
       }
       if (details) {
         details.removeFromParent();
@@ -283,15 +332,18 @@ export function preview(canvas: HTMLCanvasElement) {
       const skin = new T.Color(s.race === 2 ? '#bd4750' : s.race === 1 ? '#ab7158' : '#f6d5bd');
       const pigment = new T.Color(s.race === 2 ? '#d77686' : s.race === 1 ? '#bc8b73' : '#fff5ee');
       const shade = new T.Color(['#ffeadb', '#ffffff', '#e9b18f', '#b77f63', '#83523e'][s.skin]);
-      skin.multiply(shade);
+      skin.multiply(shade).multiplyScalar(0.69);
+      lids.mesh.material.color.copy(skin);
       pigment.multiply(shade);
       details = ancestry(actor.head, s.race, skin, s.circlet);
       actor.head.scale.set([0.88, 0.96, 0.81][s.face], [0.7, 0.69, 0.74][s.face], 0.779);
       const iris = new T.Color(['#477961', '#4891ac', '#875b35', '#bc8938', '#865ba7'][s.eyes]);
+      eyeColor.copy(iris);
       const attrs = mesh.geometry.attributes,
         colors = attrs.color;
       const cloth = new T.Color(dye),
-        locks = new T.Color(s.hair ? hair : s.race === 0 ? '#e7d6b3' : '#34252d');
+        locks = new T.Color(s.hair ? hair : s.race === 0 ? '#ddc6a6' : '#34252d');
+      styles.get(s.cut)?.material.color.copy(locks);
       for (let i = 0; i < colors.count; i++) {
         const c = new T.Color(original.getX(i), original.getY(i), original.getZ(i));
         const mask = attrs.complexion.getX(i);
