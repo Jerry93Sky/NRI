@@ -1,0 +1,76 @@
+import { asc, eq } from 'drizzle-orm';
+import { studioSchema, type Studio, isFordScene, spatialSceneSchema } from '@nri/contracts/spatial';
+import { spatialDemoCampaignId } from '../../config/runtime.js';
+import { db } from '../../db/index.js';
+import { sceneObstacles, sceneStudios, type scenes } from '../../db/schema.js';
+import {
+  lockCampaignSceneActor,
+  commandSessionIsActive,
+  type Transaction,
+} from '../../security/commandAccess.js';
+import { readGeometrySettings, obstacleSegment } from './service.js';
+
+// Only non-production operators can opt a disposable public campaign into
+// this experiment. A title alone never authorizes reading geometry.
+export function demoScene(scene: typeof scenes.$inferSelect) {
+  return (
+    scene.campaignId === spatialDemoCampaignId && scene.isActive && !scene.archivedAt && isFordScene(scene)
+  );
+}
+export async function publicSegments(tx: Transaction, scene: typeof scenes.$inferSelect) {
+  if (!demoScene(scene)) return null;
+  const rows = await tx
+    .select()
+    .from(sceneObstacles)
+    .where(eq(sceneObstacles.sceneId, scene.id))
+    .orderBy(asc(sceneObstacles.id))
+    .limit(2049);
+  if (rows.length > 2048 || rows.some((item) => item.visibility !== 'STANDARD')) return null;
+  return rows.map((item) => ({
+    id: item.id,
+    kind: item.kind,
+    open: item.doorState === 'OPEN',
+    ...obstacleSegment(item),
+  }));
+}
+export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) {
+  return db.transaction(async (tx) => {
+    const actor = await lockCampaignSceneActor(tx, tokenHash, sceneId, {
+      sceneStrength: write ? 'update' : 'share',
+    });
+    if ('error' in actor) return null;
+    const manager = actor.role === 'GM' || actor.role === 'OWNER';
+    if (write && (!manager || !write.private)) return null;
+    const scene = manager ? { ...actor.scene, isActive: true } : actor.scene;
+    if (!demoScene(scene)) return null;
+    const geometry = await readGeometrySettings(tx, sceneId);
+    if (geometry.tacticalVisibilityEnabled) return null;
+    const segments = await publicSegments(tx, scene);
+    if (!segments || !(await commandSessionIsActive(tx, tokenHash))) return null;
+    const [row] = await tx.select().from(sceneStudios).where(eq(sceneStudios.sceneId, sceneId));
+    let studio = studioSchema.parse(
+      row?.document ?? {
+        revision: 0,
+        props: [],
+        dusk: false,
+        private: { kits: [], enemies: [], zone: null, note: '' },
+      },
+    );
+    if (write) {
+      if (write.revision !== studio.revision) return 'conflict' as const;
+      studio = { ...write, revision: studio.revision + 1 };
+      const data = { document: studio, revision: studio.revision };
+      await tx
+        .insert(sceneStudios)
+        .values({ sceneId, ...data })
+        .onConflictDoUpdate({ target: sceneStudios.sceneId, set: data });
+    }
+    const { revision, props, dusk } = studio;
+    return spatialSceneSchema.parse({
+      sceneId,
+      revision: geometry.revision,
+      segments,
+      studio: manager ? studio : { revision, props, dusk },
+    });
+  });
+}

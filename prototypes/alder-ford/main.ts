@@ -12,6 +12,8 @@ import {
   vitality,
   who,
 } from './encounter';
+import { graphics, configureGraphics, scale as renderScale, trackFrames } from './graphics';
+import { drawSpatial } from './graphics-lod';
 import { director } from './battle-stage';
 import { wolfRig } from './wolf-rig';
 import { posture, resetPose, announce, health, pose } from './combat-view';
@@ -74,17 +76,24 @@ import {
 const el = (s: string) => document.querySelector<HTMLElement>(s)!;
 function createRenderer() {
   try {
-    return new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    try {
+      return new T.WebGLRenderer({ antialias: !!graphics.settings.antialias, preserveDrawingBuffer: true });
+    } catch {
+      graphics.choose('low');
+      return new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: false });
+    }
   } catch (error) {
     document.body.innerHTML =
-      '<dialog open>Для карты нужен WebGL 2. Включите аппаратное ускорение в браузере и перезапустите его.</dialog>';
+      '<dialog open><h2>WebGL 2 недоступен</h2>Проверьте аппаратное ускорение браузера и перезапустите страницу. Автономная карта требует WebGL 2 даже на минимальном качестве.<p><a style="color:#ffdc91" href="?quality=low">Повторить с 3D Low</a></p>Если установлен сервер EVERDOOR, откройте существующую кампанию в классическом столе.</dialog>';
     throw error;
   }
 }
+import { lab, performanceTest } from './benchmark';
+import { setFootSurface } from './footing';
 const renderer = createRenderer();
 const canvas = renderer.domElement;
 el('main').append(canvas);
-renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+
 let dirty = true;
 function invalidate() {
   dirty = true;
@@ -147,6 +156,8 @@ function view() {
   camera.updateMatrixWorld();
 }
 function resize() {
+  graphics.actualScale = renderScale();
+  if (renderer.getPixelRatio() !== graphics.actualScale) renderer.setPixelRatio(graphics.actualScale);
   renderer.setSize(innerWidth, innerHeight);
   view();
 }
@@ -281,11 +292,11 @@ const slot = 'everdoor.ford.v3';
 let world = demo(),
   level = 1;
 try {
-  const raw = localStorage.getItem(slot);
+  const raw = lab ? null : localStorage.getItem(slot);
   if (raw) world = readAtlas(raw);
   else {
     // Pre-porch runs may have been stored without a separate atlas.
-    const run = localStorage.getItem(slot + '.run');
+    const run = lab ? null : localStorage.getItem(slot + '.run');
     if (run) {
       const saved = JSON.parse(run);
       if (saved.version !== signature(world)) {
@@ -313,6 +324,7 @@ function walkingSurface(x: number, z: number) {
   }
   return y;
 }
+setFootSurface((x, z) => (level === 1 ? walkingSurface(x, z) : 0));
 let innDoor: Piece | undefined;
 let entrances: Piece[] = [];
 function deform() {
@@ -688,7 +700,7 @@ function signature(atlas: Atlas = world) {
   ]);
 }
 function saveGame() {
-  if (edit) return;
+  if (edit || lab) return;
   try {
     localStorage.setItem(
       slot + '.run',
@@ -728,6 +740,7 @@ function saveGame() {
   }
 }
 function restoreGame() {
+  if (lab) return;
   try {
     const s = JSON.parse(localStorage.getItem(slot + '.run') || 'null');
     if (
@@ -848,7 +861,7 @@ function vision(clear = false) {
 function heroLight() {
   return level === 1 ? 6.5 * metre * metre : 6.5;
 }
-function refresh() {
+function refresh(reuseEditor = false) {
   objects.visible = true;
   buildings.visible = true;
   vision();
@@ -890,8 +903,19 @@ function refresh() {
   // Preserve the tree buffers while moving, changing light or opening a door.
   const reuse = new Map<Piece, T.Object3D>();
   const retained = new Set(map);
+  const bySlot = reuseEditor ? new Map(map.map((p) => [key(p), p])) : undefined;
   for (const branch of [...objects.children]) {
     const prop = branch.userData.p;
+    const candidate = bySlot?.get(key(prop));
+    if (
+      candidate &&
+      prop.kind !== 'boat' &&
+      (candidate === prop || JSON.stringify(prop) === JSON.stringify(candidate))
+    ) {
+      objects.remove(branch);
+      reuse.set(candidate, branch);
+      continue;
+    }
     if (!branch.userData.crown || !retained.has(prop) || !exposed(prop) || overview) continue;
     objects.remove(branch);
     branch.traverse((o) => (o.visible = true));
@@ -915,7 +939,7 @@ function refresh() {
             (h.tiles.has(cell(p)) ? -1 : 1) * (p.side ? Math.sin(angle) : Math.cos(angle)) > 0,
         );
     const g = inside && delta(p.kind) ? stairs(p) : (reuse.get(p) ?? model(p, open.has(key(p)), low, ground));
-    if (p === innDoor) g.add(porch());
+    if (p === innDoor && !reuse.has(p)) g.add(porch());
     if (inside && edge(p.kind)) {
       if (low && p.kind === 'door') {
         g.clear();
@@ -1011,7 +1035,7 @@ function refresh() {
     }
   const extent = inside
     ? metre * Math.max(7, bounds(inside.host).width * 0.78, bounds(inside.host).depth * 0.78)
-    : 17;
+    : graphics.settings.shadowRange;
   Object.assign(sun.shadow.camera, { left: -extent, right: extent, bottom: -extent, top: extent });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = inside ? 0.002 : 0.007;
@@ -1317,7 +1341,7 @@ function chime() {
     }
   } catch {}
 }
-function reset() {
+function reset(reuseEditor = false) {
   fight = undefined;
   effects.reset();
   dark.clear();
@@ -1340,7 +1364,7 @@ function reset() {
   }
   place();
   vision(true);
-  refresh();
+  refresh(reuseEditor);
 }
 function commit(next: Piece[]) {
   try {
@@ -1375,13 +1399,32 @@ function install(data: Atlas, to = 1, record = true) {
     if (history.length > 80) history.shift();
     redo.length = 0;
   }
+  const reuseEditor = edit && !inside && !overview && level === 1 && to === 1 && !open.size;
+  const landscape = (a: Atlas) =>
+    JSON.stringify([
+      a.heights,
+      a.layers[2],
+      a.layers[1].filter(
+        (p) =>
+          terrain(p.kind) ||
+          edge(p.kind) ||
+          foundation(p) ||
+          ['oak', 'pine', 'apple', 'willow', 'rock'].includes(p.kind),
+      ),
+    ]);
+  const keepGround = reuseEditor && landscape(world) === landscape(data);
   world = data;
   level = to;
   map = world.layers[level];
   open = doors[level];
-  rebuild();
-  reset();
+  if (!keepGround) rebuild();
+  else {
+    entrances = map.filter((p) => foundation(p));
+    if (innDoor) innDoor = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0 && !p.side);
+  }
+  reset(reuseEditor);
   try {
+    if (lab) return;
     localStorage.removeItem(slot + '.run');
     localStorage.setItem(slot, JSON.stringify(world));
     say('Карта сохранена в браузере');
@@ -1717,9 +1760,7 @@ document.addEventListener('click', (e) => {
     }
   }
   if (id === 'motion') {
-    motion = !motion;
-    dirty = true;
-    hud();
+    graphics.update('animation', Number(!motion));
     return;
   }
   if (edit && id === 'finish') {
@@ -2496,6 +2537,16 @@ if (!inside)
   void renderer.compileAsync(site, camera, scene).catch(() => {
     /* First draw can still compile lazily. */
   });
+// Compile the first encounter's shaders after the first visible frame.
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => {
+    const warm = () => {
+      if (!edit && !inside && !graphics.lost) tactics.warm(renderer, camera);
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1600 });
+    else setTimeout(warm, 200);
+  }),
+);
 hint.visible = false;
 let elapsed = 0,
   last = 0;
@@ -2504,9 +2555,74 @@ canvas.onpointerleave = () => {
   dirty = true;
 };
 
+configureGraphics(renderer, () => {
+  const opts = graphics.settings;
+  document.body.classList.toggle('no-tone', !opts.post);
+  motion = Boolean(opts.animation);
+  el('#motion').innerText = motion ? 'Ⅱ' : '▶';
+  el('#motion').title = motion ? 'Остановить фоновые эффекты' : 'Включить фоновые эффекты';
+  if (renderer.getPixelRatio() !== renderScale()) resize();
+  renderer.shadowMap.enabled = sun.castShadow = opts.shadows > 0;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  if (sun.shadow.mapSize.x !== opts.shadows || !opts.shadows) {
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    sun.shadow.mapSize.set(opts.shadows || 512, opts.shadows || 512);
+  }
+  if (!inside) {
+    const size = opts.shadowRange;
+    Object.assign(sun.shadow.camera, { left: -size, right: size, bottom: -size, top: size });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
+  lights.forEach((light, i) => (light.visible = i < opts.lights));
+  invalidate();
+});
 let shadowAt = -1;
+let deadline = 0;
+const meter = performanceTest(renderer, {
+  pan() {
+    target.x += 2;
+    view();
+  },
+  door() {
+    if (!innDoor) throw Error('Нет двери');
+    const id = key(innDoor);
+    if (!open.delete(id)) open.add(id);
+    refresh();
+  },
+  interior(i) {
+    if (!inside) {
+      const home = entrances.find((p) => p.upper?.length);
+      if (!home) throw Error('Нет второго этажа');
+      enterRoom(home);
+    } else showRoom(i);
+    if (!inside || inside.storey !== i) throw Error('Этаж недоступен');
+  },
+  street() {
+    leaveRoom();
+    fordView();
+  },
+  edit(i) {
+    const base = demo(),
+      next = base.layers[1].slice();
+    const j = next.findIndex((v) => v.kind === 'flowers');
+    if (j < 0) throw Error('Нет участка');
+    const p = next[j];
+    next[j] = {
+      ...p,
+      kind: i === 0 ? 'flowers' : i === 1 ? 'rock' : 'oak',
+      scale: i === 2 ? 0.75 : 1,
+      dx: i === 3 ? 0.15 : 0,
+    };
+    const k = next.findIndex((v) => v.kind === 'road');
+    if (i && k !== -1) next[k] = { ...next[k], kind: 'paving' };
+    install(revise(base, 1, next));
+  },
+  busy: () => tactics.busy,
+});
 renderer.setAnimationLoop((time) => {
-  if (document.hidden) return;
+  if (document.hidden || graphics.lost || time + 0.6 < deadline) return;
   if (site.animate(Math.min(0.05, 0.001 * (time - last)), motion)) invalidate();
   const moving =
     focus.distanceToSquared(target) > 0.000001 ||
@@ -2514,6 +2630,9 @@ renderer.setAnimationLoop((time) => {
     Math.abs(shownWidth - width) > 0.001;
   if (!dirty && !path.length && !tactics.busy && !effects.busy && !moving && (!motion || time - last < 32))
     return;
+  const interval = 1000 / graphics.settings.fps;
+  deadline = (deadline < time - interval ? time : deadline) + interval;
+  if (last) trackFrames(time - last);
   dirty = false;
   const dt = Math.min(0.12, (time - last) / 1000);
   if (motion) elapsed += dt;
@@ -2564,7 +2683,7 @@ renderer.setAnimationLoop((time) => {
     direction = Math.atan2(to.x - m.position.x, to.z - m.position.z);
     const remaining = Math.hypot(to.x - m.position.x, to.z - m.position.z);
     const speed = pace() * (level === 1 ? metre : 1);
-    m.position.lerp(to, !reducedMotion ? Math.min(1, (dt * speed) / Math.max(remaining, 0.0001)) : 1);
+    m.position.lerp(to, motion ? Math.min(1, (dt * speed) / Math.max(remaining, 0.0001)) : 1);
     m.position.y = walkingSurface(m.position.x, m.position.z) + (level === 1 ? 0.018 : 0.06);
     const screen = (inside ? site.toMap(m.position) : m.position.clone()).project(camera);
     if (Math.abs(screen.x) > 0.77 || Math.abs(screen.y) > 0.62) {
@@ -2657,7 +2776,18 @@ renderer.setAnimationLoop((time) => {
             : undefined,
     ),
   );
-  air.update(elapsed, motion ? dt : 0, weather, level === 1 && !overview, night, camera);
+  air.update(
+    elapsed,
+    motion ? dt : 0,
+    weather,
+    level === 1 && !overview,
+    night,
+    camera,
+    graphics.settings.particles,
+    Boolean(graphics.settings.atmosphere),
+    focus,
+    graphics.settings.range,
+  );
   for (let i = inside ? 0 : 2; i < lights.length; i++)
     if (lights[i].intensity)
       lights[i].intensity =
@@ -2668,7 +2798,9 @@ renderer.setAnimationLoop((time) => {
   }
   if (inside) for (const l of lights) l.intensity *= metre * metre;
   clearView(camera, models, level === 1 && !edit);
-  renderer.render(scene, camera);
+  meter?.begin();
+  drawSpatial(renderer, scene, camera);
+  meter?.end();
   bars.begin();
   if (tactics.active) tactics.labels(bars);
   else if (fight && !edit && !inside) {

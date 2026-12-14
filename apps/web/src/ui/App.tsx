@@ -34,6 +34,7 @@ import { reportFogPhase } from '../features/tabletop/fogTiming';
 import { SceneLightingEditor } from '../features/tabletop/SceneLightingEditor';
 import { useVisionCanvasTools } from '../features/tabletop/SceneVisionCanvasFields';
 import { StairActions } from '../features/tabletop/StairActions';
+import { isFordScene } from '@nri/contracts/spatial';
 import { PlayerDoorActions } from '../features/tabletop/PlayerDoorActions';
 import { PlayerActionDock, type RailTarget } from '../features/tabletop/PlayerActionDock';
 import { GeometryEditor } from './GeometryEditor';
@@ -356,6 +357,7 @@ export function App() {
   useEffect(() => {
     setTokenClipboard([]); setAssets([]); setAssetFolders([]); setDeletedTokens([]); setArchivedScenes([]); setAssetLibraryOpen(false); setTokenTrashOpen(false); setShowArchivedScenes(false);
   }, [campaign?.campaign.id, campaign?.role]);
+  const spatialDemo = Boolean(scene && !scene.fogEnabled && isFordScene(scene));
   const fogSceneId = !canManage && scene?.fogEnabled ? scene.id : undefined;
   const fogScope = fogSceneId ? `${currentCharacterStudioScope}:${fogSceneId}:${scene?.version}` : '';
   const fog = useSceneFog(socket, fogSceneId, fogScope, connected);
@@ -663,6 +665,38 @@ export function App() {
       await openScene(created);
     }
     return created;
+  }
+  function studioBindings(current: Scene): NonNullable<import('./TableCanvas').TableCanvasProps['studioControls']> {
+    return {
+      sources: scenes.filter(s => s.id !== current.id && !s.archivedAt),
+      title: current.title, active: current.isActive, newMap: createStudio, show: () => performActivation(current),
+      initiative, roll: () => rollDice(), lastRoll: rolls.slice(-1).map(r => r.expression + ' · ' + r.result).join(''),
+      next: advanceInitiative, stop: stopInitiative,
+      start: async entries => {
+        if (!await submitInitiative('start', { sceneId: current.id, entries })) throw Error('Не удалось начать инициативу');
+      },
+      sync: updates => {
+        if (!isCurrentScope()) return;
+        setTokens(prev => {
+          const merged = new Map(prev.map(t => [t.id, t]));
+          for (const t of updates) {
+            if (t.sceneId === current.id && (merged.get(t.id)?.version ?? 0) <= t.version) merged.set(t.id, t);
+          }
+          return Array.from(merged.values());
+        });
+      },
+    };
+  }
+  async function createStudio(title:string){
+    if(!campaign || !canManage)return;
+    const {scene:created}=await api<{scene:Scene}>('/api/scenes',{method:'POST',recoverable:true,body:JSON.stringify({campaignId:campaign.campaign.id,title:'Ольховый брод · 3D · '+title,gridSize:32,draft:true})});
+    const path='/api/scenes/'+created.id;
+    await api(path,{method:'PATCH',body:JSON.stringify({expectedVersion:created.version,width:1920,height:1920,unitLabel:'ft',unitsPerCell:5})});
+    const geometry=await api<{revision:number}>(path+'/geometry');
+    await api(path+'/geometry/visibility-policy',{method:'PATCH',body:JSON.stringify({expectedRevision:geometry.revision,enabled:false,backgroundMapPublic:true})});
+    const all=await api<Scene[]>('/api/campaigns/'+campaign.campaign.id+'/scenes');
+    const target=all.find(s=>s.id===created.id);
+    if(target&&isCurrentScope()){setScenes(all);await openScene(target)}
   }
   async function patchScene(patch: Partial<Scene>&{focusCamera?:boolean}) {
     if (!scene) return;
@@ -1453,6 +1487,7 @@ export function App() {
     try {
       const view = await api<InitiativeView>(`/api/campaigns/${campaignId}/initiative/${action}`, { method: 'POST', body: JSON.stringify(body) });
       if (isCurrentScope()) setInitiative(view);
+      return true;
     } catch (error) {
       if (campaignIdRef.current === campaignId) {
         setError((error as Error).message);
@@ -2016,7 +2051,7 @@ export function App() {
           }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height} tokens={tokens}
               placement={placement} areaTools={areaTools} onPlace={kind => setLightPlacement(kind ? { sceneId: scene.id, kind } : null)} />} />}
           {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
-            sceneId={scene.id} socket={socket} connected={connected && Boolean(scene.fogEnabled)} tokens={tokens} />}
+            sceneId={scene.id} socket={socket} connected={connected && (spatialDemo || Boolean(scene.fogEnabled))} spatial={spatialDemo} tokens={tokens} />}
           {scene && (scene.stairsEnabled || objects.some(item => item.mapAppearance?.roof)) && <div className="building-table-tools">
           {scene.stairsEnabled && <StairActions key={scene.id} sceneId={scene.id} tokens={tokens} viewerId={user.id}
             gm={canManage} connected={connected} ru={language === 'ru'} report={setError}
@@ -2036,7 +2071,8 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
+                <TableCanvas studioControls={studioBindings(scene)}
+                  village={scene.title.startsWith('Ольховый брод · 3D · ') && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
                 onObjectCommand={commandForObject}
@@ -2068,7 +2104,7 @@ export function App() {
                 {ru ? 'Повторить загрузку' : 'Retry loading'}
               </button>}
             </div>}
-          {simpleTable && !canManage && scene && (displayState === 'no-sight' || displayState === 'no-map') && <div className="first-board-notice" role="status">
+          {simpleTable && !spatialDemo && !canManage && scene && (displayState === 'no-sight' || displayState === 'no-map') && <div className="first-board-notice" role="status">
             {displayState === 'no-map' ? (ru ? 'Ведущий открыл сцену без изображения.' : 'The GM opened a scene without a map image.')
               : compactHero ? (ru ? 'Туман скрывает всё за пределами обзора токена. Попробуйте приблизиться к свету.' : 'Fog hides the map outside your token’s sight. Try moving closer to a light.')
                 : (ru ? 'Туман закрывает карту. Попросите ведущего назначить вам токен с обзором.' : 'Fog conceals the map. Ask the GM to assign you a token with sight.')}

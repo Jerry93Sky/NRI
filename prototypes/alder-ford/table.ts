@@ -3,6 +3,7 @@ import { conditions } from './battle-stage';
 import { posture, resetPose, announce, pose, type health } from './combat-view';
 import { fields, numeric, esc, bestiary, validStats } from './bestiary';
 import {
+  appearance,
   powers,
   validExtra,
   remaining,
@@ -150,6 +151,7 @@ const hints: Record<Mode, string> = {
   mist: 'Бонус · телепортация на 30 фт',
   aid: 'Стабилизация · Медицина Сл 10',
 };
+const performanceRun = new URLSearchParams(location.search).get('benchmark') === '1';
 const shelf = 'everdoor.ford.v3.skirmishes';
 export function table(h: Hooks) {
   const panel = document.querySelector<HTMLElement>('#battle')!,
@@ -258,20 +260,22 @@ export function table(h: Hooks) {
       let g: T.Group;
       if (!enemy) g = h.heroes[u.form === 'mira' ? 0 : 1];
       else {
-        const list = stock.get(u.form) ?? [],
-          index = counts.get(u.form) ?? 0;
+        const look = appearance(u),
+          key = look ?? u.form,
+          list = stock.get(key) ?? [],
+          index = counts.get(key) ?? 0;
         if (!list[index]) {
-          const rig = u.form === 'wolf' ? undefined : traveller(u.form === 'mira' ? 0 : 1);
+          const rig = u.form === 'wolf' ? undefined : traveller(u.form === 'mira' ? 0 : 1, look);
           const item = rig?.root ?? model({ kind: u.form, side: false, x: 0, z: 0 });
           if (rig) rigs.set(item, rig);
-          else wolves.set(item, wolfRig(item));
+          else wolves.set(item, wolfRig(item, look));
           item.scale.multiplyScalar(metre);
           item.rotation.y = -1.85;
           list.push(item);
-          stock.set(u.form, list);
+          stock.set(key, list);
           group.add(item);
         }
-        counts.set(u.form, index + 1);
+        counts.set(key, index + 1);
         g = list[index];
       }
       g.visible = true;
@@ -721,7 +725,12 @@ export function table(h: Hooks) {
           return h.warn('Проверь параметры фигур. Скорость кратна 5.');
         if (units().some((u, i) => !terrain.free(u) || units().some((o, j) => j !== i && same(o, u))))
           return h.warn('Фигуры пересекаются или стоят на препятствии. Измени расстановку.');
-        b = startBattle(heroes, setup.foes);
+        let rollIndex = 0;
+        b = startBattle(
+          heroes,
+          setup.foes,
+          performanceRun ? () => [20, 16, 12, 10, 8][rollIndex++] ?? 6 : undefined,
+        );
         placing = false;
         mode = 'walk';
         focus(actor(b));
@@ -766,7 +775,7 @@ export function table(h: Hooks) {
           terrain,
           op,
           aim,
-          undefined,
+          performanceRun ? () => 1 : undefined,
           (e) => {
             if (h.animate()) fx.push(e);
           },
@@ -809,6 +818,17 @@ export function table(h: Hooks) {
     if (id) command(id);
   };
   return {
+    warm(renderer: T.WebGLRenderer, camera: T.Camera) {
+      if (setup || stock.has('wolf')) return;
+      const item = model({ kind: 'wolf', side: false, x: 0, z: 0 });
+      wolves.set(item, wolfRig(item));
+      item.scale.multiplyScalar(metre);
+      item.rotation.y = -1.85;
+      item.visible = false;
+      group.add(item);
+      stock.set('wolf', [item]);
+      void renderer.compileAsync(group, camera, h.scene).catch(() => {});
+    },
     labels(bars: ReturnType<typeof health>) {
       if (b) b.units.forEach((v, i) => bars.add(figures[i], v.hp, v.max, !!v.side, v.form === 'wolf'));
     },

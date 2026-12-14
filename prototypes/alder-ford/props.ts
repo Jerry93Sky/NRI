@@ -383,9 +383,56 @@ function build(kind: Kind) {
     case 'tent':
       for (const s of [-1, 1]) {
         beam(v(0, 2.711, s * 1.537), v(0, 0, s * 1.537), 0.087, dark);
-        b(s * 0.845, 1.316, 0, 3.126, 0.049, 3.56, '#b79967', undefined, 0, 0, -s * 1);
+        // Woven canopy between the ridge and pegged hem. Bake the folds once per mesh.
+        const cloth = new T.PlaneGeometry(1, 1, 24, 44);
+        const pos = cloth.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const u = pos.getX(i) + 0.5,
+            w = pos.getY(i) * 2;
+          const fold = Math.sin(u * Math.PI);
+          const seam = Math.sin(w * Math.PI * 4);
+          const pleat = 0.038 * Math.sin(38 * w + 5 * u) + 0.014 * Math.cos(70 * w - u * 8);
+          pos.setXYZ(
+            i,
+            s * (u * 1.76 + fold * (pleat - 0.13)),
+            0.035 + 2.67 * (1 - u) + fold * (pleat - 0.16) + 0.02 * seam,
+            1.81 * w,
+          );
+        }
+        cloth.computeVertexNormals();
+        const roofPanel = s === 1 ? cloth : cloth.clone();
+        if (s < 0) {
+          const idx = roofPanel.index!;
+          for (let i = 0; i < idx.count; i += 3) {
+            const a = idx.getX(i);
+            idx.setX(i, idx.getX(i + 1));
+            idx.setX(i + 1, a);
+          }
+          roofPanel.computeVertexNormals();
+        }
+        b(0, 0, 0, 1, 1, 1, '#eed4a0', roofPanel);
+        for (const z of [-1.81, 1.81]) {
+          beam(v(0, 2.71, z), v(s * 0.75, 1.21, z), 0.052, '#92612f');
+          beam(v(s * 0.75, 1.21, z), v(s * 1.76, 0.04, z), 0.056, '#8e5623');
+          beam(v(s * 0.75, 1.21, z), v(s * 2.15, 0.12, z * 1.16), 0.024, '#e1c49b');
+          b(s * 2.15, 0.13, z * 1.16, 0.085, 0.38, 0.085, dark, pole, 0, 0, -s * 0.2);
+        }
+        for (const z of [-1.5, -0.9, -0.3, 0.3, 0.9, 1.5]) {
+          b(s * 1.75, 0.067, z, 0.076, 0.133, 0.125, timber);
+        }
+        b(s * 0.63, 0.097, 0.72, 0.84, 0.13, 1.81, s < 0 ? '#87422a' : '#5c7262');
+        b(s * 0.63, 0.24, 0.155, 0.75, 0.3, 0.3, '#cfb482', pole, 0, 0, 1.57);
         beam(v(s * 2.08, 0, 1.96), v(s * 1.146, 0.865, 1.649), 0.02, pine);
-        b(s * 0.592, 0.602, 1.56, 1.42, 0.061, 1.37, '#94744c', undefined, Math.PI / 2, 0, s * 0.57);
+        for (let j = 0; j < 7; j++) {
+          const u = j / 6;
+          beam(
+            v(s * 0.06, 2.64, 1.78),
+            v(s * (0.87 + 0.82 * u), 0.05, 1.78 + 0.04 * Math.sin(j * 2)),
+            0.16,
+            j % 2 ? '#c29861' : '#cfa876',
+            0.054,
+          );
+        }
       }
       b(0, 2.658, 0, 0.09, 0.09, 3.765, dark);
       b(0, 1.28, -1.621, 3.28, 2.56, 0.071, '#ad8e61', new T.CylinderGeometry(0.001, 0.5, 1, 3));

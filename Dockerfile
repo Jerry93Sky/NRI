@@ -4,5 +4,6 @@ RUN corepack enable && corepack prepare pnpm@12.23.0 --activate
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc tsconfig.base.json ./
 COPY apps ./apps
 COPY packages ./packages
+COPY prototypes/alder-ford ./prototypes/alder-ford
 RUN pnpm install --frozen-lockfile
 EXPOSE 3000 5173

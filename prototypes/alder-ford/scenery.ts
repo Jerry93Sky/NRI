@@ -535,6 +535,18 @@ const swatches = ['grass', 'road', 'water', 'paving'].map((_, i) => {
   );
   return ctx.createPattern(c.canvas, 'repeat')!;
 });
+// Copy only the 30x30 mask when brushing paths. Leave the river and village texture intact.
+export function studioPaths() {
+  const baseline = coverage.slice();
+  return (paths: { x: number; y: number }[]) => {
+    coverage.set(baseline);
+    for (const p of paths) {
+      const cell = Math.floor(p.x / 64) + Math.floor(p.y / 64) * 30;
+      if (cell >= 0 && cell < 900) coverage[cell * 4 + 1] = 255;
+    }
+    terrainMask.needsUpdate = true;
+  };
+}
 export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: number, z: number) => number) {
   mapUnit.value = interior ? 1 : metre;
   const ground = groundMap(pieces);
@@ -721,7 +733,10 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
   for (const o of group.children)
     if (o instanceof T.InstancedMesh) {
       if (o.geometry === shoreStone) o.material = bankRock;
-      else if (o.geometry === tuft) o.material = grassMat;
+      else if (o.geometry === tuft) {
+        o.material = grassMat;
+        o.userData.grass = true;
+      }
     }
   return group;
 }

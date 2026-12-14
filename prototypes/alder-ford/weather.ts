@@ -127,16 +127,30 @@ export function climate(scene: T.Scene) {
       leaves.setColorAt(j, new T.Color(['#b2ac31', '#54762e', '#e7c84c', '#88a63b'][j % 4]));
     if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
   }
-  function update(t: number, dt: number, weather: number, outside: boolean, night: boolean, cam: T.Camera) {
+  function update(
+    t: number,
+    dt: number,
+    weather: number,
+    outside: boolean,
+    night: boolean,
+    cam: T.Camera,
+    amount = 1,
+    atmosphere = true,
+    focus?: T.Vector3,
+    range = 64,
+  ) {
     const mode = outside ? weather : 0;
     clock.value = t;
     gust.value = mode === 4 ? 2.3 : mode === 1 ? 1.5 : 0.65;
     air += dt * gust.value;
     const wind = gust.value;
-    rain.visible = mode === 1;
-    snow.visible = mode === 2;
+    const count = Math.floor(seed.length * amount);
+    rainGeo.setDrawRange(0, count * 2);
+    snowGeo.setDrawRange(0, count);
+    rain.visible = mode === 1 && count > 0;
+    snow.visible = mode === 2 && count > 0;
     if (rain.visible || snow.visible) {
-      for (let j = 0; j < seed.length; j++) {
+      for (let j = 0; j < count; j++) {
         const s = seed[j],
           y = wrap(s.y * 10 - t * (rain.visible ? 12 : 1.55), 10),
           x = wrap(s.x + air * 1.25 + (rain.visible ? 0 : 0.45 * Math.sin(t * 1.7 + j)), 30) - 15,
@@ -160,7 +174,7 @@ export function climate(scene: T.Scene) {
       (rain.visible ? rainGeo : snowGeo).attributes.position.needsUpdate = true;
     }
     banks.forEach((s, i) => {
-      s.visible = mode === 3;
+      s.visible = mode === 3 && i < banks.length * amount;
       if (s.visible) s.position.set(wrap(seed[i].x + air * 0.7, 42) - 21, seed[i].y * 2, seed[i].z - 15);
     });
     let n = 0;
@@ -174,7 +188,7 @@ export function climate(scene: T.Scene) {
         crown.rotation.z = 0.017 * wind * sw;
         crown.rotation.x = 0.014 * wind * Math.cos(air * 1.3 + a);
       }
-      if (size < 2) continue;
+      if (size < 2 || !atmosphere || !outside || !dt) continue;
       for (let k = 0; k < 14 && n < leaves.instanceMatrix.count; k++) {
         const r = seed[(j * 14 + k) % seed.length],
           f = wrap(t * 0.22 + r.y, 1),
@@ -189,13 +203,14 @@ export function climate(scene: T.Scene) {
         leaves.setMatrixAt(n++, dummy.matrix);
       }
     }
-    leaves.visible = outside && dt > 0;
+    leaves.visible = n > 0;
     leaves.count = n;
     leaves.instanceMatrix.needsUpdate = true;
     const front = new T.Vector3(0, 0, 1).applyQuaternion(cam.quaternion);
     n = 0;
     for (const [i, { o, kind, light, plume }] of flames.entries()) {
       const f = 0.9 + 0.12 * Math.sin(t * 13 + i) + 0.09 * Math.sin(t * 21 + i);
+      const near = !focus || !outside || o.position.distanceToSquared(focus) < range * range;
       const lamp = kind === 'lamp',
         fire = kind === 'fire' || kind === 'hearth';
       const scale = kind === 'house' ? 1 : (o.userData.p?.scale ?? 1) * (o.userData.units ?? 1);
@@ -205,7 +220,7 @@ export function climate(scene: T.Scene) {
         (lamp ? 1.63 : kind === 'chandelier' ? 2.08 : kind === 'candles' ? 1.11 : 0.46) * scale;
       light.position.addScaledVector(front, 0.18 * scale);
       light.scale.setScalar((night ? 1.65 : 1.1) * f * scale * (fire ? 1.1 : 0.67));
-      if (fire)
+      if (fire && near)
         for (let k = 0; k < 13 && n < sparks.instanceMatrix.count; k++) {
           const u = wrap(t * (1.15 + 0.045 * k) + k * 0.619, 1);
           dummy.position.copy(o.position).addScaledVector(front, 0.13 * scale);
@@ -218,6 +233,10 @@ export function climate(scene: T.Scene) {
           sparks.setMatrixAt(n++, dummy.matrix);
         }
       plume.forEach((s, j) => {
+        if (!near || !atmosphere) {
+          s.visible = false;
+          return;
+        }
         const age = wrap(t * 0.32 + j / 6, 1);
         s.position.copy(o.position);
         if (kind === 'house') {
@@ -234,7 +253,7 @@ export function climate(scene: T.Scene) {
             scale +
           age * 1.75;
         s.position.x += age * wind * 0.8 + Math.sin(j + t * 2) * 0.1;
-        s.visible = cam instanceof T.OrthographicCamera && cam.right - cam.left > 4.5;
+        s.visible = atmosphere && cam instanceof T.OrthographicCamera && cam.right - cam.left > 4.5;
         s.scale.setScalar(0.23 + Math.sin(age * Math.PI) * 0.83);
       });
     }

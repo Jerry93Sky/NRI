@@ -1,5 +1,11 @@
 # NRI Platform
 
+[World Studio](docs/releases/WORLD_STUDIO.md) · in the lab the GM can create a map, place a camp, prepare an encounter and run combat on one board. [In-app capture](docs/releases/world-wheel.png)
+
+[Alder Ford in a server campaign](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · two heroes and six animated bestiary figures share server positions and access control in the open lab. The GM can change appearances and read ability cards. [Setup](docs/architecture/SPATIAL_INTEGRATION.md) · [Player view](docs/releases/ford-player.png)
+
+[Spatial lab](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · Classic and Three share campaign tokens in a gated demo. Standalone Alder Ford adds six creature appearances, terrain-aware feet and a [Windows graphics test](docs/testing/LOW_END_GPU_PLAYTEST.md). The full village runs locally.
+
 [Combat in Alder Ford](prototypes/alder-ford/README.md) · figures in the local prototype evade, react to hits, fall and stand up. The cinematic camera temporarily frames actions and the overview option keeps the tactical view.
 
 [Alder Ford bestiary](prototypes/alder-ford/README.md) · GMs can build creatures and abilities in the browser, place them in encounters and track HP and rolls on the map. Original spells and conditions run in local tactical mode.

@@ -1,3 +1,5 @@
+import type {Socket} from 'socket.io-client';
+import {SpatialSwitch} from './spatial/SpatialSwitch';
 import { InstrumentIcon } from '../features/experience/InstrumentIcon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +19,18 @@ import { reportFogPhase } from '../features/tabletop/fogTiming';
 import { measureSceneDistance, zoomToPointer } from './canvasMath';
 import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
-type Props = {
+export type TableCanvasProps = {
+  spatialSocket?: Socket | undefined;
+  village?: boolean;
+  studioMode?:boolean;studioPlay?:boolean;
+  studioControls?: {
+    title:string; active:boolean; sources:{id:string;title:string}[]; newMap:(title:string)=>Promise<void>; show:()=>Promise<boolean>;
+    initiative:import('../features/tabletop/models').InitiativeView;
+    roll:()=>void; lastRoll:string; next:()=>void; stop:()=>void;
+    start:(entries:{tokenId:string;label:string;score:number}[])=>Promise<void>;
+    sync:(tokens:PublicToken[])=>void;
+  };
+  changeLook?: (token: PublicToken, marker:string)=>void;
   saveCamera?:(x:number,y:number,zoom:number)=>void; saveCameraLabel?:string;
   rememberView?: boolean;
   cameraTools?: boolean;
@@ -36,7 +49,7 @@ type Props = {
   geometry: GeometryCanvasControls | null;
   lighting?: LightingCanvasControls | undefined;
   interactionScope: string; connected: boolean;
-  tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: Props['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
+  tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: TableCanvasProps['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
   onObjectMenu?: (id:string)=>void;
   previewOnly?: boolean;
   assetBase?: string;
@@ -47,6 +60,7 @@ type Props = {
   calibrationActive: boolean; gridPreviewSize: number | null; gridPreviewOffsetX: number | null; gridPreviewOffsetY: number | null; onCalibrationComplete: (start: { x: number; y: number }, end: { x: number; y: number }) => void;
   onRendererError: () => void;
 };
+type Props = TableCanvasProps;
 const materialMime = 'application/x-everdoor-live-material';
 type CameraAction = 'fill' | 'token' | 'restore';
 type RememberedView = { reference: string } & ({ mode: 'fill' } | { mode: 'manual'; x: number; y: number; zoom: number });
@@ -67,6 +81,11 @@ function includesObjectPoint(object: PublicSceneObject, point: ScenePoint) {
 }
 
 export function TableCanvas(props: Props) {
+  if (!props.spatialSocket || props.previewOnly || props.backgroundUrl) return <ClassicBoard {...props} />;
+  return <SpatialSwitch key={props.interactionScope} socket={props.spatialSocket} board={props}><ClassicBoard {...props} /></SpatialSwitch>;
+}
+
+function ClassicBoard(props: Props) {
   const { i18n } = useTranslation();
   const { tokens, gridSize, gridColor, gridOpacity, gridOffsetX, gridOffsetY, gridEnabled, snapToGrid, backgroundUrl, sceneId, sceneWidth, sceneHeight, cameraX, cameraY, cameraZoom, onMove, canEdit } = props;
   const host = useRef<HTMLDivElement>(null);

@@ -1,0 +1,334 @@
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { type SpatialScene } from '@nri/contracts/spatial';
+import type { PublicToken } from '@nri/contracts';
+import type { TableCanvasProps } from '../TableCanvas';
+import { TokenHud, type TokenPick } from '../../features/tabletop/TokenHud';
+import type { Quality } from './SpatialSwitch';
+import { startBoard } from './renderer';
+
+export type Props = {
+  create?: typeof startBoard;
+  editingWorld?: boolean;
+  enterStudio?: boolean;
+  placeWorld?: ((p: { x: number; y: number }, add: boolean) => void) | undefined;
+  wheelMenu?: (() => void) | undefined;
+  overlay?: React.ReactNode;
+  board: TableCanvasProps;
+  scene: SpatialScene;
+  quality: Quality;
+  fallback: () => void;
+  ru: boolean;
+};
+export default function SpatialBoard({
+  board,
+  scene,
+  quality,
+  fallback,
+  ru,
+  editingWorld,
+  placeWorld,
+  wheelMenu,
+  overlay,
+  create = startBoard,
+}: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const engine = useRef<ReturnType<typeof startBoard> | null>(null);
+  const anchors = useRef(new Map<string, HTMLButtonElement>());
+  const [pick, setPick] = useState<TokenPick | null>(null);
+  const [instant, setInstant] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(false);
+  const selected = board.tokens.find(
+    (t) => t.id === board.selectedTokenIds[0] && t.sceneId === board.sceneId,
+  );
+  const drag = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    distance: number;
+    token?: PublicToken | undefined;
+  } | null>(null);
+  const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
+  useLayoutEffect(() => {
+    try {
+      const app = create(
+        canvas.current!,
+        board,
+        scene,
+        quality,
+        (positions) => {
+          for (const [id, p] of positions) {
+            const el = anchors.current.get(id);
+            if (!el) continue;
+            const left = p.x.toFixed(1) + 'px',
+              top = p.y.toFixed(1) + 'px';
+            if (el.style.left !== left) el.style.left = left;
+            if (el.style.top !== top) el.style.top = top;
+            el.style.visibility = 'visible';
+          }
+        },
+        fallback,
+      );
+      engine.current = app;
+      return () => {
+        engine.current = null;
+        app.dispose();
+      };
+    } catch {
+      fallback();
+    }
+  }, [
+    create,
+    quality,
+    board.sceneWidth,
+    board.sceneHeight,
+    board.gridSize,
+    board.gridEnabled,
+    board.unitsPerCell,
+    fallback,
+  ]);
+  useLayoutEffect(() => {
+    engine.current?.update(board, scene, instant);
+    if (pick && !board.tokens.some((t) => pick.ids.includes(t.id))) setPick(null);
+  }, [board, scene, instant, quality]);
+  function select(t: PublicToken, hud = false) {
+    board.onSelectObjects?.([]);
+    board.onSelectTokens([t.id]);
+    setFailure(false);
+    setPick(hud ? { ids: [t.id], x: 10, y: 74, scope: board.interactionScope } : null);
+  }
+  function down(e: PointerEvent<HTMLElement>, token?: PublicToken) {
+    if (e.button !== 0 || busy) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: 0, token };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent<HTMLElement>) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const x = e.clientX - d.x,
+      y = e.clientY - d.y;
+    d.distance += Math.hypot(x, y);
+    if (!d.token && d.distance > 4) engine.current?.pan(x, y);
+    d.x = e.clientX;
+    d.y = e.clientY;
+  }
+  async function up(e: PointerEvent<HTMLElement>) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId || busy || !engine.current || !canvas.current) return;
+    drag.current = null;
+    if (!d.token && d.distance > 4) return;
+    if (d.token && d.distance <= 4) {
+      select(d.token, d.token.id === selected?.id);
+      return;
+    }
+    const bounds = canvas.current.getBoundingClientRect();
+    const p = engine.current.projection.world({ x: e.clientX - bounds.left, y: e.clientY - bounds.top });
+    if (p.x < 0 || p.y < 0 || p.x > board.sceneWidth || p.y > board.sceneHeight) return;
+    if (!d.token && placeWorld) {
+      placeWorld(p, e.shiftKey);
+      return;
+    }
+    if (board.onPlaceAt) {
+      board.onPlaceAt(p);
+      return;
+    }
+    const t = d.token ?? selected;
+    if (
+      !t ||
+      !access(t) ||
+      !board.tokens.some((current) => current.id === t.id && current.version === t.version)
+    )
+      return;
+    setPick(null);
+    setBusy(true);
+    setFailure(false);
+    const cell = (n: number) =>
+      board.snapToGrid ? Math.round(n / board.gridSize) : Number((n / board.gridSize).toFixed(2));
+    try {
+      const x = cell(p.x),
+        y = cell(p.y);
+      if ((x !== t.x || y !== t.y) && (await board.onMove(t, x, y)) !== true) setFailure(true);
+    } catch {
+      setFailure(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const events = {
+    onPointerMove: move,
+    onPointerUp: up,
+    onPointerCancel: () => {
+      drag.current = null;
+    },
+  };
+  return (
+    <div
+      className={
+        'table-canvas spatial-surface' +
+        (overlay ? ' studio-full' : '') +
+        (editingWorld ? ' studio-build' : '')
+      }
+    >
+      {overlay}
+      <canvas
+        key={quality}
+        data-testid="spatial-board"
+        ref={canvas}
+        aria-label={ru ? 'Открытая сцена 3D' : 'Open 3D scene'}
+        onPointerDown={(e) => down(e)}
+        onContextMenu={(e) => {
+          if (wheelMenu) {
+            e.preventDefault();
+            wheelMenu();
+          }
+        }}
+        {...events}
+        onWheel={(e) => engine.current?.camera(e.deltaY < 0 ? 'in' : 'out')}
+      />
+      {board.tokens
+        .filter((t) => t.sceneId === board.sceneId && t.opacity > 0)
+        .map((t) => {
+          const bar = t.resources[0]?.maximum ? t.resources[0] : null;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              ref={(el) => {
+                if (el) anchors.current.set(t.id, el);
+                else anchors.current.delete(t.id);
+              }}
+              className="spatial-anchor"
+              title={t.showName ? t.name : undefined}
+              aria-pressed={selected?.id === t.id}
+              data-spatial-token={t.id}
+              data-x={t.x}
+              data-y={t.y}
+              data-look={t.marker}
+              data-hp={bar?.current}
+              data-movable={access(t)}
+              onPointerDown={(e) => down(e, t)}
+              {...events}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                select(t, true);
+              }}
+              onClick={(e) => {
+                if (e.detail === 0) select(t, true);
+              }}
+            >
+              <span>
+                <b>{t.showName ? t.name : '◆'}</b>
+                {bar && (
+                  <strong>
+                    {bar.current}/{bar.maximum}
+                  </strong>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      <div className="spatial-tools">
+        <button onClick={() => engine.current?.camera('in')} aria-label={ru ? 'Приблизить' : 'Zoom in'}>
+          +
+        </button>
+        <button onClick={() => engine.current?.camera('out')} aria-label={ru ? 'Отдалить' : 'Zoom out'}>
+          −
+        </button>
+        <button onClick={() => engine.current?.camera('rotate')} aria-label={ru ? 'Повернуть' : 'Rotate'}>
+          ↻
+        </button>
+        <button onClick={() => engine.current?.camera('fit')}>{board.fitLabel}</button>
+        <button aria-pressed={instant} onClick={() => setInstant(!instant)}>
+          {ru ? 'Мгновенно' : 'Instant'}
+        </button>
+      </div>
+      {!pick && (!overlay || failure) && (
+        <div className="spatial-hint" role="status">
+          {failure
+            ? ru
+              ? 'Перемещение не подтверждено'
+              : 'Move not confirmed'
+            : busy
+              ? ru
+                ? 'Ожидаем сервер…'
+                : 'Awaiting server…'
+              : selected
+                ? access(selected)
+                  ? ru
+                    ? 'Выберите точку на земле'
+                    : 'Choose a destination'
+                  : ru
+                    ? 'Только просмотр'
+                    : 'Read only'
+                : ru
+                  ? 'Открытая сцена · выберите фигуру'
+                  : 'Public demo · select a figure'}
+          {selected && (
+            <>
+              {board.village &&
+                board.canManage &&
+                board.changeLook &&
+                (!selected.marker || selected.marker.startsWith('ford:')) && (
+                  <select
+                    aria-label={ru ? 'Облик' : 'Appearance'}
+                    data-testid="ford-look"
+                    value={selected.marker ?? ''}
+                    onChange={(e) => board.changeLook?.(selected, e.target.value)}
+                  >
+                    <option value="">{ru ? 'По умолчанию' : 'Default'}</option>
+                    {Object.entries({
+                      mira: 'Мира',
+                      yan: 'Ян',
+                      ruta: 'Рута',
+                      thorn: 'Терновый вожак',
+                      witch: 'Ведьма переправы',
+                      bell: 'Звонарь',
+                      ash: 'Угольный гончий',
+                      reed: 'Дозорный трясины',
+                      dew: 'Хранительница росы',
+                    }).map(([id, name]) => (
+                      <option key={id} value={'ford:' + id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              {board.canManage && board.village && selected.gmNote && (
+                <details className="ford-notes" key={selected.id}>
+                  <summary>{ru ? 'Карточка NPC' : 'NPC notes'}</summary>
+                  <div>{selected.gmNote}</div>
+                </details>
+              )}
+              <button onClick={() => select(selected, true)}>{ru ? 'Действия' : 'Actions'}</button>
+              <button
+                onClick={() => {
+                  board.onSelectTokens([]);
+                  setFailure(false);
+                }}
+              >
+                ×
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {pick && engine.current && (
+        <TokenHud
+          key={pick.ids[0]}
+          pick={pick}
+          tokens={board.tokens}
+          grid={board.gridSize}
+          snap={board.snapToGrid}
+          units={board.unitsPerCell}
+          label={board.unitLabel}
+          projection={engine.current.projection}
+          editable={board.canEdit}
+          manage={board.canManage}
+          move={board.onMove}
+          close={() => setPick(null)}
+          controls={(token, target) => board.tokenControls?.(token, target)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-14 · World Studio · MANUAL_ACCEPTANCE_PENDING
+
+- Added revisioned 3D layouts, GM-only encounter preparation, reusable kits and in-play controls to the opt-in lab. Migration 0055_world_studio adds scene_studios. [Scope and checks](docs/releases/WORLD_STUDIO.md).
+
+## 2026-12-14 · Alder Ford campaign village · MANUAL_ACCEPTANCE_PENDING
+
+- Added the detailed village preset to a designated public laboratory scene. The GM and players share positions, a working inn door and animated NPCs. Existing server permissions protect notes, appearance changes and resource updates.
+- Reused immutable character geometry across independent rigs. Reused static editor objects and skipped terrain rebuilds when the relevant map layers did not change.
+- Added reproducible [village setup and verification](docs/architecture/SPATIAL_INTEGRATION.md).
+
+## 2026-12-14 · Spatial integration · IN_PROGRESS
+
+- Added an opt-in open-scene Three.js view, shared coordinates, isolated server verification and Classic fallback. No schema migration.
+- Added six bestiary appearances, terrain-aware movement and falls, local detail levels, context recovery and the [offline GPU test](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md).
+
 ## 2026-12-14 · Постановка боя в Ольховом броде
 
 - Волк получил отдельный скелет. У героев появились боевые стойки, замах, уклонение, падение и подъём.

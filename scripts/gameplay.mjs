@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
-const home = '.data/gameplay';
+const spatial=process.argv.includes('--spatial');
+const home = spatial?'.data/spatial-lab':'.data/gameplay';
 mkdirSync(home, { recursive: true });
 const secrets = home + '/local.json';
-const name = 'everdoor-gameplay-db';
+const name = spatial?'everdoor-spatial-lab-db':'everdoor-gameplay-db';
 const key = () => randomBytes(32).toString('hex');
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', windowsHide: true }).trim();
 const db = (...args) => docker('exec', name, ...args);
@@ -20,7 +21,7 @@ if (!existsSync(secrets)) {
 const {password,session} = JSON.parse(readFileSync(secrets,'utf8'));
 process.env.POSTGRES_PASSWORD = password;
 if (!docker('ps','-a','--format','{{.Names}}').split(/\s/).includes(name)) {
-  docker('run','-d','--name',name,'-p','127.0.0.1:35465:5432','-v',name+':/var/lib/postgresql/data',
+  docker('run','-d','--name',name,'-p',spatial?'127.0.0.1:35515:5432':'127.0.0.1:35465:5432','-v',name+':/var/lib/postgresql/data',
     '-e','POSTGRES_USER=guide','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB=game','postgres:16-alpine');
 } else docker('start',name);
 for(let attempt=0;;attempt++){
@@ -31,10 +32,10 @@ for(let attempt=0;;attempt++){
   }
   await sleep(1000);
 }
-const origin='http://127.0.0.1:35463';
-const env={...process.env,NODE_ENV:'development',HOST:'127.0.0.1',PORT:'35464',WEB_ORIGIN:origin,
-  DATABASE_URL:'postgres://guide:'+password+'@127.0.0.1:35465/game',SESSION_SECRET:session,
-  UPLOAD_DIR:home+'/uploads',API_PROXY_TARGET:'http://127.0.0.1:35464',NRI_HTTP_REQUESTS_PER_MINUTE:'360'};
+const origin=spatial?'http://127.0.0.1:35513':'http://127.0.0.1:35463';
+const env={...process.env,NODE_ENV:'development',HOST:'127.0.0.1',PORT:spatial?'35514':'35464',WEB_ORIGIN:origin,
+  DATABASE_URL:'postgres://guide:'+password+'@127.0.0.1:'+(spatial?'35515':'35465')+'/game',SESSION_SECRET:session,
+  UPLOAD_DIR:home+'/uploads',API_PROXY_TARGET:spatial?'http://127.0.0.1:35514':'http://127.0.0.1:35464',NRI_HTTP_REQUESTS_PER_MINUTE:'360'};
 const server={cwd:'apps/server',env,stdio:'inherit'};
 const journal=JSON.parse(readFileSync('apps/server/drizzle/meta/_journal.json','utf8')).entries;
 if(sql('game',"SELECT count(*) FROM pg_tables WHERE schemaname IN ('public','drizzle')")==='0'){
@@ -58,8 +59,14 @@ if(receipts.length!==journal.length || journal.some(({when,tag},index)=>{
     when+'|'+createHash('sha256').update(text).digest('hex')===receipts[index]);
 })) throw Error('Schema changed. Back up and verify PostgreSQL and uploads before upgrading.');
 if(process.argv.includes('--prepare')) process.exit(0);
+if(spatial&&process.argv.includes('--check')){
+const {runLab}=await import('./spatial-playtest.mjs')
+await runLab(env,home)
+process.exit(0)
+}
+if(spatial&&existsSync(home+'/demo.json'))env.SPATIAL_DEMO_CAMPAIGN_ID=JSON.parse(readFileSync(home+'/demo.json','utf8')).campaignId
 const api=spawn(process.execPath,['dist/index.js'],server);
-const web=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','35463','--strictPort'],{...server,cwd:'apps/web'});
+const web=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview',...(spatial?['--outDir','../../.data/spatial-lab/web']:[]),'--host','127.0.0.1','--port',spatial?'35513':'35463','--strictPort'],{...server,cwd:'apps/web'});
 let closing=false;
 function stop(code){
   if(closing)return;

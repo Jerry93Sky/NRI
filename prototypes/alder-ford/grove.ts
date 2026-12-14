@@ -227,6 +227,7 @@ export function grove(p: Piece, size: number) {
     crown = leaves.build();
   crown.traverse((o) => {
     if (o instanceof T.InstancedMesh) {
+      o.userData.crownSpray = true;
       o.material = pine ? needles : broad;
       o.receiveShadow = false;
     }
