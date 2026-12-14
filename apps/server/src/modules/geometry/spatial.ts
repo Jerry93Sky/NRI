@@ -50,15 +50,7 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
     if (geometry.tacticalVisibilityEnabled) return null;
     const segments = await publicSegments(tx, scene);
     if (!segments || !(await commandSessionIsActive(tx, tokenHash))) return null;
-    const [row] = await tx.select().from(sceneStudios).where(eq(sceneStudios.sceneId, sceneId));
-    let studio = studioSchema.parse(
-      row?.document ?? {
-        revision: 0,
-        props: [],
-        dusk: false,
-        private: { kits: [], enemies: [], zone: null, note: '' },
-      },
-    );
+    let studio = await readStudio(tx, sceneId);
     if (write) {
       if (write.revision !== studio.revision) return 'conflict' as const;
       studio = { ...write, revision: studio.revision + 1 };
@@ -79,4 +71,16 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
       studio: manager ? studio : { revision, props, dusk, atmosphere },
     });
   });
+}
+
+export async function readStudio(tx: Transaction, sceneId: string) {
+  const [row] = await tx.select().from(sceneStudios).where(eq(sceneStudios.sceneId, sceneId));
+  return studioSchema.parse(
+    row?.document ?? {
+      revision: 0,
+      props: [],
+      dusk: false,
+      private: { kits: [], enemies: [], zone: null, note: '' },
+    },
+  );
 }

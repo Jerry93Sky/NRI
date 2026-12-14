@@ -28,7 +28,7 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     void withSceneAudience(io, campaignId, sceneId, async (_tx, { recipients, canSend, tacticalVisibilityEnabled, isActive }) => {
       for (const recipient of recipients) {
         if (!canSend(recipient)) continue;
-        if (campaignId === spatialDemoCampaignId && isActive && !tacticalVisibilityEnabled) {
+        if (campaignId === spatialDemoCampaignId && (isActive || recipient.role !== 'PLAYER') && !tacticalVisibilityEnabled) {
           recipient.socket.emit('spatial:invalidated', { sceneId });
         }
         if (recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });

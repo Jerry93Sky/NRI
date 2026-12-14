@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // No storageState files, login retries or changes to the server's IP limiter.
 const sessions = new Map();
 export async function signIn(page, origin, { email, password }) {
-  assert.equal(origin, 'http://127.0.0.1:35513');
+  assert.equal(origin, (process.env.NRI_LAB_CLONE === '1' ? 'http://127.0.0.1:35613' : 'http://127.0.0.1:35513'));
   assert.ok(email.endsWith('@example.test'));
   const session = sessions.get(email);
   if (session) {

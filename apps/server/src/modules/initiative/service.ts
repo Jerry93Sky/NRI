@@ -1,3 +1,6 @@
+import { studioStartSchema } from '@nri/contracts/spatial';
+import { spatialDemoCampaignId } from '../../config/runtime.js';
+import { readStudio } from '../geometry/spatial.js';
 import { playerSheetControl } from '../tokens/control.js';
 import { isPlayerScene } from '../../domain/sceneLevels.js';
 import { readPlayerSceneProjection } from '../visibility/projection.js';
@@ -14,7 +17,7 @@ const initiativeEntrySchema = z.object({
   tokenId: idSchema.nullable(), label: z.string().trim().min(1).max(64), score: z.number().int().min(-9999).max(9999),
   hidden: z.boolean().default(false),
 });
-export const startInitiativeSchema = z.object({ sceneId: idSchema, entries: z.array(initiativeEntrySchema).min(1).max(100) });
+export const startInitiativeSchema = z.object({ studio: studioStartSchema.optional(), sceneId: idSchema, entries: z.array(initiativeEntrySchema).min(1).max(100) });
 export const initiativeVersionSchema = z.object({ expectedVersion: z.number().int().positive() });
 export const endTurnSchema = initiativeVersionSchema.extend({ entryId: idSchema }).strict();
 export const editInitiativeSchema = z.discriminatedUnion('operation', [
@@ -88,6 +91,7 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
     if (!scene) return { error: command.action === 'start' ? 'NOT_FOUND' : 'CONFLICT' } as const;
     if (!scene.isActive) return { error: 'SCENE_NOT_ACTIVE' } as const;
 
+    let revealed: {id:string;version:number}[] = [];
     let next: Tracker | undefined;
     let entries: Entry[];
     if (command.action === 'start') {
@@ -98,6 +102,27 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       if(new Set(ids).size!==ids.length)return {error:'INVALID_TOKEN'} as const;
       if (supplied.some(({ tokenId }) => tokenId && !current.has(tokenId))) return { error: 'INVALID_TOKEN' } as const;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
+      // Validate the entire reveal set under the scene and token locks before any mutation.
+      const studio = command.input.studio;
+      if (studio) {
+        if (campaignId !== spatialDemoCampaignId) return { error: 'FORBIDDEN' } as const;
+        const layout = await readStudio(tx, scene.id);
+        const versions = new Map(studio.reveal.map(t => [t.id, t.expectedVersion]));
+        const hidden = ids.filter(id => current.get(id));
+        if (layout.revision !== studio.revision || versions.size !== studio.reveal.length ||
+            hidden.length !== versions.size || hidden.some(id => !versions.has(id) || !layout.private?.enemies.includes(id)))
+          return { error: 'CONFLICT' } as const;
+        if (hidden.length) {
+          const rows = await tx.select({id: tokens.id, version: tokens.version}).from(tokens)
+            .where(and(eq(tokens.sceneId, scene.id), inArray(tokens.id, hidden)));
+          if (rows.length !== hidden.length || rows.some(t => versions.get(t.id) !== t.version))
+            return { error: 'CONFLICT' } as const;
+          revealed = await tx.update(tokens).set({hidden:false,version:sql`${tokens.version}+1`})
+            .where(and(eq(tokens.sceneId, scene.id), inArray(tokens.id, hidden)))
+            .returning({id: tokens.id, version: tokens.version});
+          if (revealed.length !== hidden.length) throw Error('Encounter changed inside transaction');
+        }
+      }
       const state = { sceneId: scene.id, active: true, round: 1, activeIndex: 0 };
       if (previous) {
         [next] = await tx.update(initiatives).set({ ...state, version: previous.version + 1 })
@@ -178,7 +203,7 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       const sight = await readPlayerSceneProjection(tx, map, actor.userId);
       return { fire, version: next.version, view: initiativeProjection(snapshot, false, sight?.tokenIds) };
     }
-    return { fire,version: next.version, view: initiativeProjection({ tracker: next, entries, available: true }, true) };
+    return { revealed, sceneId:scene.id, fire,version: next.version, view: initiativeProjection({ tracker: next, entries, available: true }, true) };
   }, { isolationLevel: 'read committed' });
 }
 

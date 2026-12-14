@@ -561,3 +561,5 @@
 .ws .ws-list .ws-row button:first-child:hover {
   border-color: #f7d492;
 }
+
+.ws .ed-hero-link{color:#ffe1a0;text-decoration:none;white-space:nowrap;font-size:14px;padding:6px;border:1px solid #977b48;border-radius:5px}

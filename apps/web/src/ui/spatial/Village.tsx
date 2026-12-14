@@ -87,8 +87,12 @@ export default function Village(props: Props) {
   const [spawn, pick] = useState<number>();
   const [zone, mark] = useState(false);
   const [name, rename] = useState('');
-  const [scores, score] = useState<Record<string, number>>(secret?.scores ?? {});
-  const [note, setNote] = useState(secret?.note ?? '');
+  const [draft, setDraft] = useState<{ base: string; scores: Record<string,number>; note: string }>();
+  const scores = draft?.scores ?? secret?.scores ?? {};
+  const note = draft?.note ?? secret?.note ?? '';
+  const snapshot = JSON.stringify([secret?.note ?? '', secret?.scores ?? {}]);
+  const draftBase = draft?.base ?? snapshot;
+  const conflict = draftBase !== snapshot;
   const [preview, view] = useState(false);
   const past = useRef<Studio[]>([]),
     future = useRef<Studio[]>([]);
@@ -163,7 +167,7 @@ export default function Village(props: Props) {
     setPanel('');
     msg('');
   }
-  async function action(run: () => Promise<void>) {
+  async function action(run: () => Promise<unknown>) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -205,6 +209,7 @@ export default function Village(props: Props) {
     }
     setLocal(saved);
     clear();
+    return saved;
   }
   function commit(parts: Prop[]) {
     void action(async () => {
@@ -234,6 +239,7 @@ export default function Village(props: Props) {
           sceneId: board.sceneId,
           name: b.name,
           marker: b.marker,
+          studioRevision: doc.revision,
           gmNote: b.gmNote,
           x: Math.round(p.x / 32),
           y: Math.round(p.y / 32),
@@ -246,8 +252,9 @@ export default function Village(props: Props) {
       });
       ctl.sync([token]);
       pick(undefined);
-      if (token.marker !== b.marker) await patch(token, { marker: b.marker });
-      await write({ ...doc, private: { ...secret, enemies: [...secret.enemies, token.id] } });
+      past.current = [];
+      future.current = [];
+      setLocal(spatialSceneSchema.parse(await api(path)).studio);
     });
   }
   function place(p: Point, add: boolean) {
@@ -311,14 +318,23 @@ export default function Village(props: Props) {
       setPanel('spawn');
     } else setPanel((['ground', 'objects', 'nature', 'light', 'spawn', 'wheel'] as const)[i]!);
   }
+  async function savePreparation() {
+    if (!secret || conflict) throw Error('CONFLICT');
+    if (!draft) return doc;
+    const saved = await write({ ...doc, private: { ...secret, scores, note } });
+    if (!saved) throw Error('CONFLICT');
+    setDraft(undefined);
+    return saved;
+  }
   function start() {
     void action(async () => {
-      if (secret && (secret.note !== note || JSON.stringify(scores) !== JSON.stringify(secret.scores ?? {})))
-        await write({ ...doc, private: { ...secret, scores, note } });
-      if (!ctl.active && !(await ctl.show())) throw Error('Не удалось показать карту');
-      if (!tracker?.active) for (const t of tracked) if (t.hidden) await patch(t, { hidden: false });
+      if (!ctl.active) throw Error('Сначала покажите карту игрокам');
+      const saved = await savePreparation();
       if (!tracker?.active && targets.length)
-        await ctl.start(targets.map((t) => ({ tokenId: t.id, label: t.name, score: scores[t.id] ?? 0 })));
+        await ctl.start(targets.map(t => ({ tokenId:t.id, label:t.name, score:scores[t.id] ?? 0 })), {
+          revision:saved.revision,
+          reveal:tracked.filter(t => t.hidden).map(t => ({id:t.id, expectedVersion:t.version})),
+        });
       change(2);
     });
   }
@@ -404,6 +420,7 @@ export default function Village(props: Props) {
             ),
         )}
         <div className="ws-space" />
+        <a className="ed-hero-link" href="/hero.html" target="_blank" rel="noopener noreferrer" title="Открыть редактор внешности. Черновик хранится в браузере">Облик героя ↗</a>
         {mode===2&&<button title="Скрыть интерфейс · H. Вернуть · H или Esc" aria-label="Скрыть интерфейс" onClick={()=>setPhoto(true)}>
           <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M2 5h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="11" r="4"/>
@@ -841,7 +858,7 @@ export default function Village(props: Props) {
                           min="-9999"
                           max="9999"
                           value={scores[t.id] ?? 0}
-                          onChange={(e) => score({ ...scores, [t.id]: +e.target.value })}
+                          onChange={(e) => setDraft({ base:draftBase, note, scores: { ...scores, [t.id]: +e.target.value } })}
                         />
                         <button
                           title={t.hidden ? 'Показать' : 'Скрыть'}
@@ -888,9 +905,13 @@ export default function Village(props: Props) {
                     placeholder="Заметка мастера"
                     maxLength={800}
                     value={note}
-                    onChange={(e) => setNote(e.target.value)}
+                    onChange={(e) => setDraft({ base:draftBase, scores, note:e.target.value })}
                   />
-                  <button onClick={() => privateEdit({ note, scores })}>Сохранить подготовку</button>
+                  {conflict && <div role="alert">Подготовку изменил другой мастер. Ваш черновик сохранён в этом окне.
+                    <button onClick={() => setDraft(undefined)}>Загрузить с сервера</button>
+                    <button onClick={() => setDraft({base:snapshot,note,scores})}>Оставить мои значения</button>
+                  </div>}
+                  <button disabled={busy || conflict} onClick={() => void action(savePreparation)}>Сохранить подготовку</button>
                   <small>В бой входят открытые фигуры и отмеченные скрытые. Запуск откроет их игрокам.</small>
                   {!ctl.active && (
                     <button
@@ -903,7 +924,7 @@ export default function Village(props: Props) {
                       Показать карту игрокам
                     </button>
                   )}
-                  <button className="ws-gold" disabled={busy || !targets.length} onClick={start}>
+                  <button className="ws-gold" disabled={busy || conflict || !ctl.active || !targets.length} onClick={start}>
                     {tracker?.active ? 'Перейти к бою' : 'Начать встречу'}
                   </button>
                 </>

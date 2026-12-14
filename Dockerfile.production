@@ -13,6 +13,7 @@ RUN pnpm install --frozen-lockfile
 COPY apps ./apps
 COPY packages ./packages
 COPY prototypes/alder-ford ./prototypes/alder-ford
+COPY prototypes/player-creator ./prototypes/player-creator
 RUN pnpm build
 
 FROM workspace AS api

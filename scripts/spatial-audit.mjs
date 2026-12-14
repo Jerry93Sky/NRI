@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { chromium, expect } = createRequire(new URL('../apps/web/package.json', import.meta.url))(
   '@playwright/test',
 );
-const base = 'http://127.0.0.1:35513';
+const base = (process.env.NRI_LAB_CLONE === '1' ? 'http://127.0.0.1:35613' : 'http://127.0.0.1:35513');
 const { creds, campaignId } = JSON.parse(readFileSync('.data/spatial-lab/demo.json', 'utf8'));
 assert.equal(creds.length, 3);
 assert.ok(creds.every((c) => c.email.endsWith('@example.test')));

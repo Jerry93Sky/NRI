@@ -1,9 +1,11 @@
+import { randomUUID as newTokenId } from 'node:crypto';
+import { isFordScene, studioSchema } from '@nri/contracts/spatial';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSceneSchema } from '@nri/contracts';
 import { dndEditionForPackage, hasExpandedDndRules } from '@nri/contracts/dnd';
 import { db } from '../../db/index.js';
-import { assets, auditEvents, campaigns, campaignRulesLocks, sceneExploration, sceneGeometry, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
+import { assets, auditEvents, campaigns, campaignRulesLocks, sceneExploration, sceneGeometry, sceneStudios, sceneLayers, sceneObjects, scenes, tokens } from '../../db/schema.js';
 import { playerSceneVisibility } from '../../domain/projections.js';
 import { playerSceneIds } from '../../domain/sceneLevels.js';
 import { sceneBuildingLevels, sceneStairConnections } from '../../db/schema.js';
@@ -110,7 +112,7 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       if (source.archivedAt) return { error: 'NOT_FOUND' as const };
       const [last] = await tx.select({ sortOrder: scenes.sortOrder }).from(scenes).where(eq(scenes.campaignId, source.campaignId)).orderBy(desc(scenes.sortOrder), desc(scenes.id)).limit(1);
       const { id: _id, archivedAt: _archivedAt, version: _version, isActive: _isActive, published: _published, sortOrder: _sortOrder, ...copy } = source;
-      const [scene] = await tx.insert(scenes).values({ ...copy, title: `${source.title} (copy)`.slice(0, 80), sortOrder: (last?.sortOrder ?? -1) + 1, isActive: false, published: false, archivedAt: null, version: 1 }).returning();
+      const [scene] = await tx.insert(scenes).values({ ...copy, title: (isFordScene(source) ? source.title.slice(0, 71) + ' · Копия' : (source.title + ' (copy)').slice(0, 80)), sortOrder: (last?.sortOrder ?? -1) + 1, isActive: false, published: false, archivedAt: null, version: 1 }).returning();
       if (!scene) throw new Error('Scene duplication failed');
       await copySceneGeometry(tx, new Map([[source.id, scene.id]]));
       const sourceLayers = await tx.select().from(sceneLayers).where(eq(sceneLayers.sceneId, source.id)).orderBy(asc(sceneLayers.id)).for('share');
@@ -119,7 +121,22 @@ export function registerSceneRoutes(app: FastifyInstance, io: Server) {
       const sourceObjects = await tx.select().from(sceneObjects).where(and(eq(sceneObjects.sceneId, source.id), isNull(sceneObjects.deletedAt))).orderBy(asc(sceneObjects.id)).for('share');
       if (sourceObjects.length) await tx.insert(sceneObjects).values(sourceObjects.map(({ id: _objectId, sceneId: _sceneId, layerId, ...object }) => ({ ...object, sceneId: scene.id, layerId: layerMap.get(layerId)!, version: 1 })));
       const sourceTokens = await tx.select().from(tokens).where(and(eq(tokens.sceneId, source.id), isNull(tokens.deletedAt))).orderBy(asc(tokens.id)).for('share');
-      if (sourceTokens.length) await tx.insert(tokens).values(sourceTokens.map(({ id: _id, sceneId: _sceneId, ...token }) => ({ ...token, sceneId: scene.id })));
+      const copies = new Map(sourceTokens.map(t => [t.id, newTokenId()]));
+      if (sourceTokens.length) await tx.insert(tokens).values(sourceTokens.map(t => ({
+        ...t, id: copies.get(t.id)!, sceneId: scene.id,
+      })));
+      const [layout] = await tx.select().from(sceneStudios).where(eq(sceneStudios.sceneId, source.id));
+      if (layout) {
+        const document = studioSchema.parse(layout.document);
+        document.revision = 1;
+        const prep = document.private;
+        if (prep) {
+          prep.enemies = prep.enemies.flatMap(id => copies.get(id) ?? []);
+          if (prep.scores) prep.scores = Object.fromEntries(Object.entries(prep.scores)
+            .filter(([id]) => copies.has(id)).map(([id, value]) => [copies.get(id)!, value]));
+        }
+        await tx.insert(sceneStudios).values({ sceneId: scene.id, revision: 1, document });
+      }
       await tx.insert(auditEvents).values({ campaignId: source.campaignId, actorId: context.userId, action: 'scene.duplicated', targetId: scene.id });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [scene.id]);
       return { scene, replayed: false } as const;

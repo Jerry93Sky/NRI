@@ -323,6 +323,8 @@ jobs:
           NRI_OPS_API_CONTAINER: nri-acceptance-ci-api-1
       - name: Install Playwright Chromium
         run: pnpm --filter @nri/web exec playwright install --with-deps chromium
+      - name: Verify the built hero editor
+        run: node scripts/hero-check.mjs
       - name: Smoke-test the built Pixi renderer
         run: |
           (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-pixi.log 2>&1 &

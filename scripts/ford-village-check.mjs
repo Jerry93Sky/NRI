@@ -8,7 +8,7 @@ const { chromium, expect } = createRequire(new URL('../apps/web/package.json', i
 const home = '.data/spatial-lab/';
 const { creds, campaignId } = JSON.parse(readFileSync(home + 'demo.json', 'utf8'));
 const sceneId = JSON.parse(readFileSync(home + 'village-' + campaignId + '.json', 'utf8')).id;
-const base = 'http://127.0.0.1:35513';
+const base = (process.env.NRI_LAB_CLONE === '1' ? 'http://127.0.0.1:35613' : 'http://127.0.0.1:35513');
 const { io } = createRequire(new URL('../apps/web/package.json', import.meta.url))('socket.io-client');
 const { once } = await import('node:events');
 assert.ok(creds.every((u) => u.email.endsWith('@example.test')));

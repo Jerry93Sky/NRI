@@ -678,8 +678,8 @@ export function App() {
       title: current.title, active: current.isActive, newMap: createStudio, show: () => performActivation(current),
       initiative, roll: () => rollDice(), lastRoll: rolls.slice(-1).map(r => r.expression + ' · ' + r.result).join(''),
       next: advanceInitiative, stop: stopInitiative,
-      start: async entries => {
-        if (!await submitInitiative('start', { sceneId: current.id, entries })) throw Error('Не удалось начать инициативу');
+      start: async (entries,studio) => {
+        if (!await submitInitiative('start', { sceneId: current.id, entries, studio })) throw Error('Не удалось начать инициативу');
       },
       sync: updates => {
         if (!isCurrentScope()) return;

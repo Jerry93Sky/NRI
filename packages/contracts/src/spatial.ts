@@ -110,6 +110,11 @@ export const studioSchema = z.strictObject({
     })
     .optional(),
 });
+export const studioStartSchema = z.strictObject({
+  revision: z.int().nonnegative(),
+  reveal: z.array(z.strictObject({ id: z.uuid(), expectedVersion: z.int().positive() })).max(24),
+});
+export type StudioStart = z.infer<typeof studioStartSchema>;
 export type Studio = z.infer<typeof studioSchema>;
 export type Prop = Studio['props'][number];
 // Width is in unscaled five-foot cells. Village Studio uses 32 pixels per cell.
