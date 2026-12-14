@@ -9,9 +9,13 @@ const base = (process.env.NRI_LAB_CLONE === '1' ? 'http://127.0.0.1:35613' : 'ht
 const { creds, campaignId } = JSON.parse(readFileSync('.data/spatial-lab/demo.json', 'utf8'));
 assert.equal(creds.length, 3);
 assert.ok(creds.every((c) => c.email.endsWith('@example.test')));
-const b = await chromium.launch({ channel: 'chrome', headless: false });
+// Keep the interactive Chrome run distinct from a controlled, unoccluded GPU sample.
+const controlled = process.argv.includes('--controlled');
+const b = await chromium.launch(controlled
+  ? {headless:true,args:process.platform === 'win32' ? ['--enable-gpu','--use-angle=d3d11'] : ['--enable-gpu']}
+  : {channel:'chrome',headless:false});
 const file = '.data/spatial-' + Date.now() + '.json';
-const log = { start: Date.now(), errors: [], loads: [], runs: [] };
+const log = { controlled, start: Date.now(), errors: [], loads: [], runs: [] };
 async function open(i) {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, locale: 'en-US' });
   p.on('pageerror', (e) => log.errors.push(e.name));
@@ -22,6 +26,11 @@ async function open(i) {
       const render = r.render;
       r.render = function (...args) {
         const ret = render.apply(this, args);
+        if (!window.gpuName) {
+          const gl = r.getContext();
+          const info = gl.getExtension('WEBGL_debug_renderer_info');
+          window.gpuName = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unavailable';
+        }
         const a = window.sample3D;
         if (a)
           a.push([
@@ -83,6 +92,7 @@ async function sample(pages, q) {
           raf,
           updates,
           frames,
+          gpu:window.gpuName,
           losses: window.lost,
           visible: !document.hidden,
           dpr: devicePixelRatio,
@@ -103,7 +113,7 @@ async function sample(pages, q) {
   );
   assert.ok(
     clients.every(
-      (c) => !c.losses && c.visible && c.raf.length > 5 && (q === 'classic' || c.updates.length > 5),
+      (c) => !c.losses && c.visible && c.raf.length > (controlled ? 60 : 5) && (q === 'classic' || c.updates.length > (controlled ? 60 : 5)),
     ),
   );
 }

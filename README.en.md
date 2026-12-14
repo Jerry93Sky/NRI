@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Unified build](docs/releases/UNIFIED_BUILD.md) · server-backed 3D studio and local hero appearance editor. Copies preserve scene layouts. Starting an encounter reveals enemies in a single transaction.
+
 [GitHub repository assessment for December 14](docs/releases/REPOSITORY_ASSESSMENT_2026-12-14.md) · closed alpha and 3D lab. [Design proposal for continuing play in Classic](docs/design/TABLETOP_SESSION_CONTINUITY.md).
 
 [R8 · Alder Ford after rain](docs/releases/R8_VISUALS.md) · 3D tabletop, shared lighting and weather, reflections, new materials and character footing on bridge steps.
