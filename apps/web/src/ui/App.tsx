@@ -1,3 +1,4 @@
+import { TurnStrip } from '../features/tabletop/TurnStrip';
 import { PlayerDisplays } from '../features/tabletop/PlayerDisplays';
 import { sceneActionTargets } from '../features/characters/boardActionTargets';
 import { CampaignRuleSettings } from '../features/characters/CampaignRuleSettings';
@@ -205,6 +206,8 @@ export function App() {
   },[destinationId,destinationArea,loadingCampaigns,campaigns,user?.id,language]);
   useWorkspaceGuard(language==='ru');
   const [editingTokenId,setEditingTokenId]=useState('');
+  const [aimAt, setAimAt] = useState<((id:string)=>void)|null>(null);
+  const armHotbar = useCallback((pick:((id:string)=>void)|null)=>setAimAt(()=>pick),[]);
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
   const [assets, setAssets] = useState<CampaignAsset[]>([]);
@@ -1699,6 +1702,8 @@ export function App() {
     ? tokens.find(token => token.ownerUserId === user.id && selectedTokenIds.includes(token.id)) ??
       tokens.find(token => token.ownerUserId === user.id)
     : undefined;
+  const turnToken = initiative.tracker?.active ? initiative.entries.find(e=>e.id===initiative.tracker?.currentEntryId)?.tokenId : null;
+  const actor = canManage ? tokens.find(t=>t.id===selectedTokenIds[0]) ?? tokens.find(t=>t.id===turnToken) : compactHero;
   const characterBoard = atTable && connected && scene && scene.campaignId === campaign?.campaign.id &&
     (canManage || scene.isActive) ? { sceneId: scene.id, targets: sceneActionTargets(scene.id, tokens, canManage, language === 'ru') } : undefined;
   const playControls = <>
@@ -2071,7 +2076,7 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas studioControls={studioBindings(scene)}
+                <TableCanvas aimAt={aimAt} studioControls={studioBindings(scene)}
                   village={scene.title.startsWith('Ольховый брод · 3D · ') && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
@@ -2109,6 +2114,26 @@ export function App() {
               : compactHero ? (ru ? 'Туман скрывает всё за пределами обзора токена. Попробуйте приблизиться к свету.' : 'Fog hides the map outside your token’s sight. Try moving closer to a light.')
                 : (ru ? 'Туман закрывает карту. Попросите ведущего назначить вам токен с обзором.' : 'Fog conceals the map. Ask the GM to assign you a token with sight.')}
           </div>}
+          {scene && connected && <TurnStrip view={initiative} tokens={tokens} ru={ru} manager={canManage}
+            pending={initiativePending} next={()=>void advanceInitiative()}
+            select={id=>{
+              if(aimAt){aimAt(id);return}
+              const token=tokens.find(t=>t.id===id&&t.sceneId===scene.id);
+              if(!token)return;
+              if(canManage||token.ownerUserId===user.id)setSelectedTokenIds([id]);
+              window.dispatchEvent(new CustomEvent('nri-focus-camera',{detail:{
+                id:scene.id,cameraX:token.x*scene.gridSize,cameraY:token.y*scene.gridSize,cameraZoom:scene.cameraZoom||1
+              }}));
+            }}/>}
+          {scene && actor && connected && actor.sceneId===scene.id && <Suspense fallback={null}>
+            <TokenCharacterActions key={scene.id+actor.id+role} initialToken={actor.id} campaignId={campaign.campaign.id}
+              tokens={[actor]} socket={socket} connected={connected} canManage={canManage} viewerId={user.id}
+              boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
+                aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>rollDice(),
+                sheet:()=>{openCharacters();setPortraitToken(actor.id)},
+                inventory:()=>{openCharacters('characters','inventory');setPortraitToken(actor.id)}
+              }}/>
+          </Suspense>}
           {!simpleTable && !canManage && scene && <PlayerActionDock onSheet={() => openCharacters()} onInspect={focusWorkspaceTab} />}
           {!canManage && (simpleTable ? Boolean(compactHero) : layout === 'compact') && scene && <PlayerHeroCard hero={compactHero} ru={language === 'ru'}
             collapsed={workspace.heroCollapsed} disabled={!connected || Boolean(pendingRoll)}

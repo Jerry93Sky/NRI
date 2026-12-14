@@ -20,6 +20,7 @@ import { measureSceneDistance, zoomToPointer } from './canvasMath';
 import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geometryOverlay';
 
 export type TableCanvasProps = {
+  aimAt?: ((id:string)=>void)|null;
   spatialSocket?: Socket | undefined;
   village?: boolean;
   studioMode?:boolean;studioPlay?:boolean;
@@ -744,6 +745,7 @@ function ClassicBoard(props: Props) {
           const token = latest.current.tokens.find((item) => item.id === tokenId);
           if (!token) return;
           const state = latest.current;
+          if (state.aimAt) { event.stopPropagation(); state.aimAt(token.id); return; }
           if (state.canManage && isAdditive(event)) {
             event.stopPropagation();
             state.onSelectTokens(state.selectedTokenIds.includes(token.id)

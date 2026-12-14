@@ -1,3 +1,4 @@
+import { BattleBar, type BattleControls } from './BattleBar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { characterPersistenceResponses } from '@nri/contracts/character-persistence';
@@ -96,7 +97,8 @@ const russian: typeof english = {
   self: 'На себя', rollAttack: 'Бросить атаку', castSpell: 'Применить заклинание', manualAction: 'Открыть ручные настройки',
 };
 
-export function CharacterRuleActions({ path, revision, manager, disabled, refresh, onCommitted, requestedAction, viewerId, magicOnly = false, board, packageId, packageVersion }: {
+export function CharacterRuleActions({ hud, path, revision, manager, disabled, refresh, onCommitted, requestedAction, viewerId, magicOnly = false, board, packageId, packageVersion }: {
+  hud?: BattleControls & { name: string; values: Record<string,unknown> };
   path: string; revision: number; manager: boolean; disabled: boolean; refresh: number; onCommitted: () => void;
   requestedAction?: { id: string; sequence: number } | undefined;
   viewerId?: string | undefined;
@@ -314,29 +316,47 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
     <div>{entries.map(entry => <button key={entry.id} type="button" className="quiet-button"
       aria-pressed={entry.id === action?.id} onClick={() => { chooseAction(entry.id); actionPicker.current?.focus(); }}>{dndActionName(entry.id, entry.label, localizedDnd)}</button>)}</div>
   </div>;
-  return <section className="sheet-rule-actions" aria-label={copy.title}>
-    <h3>{copy.title}</h3>
+  const [slot, setSlot] = useState('');
+  const aim = hud?.aim;
+  const aiming = Boolean(slot && supportsBoardTarget && !boardTarget && !busy && !retry && !disabled);
+  useEffect(() => {
+    if (!aim || !aiming) return;
+    aim(id => { if (id !== sourceId) { setPickedToken(id); setError(''); } });
+    return () => aim(null);
+  }, [aim, aiming, sourceId, slot]);
+  const close = () => setSlot('');
+  const isRu = copy === russian;
+  if (hud && !slot && error && !book) return <button className="r7-retry" onClick={()=>setAttempt(n=>n+1)}>{copy.refresh}</button>;
+  return <>
+    {hud && <BattleBar controls={hud} name={hud.name} actions={available} cards={actionCards}
+      ru={isRu} translated={localizedDnd} values={hud.values} storage={'r7:'+viewerId+':'+path}
+      choose={s=>{if(slot===s.id){close();return} chooseAction(s.action.id,s.card);setSlot(s.id)}}
+      busy={disabled||busy||Boolean(retry)} current={slot} close={close} />}
+    {(!hud || slot || retry) && <section key={hud ? slot : 'sheet'} className={'sheet-rule-actions'+(hud?' r7-command':'')} aria-label={copy.title}>
+    {hud && <button className="r7-close" disabled={busy||Boolean(retry)} onClick={close} aria-label={isRu?'Закрыть действие':'Close action'}>×</button>}
+    {hud && aiming && <p className="r7-aim">{isRu?'Укажите цель на карте или в очереди':'Pick a target on the map or turn strip'}</p>}
+    {!hud && <h3>{copy.title}</h3>}
     {error && <p role="alert">{reason} <button type="button" className="quiet-button" onClick={() => {
       setError(''); setAttempt((value) => value + 1);
     }}>{copy.refresh}</button></p>}
     {retry && <button className="button primary" disabled={busy} onClick={() => void send(retry)}>{copy.retry}</button>}
     {!book && !error && <p role="status">{copy.loading}</p>}
     {book && <>
-      {book.inspiration && <div role="group" aria-label={book.inspiration.edition === '2014' ? copy.inspiration : copy.heroic}>
+      {!hud && book.inspiration && <div role="group" aria-label={book.inspiration.edition === '2014' ? copy.inspiration : copy.heroic}>
         <p>{book.inspiration.edition === '2014' ? copy.inspiration : copy.heroic} · {book.inspiration.available ? copy.inspirationHeld : copy.inspirationEmpty}</p>
         {manager && !book.inspiration.available && <button type="button" className="quiet-button" disabled={disabled || busy || Boolean(retry)}
           onClick={() => void send({ path: `${path}/inspiration`, method: 'POST', data: {} })}>{copy.grantInspiration}</button>}
       </div>}
-      {isOfficialDnd(packageId) && hasExpandedDndRules(packageVersion) && <DndConcentrationPanel path={path} version={revision + refresh + attempt}
+      {!hud && isOfficialDnd(packageId) && hasExpandedDndRules(packageVersion) && <DndConcentrationPanel path={path} version={revision + refresh + attempt}
         ru={localizedDnd} manager={manager} disabled={disabled || busy} onCommitted={onCommitted} />}
-      {manager && isOfficialDnd(packageId) && !magicOnly && <PendingDamagePanel campaign={campaign}
+      {!hud && manager && isOfficialDnd(packageId) && !magicOnly && <PendingDamagePanel campaign={campaign}
         version={refresh + attempt} copy={copy} disabled={disabled || busy} onCommitted={() => {
           setAttempt(value => value + 1); onCommitted();
         }} />}
       {book.conditions.length > 0 && <p>{copy.conditions} · {book.conditions.map(condition => dndConditionName(condition, localizedDnd)).join(', ')}</p>}
       {magicOnly && !action && <p>{copy.magicEmpty}</p>}
       {action && <fieldset className="rules-command" disabled={disabled || busy || Boolean(retry)}>
-        {actionCards.length > 0 && <TabletopActionCards cards={actionCards} picked={selectedCard?.id ?? ''}
+        {!hud && actionCards.length > 0 && <TabletopActionCards cards={actionCards} picked={selectedCard?.id ?? ''}
           choose={card => chooseAction(card.actionId, card)} ru={localizedDnd} />}
         {selectedCard ? <div className="tabletop-action-selection">
           <div className="tabletop-selection-title">
@@ -345,8 +365,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
           </div>
           {selectedCard.target === 'board' && sourceIds.length === 0 && <p>{copy.noBoardSource}</p>}
         </div> : <>
-          {shortcuts(copy.favorites, favoriteActions)}
-          {shortcuts(copy.ready, readyActions)}
+          {!hud && shortcuts(copy.favorites, favoriteActions)}
+          {!hud && shortcuts(copy.ready, readyActions)}
           <label className="rules-action-selector">{copy.action}<select ref={actionPicker} aria-label={copy.action} value={action.id}
             onChange={(e) => chooseAction(e.target.value)}>
             {available.map((entry) => <option value={entry.id} key={entry.id}>{dndActionName(entry.id, entry.label, localizedDnd)}</option>)}
@@ -382,6 +402,9 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
           {boardSelectionLost && <option value={pickedToken}>{copy.targetUnavailable}</option>}
           {targetTokens.map(token => <option key={token.id} value={token.id}>{token.label}</option>)}
         </select></label>}
+        {hud && boardTarget && <button type="button" className="quiet-button" onClick={()=>{setPickedToken('');setError('')}}>
+          {isRu?'Выбрать другую цель':'Retarget'}
+        </button>}
         {supportsBoardTarget && sourceId && board?.pick && targetTokens.length > 0 && <button type="button" className="quiet-button"
           onClick={() => board.pick?.(id => {
             if (targetTokens.some(token => token.id === id)) { setPickedToken(id); setError(''); }
@@ -441,7 +464,7 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
             <p>{dndActionDescription(action.description, localizedDnd)}</p>
           </details>}
       </fieldset>}
-      {manager && <details><summary>{copy.policy}</summary><form key={book.policy.revision} onSubmit={(event) => {
+      {!hud && manager && <details><summary>{copy.policy}</summary><form key={book.policy.revision} onSubmit={(event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         void send({ path: campaign + '/rule-policy', method: 'PUT', data: { expectedRevision: book.policy.revision,
@@ -455,7 +478,8 @@ export function CharacterRuleActions({ path, revision, manager, disabled, refres
         onToggle={event => setJournalOpen(event.currentTarget.open)}><summary>{copy.journal}</summary>{journal()}</details>
         : <><h4>{copy.journal}</h4>{journal()}</>}
     </>}
-  </section>;
+  </section>}
+  </>;
 
   function journal() {
     if (!book) return null;
