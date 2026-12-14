@@ -52,7 +52,9 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
   batch.add(core, wave, particles);
   batch.visible = false;
   const glow=new T.PointLight(0xffdb94,0,2.1);
-  batch.add(glow);
+  // Three keys lighting shaders by light count. Keep the light in the scene
+  // so the first spell doesn't rebuild every lit material in the village.
+  scene.add(glow);
   const tail=new T.PlaneGeometry(1,1,16,1);
   const trail=new T.Mesh(tail,mat);
   const cast=new T.Mesh(new T.RingGeometry(.92,1,8,1),mat);
@@ -70,7 +72,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
       tail.dispose();cast.geometry.dispose();inner.geometry.dispose();
       particles.dispose();particles.geometry.dispose();
       core.geometry.dispose();core.material.dispose();wave.geometry.dispose();
-      mat.dispose();aura.material.map?.dispose();aura.material.dispose();glow.dispose();
+      mat.dispose();aura.material.map?.dispose();aura.material.dispose();glow.removeFromParent();glow.dispose();
     },
     get active() {
       return queue[0];
@@ -87,6 +89,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
       progress = 0;
       clock = 0;
       batch.visible = false;
+      glow.intensity = 0;
     },
     frame(dt: number) {
       const e = queue[0];
@@ -177,6 +180,7 @@ export function magic(scene: T.Scene, enemy: T.Group, ground: (p: Point) => T.Ve
         queue.shift();
         clock = 0;
         batch.visible = false;
+        glow.intensity = 0;
       }
     },
   };

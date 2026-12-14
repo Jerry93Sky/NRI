@@ -395,6 +395,15 @@ try {
     await g.locator('.r7-advance').click();
     await expect(active).not.toHaveText(first);
     for (const p of [a, b]) await expect(p.locator('[data-ford-figures="4"]')).toHaveCount(1);
+    if (race) {
+      // A single failed spatial read must not permanently downgrade the user's profile.
+      await a.route('**/api/scenes/*/spatial', route => route.fulfill({status:503,json:{error:'TEMPORARY'}}), {times:1});
+      await a.reload();
+      await expect(a.locator('.spatial-switch [role="alert"]')).toBeVisible({timeout:15000});
+      await expect(a.getByTestId('spatial-profile')).toHaveValue('classic');
+      await expect(a.locator('.r7-turn > div button')).toHaveCount(4);
+      console.log('temporary 3D failure kept initiative in Classic');
+    }
     await a.reload();
     await expect(a.locator('[data-ford-figures="4"]')).toHaveCount(1, { timeout: 16000 });
     await a.locator('.ws-open').click();

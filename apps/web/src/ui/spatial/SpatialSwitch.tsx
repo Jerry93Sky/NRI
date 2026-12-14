@@ -60,9 +60,11 @@ export function SpatialSwitch({
     [key],
   );
   const fallback = useCallback(() => {
-    change('classic');
+    // A transient failure belongs to this scene, not the user's saved quality.
+    setEnter(false);
+    setChoice('classic');
     setError(true);
-  }, [change]);
+  }, []);
   // Classic remains authoritative for all edit and calibration tools.
   const editing =
     board.geometry !== null ||
@@ -87,7 +89,18 @@ export function SpatialSwitch({
     setSnapshot(undefined);setCue(undefined);
     if (!active) return;
     let current: AbortController | undefined;
+    let inScene = true;
+    const activate = (event: {campaignId:string; sceneId:string}) => {
+      if (board.canManage || event.campaignId !== board.spatialCampaignId) return;
+      inScene = event.sceneId === id;
+      if (!inScene) {
+        current?.abort();
+        setSnapshot(undefined);
+        setCue(undefined);
+      } else void refresh();
+    };
     const refresh = async () => {
+      if (!inScene) return;
       current?.abort();
       const request = (current = new AbortController());
       try {
@@ -103,6 +116,7 @@ export function SpatialSwitch({
     const update = (e: { sceneId: string }) => {
       if (e.sceneId === id) void refresh();
     };
+    socket.on('scene:activated', activate);
     socket.on('spatial:invalidated', update);
     const combat=(raw:unknown)=>{
       const parsed=combatCueSchema.safeParse(raw);
@@ -116,12 +130,13 @@ export function SpatialSwitch({
     return () => {
       refreshPositions.current=()=>{};
       current?.abort();
+      socket.off('scene:activated', activate);
       socket.off('spatial:invalidated', update);
       socket.off('spatial:combat',combat);
       socket.off('character:changed',refresh);
       socket.off('connect',refresh);
     };
-  }, [active, id, socket, fallback]);
+  }, [active, id, socket, fallback, board.canManage, board.spatialCampaignId]);
   return (
     <>
       {!active ? (

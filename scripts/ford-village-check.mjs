@@ -139,7 +139,12 @@ try {
     const t = await get(gm, 'Терновый вожак');
     t.resources[0].current = n;
     assert.ok((await api(gm, t.id, { expectedVersion: t.version, resources: t.resources })).ok());
-    for (const p of pages) await expect(canvas(p)).toHaveAttribute('data-ford-down', n ? '0' : '1');
+    const began = performance.now();
+    await Promise.all(pages.map(async (p,i) => {
+      await expect(token(p,'Терновый вожак')).toHaveAttribute('data-hp',String(n));
+      await expect(canvas(p)).toHaveAttribute('data-ford-down', n ? '0' : '1');
+      timing.push(['HP '+n+' peer '+i, Math.round(performance.now()-began)]);
+    }));
   };
   await hp(0);
   await mira.screenshot({ path: home + 'village-down.png' });

@@ -53,7 +53,7 @@ export type TableCanvasProps = {
   viewAsUserId?: string | undefined;
   geometry: GeometryCanvasControls | null;
   lighting?: LightingCanvasControls | undefined;
-  interactionScope: string; connected: boolean;
+  interactionScope: string; spatialCampaignId?: string; connected: boolean;
   tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: TableCanvasProps['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
   onObjectMenu?: (id:string)=>void;
   previewOnly?: boolean;
