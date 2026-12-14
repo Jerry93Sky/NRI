@@ -125,3 +125,4 @@
 .spatial-anchor[data-movable='true'] {
   cursor: grab;
 }
+.spatial-switch .ws-direct{font:16px Georgia;color:#ffdfa3;border:1px solid #b79956;border-radius:6px;padding:6px 12px;background:#10291e;cursor:pointer}

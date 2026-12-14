@@ -666,6 +666,38 @@ export function App() {
     }
     return created;
   }
+  function studioBindings(current: Scene): NonNullable<import('./TableCanvas').TableCanvasProps['studioControls']> {
+    return {
+      sources: scenes.filter(s => s.id !== current.id && !s.archivedAt),
+      title: current.title, active: current.isActive, newMap: createStudio, show: () => performActivation(current),
+      initiative, roll: () => rollDice(), lastRoll: rolls.slice(-1).map(r => r.expression + ' · ' + r.result).join(''),
+      next: advanceInitiative, stop: stopInitiative,
+      start: async entries => {
+        if (!await submitInitiative('start', { sceneId: current.id, entries })) throw Error('Не удалось начать инициативу');
+      },
+      sync: updates => {
+        if (!isCurrentScope()) return;
+        setTokens(prev => {
+          const merged = new Map(prev.map(t => [t.id, t]));
+          for (const t of updates) {
+            if (t.sceneId === current.id && (merged.get(t.id)?.version ?? 0) <= t.version) merged.set(t.id, t);
+          }
+          return Array.from(merged.values());
+        });
+      },
+    };
+  }
+  async function createStudio(title:string){
+    if(!campaign || !canManage)return;
+    const {scene:created}=await api<{scene:Scene}>('/api/scenes',{method:'POST',recoverable:true,body:JSON.stringify({campaignId:campaign.campaign.id,title:'Ольховый брод · 3D · '+title,gridSize:32,draft:true})});
+    const path='/api/scenes/'+created.id;
+    await api(path,{method:'PATCH',body:JSON.stringify({expectedVersion:created.version,width:1920,height:1920,unitLabel:'ft',unitsPerCell:5})});
+    const geometry=await api<{revision:number}>(path+'/geometry');
+    await api(path+'/geometry/visibility-policy',{method:'PATCH',body:JSON.stringify({expectedRevision:geometry.revision,enabled:false,backgroundMapPublic:true})});
+    const all=await api<Scene[]>('/api/campaigns/'+campaign.campaign.id+'/scenes');
+    const target=all.find(s=>s.id===created.id);
+    if(target&&isCurrentScope()){setScenes(all);await openScene(target)}
+  }
   async function patchScene(patch: Partial<Scene>&{focusCamera?:boolean}) {
     if (!scene) return;
     const { scene: updated } = await api<{ scene: Scene }>(`/api/scenes/${scene.id}`, { method: 'PATCH', body: JSON.stringify({ ...patch, expectedVersion: scene.version }) });
@@ -1455,6 +1487,7 @@ export function App() {
     try {
       const view = await api<InitiativeView>(`/api/campaigns/${campaignId}/initiative/${action}`, { method: 'POST', body: JSON.stringify(body) });
       if (isCurrentScope()) setInitiative(view);
+      return true;
     } catch (error) {
       if (campaignIdRef.current === campaignId) {
         setError((error as Error).message);
@@ -2038,7 +2071,8 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas village={scene.title==='Ольховый брод · 3D · Деревня' && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
+                <TableCanvas studioControls={studioBindings(scene)}
+                  village={scene.title.startsWith('Ольховый брод · 3D · ') && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
                 onObjectCommand={commandForObject}

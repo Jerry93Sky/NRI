@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { fordPlan } from './ford-plan';
-import { demo, heightSampler } from './atlas';
+import { studioLayer, type Layout } from './studio-layer';
+import { flat, demo, heightSampler } from './atlas';
 import { cell, key, terrain, edge, role, foundation, groundMap } from './world';
 import { field, model, rooms, paint, bridgeModel, tint } from './scenery';
 import { outdoorScale } from './dimensions';
@@ -27,15 +28,21 @@ type Token = Point & {
   opacity: number;
   resources: ({ label: string; current: number; maximum: number } | null)[];
 };
-type Board = { sceneId: string; tokens: Token[]; selectedTokenIds: string[] };
-type Snapshot = { segments: { kind: string; start: Point; end: Point; open: boolean }[] };
+type Board = {
+  studioPlay?: boolean;
+  studioMode?: boolean;
+  sceneId: string;
+  tokens: Token[];
+  selectedTokenIds: string[];
+};
+type Snapshot = { studio?: Layout; segments: { kind: string; start: Point; end: Point; open: boolean }[] };
 // One authored tile spans two campaign cells. Only the server accepts movement.
 const px = 64;
 const toWorld = (n: number) => n / px - 15;
 const toPixel = (n: number) => (n + 15) * px;
 
-function village(scene: T.Scene) {
-  const atlas = demo(),
+function village(scene: T.Scene, blank: boolean) {
+  const atlas = blank ? flat() : demo(),
     map = atlas.layers[1],
     ground = groundMap(map);
   const surface = heightSampler(atlas, 1, true),
@@ -55,7 +62,7 @@ function village(scene: T.Scene) {
     interior = new T.Group();
   scene.add(field, paint(map, false, height), bridgeModel(map), objects, staticParts, interior);
   const door = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0)!;
-  const leaves = [false, true].map((open) => {
+  const leaves = (blank ? [] : [false, true]).map((open) => {
     const g = model(door, open);
     g.scale.y = 0.39;
     g.add(porch());
@@ -89,6 +96,7 @@ function village(scene: T.Scene) {
     air,
     floor,
     change(board: Board, snapshot: Snapshot) {
+      if (blank) return;
       const open = snapshot.segments.some(
         (s) =>
           s.kind === 'DOOR' &&
@@ -146,8 +154,9 @@ export function startVillage(
   // A modified layout must not leave the player walking through an invisible wall.
   const signature = (s: Snapshot['segments'][number] | ReturnType<typeof fordPlan>[number]) =>
     [s.kind, s.start.x, s.start.y, s.end.x, s.end.y].join('/');
-  const plan = new Set(fordPlan().map(signature));
-  let checked: Snapshot | undefined;
+  const blank = !snapshot.segments.length;
+  const plan = new Set(blank ? [] : fordPlan().map(signature));
+  let checked: Snapshot['segments'] | undefined;
   graphics.choose(q);
   const settings = graphics.settings;
   const renderer = new T.WebGLRenderer({ canvas, antialias: !!settings.antialias });
@@ -169,7 +178,8 @@ export function startVillage(
     sun.shadow.normalBias = 0.012;
   }
   scene.add(new T.HemisphereLight('#d8e6ff', '#9992ac', 1.04), sun, rim);
-  const land = village(scene);
+  const land = village(scene, blank);
+  const layer = studioLayer(scene, land.floor, sun);
   const figures = new Map<string, ReturnType<typeof actor>>();
   const ring = new T.Mesh(
     new T.RingGeometry(0.22, 0.24, 48),
@@ -222,8 +232,18 @@ export function startVillage(
     camera.updateMatrixWorld();
   }
 
+  let studioMode = false,
+    playing = false;
   function update(board: Board, projection: Snapshot, instant: boolean) {
-    if (projection !== checked) {
+    if (Boolean(board.studioMode) !== studioMode || Boolean(board.studioPlay) !== playing) {
+      playing = !!board.studioPlay;
+      studioMode = !!board.studioMode;
+      focus.set(studioMode && !blank ? -3.45 : 0.5, 0, studioMode && !blank ? 2 : 0.4);
+      span = studioMode ? 13.5 : playing ? (blank ? 8.2 : 13) : 18;
+      angle = studioMode ? -0.45 : playing ? -0.38 : 0.46;
+      view();
+    }
+    if (projection.segments !== checked) {
       const actual = new Set(projection.segments.map(signature));
       if (
         actual.size !== plan.size ||
@@ -233,8 +253,9 @@ export function startVillage(
         failed();
         return;
       }
-      checked = projection;
+      checked = projection.segments;
     }
+    layer.sync(projection.studio);
     selected = board.selectedTokenIds[0];
     const alive = new Set<string>();
     for (const t of board.tokens) {
@@ -375,6 +396,7 @@ export function startVillage(
       cancelAnimationFrame(raf);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
+      layer.dispose();
       release(scene);
       sun.shadow.dispose();
       ring.geometry.dispose();

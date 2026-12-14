@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { idSchema } from '@nri/contracts';
 import { createObstacleCommandSchema, cutWallOpeningSchema, deleteObstacleSchema, geometryHistorySchema, moveWallGroupSchema,
   updateMovementPolicySchema, updateObstacleSchema, updateVisibilityPolicySchema } from '@nri/contracts/geometry';
+import { studioSchema } from '@nri/contracts/spatial';
 import { readSpatial } from './spatial.js';
 import { cookieName, spatialDemoCampaignId } from '../../config/runtime.js';
 import { withSceneAudience } from '../../realtime/campaignAudience.js';
@@ -48,6 +49,17 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     return reply.code(created && !result.replayed ? 201 : 200).send({ obstacle: result.obstacle });
   }
 
+  app.put('/api/scenes/:sceneId/spatial', async (request, reply) => {
+    reply.header('Cache-Control','private, no-store');
+    const cookie=request.cookies[cookieName];
+    if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
+    const {sceneId}=parseBody(sceneParams, request.params);
+    const result=spatialDemoCampaignId && await readSpatial(digest(cookie),sceneId,parseBody(studioSchema,request.body));
+    if(!result || !spatialDemoCampaignId)return reply.code(403).send({error:'FORBIDDEN'});
+    if(result==='conflict')return reply.code(409).send({error:'CONFLICT'});
+    publish(spatialDemoCampaignId,sceneId,request);
+    return result;
+  });
   app.get('/api/scenes/:sceneId/spatial', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const cookie = request.cookies[cookieName];

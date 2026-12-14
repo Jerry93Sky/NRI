@@ -1,5 +1,7 @@
 # NRI Platform
 
+[World Studio](docs/releases/WORLD_STUDIO.md) · в лаборатории мастер может создать карту, поставить лагерь, настроить встречу и провести бой на одной сцене. [Реальный экран](docs/releases/world-wheel.png)
+
 [Ольховый брод в серверной кампании](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · в открытой лаборатории два героя и шесть анимированных существ используют серверные позиции и управление доступом. У ведущего есть выбор облика и карточки способностей. [Запуск](docs/architecture/SPATIAL_INTEGRATION.md) · [Вид игрока](docs/releases/ford-player.png)
 
 [Пространственная лаборатория](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · в тестовой кампании Classic и Three показывают общие токены. В автономном Ольховом броде доступны шесть обликов, постановка ног по рельефу и [проверка графики на Windows](docs/testing/LOW_END_GPU_PLAYTEST.md). Полная деревня работает локально.

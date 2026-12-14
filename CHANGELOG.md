@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · World Studio · MANUAL_ACCEPTANCE_PENDING
+
+- Added revisioned 3D layouts, GM-only encounter preparation, reusable kits and in-play controls to the opt-in lab. Migration 0055_world_studio adds scene_studios. [Scope and checks](docs/releases/WORLD_STUDIO.md).
+
 ## 2026-12-14 · Alder Ford campaign village · MANUAL_ACCEPTANCE_PENDING
 
 - Added the detailed village preset to a designated public laboratory scene. The GM and players share positions, a working inn door and animated NPCs. Existing server permissions protect notes, appearance changes and resource updates.

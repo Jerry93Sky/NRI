@@ -22,6 +22,14 @@ import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geome
 export type TableCanvasProps = {
   spatialSocket?: Socket | undefined;
   village?: boolean;
+  studioMode?:boolean;studioPlay?:boolean;
+  studioControls?: {
+    title:string; active:boolean; sources:{id:string;title:string}[]; newMap:(title:string)=>Promise<void>; show:()=>Promise<boolean>;
+    initiative:import('../features/tabletop/models').InitiativeView;
+    roll:()=>void; lastRoll:string; next:()=>void; stop:()=>void;
+    start:(entries:{tokenId:string;label:string;score:number}[])=>Promise<void>;
+    sync:(tokens:PublicToken[])=>void;
+  };
   changeLook?: (token: PublicToken, marker:string)=>void;
   saveCamera?:(x:number,y:number,zoom:number)=>void; saveCameraLabel?:string;
   rememberView?: boolean;

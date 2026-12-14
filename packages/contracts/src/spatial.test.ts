@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { spatialScale, spatialSceneSchema, isFordScene } from './spatial.js';
+import { studioSchema, spatialScale, spatialSceneSchema, isFordScene } from './spatial.js';
 
 describe('public spatial view', () => {
+  it('limits scene objects and validates private encounter data', () => {
+    const id = '07074a84-b383-4578-84cf-c252363f5a5e';
+    const item = { id, group: id, kind: 'tent', x: 932, y: 992, angle: 15, scale: 1, material: 1 };
+    const plan = {
+      revision: 0,
+      props: [item],
+      dusk: false,
+      private: { note: 'ambush', enemies: [id], kits: [{ name: 'Camp', parts: [item] }], zone: null },
+    };
+    expect(studioSchema.parse(plan)).toEqual(plan);
+    for (const patch of [
+      { props: [item, item] },
+      { props: [{ ...item, x: -1 }] },
+      { props: [{ ...item, kind: 'url' }] },
+      { note: 'ambush' },
+      { private: { ...plan.private, scores: { [id]: NaN } } },
+    ]) {
+      expect(studioSchema.safeParse({ ...plan, ...patch }).success).toBe(false);
+    }
+  });
   it('uses the same cell and terrain coordinates at distinct grid sizes', () => {
     for (const grid of [32, 48, 64, 256]) {
       const scale = spatialScale(grid, 5);

@@ -1,0 +1,269 @@
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const { chromium, expect } = createRequire(process.cwd() + '/apps/web/package.json')('@playwright/test');
+const home = '.data/spatial-lab/',
+  origin = 'http://127.0.0.1:35513';
+const { creds, campaignId } = JSON.parse(readFileSync(home + 'demo.json', 'utf8'));
+assert.ok(creds.every((u) => u.email.endsWith('@example.test')));
+const browser = await chromium.launch({ args: ['--enable-gpu', '--use-angle=d3d11'] });
+const errors = [];
+async function open(i) {
+  const p = await browser.newPage({ viewport: { width: 1600, height: 940 }, locale: 'ru-RU' });
+  p.on('pageerror', (e) => {
+    errors.push(e.name);
+    console.log(String(e).slice(0, 200));
+  });
+  p.on('response', (r) => {
+    if (r.status() >= 400) console.log(r.status(), new URL(r.url()).pathname.split('/').pop());
+  });
+  p.setDefaultTimeout(7500);
+  const { email, password } = creds[i];
+  const r = await p.request.post(origin + '/api/auth/login', {
+    data: { email, password },
+    headers: { Origin: origin },
+  });
+  assert.ok(r.ok(), 'login ' + r.status());
+  await p.goto(origin + '/#campaigns/' + campaignId + '/table');
+  await p.getByTestId('spatial-profile').selectOption(i ? 'low' : 'balanced');
+  await p.locator('[data-spatial-ready=true]').waitFor({ timeout: 26000 });
+  return p;
+}
+const shot = async (p, id) => {
+  await p.waitForTimeout(360);
+  await p.screenshot({ path: home + 'ws-' + id + '.png' });
+};
+let g;
+try {
+  g = await open(0);
+
+  const click = (s) => g.locator('.ws').getByText(s, { exact: true }).first().click();
+  await g.locator('.ws-open').click();
+  await g.locator('.ws nav button').last().click();
+  await shot(g, 'wheel');
+  await g.locator('.ws-wheel button').first().click();
+  await shot(g, 'camp');
+  const scenes = async () =>
+    await (await g.request.get(origin + '/api/campaigns/' + campaignId + '/scenes')).json();
+  const original = (await scenes()).find((s) => s.isActive);
+  assert.ok(
+    !(await (await g.request.get(origin + '/api/campaigns/' + campaignId + '/initiative')).json()).tracker
+      ?.active,
+    'End demo encounter before running',
+  );
+  assert.ok(original.title.endsWith('Деревня'));
+  await g.locator('.ws-library').click();
+  await shot(g, 'library');
+  await g.locator('.ws-grid button').first().click();
+  await click('Сохранить набор');
+  const kitName = 'Ночлег ' + Date.now();
+  await g.locator('.ws input[placeholder=Название]').fill(kitName);
+  await click('Сохранить');
+  await g.locator('.ws aside').waitFor({ state: 'hidden' });
+  await g.locator('.ws header button').first().click();
+  const title = 'Привал ' + Date.now().toString().slice(-6);
+  await g.locator('.ws input[placeholder=Название]').fill(title);
+  await click('Создать пустую карту');
+  await g.locator('.ws-open').waitFor({ timeout: 16000 });
+  await g.locator('.ws-open').click();
+  await expect(g.locator('.ws header')).toContainText(title);
+  const draft = (await scenes()).find((s) => s.title.endsWith(title));
+  const url = origin + '/api/scenes/' + draft.id;
+  const read = async (p) => (await (await p.request.get(url + '/spatial')).json()).studio;
+  const rev = async (n) => expect(g.locator('.ws')).toHaveAttribute('data-revision', String(n));
+  const canvas = g.getByTestId('spatial-board');
+  await g.locator('.ws-library').click();
+  await click('Мои наборы');
+  await g.locator('.ws select').selectOption(original.id);
+  await click(kitName);
+  await expect(g.locator('.ws-actions')).toBeVisible();
+  await g.keyboard.press('Escape');
+  const originalMap = origin + '/api/scenes/' + original.id + '/spatial';
+  const source = (await (await g.request.get(originalMap)).json()).studio;
+  source.private.kits = source.private.kits.filter((k) => k.name !== kitName);
+  assert.ok((await g.request.put(originalMap, { headers: { Origin: origin }, data: source })).ok());
+  await canvas.evaluate((el) => {
+    window.boardMs = [];
+    let last = performance.now();
+    window.sample = new MutationObserver(() => {
+      const t = performance.now();
+      window.boardMs.push(t - last);
+      last = t;
+    });
+    window.sample.observe(el, { attributes: true, attributeFilter: ['data-ford-figures'] });
+  });
+  await g.evaluate(() => {
+    window.framesMs = [];
+    let last = performance.now();
+    function tick(t) {
+      if (t > last) window.framesMs.push(t - last);
+      last = t;
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+  await g.locator('.ws nav button').last().click();
+  await g.locator('.ws-wheel button').first().click();
+  await click('Поставить');
+  await rev(1);
+  assert.equal((await read(g)).props.length, 7);
+  await g.waitForTimeout(500);
+  await g.mouse.dblclick(694, 421, { delay: 65 });
+  await shot(g, 'detail');
+  await g.locator('.ws-right').waitFor();
+  await g.locator('[title="Материал 2"]').click();
+  await click('Готово');
+  await rev(2);
+  await g.locator('button[title="Отменить правку карты"]').click();
+  await rev(3);
+  await g.locator('.ws button[title="Повторить"]').click();
+  await rev(4);
+  const now = await read(g);
+  assert.equal(now.props.filter((p) => p.material === 1).length, 1);
+  const result = await g.request.put(url + '/spatial', {
+    headers: { Origin: origin },
+    data: { ...now, revision: 0 },
+  });
+  assert.equal(result.status(), 409);
+  console.log('edit and history ok');
+  await g.locator('.ws nav button').nth(2).click();
+  await click('Лесная поляна с домом');
+  await click('Поставить');
+  await rev(5);
+  await g.locator('.ws nav button').nth(3).click();
+  await click('Включить сумерки');
+  await rev(6);
+  await shot(g, 'glade');
+  await g.locator('.ws header button').nth(2).click();
+  await g.getByText('＋ Из бестиария', { exact: true }).click();
+  await g.locator('.ws aside button').first().click();
+  await g.mouse.click(1150, 480);
+  await rev(7);
+  await expect(g.locator('[data-look="ford:thorn"]')).toHaveCount(1);
+  await g.getByText('＋ Из бестиария', { exact: true }).click();
+  await g.locator('.ws aside button').nth(3).click();
+  await g.mouse.click(1250, 560);
+  await rev(8);
+  await click('Область засады');
+  await g.mouse.click(760, 560);
+  await rev(9);
+  await shot(g, 'ambush');
+  const samples = await g.evaluate(() => window.framesMs.sort((a, b) => a - b));
+  console.log(
+    'edit and NPC RAF ms',
+    samples.length,
+    samples[Math.floor(0.95 * samples.length)],
+    samples.at(-1),
+    samples.filter((x) => x > 250).length,
+  );
+  const frames = await g.evaluate(() => {
+    window.sample.disconnect();
+    return window.boardMs.slice(1).sort((a, b) => a - b);
+  });
+  assert.ok(frames.length > 10);
+  console.log(
+    'canvas updates',
+    frames.length,
+    frames[Math.ceil(frames.length * 0.95) - 1],
+    frames.at(-1),
+    frames.filter((t) => t > 250).length,
+  );
+  console.log('draft ready', title);
+  const a = await open(1),
+    b = await open(2);
+  assert.equal((await a.request.get(url + '/spatial')).status(), 404);
+  assert.equal(
+    (await b.request.put(url + '/spatial', { headers: { Origin: origin }, data: now })).status(),
+    403,
+  );
+  const originalPath = origin + '/api/scenes/' + original.id;
+  const actors = async (path) => await (await g.request.get(path + '/tokens')).json();
+  const heroes = (await actors(originalPath)).filter((t) => t.ownerUserId);
+  assert.equal(heroes.length, 2);
+  const restore = async () => {
+    const api = async (path, data, method = 'POST') => {
+      const r = await g.request.fetch(origin + '/api/' + path, { method, headers: { Origin: origin }, data });
+      assert.ok(r.ok(), path + ' ' + r.status());
+    };
+    const tracker = (
+      await (await g.request.get(origin + '/api/campaigns/' + campaignId + '/initiative')).json()
+    ).tracker;
+    if (tracker?.active && tracker.sceneId === draft.id)
+      await api('campaigns/' + campaignId + '/initiative/stop', { expectedVersion: tracker.version });
+    for (const t of await actors(url)) {
+      const old = heroes.find((o) => o.id === t.id);
+      if (old)
+        await api('tokens/' + t.id + '/transfer', {
+          sourceSceneId: draft.id,
+          destinationSceneId: original.id,
+          x: old.x,
+          y: old.y,
+          expectedVersion: t.version,
+        });
+    }
+    const prev = (await scenes()).find((s) => s.id === original.id);
+    if (!prev.isActive)
+      await api('scenes/' + original.id + '/activate', { expectedVersion: prev.version }, 'PUT');
+    const current = (await scenes()).find((s) => s.id === draft.id);
+    if (current && !current.isActive)
+      await api('scenes/' + current.id + '/archive', { expectedVersion: current.version }, 'PUT');
+    console.log('village restored');
+  };
+  try {
+    for (const [i, t] of heroes.entries()) {
+      await click('Перенести героя');
+      await g.locator('.ws aside select').selectOption(original.id);
+      await click('Перенести · ' + t.name);
+      await g.mouse.click(620 + i * 130, 700);
+      await expect(g.locator('[data-spatial-token="' + t.id + '"]')).toHaveCount(1);
+    }
+    await click('Показать карту игрокам');
+    await expect.poll(async () => (await scenes()).find((s) => s.id === draft.id).isActive).toBe(true);
+    for (const p of [a, b]) {
+      const peer = await read(p);
+      assert.equal(peer.private, undefined);
+      assert.equal(peer.props.length, 46);
+      const tokens = await (await p.request.get(url + '/tokens')).json();
+      assert.equal(tokens.length, 2);
+      await expect(p.locator('[data-ford-figures="2"]')).toHaveCount(1, { timeout: 16000 });
+    }
+    console.log('transfer and visibility ok');
+    for (const [i, input] of (await g.locator('.ws-list input').all()).entries())
+      await input.fill(String(i * 3 + 7));
+    await g.getByPlaceholder('Заметка мастера').fill('Сигнал у тропы');
+    await click('Сохранить подготовку');
+    await rev(10);
+    assert.equal((await read(g)).private.note, 'Сигнал у тропы');
+    assert.equal((await read(a)).private, undefined);
+    await click('Начать встречу');
+    await expect(g.locator('.ws-order button')).toHaveCount(4, { timeout: 8000 });
+    await g.locator('.ws-order button').filter({ hasText: 'Терновый' }).click();
+    await shot(g, 'battle');
+    await g.locator('.ws-card button').filter({ hasText: '−' }).first().click();
+    await expect(a.locator('[data-look="ford:thorn"]')).toHaveAttribute('data-hp', '25');
+    await g.locator('.ws-card button').filter({ hasText: '+' }).first().click();
+    await expect(b.locator('[data-look="ford:thorn"]')).toHaveAttribute('data-hp', '26');
+    const active = g.locator('.ws-order button[aria-pressed=true]');
+    const first = await active.innerText();
+    await g.locator('.ws-next button').last().click();
+    await expect(active).not.toHaveText(first);
+    for (const p of [a, b]) await expect(p.locator('[data-ford-figures="4"]')).toHaveCount(1);
+    await a.reload();
+    await expect(a.locator('[data-ford-figures="4"]')).toHaveCount(1, { timeout: 16000 });
+    await a.locator('.ws-open').click();
+    await expect(a.locator('.ws-order button')).toHaveCount(4);
+    await shot(a, 'player');
+    await g.locator('.ws-next button').first().click();
+    await expect(g.locator('.ws-next')).toHaveCount(0);
+    console.log('initiative and reload ok');
+  } finally {
+    await restore();
+  }
+
+  assert.deepEqual(errors, []);
+} catch (e) {
+  if (g) await shot(g, 'error');
+  throw e;
+} finally {
+  await browser.close();
+}

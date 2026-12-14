@@ -39,10 +39,12 @@ export function SpatialSwitch({
     } catch {}
     return 'classic';
   });
+  const [enter, setEnter] = useState(false);
   const [error, setError] = useState(false);
   const [snapshot, setSnapshot] = useState<SpatialScene>();
   const change = useCallback(
     (profile: Profile) => {
+      if (profile === 'classic') setEnter(false);
       setChoice(profile);
       setError(false);
       try {
@@ -96,7 +98,7 @@ export function SpatialSwitch({
     <>
       {!active ? (
         children
-      ) : !snapshot ? (
+      ) : !snapshot || snapshot.sceneId !== id ? (
         <div className="canvas-loading" role="status">
           {ru ? 'Проверяем доступ…' : 'Checking access…'}
         </div>
@@ -112,7 +114,15 @@ export function SpatialSwitch({
             </div>
           }
         >
-          <SpatialBoard board={board} scene={snapshot} quality={choice} fallback={fallback} ru={ru} />
+          <SpatialBoard
+            enterStudio={enter}
+            key={id}
+            board={board}
+            scene={snapshot}
+            quality={choice}
+            fallback={fallback}
+            ru={ru}
+          />
         </Suspense>
       )}
       <div className="spatial-switch">
@@ -130,6 +140,17 @@ export function SpatialSwitch({
             </option>
           ))}
         </select>
+        {board.village && choice === 'classic' && !editing && (
+          <button
+            className="ws-direct"
+            onClick={() => {
+              setEnter(true);
+              change('balanced');
+            }}
+          >
+            {board.canManage ? '⚒ Мастерская 3D' : '⚔ Игра 3D'}
+          </button>
+        )}
         {error ? (
           <span role="alert">
             {ru

@@ -411,3 +411,9 @@ export const dndConcentrationChecks = pgTable('dnd_concentration_checks', {
 export const dndInspiration = pgTable('dnd_inspiration', {
   characterId: uuid('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
 });
+
+export const sceneStudios = pgTable('scene_studios', {
+  sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  document: jsonb('document').notNull(),
+});

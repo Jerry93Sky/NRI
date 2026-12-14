@@ -400,6 +400,13 @@
       "when": 1796767200054,
       "tag": "0054_r62_playable_floors",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796767200055,
+      "tag": "0055_world_studio",
+      "breakpoints": true
     }
   ]
 }

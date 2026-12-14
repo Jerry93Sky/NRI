@@ -1,5 +1,9 @@
 # Current execution state
 
+## World Studio · MANUAL_ACCEPTANCE_PENDING
+
+[Trial route](../releases/WORLD_STUDIO.md) · 3D props, encounter setup and initiative on one lab map. Earlier preset-only limitations below describe 2714d20.
+
 ## Detailed village · MANUAL_ACCEPTANCE_PENDING
 
 The spatial development campaign has a second preset with a full village and six animated creatures. [Seed and run](../architecture/SPATIAL_INTEGRATION.md) · [verified boundaries](../releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md). The map is a fixed revision of the outdoor environment with an operable inn door. Arbitrary map migration, private 3D vision and automated monster actions remain open.

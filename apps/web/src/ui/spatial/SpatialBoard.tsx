@@ -8,13 +8,29 @@ import { startBoard } from './renderer';
 
 export type Props = {
   create?: typeof startBoard;
+  editingWorld?: boolean;
+  enterStudio?: boolean;
+  placeWorld?: ((p: { x: number; y: number }, add: boolean) => void) | undefined;
+  wheelMenu?: (() => void) | undefined;
+  overlay?: React.ReactNode;
   board: TableCanvasProps;
   scene: SpatialScene;
   quality: Quality;
   fallback: () => void;
   ru: boolean;
 };
-export default function SpatialBoard({ board, scene, quality, fallback, ru, create = startBoard }: Props) {
+export default function SpatialBoard({
+  board,
+  scene,
+  quality,
+  fallback,
+  ru,
+  editingWorld,
+  placeWorld,
+  wheelMenu,
+  overlay,
+  create = startBoard,
+}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof startBoard> | null>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
@@ -44,8 +60,10 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru, crea
           for (const [id, p] of positions) {
             const el = anchors.current.get(id);
             if (!el) continue;
-            el.style.left = p.x + 'px';
-            el.style.top = p.y + 'px';
+            const left = p.x.toFixed(1) + 'px',
+              top = p.y.toFixed(1) + 'px';
+            if (el.style.left !== left) el.style.left = left;
+            if (el.style.top !== top) el.style.top = top;
             el.style.visibility = 'visible';
           }
         },
@@ -106,6 +124,10 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru, crea
     const bounds = canvas.current.getBoundingClientRect();
     const p = engine.current.projection.world({ x: e.clientX - bounds.left, y: e.clientY - bounds.top });
     if (p.x < 0 || p.y < 0 || p.x > board.sceneWidth || p.y > board.sceneHeight) return;
+    if (!d.token && placeWorld) {
+      placeWorld(p, e.shiftKey);
+      return;
+    }
     if (board.onPlaceAt) {
       board.onPlaceAt(p);
       return;
@@ -140,13 +162,26 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru, crea
     },
   };
   return (
-    <div className="table-canvas spatial-surface">
+    <div
+      className={
+        'table-canvas spatial-surface' +
+        (overlay ? ' studio-full' : '') +
+        (editingWorld ? ' studio-build' : '')
+      }
+    >
+      {overlay}
       <canvas
         key={quality}
         data-testid="spatial-board"
         ref={canvas}
         aria-label={ru ? 'Открытая сцена 3D' : 'Open 3D scene'}
         onPointerDown={(e) => down(e)}
+        onContextMenu={(e) => {
+          if (wheelMenu) {
+            e.preventDefault();
+            wheelMenu();
+          }
+        }}
         {...events}
         onWheel={(e) => engine.current?.camera(e.deltaY < 0 ? 'in' : 'out')}
       />
@@ -207,7 +242,7 @@ export default function SpatialBoard({ board, scene, quality, fallback, ru, crea
           {ru ? 'Мгновенно' : 'Instant'}
         </button>
       </div>
-      {!pick && (
+      {!pick && (!overlay || failure) && (
         <div className="spatial-hint" role="status">
           {failure
             ? ru

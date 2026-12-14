@@ -35,7 +35,76 @@ export function spatialScale(gridSize: number, unitsPerCell: number) {
   };
 }
 const position = z.strictObject({ x: z.number().min(0).max(16384), y: z.number().min(0).max(16384) });
+const prop = z.strictObject({
+  id: z.uuid(),
+  group: z.uuid(),
+  kind: z.enum([
+    'tent',
+    'fire',
+    'crates',
+    'lamp',
+    'barrel',
+    'rug',
+    'oak',
+    'house',
+    'well',
+    'table',
+    'stall',
+    'hearth',
+    'boat',
+    'flowers',
+    'horse',
+    'rock',
+    'pine',
+    'shrine',
+    'bed',
+    'bench',
+    'willow',
+    'fountain',
+    'hay',
+    'casks',
+    'road',
+    'chapel',
+  ]),
+  x: z.number().min(0).max(1920),
+  y: z.number().min(0).max(1920),
+  angle: z.number().min(-360).max(360),
+  scale: z.number().min(0.35).max(2),
+  material: z.int().min(0).max(3),
+});
+const props = z
+  .array(prop)
+  .max(256)
+  .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length);
+export const studioSchema = z.strictObject({
+  revision: z.int().nonnegative(),
+  props,
+  dusk: z.boolean(),
+  private: z
+    .strictObject({
+      kits: z
+        .array(z.strictObject({ name: z.string().trim().min(1).max(32), parts: props.min(1).max(40) }))
+        .max(12),
+      scores: z
+        .record(z.uuid(), z.int().min(-9999).max(9999))
+        .refine((v) => Object.keys(v).length <= 256)
+        .optional(),
+      enemies: z.array(z.uuid()).max(24),
+      note: z.string().max(800),
+      zone: z
+        .strictObject({
+          x: z.number().min(0).max(1920),
+          y: z.number().min(0).max(1920),
+          radius: z.number().min(32).max(512),
+        })
+        .nullable(),
+    })
+    .optional(),
+});
+export type Studio = z.infer<typeof studioSchema>;
+export type Prop = Studio['props'][number];
 export const spatialSceneSchema = z.strictObject({
+  studio: studioSchema.optional(),
   sceneId: z.uuid(),
   revision: z.int().nonnegative(),
   segments: z
