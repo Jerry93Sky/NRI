@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { Kit } from './art';
 import { features } from './anatomy';
-export function portraitKit(male: boolean, keeper = false) {
+export function portraitKit(masculine: boolean, keeper = false, cut?: number) {
   const face = new Kit();
-  features(face, male, keeper);
+  features(face, masculine, keeper);
+  if (cut === 0 || cut === 1) return face;
+  const male = cut === undefined ? masculine : false;
   // Swept shell leaves a real opening from brow to jaw.
   const points: number[] = [],
     triangles: number[] = [],

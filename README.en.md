@@ -17,6 +17,7 @@
 [R7.0 · Combat HUD](docs/releases/R7_HOTBAR.md) · tabletop character actions, painted icons, tooltips and a turn order strip.
 
 [Friends session audit in Russian](docs/releases/FRIENDS_SESSION_AUDIT.md) · six local scenarios and an [interactive combat HUD concept](docs/releases/session-hud.html).
+[Player character creation concept](prototypes/player-creator/README.md) · local 3D preview with detailed faces and costumes and a level-one draft.
 
 [Alder Ford and World Studio performance](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · incremental object updates, frame pacing and Low measurements on Radeon RX Vega M GL and Intel HD 630. Isolated lab, manual acceptance pending.
 

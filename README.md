@@ -17,6 +17,7 @@
 [R7.0 · Боевой экран](docs/releases/R7_HOTBAR.md) · действия героя на игровом столе, рисованные иконки, подсказки и верхняя лента инициативы.
 
 [Аудит партии с друзьями](docs/releases/FRIENDS_SESSION_AUDIT.md) · шесть локальных сценариев и [интерактивный макет боевой панели](docs/releases/session-hud.html).
+[Макет создания персонажа игрока](prototypes/player-creator/README.md) · локальный 3D-просмотр с детализированными лицами и костюмами и черновик первого уровня.
 
 [Оптимизация Alder Ford и World Studio](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · обновления отдельных объектов, ограничитель кадров и замеры Low на Radeon RX Vega M GL и Intel HD 630. Отдельная лаборатория, ручная приёмка ожидается.
 
