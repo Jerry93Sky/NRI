@@ -1,3 +1,4 @@
+import { signIn } from './ford-lab-session.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -8,22 +9,64 @@ const { creds, campaignId } = JSON.parse(readFileSync(home + 'demo.json', 'utf8'
 assert.ok(creds.every((u) => u.email.endsWith('@example.test')));
 const browser = await chromium.launch({ args: ['--enable-gpu', '--use-angle=d3d11'] });
 const errors = [];
+const race = process.argv.includes('--door-race');
+let door404 = 0,
+  aborted = 0;
 async function open(i) {
   const p = await browser.newPage({ viewport: { width: 1600, height: 940 }, locale: 'ru-RU' });
+  if (i && race) {
+    // Deterministic transport queue at scene boundaries. Preserve the native abort signal.
+    await p.addInitScript(() => {
+      const send = window.fetch;
+      window.fetch = async (path, init) => {
+        if (String(path).endsWith('/doors') && (!init?.method || init.method === 'GET')) {
+          await new Promise((resolve) => setTimeout(resolve, 1100));
+          if (init?.signal?.aborted) console.debug('door request cancelled');
+        }
+        return send(path, init);
+      };
+    });
+    p.on('console', (m) => {
+      if (m.text() === 'door request cancelled') aborted++;
+    });
+    p.on('response', (res) => {
+      if (res.status() === 404 && res.url().endsWith('/doors')) door404++;
+    });
+  }
   p.on('pageerror', (e) => {
     errors.push(e.name);
     console.log(String(e).slice(0, 200));
   });
+  if (process.argv.includes('--audit')) {
+    const log = (...args) => console.log('scope', Date.now(), i, ...args);
+    p.on('websocket', (ws) =>
+      ws.on('framereceived', ({ payload }) => {
+        if (typeof payload !== 'string' || !payload.startsWith('42[')) return;
+        const [event, data] = JSON.parse(payload.slice(2));
+        if (
+          [
+            'scene:activated',
+            'scene:visibility:invalidated',
+            'spatial:invalidated',
+            'campaign:membership_changed',
+          ].includes(event)
+        )
+          log(event, data?.sceneId ?? data?.scene?.id);
+      }),
+    );
+    p.on('request', (req) => {
+      if (req.url().endsWith('/doors')) log('read', new URL(req.url()).pathname);
+    });
+    p.on('response', (res) => {
+      if (res.url().endsWith('/doors')) log('status', res.status(), new URL(res.url()).pathname);
+    });
+  }
   p.on('response', (r) => {
     if (r.status() >= 400) console.log(r.status(), new URL(r.url()).pathname.split('/').pop());
   });
   p.setDefaultTimeout(7500);
   const { email, password } = creds[i];
-  const r = await p.request.post(origin + '/api/auth/login', {
-    data: { email, password },
-    headers: { Origin: origin },
-  });
-  assert.ok(r.ok(), 'login ' + r.status());
+  await signIn(p, origin, { email, password });
   await p.goto(origin + '/#campaigns/' + campaignId + '/table');
   await p.getByTestId('spatial-profile').selectOption(i ? 'low' : 'balanced');
   await p.locator('[data-spatial-ready=true]').waitFor({ timeout: 26000 });
@@ -69,6 +112,7 @@ try {
   await expect(g.locator('.ws header')).toContainText(title);
   const draft = (await scenes()).find((s) => s.title.endsWith(title));
   const url = origin + '/api/scenes/' + draft.id;
+  if (process.argv.includes('--audit')) console.log('maps', original.id, draft.id);
   const read = async (p) => (await (await p.request.get(url + '/spatial')).json()).studio;
   let extra = 0;
   const rev = async (n) => expect(g.locator('.ws')).toHaveAttribute('data-revision', String(n + extra));
@@ -257,6 +301,12 @@ try {
     if (current && !current.isActive)
       await api('scenes/' + current.id + '/archive', { expectedVersion: current.version }, 'PUT');
     console.log('village restored');
+    if (race) {
+      await g.waitForTimeout(1700);
+      console.log('delayed doors', door404, aborted);
+      assert.equal(door404, 0);
+      assert.ok(aborted > 0);
+    }
   };
   try {
     for (const [i, t] of heroes.entries()) {

@@ -5,7 +5,13 @@ import { pathToFileURL } from 'node:url';
 const { chromium } = createRequire(new URL('../apps/web/package.json', import.meta.url))('@playwright/test');
 const out = '.data/ford-audit-' + Date.now();
 mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ channel: 'chrome', headless: false });
+const intel = process.argv.includes('--intel');
+const low = intel || process.argv.includes('--low');
+const b = await chromium.launch({
+  channel: 'chrome',
+  headless: false,
+  args: intel ? ['--force_low_power_gpu', '--use-angle=d3d11', '--disable-software-rasterizer'] : [],
+});
 const matrix = process.argv.includes('--sweep')
   ? [
       {},
@@ -27,7 +33,7 @@ const matrix = process.argv.includes('--sweep')
       {},
       { animation: 0 },
     ].map((x, i) => ['balanced', i, x])
-  : ['low', 'balanced', 'ultra'].flatMap((q) => [1, 2, 3].map((i) => [q, i, {}]));
+  : (low ? ['low'] : ['low', 'balanced', 'ultra']).flatMap((q) => [1, 2, 3].map((i) => [q, i, {}]));
 console.log(out);
 try {
   for (const [profile, i, { half, ...tweaks }] of matrix) {
@@ -64,7 +70,7 @@ try {
           }
           requestAnimationFrame(tick);
         },
-        { profile, tweaks, trace: process.argv.includes('--sweep') },
+        { profile, tweaks, trace: low || process.argv.includes('--sweep') },
       );
       await p.goto(
         pathToFileURL(resolve('prototypes/alder-ford/dist/EVERDOOR.html')).href +
@@ -90,7 +96,10 @@ try {
         r.errors,
         r.losses,
       );
+      console.log(r.device.gpu, r.interactions.enter, r.interactions.enterAgain);
       if (
+        (intel && !/Intel.*HD Graphics 630/.test(r.device.gpu)) ||
+        /SwiftShader/i.test(r.device.gpu) ||
         meta.errors.length ||
         r.losses ||
         r.interrupted ||

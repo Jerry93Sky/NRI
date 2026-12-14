@@ -2050,7 +2050,7 @@ export function App() {
             setConfirmAction(() => () => { setConfirmAction(null); geometry.resetFog(); });
           }} lighting={<SceneLightingEditor editor={geometry} width={scene.width} height={scene.height} tokens={tokens}
               placement={placement} areaTools={areaTools} onPlace={kind => setLightPlacement(kind ? { sceneId: scene.id, kind } : null)} />} />}
-          {!canManage && scene?.isActive && <PlayerDoorActions key={[user.id, campaign.campaign.id, scene.id].join(':')}
+          {!canManage && scene?.isActive && <PlayerDoorActions campaignId={campaign.campaign.id} viewerId={user.id} key={[user.id, campaign.campaign.id, scene.id].join(':')}
             sceneId={scene.id} socket={socket} connected={connected && (spatialDemo || Boolean(scene.fogEnabled))} spatial={spatialDemo} tokens={tokens} />}
           {scene && (scene.stairsEnabled || objects.some(item => item.mapAppearance?.roof)) && <div className="building-table-tools">
           {scene.stairsEnabled && <StairActions key={scene.id} sceneId={scene.id} tokens={tokens} viewerId={user.id}

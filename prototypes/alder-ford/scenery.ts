@@ -547,6 +547,19 @@ export function studioPaths() {
     terrainMask.needsUpdate = true;
   };
 }
+// Occupancy is independent of the shore mesh and painted floor texture.
+const cover = new Uint8Array(900);
+export function updateCover(pieces: Piece[]) {
+  cover.fill(0);
+  for (const p of pieces)
+    if (['oak', 'pine', 'willow', 'apple', 'rock', 'house', 'chapel'].includes(p.kind))
+      cover[(p.z + 15) * 30 + p.x + 15] = 255;
+  for (let i = 0; i < cover.length; i++)
+    if (coverage[i * 4 + 2] !== cover[i]) {
+      coverage[i * 4 + 2] = cover[i];
+      terrainMask.needsUpdate = true;
+    }
+}
 export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: number, z: number) => number) {
   mapUnit.value = interior ? 1 : metre;
   const ground = groundMap(pieces);
@@ -559,9 +572,7 @@ export function paint(pieces: Piece[], interior = false, surfaceHeight?: (x: num
       if (p.kind === 'wood') coverage[id + 3] = 190;
       if (p.kind === 'paving' || p.kind === 'road') coverage[id + 3] = 255;
     }
-  for (const p of pieces)
-    if (['oak', 'pine', 'willow', 'apple', 'rock', 'house', 'chapel'].includes(p.kind))
-      coverage[((p.z + 15) * 30 + p.x + 15) * 4 + 2] = 255;
+  updateCover(pieces);
   terrainMask.needsUpdate = true;
 
   const k = new Kit(),

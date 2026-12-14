@@ -1,3 +1,4 @@
+import { frameClock } from './frame-clock';
 import {
   type Action,
   type Board,
@@ -49,7 +50,18 @@ import * as T from 'three';
 import { traveller } from './actors';
 import { climate, weatherNames } from './weather';
 import { updateSight, memory, restoreMemory } from './sight';
-import { bridgeModel, section, showGrid, field, model, rooms, paint, tint, icon } from './scenery';
+import {
+  bridgeModel,
+  section,
+  showGrid,
+  field,
+  model,
+  rooms,
+  paint,
+  updateCover,
+  tint,
+  icon,
+} from './scenery';
 import { outdoorScale } from './dimensions';
 import { demo, flat, readAtlas, revise, delta, floorNames, index, heightSampler, type Atlas } from './atlas';
 import { labels, groups, apply } from './editor';
@@ -174,11 +186,14 @@ Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 15, bottom: -15, n
 sun.shadow.normalBias = 0.028;
 sun.shadow.bias = -0.0002;
 const buildings = new T.Group();
-function dispose(group: T.Group) {
+function releaseInstance(group: T.Object3D) {
   group.traverse((o) => {
     if (o instanceof T.Mesh && o.userData.unique) o.geometry.dispose();
     if (o instanceof T.InstancedMesh) o.dispose();
   });
+}
+function dispose(group: T.Group) {
+  releaseInstance(group);
   group.clear();
 }
 const grid = new T.GridHelper(30, 30, 0xffd26d, 0xf5df9a);
@@ -327,12 +342,26 @@ function walkingSurface(x: number, z: number) {
 setFootSurface((x, z) => (level === 1 ? walkingSurface(x, z) : 0));
 let innDoor: Piece | undefined;
 let entrances: Piece[] = [];
-function deform() {
+// Same topology: the cubic height filter reads a 4x4 neighbourhood.
+function deform(previous?: ReturnType<typeof heightSampler>) {
   height = heightSampler(world, level);
   const surface = heightSampler(world, level, true);
   const geo = field.geometry,
     v = geo.attributes.position;
-  for (let i = 0; i < v.count; i++) v.setZ(i, surface(v.getX(i), -v.getY(i)));
+  const dirty = new Set<number>();
+  if (previous) {
+    for (let z = -15; z < 15; z++)
+      for (let x = -15; x < 15; x++) {
+        if (previous(x + 0.5, z + 0.5) === height(x + 0.5, z + 0.5)) continue;
+        for (let j = z - 2; j <= z + 1; j++) for (let k = x - 2; k <= x + 1; k++) dirty.add(k + 32 * j);
+      }
+    if (!dirty.size) return;
+  }
+  for (let i = 0; i < v.count; i++) {
+    const x = v.getX(i),
+      z = -v.getY(i);
+    if (!previous || dirty.has(Math.floor(x - 0.5) + 32 * Math.floor(z - 0.5))) v.setZ(i, surface(x, z));
+  }
   v.needsUpdate = true;
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -341,7 +370,7 @@ let ground = groundMap(map),
   houses: ReturnType<typeof rooms> = [];
 let streetHouses: ReturnType<typeof rooms> = [];
 let bridge: T.Group;
-function rebuild() {
+function rebuild(previous?: ReturnType<typeof heightSampler>) {
   if (inside) {
     height = () => 0;
     ground = groundMap(map);
@@ -355,7 +384,7 @@ function rebuild() {
     return;
   }
   dispose(buildings);
-  deform();
+  deform(previous);
   ground = groundMap(map);
   entrances = map.filter((p) => foundation(p));
   houses = inside ? [] : rooms(map);
@@ -861,6 +890,9 @@ function vision(clear = false) {
 function heroLight() {
   return level === 1 ? 6.5 * metre * metre : 6.5;
 }
+// Standalone documents use occupied slots, not server UUIDs. Track moves across
+// history without serializing runtime identities or conflating copies.
+const moved = new WeakMap<Piece, object>();
 function refresh(reuseEditor = false) {
   objects.visible = true;
   buildings.visible = true;
@@ -904,24 +936,58 @@ function refresh(reuseEditor = false) {
   const reuse = new Map<Piece, T.Object3D>();
   const retained = new Set(map);
   const bySlot = reuseEditor ? new Map(map.map((p) => [key(p), p])) : undefined;
+  const byMove = new Map<object, Piece>();
+  if (reuseEditor)
+    for (const p of map) {
+      const id = moved.get(p);
+      if (id) byMove.set(id, p);
+    }
   for (const branch of [...objects.children]) {
-    const prop = branch.userData.p;
-    const candidate = bySlot?.get(key(prop));
+    const prop = branch.userData.p as Piece;
+    const id = moved.get(prop);
+    // A tree's procedural seed depends on its tile, so regenerate just that tree.
+    const candidate = bySlot?.get(key(prop)) ?? (id && !branch.userData.crown ? byMove.get(id) : undefined);
+    if (candidate === prop && prop.kind !== 'boat') {
+      reuse.set(prop, branch);
+      continue;
+    }
+    if (
+      candidate &&
+      prop.kind === candidate.kind &&
+      !edge(prop.kind) &&
+      !foundation(prop) &&
+      !furniture.includes(prop.kind) &&
+      prop.kind !== 'boat' &&
+      !branch.userData.unlit
+    ) {
+      branch.position.x = candidate.x + 0.5 + (candidate.dx ?? 0);
+      branch.position.z = candidate.z + 0.5 + (candidate.dz ?? 0);
+      branch.rotation.y += (Number(!!candidate.flip) - Number(!!prop.flip)) * Math.PI;
+      branch.scale.multiplyScalar((candidate.scale ?? 1) / (prop.scale ?? 1));
+      reuse.set(candidate, branch);
+      continue;
+    }
     if (
       candidate &&
       prop.kind !== 'boat' &&
       (candidate === prop || JSON.stringify(prop) === JSON.stringify(candidate))
     ) {
-      objects.remove(branch);
       reuse.set(candidate, branch);
       continue;
     }
     if (!branch.userData.crown || !retained.has(prop) || !exposed(prop) || overview) continue;
-    objects.remove(branch);
+    if (!reuseEditor) objects.remove(branch);
     branch.traverse((o) => (o.visible = true));
     reuse.set(prop, branch);
   }
-  dispose(objects);
+  if (reuseEditor) {
+    const keep = new Set(reuse.values());
+    for (const node of [...objects.children])
+      if (!keep.has(node)) {
+        node.removeFromParent();
+        releaseInstance(node);
+      }
+  } else dispose(objects);
   lights.forEach((l) => (l.intensity = 0));
   let n = inside ? 0 : 2;
   for (const p of map) {
@@ -961,7 +1027,7 @@ function refresh(reuseEditor = false) {
       for (const child of [...g.children])
         if (child instanceof T.Mesh && child.material instanceof T.MeshBasicMaterial) g.remove(child);
     }
-    objects.add(g);
+    if (g.parent !== objects) objects.add(g);
     if (
       !g.userData.unlit &&
       ['lamp', 'hearth', 'fire', 'candles', 'chandelier'].includes(p.kind) &&
@@ -1400,25 +1466,27 @@ function install(data: Atlas, to = 1, record = true) {
     redo.length = 0;
   }
   const reuseEditor = edit && !inside && !overview && level === 1 && to === 1 && !open.size;
-  const landscape = (a: Atlas) =>
+  // Furniture, vegetation and cosmetic building changes do not deform
+  // terrain. Retain the ground, bridge, roof meshes and the 1920px atlas.
+  const topology = (a: Atlas) =>
     JSON.stringify([
-      a.heights,
       a.layers[2],
-      a.layers[1].filter(
-        (p) =>
-          terrain(p.kind) ||
-          edge(p.kind) ||
-          foundation(p) ||
-          ['oak', 'pine', 'apple', 'willow', 'rock'].includes(p.kind),
-      ),
+      a.layers[1].flatMap((p) => {
+        if (terrain(p.kind) || edge(p.kind) || p.kind === 'stairs') return [JSON.stringify(p)];
+        const pad = foundation(p);
+        return pad ? [JSON.stringify([p.x, p.z, pad])] : [];
+      }),
     ]);
-  const keepGround = reuseEditor && landscape(world) === landscape(data);
+  const sameSurface = reuseEditor && !terrainPreview && topology(world) === topology(data);
+  const keepGround = sameSurface && world.heights.every((v, i) => v === data.heights[i]);
+  terrainPreview = false;
   world = data;
   level = to;
   map = world.layers[level];
   open = doors[level];
-  if (!keepGround) rebuild();
+  if (!keepGround) rebuild(sameSurface ? height : undefined);
   else {
+    updateCover(map);
     entrances = map.filter((p) => foundation(p));
     if (innDoor) innDoor = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0 && !p.side);
   }
@@ -2148,6 +2216,7 @@ function buildRoom(v: T.Vector3) {
 let brush: Point | undefined;
 let prior: Atlas | undefined;
 let before: Piece[] | undefined;
+let terrainPreview = false;
 function draw(v: T.Vector3) {
   const end = { x: Math.floor(v.x), z: Math.floor(v.z) };
   if (brush && same(brush, end)) return;
@@ -2179,7 +2248,7 @@ function draw(v: T.Vector3) {
         heights[id] = Math.min(4, Math.max(-2, h + (v - h) * w));
       }
     world = { ...world, heights };
-    deform();
+    deform(height);
     place();
     objects.children.forEach((o) => (o.position.y = height(o.position.x, o.position.z)));
     invalidate();
@@ -2203,6 +2272,7 @@ function draw(v: T.Vector3) {
     else cursor.z += Math.sign(end.z - cursor.z);
   }
   if (next !== map) {
+    terrainPreview = true;
     before ??= map;
     map = next;
     dispose(buildings);
@@ -2433,6 +2503,9 @@ canvas.onpointerup = (e) => {
         }
         const result = revise(world, level, updated);
         if (mode === 'move') {
+          const identity = moved.get(stamp) ?? {};
+          moved.set(stamp, identity);
+          moved.set(next, identity);
           stamp = next;
           mode = 'select';
         }
@@ -2533,15 +2606,11 @@ if (!edit && world.layers[1].some((o) => o.kind === 'mira' && o.x === -3 && o.z 
 restoreGame();
 place();
 refresh();
-if (!inside)
-  void renderer.compileAsync(site, camera, scene).catch(() => {
-    /* First draw can still compile lazily. */
-  });
-// Compile the first encounter's shaders after the first visible frame.
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const warm = () => {
-      if (!edit && !inside && !graphics.lost) tactics.warm(renderer, camera);
+      if (edit || inside || graphics.lost || document.hidden) return;
+      tactics.warm(renderer, camera);
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1600 });
     else setTimeout(warm, 200);
@@ -2578,9 +2647,23 @@ configureGraphics(renderer, () => {
   lights.forEach((light, i) => (light.visible = i < opts.lights));
   invalidate();
 });
+// Link the generic floor alongside outdoor shaders, with the selected light count.
+// No room data is needed. Three normally defers uniform discovery until first draw.
+if (!inside && !edit && !graphics.lost) {
+  const known = new Set(renderer.info.programs);
+  renderer.compile(site, camera, scene);
+  for (const program of renderer.info.programs ?? []) {
+    if (!known.has(program)) program.getUniforms();
+  }
+}
 let shadowAt = -1;
-let deadline = 0;
+const cadence = frameClock();
+document.addEventListener('visibilitychange', () => {
+  cadence.reset();
+  last = 0;
+});
 const meter = performanceTest(renderer, {
+  models: () => objects.children.length + models.filter((o) => o.visible).length,
   pan() {
     target.x += 2;
     view();
@@ -2622,16 +2705,16 @@ const meter = performanceTest(renderer, {
   busy: () => tactics.busy,
 });
 renderer.setAnimationLoop((time) => {
-  if (document.hidden || graphics.lost || time + 0.6 < deadline) return;
-  if (site.animate(Math.min(0.05, 0.001 * (time - last)), motion)) invalidate();
+  if (document.hidden || graphics.lost) return;
   const moving =
     focus.distanceToSquared(target) > 0.000001 ||
     Math.abs(shownAngle - angle) > 0.0001 ||
     Math.abs(shownWidth - width) > 0.001;
-  if (!dirty && !path.length && !tactics.busy && !effects.busy && !moving && (!motion || time - last < 32))
-    return;
-  const interval = 1000 / graphics.settings.fps;
-  deadline = (deadline < time - interval ? time : deadline) + interval;
+  const quiet = !dirty && !path.length && !tactics.busy && !effects.busy && !moving;
+  if (quiet && !motion) return;
+  const fps = graphics.settings.fps;
+  if (!cadence.tick(time, quiet ? Math.min(fps, 30) : fps)) return;
+  if (site.animate(Math.min(0.05, 0.001 * (time - last)), motion)) invalidate();
   if (last) trackFrames(time - last);
   dirty = false;
   const dt = Math.min(0.12, (time - last) / 1000);
@@ -2858,6 +2941,7 @@ function depart() {
 }
 function enterRoom(host: Piece, leader = hero, storey = 0, positions?: Point[]) {
   if (inside || level !== 1) return;
+  if (lab) performance.mark('ford.plans');
   const floors = plans(host);
   if (!Number.isInteger(storey) || !floors[storey]) storey = 0;
   const other = 1 - hero;
@@ -2882,6 +2966,7 @@ function enterRoom(host: Piece, leader = hero, storey = 0, positions?: Point[]) 
   }
   const pad = foundation(host)!;
   const origin = height(pad.x, pad.z);
+  if (lab) performance.mark('ford.site');
   site.start(host, origin, objects, staticParts);
   objects = new T.Group();
   staticParts = new T.Group();
@@ -2963,9 +3048,13 @@ function showRoom(i: number, via?: Point, positions?: Point[]) {
       actors[other] = { x: spot.x, z: spot.z };
     }
   }
+  if (lab) performance.mark('ford.geometry');
   rebuild();
+  if (lab) performance.mark('ford.place');
   place();
+  if (lab) performance.mark('ford.instances');
   refresh();
+  if (lab) performance.mark('ford.ready');
 }
 function recordRoom(floors: Piece[][], storey: number) {
   if (!inside) return;

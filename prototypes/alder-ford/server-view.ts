@@ -1,3 +1,4 @@
+import { frameClock } from './frame-clock';
 import * as T from 'three';
 import { fordPlan } from './ford-plan';
 import { studioLayer, type Layout } from './studio-layer';
@@ -287,17 +288,26 @@ export function startVillage(
     land.change(board, projection);
     schedule();
   }
+  const clock = frameClock();
+  function visibility() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    previous = 0;
+    clock.reset();
+    if (!document.hidden) schedule();
+  }
+  document.addEventListener('visibilitychange', visibility);
   function schedule() {
-    if (!raf && !stop) raf = requestAnimationFrame(draw);
+    if (!raf && !stop && !document.hidden) raf = requestAnimationFrame(draw);
   }
   function draw(now: number) {
     raf = 0;
     if (stop) return;
-    if (now - previous < 1000 / Math.min(30, settings.fps) - 1) {
+    if (!clock.tick(now, Math.min(30, settings.fps))) {
       schedule();
       return;
     }
-    const dt = Math.min(0.09, (now - previous) / 1000);
+    const dt = previous ? Math.min(0.09, (now - previous) / 1000) : 0;
     previous = now;
     elapsed += dt;
     const points = new Map<string, Point>(),
@@ -394,6 +404,7 @@ export function startVillage(
     dispose() {
       stop = true;
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', visibility);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
       layer.dispose();

@@ -1,3 +1,4 @@
+import { signIn } from './ford-lab-session.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -36,11 +37,7 @@ try {
     p.on('console', (m) => {
       if (m.type() === 'error') console.log(m.text().slice(0, 200));
     });
-    const res = await p.request.post(base + '/api/auth/login', {
-      data: { email, password },
-      headers: { Origin: base },
-    });
-    assert.ok(res.ok(), 'lab sign-in ' + res.status());
+    await signIn(p, base, { email, password });
     await p.goto(base + '/#campaigns/' + campaignId + '/table');
     await expect(p.locator('.live-status')).toHaveText('Live', { timeout: 20000 });
     const q = ['balanced', 'low', 'ultra'][i];
@@ -82,6 +79,7 @@ try {
   const get = async (p, name) => (await tokens(p)).find((t) => t.name === name);
   const api = async (p, id, body) =>
     p.request.patch(base + '/api/tokens/' + id, { headers: { Origin: base }, data: body });
+  let rolled = false;
   const move = async (x, y) => {
     const v = await get(mira, 'Мира');
     const s = io(base, {
@@ -97,6 +95,15 @@ try {
       s.connect();
       await once(s, 'connect', { signal: AbortSignal.timeout(6000) });
       assert.ok((await s.timeout(5000).emitWithAck('campaign:join', campaignId)).ok);
+      if (!rolled) {
+        const input = { campaignId, expression: '1d20', requestId: crypto.randomUUID() };
+        const roll = () => s.timeout(6000).emitWithAck('dice:roll', input);
+        const first = await roll();
+        assert.ok(first.ok);
+        assert.equal((await roll()).roll.id, first.roll.id);
+        rolled = true;
+        console.log('D20 and duplicate request passed');
+      }
       return await measure('move ACK', () =>
         s.timeout(6000).emitWithAck('token:move', { tokenId: v.id, expectedVersion: v.version, x, y }),
       );

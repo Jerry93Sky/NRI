@@ -1,3 +1,4 @@
+import { signIn } from './ford-lab-session.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -38,15 +39,11 @@ async function open(i) {
   });
   const { email, password } = creds[i],
     start = Date.now();
-  const login = await p.request.post(base + '/api/auth/login', {
-    data: { email, password },
-    headers: { Origin: base },
-  });
-  assert.ok(login.ok());
+  const auth = await signIn(p, base, { email, password });
   const signed = Date.now();
   await p.goto(base + '/#campaigns/' + campaignId + '/table');
   await expect(p.locator('.live-status')).toHaveText('Live', { timeout: 30000 });
-  log.loads.push({ i, login: signed - start, live: Date.now() - signed });
+  log.loads.push({ i, [auth]: signed - start, live: Date.now() - signed });
   return p;
 }
 async function choose(p, q, i) {
