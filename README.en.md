@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R7.1 · Turn economy](docs/releases/R71_ECONOMY.md) · actions, reactions, Dash and remaining movement on the D&D tabletop.
+
 [R7.0 · Combat HUD](docs/releases/R7_HOTBAR.md) · tabletop character actions, painted icons, tooltips and a turn order strip.
 
 [Friends session audit in Russian](docs/releases/FRIENDS_SESSION_AUDIT.md) · six local scenarios and an [interactive combat HUD concept](docs/releases/session-hud.html).

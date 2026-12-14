@@ -235,6 +235,8 @@ export const initiatives = pgTable('initiative_trackers', {
   round: integer('round').notNull().default(1), activeIndex: integer('active_index').notNull().default(0), active: boolean('active').notNull().default(false), version: integer('version').notNull().default(1),
 });
 export const initiativeEntries = pgTable('initiative_entries', {
+  economy: jsonb('economy').$type<import('@nri/contracts/rule-http').CombatBudget>(),
+  economyRevision: integer('economy_revision').notNull().default(0),
   id: uuid('id').defaultRandom().primaryKey(), trackerId: uuid('tracker_id').notNull().references(() => initiatives.id, { onDelete: 'cascade' }),
   tokenId: uuid('token_id').references(() => tokens.id, { onDelete: 'cascade' }), label: varchar('label', { length: 64 }).notNull(), score: integer('score').notNull(), tieOrder: integer('tie_order').notNull().default(0), hidden: boolean('hidden').notNull().default(false),
 }, (t) => [index('initiative_entries_tracker_idx').on(t.trackerId, t.score)]);

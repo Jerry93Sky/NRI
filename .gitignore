@@ -28,3 +28,5 @@ Thumbs.db
 *.tmp
 .idea/
 .vscode/
+/apps/server/dist-r71/
+/apps/web/dist-r71/

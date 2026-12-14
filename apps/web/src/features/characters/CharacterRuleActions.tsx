@@ -1,3 +1,4 @@
+import { turnInfo, combatError } from './TurnEconomy';
 import { BattleBar, type BattleControls } from './BattleBar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -279,6 +280,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
       else if (intent.path.endsWith('/inspiration')) dndInspirationGrantResponseSchema.parse(raw);
       else ruleRunResponseSchema.parse(raw);
       setRetry(null);
+      hud?.turn?.reload();
       if (intent.method === 'POST' && intent.path.startsWith(endpoint)) setJournalOpen(true);
       if (intent.data.spendInspiration) setSpendInspiration(false);
       setAttempt((value) => value + 1);
@@ -286,6 +288,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
     } catch (cause) {
       if (controller.signal.aborted) return;
       const code = (cause as Error).message;
+      if(code.startsWith("COMBAT_"))hud?.turn?.reload();
       setError(code);
       setRetry(code === 'OUTCOME_UNKNOWN' ? intent : null);
       const unavailableTarget = code === 'NOT_FOUND' && (intent.data.boardTarget ||
@@ -299,11 +302,12 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
     }
   }
 
-  const reason = error === 'INSPIRATION_UNAVAILABLE' || error === 'INSPIRATION_ALREADY_HELD' ? copy.inspirationUnavailable :
+  const combatReason=combatError(error,copy===russian);
+  const reason = combatReason || (error === 'INSPIRATION_UNAVAILABLE' || error === 'INSPIRATION_ALREADY_HELD' ? copy.inspirationUnavailable :
     error === 'HIT_DAMAGE_UNAVAILABLE' ? copy.hitDamageUnavailable : error === 'TARGET_OUT_OF_RANGE' ? copy.outOfRange : error === 'TARGET_ARMOUR_UNAVAILABLE' || error === 'NOT_FOUND' && needsArmour && pickedToken ? copy.targetUnavailable :
     error === 'OUTCOME_UNKNOWN' ? copy.unknown : error === 'REVISION_CONFLICT' ? copy.conflict
     : ['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(error) ? copy.denied
-    : error.includes('RESOURCE') ? copy.insufficient : copy.failed;
+    : error.includes('RESOURCE') ? copy.insufficient : copy.failed);
   const automatic = Boolean(book?.policy.automatic && action?.automation === 'auto');
   const defaultMode = automatic ? 'apply' : action?.automation === 'calculate' ? 'calculate' : 'confirm';
   const chosenMode = mode === 'apply' && !automatic ? defaultMode : mode || defaultMode;
@@ -317,8 +321,9 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
       aria-pressed={entry.id === action?.id} onClick={() => { chooseAction(entry.id); actionPicker.current?.focus(); }}>{dndActionName(entry.id, entry.label, localizedDnd)}</button>)}</div>
   </div>;
   const [slot, setSlot] = useState('');
+  const charge = action && turnInfo(hud?.turn?.state??null,copy===russian,action.id,spellId,(action.attackCard?.reach[1]??Infinity)<=5);
   const aim = hud?.aim;
-  const aiming = Boolean(slot && supportsBoardTarget && !boardTarget && !busy && !retry && !disabled);
+  const aiming = Boolean(slot && !charge?.reason && supportsBoardTarget && !boardTarget && !busy && !retry && !disabled);
   useEffect(() => {
     if (!aim || !aiming) return;
     aim(id => { if (id !== sourceId) { setPickedToken(id); setError(''); } });
@@ -334,6 +339,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
       busy={disabled||busy||Boolean(retry)} current={slot} close={close} />}
     {(!hud || slot || retry) && <section key={hud ? slot : 'sheet'} className={'sheet-rule-actions'+(hud?' r7-command':'')} aria-label={copy.title}>
     {hud && <button className="r7-close" disabled={busy||Boolean(retry)} onClick={close} aria-label={isRu?'Закрыть действие':'Close action'}>×</button>}
+    {charge&&<p className={charge.reason?'r71-denied':'r71-cost'}>{charge.reason||charge.label}</p>}
     {hud && aiming && <p className="r7-aim">{isRu?'Укажите цель на карте или в очереди':'Pick a target on the map or turn strip'}</p>}
     {!hud && <h3>{copy.title}</h3>}
     {error && <p role="alert">{reason} <button type="button" className="quiet-button" onClick={() => {
@@ -447,9 +453,11 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
           {action.automation !== 'calculate' && <option value="confirm">{copy.confirm}</option>}
           {automatic && <option value="apply">{copy.apply}</option>}
         </select></label>}
-        <button type="button" className="button primary" disabled={boardSelectionLost || cardNeedsTarget && !boardTarget || Boolean(targetField && !target) || !validDifficulty || !validSpell}
+        <button type="button" className="button primary" disabled={Boolean(charge?.reason||hud?.turn?.pending||charge?.opportunity&&!boardTarget) || boardSelectionLost || cardNeedsTarget && !boardTarget || Boolean(targetField && !target) || !validDifficulty || !validSpell}
           onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision,
             mode: executionMode,
+            ...(charge?.opportunity&&{opportunity:true}),
+            ...(hud?.turn?.state&&{turnStamp:{entryId:hud.turn.state.entryId,turn:hud.turn.state.turn,version:hud.turn.state.version}}),
             ...(action.d20 && { d20: { advantage, disadvantage } }),
             ...(useClassicInspiration && spendInspiration && { spendInspiration: true }),
             ...(boardTarget && board && sourceId ? { boardTarget: { sceneId: board.sceneId, sourceTokenId: sourceId, targetTokenId: boardTarget.id } } :

@@ -85,12 +85,15 @@ export const ruleCommandSchema = z
     targetCharacterId: z.uuid().optional(),
     expectedTargetRevision: revision.optional(),
     boardTarget: ruleBoardTargetSchema.optional(),
+    opportunity: z.literal(true).optional(),
+    turnStamp:z.strictObject({entryId:z.uuid(),turn:z.int().positive(),version:z.int().nonnegative()}).optional(),
     d20: dndD20ContextSchema.optional(),
     spendInspiration: z.literal(true).optional(),
     spellId: ruleId.optional(),
     concentrationTarget: z.literal('self').optional(),
     damageComponents: dndDamageComponentsSchema.optional(),
   })
+  .refine(v=>!v.opportunity || Boolean(v.boardTarget && /^(weapon-attack|unarmed-attack)/.test(v.actionId)))
   .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision) &&
     (!v.boardTarget || (!v.targetCharacterId && v.difficulty === undefined &&
       (v.actionId === 'guiding-bolt-attack' && v.spellId === 'guiding-bolt' ? v.mode !== 'calculate' : v.mode === 'calculate'))) &&
@@ -209,3 +212,44 @@ export const ruleReplayResponseSchema = z.strictObject({
   damage: z.strictObject({ total: integer.min(0).max(800), breakdown: z.array(z.strictObject({ type: dndDamageTypeSchema,
     original: integer.min(1).max(400), applied: integer.min(0).max(800) })).min(1).max(8) }).optional(),
 });
+
+export const combatBudgetSchema = z.strictObject({
+  action: z.boolean(), bonus: z.boolean(), reaction: z.boolean(), surge: z.boolean(),
+  slotCast:z.boolean().default(false), bonusCast:z.boolean().default(false),
+  moved: z.number().nonnegative().finite(), dash: z.number().nonnegative().finite(),
+});
+export type CombatBudget = z.infer<typeof combatBudgetSchema>;
+export const economySchema = combatBudgetSchema.extend({
+  entryId:z.uuid(), version:z.int().nonnegative(), turn:z.int().positive(), active:z.boolean(),
+  speed:z.number().nonnegative(), edition:z.enum(['2014','2024']),
+});
+export type Economy = z.infer<typeof economySchema>;
+export const combatEditSchema = z.strictObject({
+  entryId:z.uuid(), version:z.int().nonnegative(), turn:z.int().positive(),
+  operation:z.enum(['action','bonus','reaction','dash','restore-action','restore-bonus','restore-reaction','restore-move','reset']),
+});
+export type CombatEdit = z.infer<typeof combatEditSchema>;
+
+// The D&D packages opt into turn costs. Saving throws, follow-up damage and adjudication are independent.
+export function dndTurnCost(edition:'2014'|'2024', id:string, spell?:string) {
+  if (/^(short-rest|long-rest|arcane-recovery)/.test(id)) return 'rest';
+  if (id==='action-surge') return 'surge';
+  if (['start-rage','second-wind','grant-bardic-inspiration','hunters-mark-free','start-innate-sorcery'].includes(id)
+    || (edition==='2024' && id==='lay-on-hands') || (edition==='2014' && id==='end-rage')) return 'bonus';
+  if (id.startsWith('cast-') || id==='spell-attack' || id==='guiding-bolt-attack' || id==='armour-of-shadows') {
+    if (spell && ['shield','feather-fall','hellish-rebuke'].includes(spell)) return 'reaction';
+    if (spell && ['shield-of-faith','healing-word','hunter-s-mark','hex','expeditious-retreat','divine-favor','shillelagh'].includes(spell)) return 'bonus';
+    return 'magic';
+  }
+  if (id.includes('attack') || id==='lay-on-hands') return 'action';
+  return 'free';
+}
+
+export function spellLimit(s:Economy,id:string,spell?:string) {
+  const castsSlot=['cast-level-one-slot','cast-pact-spell','guiding-bolt-attack'].includes(id);
+  const bonusSpell=Boolean(spell && dndTurnCost(s.edition,id,spell)==='bonus')||id==='hunters-mark-free';
+  // Reactions outside the caster's turn belong to a different turn.
+  const blocked=s.active && (s.edition==='2024' ? castsSlot&&s.slotCast :
+    (castsSlot&&s.bonusCast)||(bonusSpell&&s.slotCast));
+  return {blocked,castsSlot,bonusSpell};
+}

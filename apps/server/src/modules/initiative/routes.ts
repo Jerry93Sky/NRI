@@ -1,10 +1,14 @@
+import { combatEditSchema, economySchema } from '@nri/contracts/rule-http';
+import { tokenEconomy } from './economy.js';
+import { RulesFault } from '../rulesets/packages.js';
+import { withCampaignAudience } from '../../realtime/campaignAudience.js';
 import { idSchema } from '@nri/contracts';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { cookieName } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
-import { scenes } from '../../db/schema.js';
+import { scenes,tokens } from '../../db/schema.js';
 import { isPlayerScene } from '../../domain/sceneLevels.js';
 import { publishInitiative } from '../../realtime/initiativeEvents.js';
 import { digest, parseBody } from '../../security/access.js';
@@ -15,6 +19,47 @@ import { changeInitiative, editInitiativeSchema, initiativeProjection, initiativ
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SCENE_NOT_ACTIVE: 409, INVALID_TOKEN: 400 };
 
 export function registerInitiativeRoutes(app: FastifyInstance, io: Server) {
+  app.route({
+    method:['GET','POST'],url:'/api/campaigns/:campaignId/initiative/economy/:tokenId',
+    async handler(request,reply) {
+      const cookie=request.cookies[cookieName];
+      if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
+      const params=request.params as {campaignId:string;tokenId:string};
+      const campaignId=parseBody(idSchema,params.campaignId), tokenId=parseBody(idSchema,params.tokenId);
+      const edit=request.method==='POST'?parseBody(combatEditSchema,request.body):undefined;
+      const hash=digest(cookie);
+      try {
+        const result=await db.transaction(async tx=>{
+          const actor=await lockCampaignActor(tx,hash,campaignId,{strength:edit?'no key update':'share'});
+          if('error' in actor||!await commandSessionIsActive(tx,hash))throw new RulesFault(404,'NOT_FOUND');
+          const manager=actor.role!=='PLAYER';
+          const snapshot=await readInitiative(tx,campaignId);
+          const sceneId=snapshot?.tracker?.sceneId;
+          if(!sceneId||!snapshot?.available||!snapshot.tracker?.active)return null;
+          if(!manager){
+            if(!await isPlayerScene(tx,{id:sceneId,campaignId},actor.userId))return null;
+            const [scene]=await tx.select().from(scenes).where(eq(scenes.id,sceneId));
+            if(!scene)return null;
+            const projection=await readPlayerSceneProjection(tx,scene,actor.userId);
+            if(projection&&!projection.tokenIds.has(tokenId))return null;
+          }
+          const state=await tokenEconomy({tx,campaignId,userId:actor.userId,manager},tokenId,edit);
+          if(!state)return null;
+          const [token]=await tx.select({owner:tokens.ownerUserId,hidden:tokens.hidden}).from(tokens).where(eq(tokens.id,tokenId));
+          return {state,owner:token?.hidden?null:token?.owner};
+        });
+        if(edit&&!result)return reply.code(404).send({error:'NOT_FOUND'});
+        if(edit&&result)void withCampaignAudience(io,campaignId,async (_tx,scope)=>{
+          for(const who of scope.recipients)if(scope.canSend(who)&&(who.role!=='PLAYER'||who.userId===result.owner))
+            who.socket.emit('combat:changed',{campaignId});
+        }).catch(()=>request.log.warn('Combat refresh failed'));
+        return economySchema.nullable().parse(result?.state??null);
+      } catch(error) {
+        if(error instanceof RulesFault)return reply.code(error.status).send({error:error.code});
+        throw error;
+      }
+    },
+  });
   app.get('/api/campaigns/:campaignId/initiative', async (request, reply) => {
     const cookie = request.cookies[cookieName];
     if (!cookie) return reply.code(401).send({ error: 'UNAUTHENTICATED' });

@@ -1,3 +1,4 @@
+import { TurnEconomy, turnInfo, type TurnControls } from './TurnEconomy';
 import { spellArt } from './spellArt';
 import spellAtlas from './spells.png';
 import { useEffect, useRef, useState } from 'react';
@@ -7,6 +8,8 @@ import { dndActionDescription, dndActionName, dndOptionName } from './dndPresent
 import './battle.css';
 
 export type BattleControls = {
+  turnVersion:number;
+  turn?:TurnControls;
   sheet: () => void;
   inventory: () => void;
   dice: () => void;
@@ -80,6 +83,9 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const index = Math.min(page,pages-1);
   const row = shown.slice(index*count,(index+1)*count);
   const hover = row.find(s=>s.id===tip);
+  function economy(slot:Slot){
+    return turnInfo(controls.turn?.state??null,ru,slot.action.id,slot.card?.spellId,(slot.action.attackCard?.reach[1]??Infinity)<=5);
+  }
   function exhausted(slot:Slot) {
     return slot.action.costs.some(c=>{const left=values[c.fieldId];return typeof left==="number"&&left<c.amount});
   }
@@ -118,8 +124,11 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const utility = (id:number,label:string,run:()=>void,disabled=false)=>
     <button className="r7-art utility" style={paint(id)} aria-label={label} title={label} disabled={disabled} onClick={run}/>;
   return <div ref={root} className={'r7-bar'+(mini?' mini':'')} role="region" aria-label={local('Быстрые действия','Hotbar')}>
+    {controls.turn&&!mini&&<TurnEconomy turn={controls.turn} ru={ru} busy={busy}/>}
     {hover&&!mini&&<div role="tooltip" id="r7-tip"><i className="r7-art" style={paint(hover.icon)}/>
-      <strong>{hover.label}</strong><p>{hover.detail}</p>{hover.cost&&<b>{hover.cost}</b>}
+      <strong>{hover.label}</strong>{economy(hover)&&<div className="r71-cost">{economy(hover)?.label}</div>}<p>{hover.detail}</p>{hover.cost&&<b>{hover.cost}</b>}
+      {economy(hover)?.opportunity&&<p>{local('Мастер определяет, спровоцирована ли атака.','The GM determines whether the attack was provoked.')}</p>}
+      {economy(hover)?.reason&&<p className="r71-denied">{economy(hover)?.reason}</p>}
       {exhausted(hover)&&<p>{local('Недостаточно ресурсов','Insufficient resources')}</p>}
       <small>{local('ПКМ или F — избранное · Перетащите для сортировки','Right click or F to pin · Drag to rearrange')}</small></div>}
     <div className="r7-tabs">
@@ -136,7 +145,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
       {utility(25,local('Бросить к20','Roll d20'),controls.dice,controls.rollPending)}
       {!!slots.length&&<span className="r7-divider"/>}
       {pages>1&&<button aria-label={local('Предыдущие действия','Previous actions')} onClick={()=>setPage((index+pages-1)%pages)}>‹</button>}
-      {row.map((s,i)=><button key={s.id} draggable={!busy} disabled={busy} className="r7-art" data-empty={exhausted(s)} style={paint(s.icon)}
+      {row.map((s,i)=><button key={s.id} draggable={!busy} disabled={busy} className="r7-art" data-empty={exhausted(s)||Boolean(economy(s)?.reason)} style={paint(s.icon)}
         aria-label={s.label} aria-pressed={current===s.id} aria-describedby={tip===s.id?'r7-tip':undefined}
         onMouseEnter={()=>setTip(s.id)} onMouseLeave={()=>setTip('')} onFocus={()=>setTip(s.id)} onBlur={()=>setTip('')}
         onContextMenu={e=>{e.preventDefault();pin(s.id)}} onKeyDown={e=>{

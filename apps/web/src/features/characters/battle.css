@@ -74,3 +74,31 @@
 .r7-line .r7-art[data-empty=true] {filter:grayscale(.85);opacity:.68}
 .r7-line .r7-art span {position:absolute;bottom:0;left:0;right:0;font:10px system-ui;background:#081412d9;color:#ffe7bd}
 .r7-bar .r7-art:focus-visible {outline:2px solid #fff}
+.r71 {position:relative;width:fit-content;max-width:100%;margin:0 auto 4px;pointer-events:auto;font:12px system-ui}
+.r71-row,.r71-menu {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;color:#fceacc;background:linear-gradient(160deg,#213332,#0a1519);border:1px solid #a68a58;border-radius:8px;padding:5px 10px;box-shadow:0 3px 12px #0007}
+.r71-row strong{color:#c1b6ab;font: bold 14px Georgia}
+.r71-row strong[data-turn=true]{color:#ffdc8d}
+.r71-row i {font:17px Georgia;vertical-align:middle;color:#80e7b5;text-shadow:0 0 7px #36ae7a}
+.r71-row [data-slot=bonus] i{color:#ffac68;text-shadow:0 0 7px #db7121}
+.r71-row [data-slot=reaction] i{color:#a1cfff;text-shadow:0 0 7px #5189cc}
+.r71-row [data-ready=false]{opacity:.64;text-decoration:line-through}
+.r71-move {display:grid;gap:3px;min-width:80px;text-align:center;font-variant-numeric:tabular-nums}
+.r71-move progress{width:100%;height:5px;accent-color:#80ddd6}
+.r71 button,.r7-bar .r71-refresh {border:1px solid #827250;background:#253131;padding:6px 8px;font-size:12px;color:#ffdfab}
+.r71 button:hover:not(:disabled){background:#5b452c}
+.r71 button:disabled{opacity:.52;cursor:default}
+.r71-menu{position:absolute;bottom:calc(100% + 5px);right:0;max-width:320px;gap:5px;padding:12px;z-index:11}
+.r71-menu b{flex-basis:100%}
+.r71-cost,.r7-command p.r71-cost{color:#95e3cd}
+.r7-bar [role=tooltip] .r71-denied,.r7-command p.r71-denied{color:#ffae8b}
+.table-main:has(.r71) .r7-command {bottom:181px;max-height:calc(100% - 271px)}
+@container(max-width:670px){.r71-row{gap:4px 7px}.table-main:has(.r71) .r7-command{bottom:216px}}
+@container(min-width:900px){
+  .r7-bar:has(.r71) [role=tooltip] {left:0;transform:none;width:min(280px,47%)}
+}
+.r71-row [data-ready=false] i{color:#d8d0b9;text-shadow:none}
+.r71-row .r71-move progress{display:block;border:0;border-radius:4px;overflow:hidden}
+.r71-move progress::-webkit-progress-bar{background:#37464b}
+.r71-move progress::-webkit-progress-value{background:linear-gradient(90deg,#499b97,#9df4db)}
+.r71 button:focus-visible {outline:2px solid #ffdc7f;outline-offset:1px}
+@container(max-width:670px){.r7-bar:has(.r71)+.r7-command{bottom:216px;max-height:calc(100% - 305px)}}

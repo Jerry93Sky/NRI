@@ -20,7 +20,7 @@ import {withSceneAudience} from '../../realtime/campaignAudience.js';
 import { previewRoute,updateTokenGroup } from './movement.js';
 import { lockOperationReceipt, operationRequestId, saveOperationReceipt } from '../../security/operationReceipts.js';
 
-const movementErrorStatus = { INVALID: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, MOVE_BLOCKED: 409, RESOURCE_LINKED: 409 };
+const movementErrorStatus = { COMBAT_DISTANCE:409, COMBAT_NOT_TURN:409, INVALID: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, MOVE_BLOCKED: 409, RESOURCE_LINKED: 409 };
 
 type LockedTokenContext =
   | { error: 'UNAUTHENTICATED' | 'NOT_FOUND' | 'FORBIDDEN' }

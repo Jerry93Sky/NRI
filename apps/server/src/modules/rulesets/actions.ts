@@ -1,3 +1,4 @@
+import { payRule, settleRule } from '../initiative/economy.js';
 import { randomUUID } from 'node:crypto';
 import { rollServerDie } from '../../domain/serverDice.js';
 import {activeRuleEffects,applyModifiers,baseAfterAction,effectiveRuleValues} from '../inventory/effective.js';
@@ -35,6 +36,7 @@ type Computed = Extract<ReturnType<typeof executeRuleAction>, { ok: true }>['val
 type Character = typeof characters.$inferSelect;
 type Run = typeof ruleRuns.$inferSelect;
 export type ActionRecord = {
+  turnPayment?: {entryId:string;turn:number};
   damage?: ReturnType<typeof resolveTypedDndDamage>;
   boardTarget?: NonNullable<RuleCommand['boardTarget']>;
   hitDamage?: NonNullable<RuleRun['hitDamage']>;
@@ -289,6 +291,7 @@ async function recordPublicResult(ctx: CampaignContext, run: Run) {
 async function applyResult(ctx: CampaignContext, row: Character, run: Run) {
   if (row.revision !== run.expectedRevision || row.archivedAt) fail(409, 'REVISION_CONFLICT');
   if (row.revision === 2147483647) fail(409, 'INVALID_TRANSITION');
+  if(dndEditionForPackage(row))await settleRule(ctx,row.id,run.actionId,run.record.spellId,run.record.turnPayment);
   const result = run.record.result;
   const [updated] = await ctx.tx
     .update(characters)
@@ -401,7 +404,9 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
         if(effect.type==='addState') baseStates.add(effect.id);
         else if(effect.type==='removeState') baseStates.delete(effect.id);
       }
+      const turnPayment=edition ? await payRule(ctx,row.id,input,edition,Boolean(board&&reach&&reach[1]<=5&&!weapon?.ranged)) : undefined;
       const record: ActionRecord = {
+        ...(turnPayment && {turnPayment}),
         pin: exactPin(row),
         audience: action.audience,
         ownerAtExecution: row.ownerUserId,

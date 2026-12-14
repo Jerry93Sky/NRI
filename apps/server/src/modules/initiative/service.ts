@@ -1,3 +1,4 @@
+import { beginTurn } from './economy.js';
 import { idSchema } from '@nri/contracts';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -65,7 +66,7 @@ export function initiativeProjection({ tracker, entries, available }: Snapshot, 
     tracker: { id: tracker.id, active: available && tracker.active, round: available ? tracker.round : 1, version: tracker.version,
       ...(manager && available ? { activeIndex: tracker.activeIndex } : {}),
       currentEntryId: current && (manager || isVisible(current)) ? current.id : null },
-    entries: entries.filter((entry) => manager || isVisible(entry)).map(({ hidden: _hidden, ...entry }) => entry),
+    entries: entries.filter((entry) => manager || isVisible(entry)).map(({ hidden: _hidden, economy: _private, economyRevision: _revision, ...entry }) => entry),
   };
 }
 
@@ -87,6 +88,8 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       if (previous?.active) return { error: 'CONFLICT' } as const;
       const current = await scopedTokens(tx, scene.id, command.input.entries);
       const supplied = command.input.entries.map((entry) => ({ ...entry, tokenId: entry.tokenId?.toLowerCase() ?? null }));
+      const ids=supplied.flatMap(e=>e.tokenId?[e.tokenId]:[]);
+      if(new Set(ids).size!==ids.length)return {error:'INVALID_TOKEN'} as const;
       if (supplied.some(({ tokenId }) => tokenId && !current.has(tokenId))) return { error: 'INVALID_TOKEN' } as const;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
       const state = { sceneId: scene.id, active: true, round: 1, activeIndex: 0 };
@@ -106,6 +109,7 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       entries = await entriesFor(tx, previous.id);
       if (command.action === 'advance' && entries.length === 0) return { error: 'CONFLICT' } as const;
       if (!await commandSessionIsActive(tx, tokenHash)) return { error: 'UNAUTHENTICATED' } as const;
+      const priorEntry = entries[previous.activeIndex]?.id;
       let patch: Partial<Pick<Tracker, 'active' | 'activeIndex' | 'round'>>;
       if (command.action === 'entries') {
         const input = command.input;
@@ -143,6 +147,8 @@ export async function changeInitiative(tokenHash: string, campaignId: string, co
       [next] = await tx.update(initiatives).set({ ...patch, version: previous.version + 1 })
         .where(and(eq(initiatives.id, previous.id), eq(initiatives.version, previous.version))).returning();
       if (!next) throw new Error('Initiative changed while holding the campaign gate');
+      const incoming=entries[next.activeIndex];
+      if(next.active && incoming && (command.action==='advance'||incoming.id!==priorEntry))await beginTurn(tx,incoming.id);
     }
     const action = { start: 'started', advance: 'advanced', stop: 'stopped', entries: 'entries_changed' }[command.action];
     await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action: `initiative.${action}`, targetId: next.id });

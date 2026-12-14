@@ -1,3 +1,4 @@
+import { payMovement } from '../initiative/economy.js';
 import { canMoveToken, idSchema, moveTokenSchema, tokenGroupPatchSchema, updateTokenGroupSchema } from '@nri/contracts';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -17,7 +18,7 @@ type Movement = { expectedGeometryRevision?: number | undefined } & (
   | { kind: 'single'; update: TokenUpdate; waypoints: Array<{x:number;y:number}>; joined: (campaignId: string) => boolean }
   | { kind: 'group'; sceneId: string; updates: TokenUpdate[] });
 
-type Rejection = { error: 'INVALID' | 'UNAUTHENTICATED' | 'NOT_FOUND' | 'FORBIDDEN' | 'CONFLICT' | 'MOVE_BLOCKED'; token?: Projection };
+type Rejection = { error: 'INVALID' | 'UNAUTHENTICATED' | 'NOT_FOUND' | 'FORBIDDEN' | 'CONFLICT' | 'MOVE_BLOCKED' | 'COMBAT_DISTANCE' | 'COMBAT_NOT_TURN'; token?: Projection };
 export type CommittedMovement = {
   kind: Movement['kind'];
   campaignId: string;
@@ -77,7 +78,7 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
     const role = (await lockCampaignRoles(tx, campaignId, [session.userId])).get(session.userId);
     if (!role) return { error: inaccessible };
     const [scene] = await tx.select({ isActive: scenes.isActive, archivedAt: scenes.archivedAt, width: scenes.width,
-      height: scenes.height, gridSize: scenes.gridSize }).from(scenes)
+      height: scenes.height, unitLabel:scenes.unitLabel, unitsPerCell:scenes.unitsPerCell, gridSize: scenes.gridSize }).from(scenes)
       .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, campaignId))).for('share').limit(1);
     const viewing = role === 'PLAYER' && scene ? await isPlayerScene(tx, { id: sceneId, campaignId }, session.userId) : scene?.isActive ?? false;
     if (!scene || !canReadSceneTokens(role, viewing, scene.archivedAt !== null)) {
@@ -131,6 +132,8 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
       }
     }
 
+    const rejected=await payMovement(tx,campaignId,scene,paths,movement.kind==='single'?movement.waypoints:[],preview);
+    if(rejected)return {error:rejected};
     if(preview)return {allowed:true};
     const updated = [];
     for (const { previous, patch, expectedVersion } of changes) {

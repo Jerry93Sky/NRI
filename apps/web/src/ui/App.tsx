@@ -1,3 +1,4 @@
+import { combatError } from '../features/characters/TurnEconomy';
 import { TurnStrip } from '../features/tabletop/TurnStrip';
 import { PlayerDisplays } from '../features/tabletop/PlayerDisplays';
 import { sceneActionTargets } from '../features/characters/boardActionTargets';
@@ -1224,6 +1225,7 @@ export function App() {
   }
 
   function movementMessage(reason: string) {
+    if(combatError(reason,ru))return combatError(reason,ru);
     if (reason === 'MOVE_BLOCKED') return t('movementBlocked');
     if (reason === 'MOVEMENT_OUTCOME_UNKNOWN') return t('movementUnknown');
     if (reason === 'CONFLICT') return t('historyConflict');
@@ -2129,6 +2131,7 @@ export function App() {
             <TokenCharacterActions key={scene.id+actor.id+role} initialToken={actor.id} campaignId={campaign.campaign.id}
               tokens={[actor]} socket={socket} connected={connected} canManage={canManage} viewerId={user.id}
               boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
+                turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
                 aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>rollDice(),
                 sheet:()=>{openCharacters();setPortraitToken(actor.id)},
                 inventory:()=>{openCharacters('characters','inventory');setPortraitToken(actor.id)}
