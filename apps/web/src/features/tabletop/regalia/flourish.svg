@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 34" fill="none">
+<defs>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#6c3a21"/><stop offset=".35" stop-color="#fff3ac"/><stop offset=".53" stop-color="#c88a38"/><stop offset=".8" stop-color="#ffe4a3"/><stop offset="1" stop-color="#632c14"/></linearGradient>
+ <linearGradient id="a"><stop stop-color="#ae7535" stop-opacity="0"/><stop offset=".85" stop-color="#ffd685"/></linearGradient>
+ <radialGradient id="j" cx=".35" cy=".25" r=".72"><stop stop-color="white"/><stop offset=".4" stop-color="#36ffe0"/><stop offset="1" stop-color="#005261"/></radialGradient>
+ <g id="vine">
+ <path fill="url(#a)" d="M0 16h254v2H0zm43 6h159l21-4-20 5z"/>
+ <path fill="url(#gold)" d="M261 18C234 18 246 0 191 6c38-2 22 17 70 12M241 19q-14 3-27 10 14 0 27-10M263 11q-5-7-21-9 10 4 14 10zM146 17l15-3 15 3-15 3z"/>
+ <path stroke="url(#gold)" d="M265 26c-21-19-55 14-67-11-3-7 11-7 7-1m60 3q-12-1-20-9t-24-6m33 16c-19 0-23-20-60-9l-32 8"/>
+ </g>
+</defs>
+<use href="#vine"/><use href="#vine" transform="translate(540) scale(-1 1)"/>
+<path fill="#071521" stroke="url(#gold)" stroke-width="2" d="M270 2l10 11 12 4-12 4-10 11-10-11-12-4 12-4z"/>
+<path fill="url(#j)" stroke="#ffdc90" d="M270 7l7 10-7 10-7-10z"/>
+</svg>

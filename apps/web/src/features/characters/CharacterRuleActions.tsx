@@ -1,5 +1,6 @@
 import { stealthError } from './Stealth';
 import { turnInfo, combatError } from './TurnEconomy';
+import { paint } from './actionArt';
 import { BattleBar, type BattleControls } from './BattleBar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -331,6 +332,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
   const selfArea=spellId==='burning-hands'||spellId==='thunderwave';
   const template=customArea??autoArea;
   const feet=areaFeet??(selfArea?15:20);
+  const [icon,setIcon] = useState(0);
   const [slot, setSlot] = useState('');
   useEffect(()=>{
     setSlot('');setPickedToken('');setAdvantage(false);setDisadvantage(false);
@@ -371,10 +373,11 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
       copy={copy} disabled={disabled||busy} onCommitted={onCommitted}/></aside>}
     {hud && <BattleBar controls={hud} name={hud.name} actions={available} cards={actionCards}
       ru={isRu} translated={localizedDnd} values={hud.values} storage={'r7:'+viewerId+':'+path}
-      choose={s=>{if(slot===s.id){close();return} chooseAction(s.action.id,s.card);setSlot(s.id)}}
+      choose={s=>{if(slot===s.id){close();return} chooseAction(s.action.id,s.card);setIcon(s.icon);setSlot(s.id)}}
       busy={disabled||busy||Boolean(retry)} current={slot} close={close} />}
     {(!hud || slot || retry) && <section key={hud ? slot : 'sheet'} className={'sheet-rule-actions'+(hud?' r7-command':'')} aria-label={copy.title}>
     {hud && <button className="r7-close" disabled={busy||Boolean(retry)} onClick={close} aria-label={isRu?'Закрыть действие':'Close action'}>×</button>}
+    {hud && slot && <i aria-hidden="true" className="ed-command-art" style={paint(icon)}/>}
     {unaware&&<p className="r71-cost">{isRu?'Атака из скрытности · преимущество':'Hidden attack · advantage'}</p>}
     {ambush&&<p className="r71-cost">{isRu?'Засада · реакция':'Ambush · reaction'}</p>}
     {charge&&!ambush&&<div className="r75-charge" data-cost={charge.key}>

@@ -1562,10 +1562,10 @@ export function App() {
       commandHistory.record({before,after,undo:apply(target,from,source.x,source.y),redo});
     }catch(e){setError((e as Error).message==='IN_INITIATIVE'?(language==='ru'?'Завершите инициативу перед переносом':'End initiative before transferring this token'):(e as Error).message);}
   }
-  function openTokenSheet(characterId:string,tokenId:string){
+  function openTokenSheet(characterId:string,tokenId:string,tab:typeof studioTab='sheet'){
     setStudioSection('characters');
     setPortraitToken(tokenId);
-    setStudioTab('sheet');
+    setStudioTab(tab);
     setCharacterStudioSheet(characterId);
     setCharacterStudioScope(currentCharacterStudioScope);
   }
@@ -2145,7 +2145,7 @@ export function App() {
               tokens={[actor]} socket={socket} connected={connected} canManage={canManage} viewerId={user.id}
               boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
                 showZones:setStealthZones,turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
-                preview:setCombatAim,aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>rollDice(),
+                preview:setCombatAim,aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>{rollDice();window.dispatchEvent(new Event('everdoor:show-roll'))},
                 sheet:()=>{openCharacters();setPortraitToken(actor.id)},
                 inventory:()=>{openCharacters('characters','inventory');setPortraitToken(actor.id)}
               }}/>

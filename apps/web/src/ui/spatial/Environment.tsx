@@ -1,3 +1,4 @@
+import { Glyph } from '../../features/tabletop/regalia/Glyph';
 import {useEffect,useState} from 'react';
 import {durability,environmentNames,portable,structure,reachObject,environmentCommand,
   type Environment,type EnvironmentKind,type WorldObject} from '@nri/contracts/spatial';
@@ -72,7 +73,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
   return {pick,inspect:aim?undefined:choose,preview,panel:<>
     {open&&!aim&&!board.aimAt&&env.objects.map(badge)}
     <div className="r73">
-      <button className="r73-toggle" aria-expanded={open} onClick={()=>open?close():choose('')}>◇ Окружение <b>{env.objects.length}</b></button>
+      <button className="r73-toggle" aria-expanded={open} onClick={()=>open?close():choose('')}><Glyph id="compass"/> Окружение <b>{env.objects.length}</b></button>
       {open&&<section aria-label="Интерактивное окружение">
         <header><strong>{actor?.name??'Окружение'}</strong><button onClick={close} aria-label="Закрыть окружение">×</button></header>
         {actor&&initiative?.tracker?.active&&<small className="r75-env-cost">{actor.id!==acting?'Дождитесь своего хода':'Первое простое взаимодействие с предметом бесплатно. Остальные требуют основного действия.'}</small>}
@@ -84,7 +85,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
           <div className="r73-row">{action(aim.op,'Подтвердить',!point||(aim.op!=='place'&&dist>(aim.op==='throw'?6:1.5)))}<button onClick={reset}>Отмена</button></div>
         </div>:<>
           <div className="r73-list">{env.objects.map(o=><button key={o.id} data-object={o.kind} aria-pressed={o===obj} onClick={()=>choose(o.id)}>
-            {symbols[o.kind]} {name(o)} <small>{structure(o)?o.hp+'/'+durability(o.kind):''}</small></button>)}</div>
+            <Glyph id={o.kind}/> {name(o)} <small>{structure(o)?o.hp+'/'+durability(o.kind):''}</small></button>)}</div>
           {!env.objects.length&&<p>На сцене пока нет интерактивных предметов.</p>}
           {obj&&<div className="r73-detail">
             <h4>{environmentNames[obj.kind]} {actor&&' · '+Math.ceil(range*5)+' фт'}</h4>

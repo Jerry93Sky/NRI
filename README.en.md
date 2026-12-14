@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R7.4.2 · Tabletop interface](docs/releases/R742_TABLE.md) · hero portrait, d20, turn order, ability cards and equipment in the 3D scene.
+
 [R7.4.1 · Player and GM turns](docs/releases/R741_TURNS.md) · end your own turn, GM-controlled NPCs and hotbar filters by action cost.
 
 [R7.4 · 3D combat](docs/releases/R74_COMBAT.md) · targeting, attack animations, spell templates and GM damage review in the opt-in Alder Ford scene.

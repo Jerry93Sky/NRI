@@ -1,3 +1,5 @@
+import { paint, symbol } from './actionArt';
+import { spellArt } from './spellArt';
 import type { RuleActionsResponse } from '@nri/contracts/rule-http';
 import { dndOptionName, dndWeaponName } from './dndPresentationCopy';
 
@@ -9,6 +11,7 @@ export type ActionCard = {
   note: string;
   style: 'weapon' | 'spell';
   spellId?: string;
+  icon?: number;
   target: 'board' | 'self' | 'manual';
 };
 
@@ -24,7 +27,7 @@ export function getTabletopActionCards(actions: readonly Action[], ru: boolean, 
       const { name, ability, damageDice, reach } = action.attackCard;
       const dice = `${damageDice.count}${ru ? 'к' : 'd'}${damageDice.sides}`;
       weapons.push({
-        id: action.id, actionId: action.id, name: dndWeaponName(name, ru), style: 'weapon',
+        id: action.id, actionId: action.id, name: dndWeaponName(name, ru), style: 'weapon', icon: symbol(action.id+' '+name,0),
         note: [dndOptionName(ability, ability === 'strength' ? 'Strength' : 'Dexterity', ru), dice, range(reach, ru)].join(' · '),
         target: 'board',
       });
@@ -42,6 +45,7 @@ export function getTabletopActionCards(actions: readonly Action[], ru: boolean, 
       const card: ActionCard = {
         id: spell.id, actionId: action.id, spellId: spell.id, name: dndOptionName(spell.id, spell.label, ru),
         note: source + ' · ' + detail + reminder, style: 'spell', target,
+        icon: spellArt(spell.id,ru)?.icon ?? symbol(spell.id,26),
       };
       // Prefer a supported attack to a generic cast of the same prepared spell.
       if (!spells.has(spell.id) || target === 'board') spells.set(spell.id, card);
@@ -68,6 +72,8 @@ export function TabletopActionCards({ cards, picked, choose, ru }: {
       <div className="tabletop-action-grid">{entries.map(card =>
         <button type="button" className="tabletop-action-card" key={card.id}
           aria-pressed={picked === card.id} onClick={() => choose(card)}>
+          <i className="ed-card-art" aria-hidden="true"
+            style={paint(card.icon ?? 0)}/>
           <strong>{card.name}</strong><span>{card.note}</span>
         </button>
       )}</div>

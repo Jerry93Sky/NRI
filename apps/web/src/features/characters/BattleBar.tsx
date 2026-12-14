@@ -1,18 +1,23 @@
 import { StealthPanel, type ShowZones, type StealthControls } from './Stealth';
 import { TurnEconomy, turnInfo, type TurnControls } from './TurnEconomy';
 import { spellArt } from './spellArt';
-import spellAtlas from './spells.png';
+import { paint, symbol } from './actionArt';
 import { useEffect, useRef, useState } from 'react';
 import type { RuleActionsResponse } from '@nri/contracts/rule-http';
 import type { ActionCard } from './TabletopActionCards';
 import { dndActionDescription, dndActionName, dndOptionName } from './dndPresentationCopy';
 import './battle.css';
 import './turn-ui.css';
+import { Seals } from '../tabletop/regalia/Seals';
+import '../tabletop/regalia/table.css';
 
 export type BattleControls = {
   showZones?:ShowZones; stealth?:StealthControls;
   turnVersion:number;
   turn?:TurnControls;
+  portrait?: string | null | undefined;
+  maximum?: unknown;
+  defence?: unknown;
   sheet: () => void;
   inventory: () => void;
   dice: () => void;
@@ -22,24 +27,6 @@ export type BattleControls = {
 };
 type Action = RuleActionsResponse['actions'][number];
 type Slot = { id: string; label: string; detail: string; cost: string; icon: number; group: number; action: Action; card?: ActionCard };
-const art: [RegExp,number][] = [
-  [/crossbow|bow|arrow|ranged/,1],[/mace|hammer|club|flail/,2],[/axe|halberd/,3],[/dagger|knife|sickle/,4],[/staff|shillelagh/,5],
-  [/sacred-flame|smite/,33],[/fire|flame|burning/,6],[/frost|ice|cold/,7],[/shock|thunder|lightning|witch-bolt/,8],
-  [/guiding-bolt|radiant|star/,9],[/poison|necrotic|death|inflict/,10],[/missile|eldritch|blast/,11],
-  [/shield-of-faith|bless|protection/,12],[/heal|cure|lay-on-hands|second-wind/,13],[/mage-hand|touch/,14],
-  [/light|sun/,15],[/sleep|dark|hex|bane/,16],[/bard|inspiration|music|performance|mockery/,17],
-  [/rage|intimidation/,18],[/defense|defence|parry|guard/,19],[/dash|acrobat|jump|speed|movement/,20],
-  [/perception|insight|investigation|detect/,21],[/stealth|hide|sneak|deception/,22],[/sleight|thieves/,23],
-  [/potion|medicine/,24],[/rest|recover/,28],[/unarmed|martial|flurry|strength|athletics/,30],
-  [/surge|extra-attack/,31],[/vine|entangle|druid|nature|thorn|animal|survival/,32],[/shield|ward|armor|armour/,34],
-  [/arcana|magic|wizard/,35],[/save|check/,25],[/sword|weapon|attack/,0],
-];
-function symbol(key: string, fallback: number) {
-  return art.find(([pattern]) => pattern.test(key.toLowerCase()))?.[1] ?? fallback;
-}
-export function paint(icon: number) {
-  return { ...(icon >= 36 && {backgroundImage:'url('+spellAtlas+')'}), backgroundPosition: (icon % 6) * 20 + '% ' + Math.floor((icon%36) / 6) * 20 + '%' };
-}
 function read(key: string) {
   try {
     const ids: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -76,7 +63,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
     for (const card of related) {
       const info=card.spellId ? spellArt(card.spellId,ru) : undefined;
       slots.push({id: card.style+':'+card.id, action, card, label:card.name, detail:info ? info.note+' '+card.note : card.note, cost,
-        group:card.style==='weapon'?1:2, icon:info?.icon ?? symbol(card.spellId ?? action.id+' '+(action.attackCard?.name ?? ''),card.spellId?26:0)});
+        group:card.style==='weapon'?1:2, icon:card.icon ?? 0});
     }
     if (related.length || cards.length && action.spells?.length && action.spells.every(s=>cards.some(c=>c.spellId===s.id))) continue;
     const group = /-check$|-save$/.test(action.id)||combat&&/^(weapon-(damage|critical)-|martial-arts-damage)/.test(action.id) ? 4 : action.spells?.length ? 2 : /attack/.test(action.id) ? 1 : 3;
@@ -135,6 +122,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
     <button className="r7-art utility" style={paint(id)} aria-label={label} title={label} disabled={disabled} onClick={run}/>;
   return <div ref={root} className={'r7-bar'+(mini?' mini':'')} role="region" aria-label={local('Быстрые действия','Hotbar')}>
 
+    {!mini&&<Seals controls={controls} name={name} hp={hp} ru={ru}/>}
     {controls.turn&&!mini&&<TurnEconomy turn={controls.turn} ru={ru} busy={busy} filter={price}
       choose={key=>{setPrice(v=>v===key?'':key);setFilter(0);setPage(0);setTip('');close()}}/>}
     {hover&&!mini&&<div role="tooltip" id="r7-tip"><i className="r7-art" style={paint(hover.icon)}/>

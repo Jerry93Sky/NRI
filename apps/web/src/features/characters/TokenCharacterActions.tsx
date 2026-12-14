@@ -27,7 +27,7 @@ export function TokenCharacterActions({ hud, campaignId, tokens, socket, connect
   viewerId?: string;
   boardTokens?: readonly PublicToken[];
   pickBoardTarget?: (select: (id: string) => void) => void;
-  onOpenSheet: (characterId: string, tokenId: string) => void;
+  onOpenSheet: (characterId: string, tokenId: string, tab?: 'sheet' | 'inventory') => void;
 }) {
   const { t, i18n } = useTranslation();
   const copy = i18n.language.startsWith('ru') ? russian : english;
@@ -175,10 +175,13 @@ export function TokenCharacterActions({ hud, campaignId, tokens, socket, connect
     if (!selected || !connected) return null;
     const ru = i18n.language.startsWith('ru');
     if (!sheet || sheet.character.pin.formatVersion !== 2 || sheet.character.archivedAt)
-      return <BattleBar controls={{...hud,stealth,turn}} storage="" name={selected.name} actions={[]} cards={[]} values={{}} ru={ru}
+      return <BattleBar controls={{...hud,stealth,turn,portrait:selected.imageAssetId}} storage="" name={selected.name} actions={[]} cards={[]} values={{}} ru={ru}
         translated={false} choose={()=>{}} close={()=>{}} busy={disabled} current="" />;
     return <CharacterRuleActions key={sheet.character.id} path={base+'/characters/'+sheet.character.id}
-      hud={{...hud,stealth,turn,sheet:()=>onOpenSheet(sheet.character.id,tokenId),name:sheet.character.name,values:sheet.character.values}} revision={sheet.character.revision}
+      hud={{...hud,stealth,turn,portrait:selected.imageAssetId,
+        maximum:sheet.character.derived['hit-points-max'],defence:sheet.character.derived['armour-class'],
+        inventory:()=>onOpenSheet(sheet.character.id,tokenId,'inventory'),
+        sheet:()=>onOpenSheet(sheet.character.id,tokenId),name:sheet.character.name,values:sheet.character.values}} revision={sheet.character.revision}
       manager={canManage} disabled={disabled} refresh={journalRevision} onCommitted={()=>void load()}
       viewerId={viewerId} board={board} packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}/>;
   }

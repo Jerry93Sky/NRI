@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+ <radialGradient id="night"><stop stop-color="#29707e"/><stop offset="1" stop-color="#06121e"/></radialGradient>
+ <linearGradient id="gold" x2=".8" y2=".6"><stop stop-color="#7c4c22"/><stop offset=".3" stop-color="#ffe4a0"/><stop offset=".56" stop-color="#ab6e2d"/><stop offset=".88" stop-color="#ffdc97"/><stop offset="1" stop-color="#854725"/></linearGradient>
+ <linearGradient id="sea" x2=".75" y2="1"><stop stop-color="#3b9698"/><stop offset=".45" stop-color="#15455b"/><stop offset="1" stop-color="#071220"/></linearGradient>
+ <path id="kite" d="M64 7Q48 23 16 22q3 76 48 98 45-22 48-98Q80 23 64 7Z"/>
+ <path id="barb" d="M57 54 28 37q2 13 19 23l-13-3q3 11 19 14l-11 1 16 14Z"/>
+</defs>
+<rect width="128" height="128" rx="8" fill="url(#night)"/>
+<g transform="rotate(10 64 64)">
+<use href="#kite" fill="url(#sea)" stroke="url(#gold)" stroke-width="8"/>
+<use href="#kite" fill="none" stroke="#fff1bc" stroke-width="1.25" transform="translate(8 8) scale(.875)"/>
+<path d="M64 12v102q38-19 44-88Z" fill="#06041c" opacity=".3"/>
+<g fill="url(#gold)" stroke="#ffedb9" stroke-width=".6">
+<use href="#barb"/><use href="#barb" transform="translate(128) scale(-1 1)"/>
+<path d="M64 20 73 56 94 61 73 67 64 105 55 67 34 61 55 56Z"/>
+<circle cx="64" cy="61" r="13"/>
+</g>
+<path d="M64 46 74 61 64 76 54 61Z" fill="#0b9da7" stroke="#221c11" stroke-width="2"/>
+<path d="M64 50 71 60 56 62Z" fill="#9ffff1"/>
+</g></svg>

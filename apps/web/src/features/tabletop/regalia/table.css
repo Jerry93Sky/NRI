@@ -1,0 +1,24 @@
+@import './surface.css';
+@import './hero.css';
+@import './village.css';
+@import './folio.css';
+
+/* Shared palette for both board projections. Local overrides keep card costs semantic. */
+.table-main,body.studio-open dialog {
+  --ed-light: #ffe4a0;
+  --ed-gold: #cb9951;
+  --ed-aqua: #80f5eb;
+  --ed-display: Georgia, 'Times New Roman', serif;
+  --ed-enamel:
+    radial-gradient(ellipse at 50% 0, #21506675, transparent 82%),
+    repeating-linear-gradient(124deg, #fff1 0, transparent .5px 5px),
+    linear-gradient(175deg, #112437, #07111fee 54%, #090e1b 95%, #243445), #09121e;
+  --ed-rim: inset 0 0 0 2px #140f0b, inset 0 0 0 3px #be8d4980, inset 0 5px 9px #88ecff25,
+    inset 0 -7px 10px #0005, 0 2px 0 #36240f, 0 6px 21px #010613a6;
+  --ed-gilding: linear-gradient(168deg, #ffedb9, transparent 35%),
+    linear-gradient(#eaba73, #ffe2a1 45%, #e2ab5d 51%, #c3833a 94%, #ffd989);
+}
+.ed-glyph { color:var(--ed-light); vertical-align:middle; flex:none }
+.table-main :is(.r7-bar,.r7-turn,.r7-command,.studio-full) button:focus-visible {
+  outline:2px solid #affffa; outline-offset:1px;
+}

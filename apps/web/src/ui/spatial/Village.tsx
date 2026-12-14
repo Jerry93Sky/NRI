@@ -1,3 +1,5 @@
+import { Glyph } from '../../features/tabletop/regalia/Glyph';
+import '../../features/tabletop/regalia/table.css';
 import { useEffect, useRef, useState } from 'react';
 import { spatialSceneSchema, studioSchema, type Studio, type Prop } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
@@ -52,6 +54,12 @@ export default function Village(props: Props) {
   const [full, setFull] = useState(!!props.enterStudio);
   const [mode, setMode] = useState(gm && !ctl.initiative.tracker?.active ? 0 : 2);
   const [panel, setPanel] = useState<Panel>('');
+  useEffect(() => {
+    if (!full || mode !== 2) return;
+    const reveal = () => setPanel('roll');
+    window.addEventListener('everdoor:show-roll', reveal);
+    return () => window.removeEventListener('everdoor:show-roll', reveal);
+  }, [full, mode]);
   const [local, setLocal] = useState<Studio>();
   const doc = local && local.revision >= (scene.studio?.revision ?? 0) ? local : scene.studio!;
   const secret = doc.private;
@@ -329,7 +337,8 @@ export default function Village(props: Props) {
     <nav className="ws-dock">
       {items.map((s, i) => (
         <button key={s} onClick={() => fn(i)}>
-          <b>{(items === tools ? ['⛰', '⌂', '♣', '☀', '♞', '❖'] : ['⚄', '♞', '◎', '☀', '▤'])[i]}</b>
+          <b>{mode === 2 ? <Glyph id={i===0?'dice':i===1?'knight':'sun'}/> :
+            (items === tools ? ['⛰', '⌂', '♣', '☀', '♞', '❖'] : ['⚄', '♞', '◎', '☀', '▤'])[i]}</b>
           {s}
         </button>
       ))}
@@ -356,7 +365,7 @@ export default function Village(props: Props) {
   const controls = (
     <div className="ws" data-mode={mode} data-revision={doc.revision}>
       <header>
-        <strong>♧ EVERDOOR</strong>
+        <strong>EVERDOOR</strong>
         <button
           onClick={() => {
             rename('');
@@ -370,7 +379,7 @@ export default function Village(props: Props) {
           (s, i) =>
             (gm || i === 2) && (
               <button key={s} aria-pressed={mode === i} onClick={() => change(i)}>
-                {['⚒', '♟', '⚔'][i]} {s}
+                <Glyph id={i===2?'combat':i===1?'knight':'world'}/> {s}
               </button>
             ),
         )}
@@ -383,7 +392,7 @@ export default function Village(props: Props) {
           </button>}
           <button aria-pressed={follow} title="Переводить камеру к участникам атаки"
             onClick={()=>{localStorage.setItem('everdoor.camera.follow',follow?'off':'on');setFollow(!follow)}}>
-            {follow?'◉ Автофокус':'○ Автофокус'}
+            <Glyph id="focus"/> Автофокус
           </button>
         </>}
         {gm && mode !== 2 && (
@@ -411,7 +420,7 @@ export default function Village(props: Props) {
             setFull(false);
           }}
         >
-          К столу
+          <Glyph id="exit"/> К столу
         </button>
       </header>
       {banner && (

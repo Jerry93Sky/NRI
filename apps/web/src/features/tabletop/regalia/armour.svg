@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+ <radialGradient id="night"><stop stop-color="#29707e"/><stop offset="1" stop-color="#06121e"/></radialGradient>
+ <linearGradient id="mesh"><stop stop-color="#16283c"/><stop offset=".18" stop-color="#9bbdce"/><stop offset=".28" stop-color="#344357"/><stop offset=".49" stop-color="#a1c3d6"/><stop offset=".73" stop-color="#40536a"/><stop offset="1" stop-color="#0b1822"/></linearGradient>
+ <linearGradient id="gold"><stop stop-color="#7c4c22"/><stop offset=".3" stop-color="#ffe4a0"/><stop offset=".56" stop-color="#ab6e2d"/><stop offset=".88" stop-color="#ffdc97"/><stop offset="1" stop-color="#854725"/></linearGradient>
+ <pattern id="rings" width="6" height="8" patternUnits="userSpaceOnUse">
+ <path fill="none" stroke="#010718" stroke-width="1.7" d="M0 0q3 10 6 0M-3 4q3 10 6 0t6 0"/>
+ <path fill="none" stroke="#fafffc" stroke-width=".8" d="M0 2q2 6 4 2M3 6l1 2"/>
+ </pattern>
+ <path id="mail" d="M45 13l-21 7-19 38 21 9 9-14-6 55q36 16 70 0l-6-55 9 14 21-9-19-38-21-7z"/>
+ <g id="pauldron" stroke="url(#gold)" stroke-width="2">
+ <path d="M14 34Q16 16 44 14l-2 14q-10 15-31 16Z" fill="#163249"/>
+ <path d="M11 37Q13 17 42 13l-2 8q-8 9-29 16Z" fill="url(#mesh)"/>
+ <path d="M6 57l21 8m-19-13 22 8" stroke-width="4"/>
+ <path d="M35 42l10 35" stroke="#482413" stroke-width="6"/>
+ </g>
+</defs>
+<rect width="128" height="128" rx="8" fill="url(#night)"/>
+<use href="#mail" fill="url(#mesh)" stroke="#efc979" stroke-width="2"/>
+<use href="#mail" fill="url(#rings)" opacity=".85"/>
+<use href="#pauldron"/><use href="#pauldron" transform="translate(128) scale(-1 1)"/>
+<path d="M42 13Q64 2 86 13q-4 23-22 29-20-9-22-29Z" fill="#131823" stroke="url(#gold)" stroke-width="5"/>
+<path d="M43 14q20 13 42 0" fill="none" stroke="#854522" stroke-width="3"/>
+<path d="M34 75q30 10 60 0l2 11q-33 10-64 0Z" fill="#502215" stroke="url(#gold)" stroke-width="2"/>
+<path d="M55 77h18v14H55z" fill="#42241a" stroke="url(#gold)" stroke-width="3"/>
+<path fill="#51eed9" stroke="#ffdf81" stroke-width="2" d="M64 34l7 11-7 12-7-12z"/>
+<path d="M30 104q33 15 68 0" stroke="url(#gold)" stroke-width="4" fill="none"/>
+</svg>
