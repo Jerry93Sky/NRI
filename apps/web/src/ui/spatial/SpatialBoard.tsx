@@ -2,7 +2,7 @@ import {CombatTag} from './CombatTag';
 import { useEnvironment } from './Environment';
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import {areaContains} from '@nri/contracts';
-import { type SpatialScene } from '@nri/contracts/spatial';
+import { innDoor, inInn, type SpatialScene } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
 import type { TableCanvasProps } from '../TableCanvas';
 import { TokenHud, type TokenPick } from '../../features/tabletop/TokenHud';
@@ -71,6 +71,17 @@ export default function SpatialBoard({
     token?: PublicToken | undefined;
   } | null>(null);
   const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
+  const entrance=board.village&&!photo&&!editingWorld&&!placeWorld&&!board.aimAt&&!board.onPlaceAt&&
+    scene.segments.some(s=>innDoor(s)&&s.open);
+  const walker=entrance&&(selected??board.tokens.find(t=>t.sceneId===board.sceneId&&t.ownerUserId===board.viewAsUserId&&access(t)&&!t.hidden&&Math.hypot(t.x-21,t.y-30)<=2));
+  async function cross(t:PublicToken){
+    if(busy||!access(t))return;
+    setBusy(true);setPick(null);setFailure(false);
+    try{
+      const ok=await board.onMove(t,21,inInn(t)?31:29);
+      if(ok!==true)setFailure(true);
+    }catch{setFailure(true)}finally{setBusy(false)}
+  }
   useLayoutEffect(() => {
     try {
       const app = create(
@@ -218,6 +229,10 @@ export default function SpatialBoard({
     >
       {overlay}
       {world.panel}
+      {walker&&access(walker)&&Math.hypot(walker.x-21,walker.y-30)<=2&&
+        <button className="inn-cross" disabled={busy} onClick={()=>void cross(walker)}>
+          {inInn(walker)?'Выйти на улицу':'Войти в трактир'} · {walker.name}
+        </button>}
       <canvas
         key={quality}
         data-testid="spatial-board"

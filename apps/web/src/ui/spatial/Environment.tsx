@@ -1,6 +1,6 @@
 import { Glyph } from '../../features/tabletop/regalia/Glyph';
 import {useEffect,useState} from 'react';
-import {durability,environmentNames,portable,structure,reachObject,environmentCommand,
+import {innDefaults,innFixtures,inInn,durability,environmentNames,portable,structure,reachObject,environmentCommand,
   type Environment,type EnvironmentKind,type WorldObject} from '@nri/contracts/spatial';
 import {api} from '../../services/api';
 import type {TableCanvasProps} from '../TableCanvas';
@@ -44,11 +44,11 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
     if(aim.op==='place'&&aim.kind==='bridge'&&ford)return true;
     target({x:Math.round(p.x/16)/2,y:Math.round(p.y/16)/2});fail('');return true;
   }
-  async function send(op:string){
+  async function send(op:string,fixture?:keyof typeof innDefaults){
     if(!env||busy)return;
     const stamp={version:env.version},source={tokenId:actor?.id,tokenVersion:actor?.version};
     const command=environmentCommand.safeParse({...stamp,op,...(
-      op==='tick'?{}:op==='restore'||op==='remove'?{id}:
+      op==='inn'?{...source,fixture}:op==='tick'?{}:op==='restore'||op==='remove'?{id}:
       aim?.op==='place'?{kind:aim.kind,across,point}:aim?{...source,point,id:aim.item.id,itemVersion:aim.item.version}:
       {...source,id})});
     if(!command.success){fail('Проверьте фигуру и точку на карте.');return}
@@ -70,13 +70,25 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
     onClick={()=>choose(o.id)}>{!o.hp?'×':o.burning?'♨':symbols[o.kind]}</button>;
   const preview=open&&!board.aimAt?(aim&&point?{...point,radius:aim.op==='throw' ? .75 : .45,...(aim.op==='throw'&&actor&&{from:{x:actor.x,y:actor.y}})}:
     obj?.kind==='chandelier'&&obj.hp?{x:obj.x,y:obj.y,radius:1.5}:undefined):undefined;
+  const inn=env.inn??innDefaults;
+  const labels={hearth:inn.hearth?'Погасить очаг':'Разжечь очаг',chest:inn.chest?'Закрыть сундук':'Открыть сундук',candles:inn.candles?'Погасить свечи':'Зажечь свечи'};
+  const inside=ford&&actor&&inInn(actor)&&!aim&&!board.aimAt;
+  const keys=Object.keys(innFixtures) as (keyof typeof innFixtures)[];
+  const near=(k:keyof typeof innFixtures)=>actor&&Math.hypot(actor.x-innFixtures[k].x,actor.y-innFixtures[k].y)<=1.75;
   return {pick,inspect:aim?undefined:choose,preview,panel:<>
+    {inside&&keys.map(k=><button key={k} className="r73-pin inn-pin" data-inn={k}
+      aria-label={labels[k]} title={labels[k]+(near(k)?'':' · подойдите ближе')}
+      disabled={!near(k)||busy} ref={el=>{if(el)anchors.set('inn-'+k,el);else anchors.delete('inn-'+k)}}
+      onClick={()=>{choose('');void send('inn',k)}}>{k==='hearth'?'♨':k==='chest'?'▣':'✧'}</button>)}
     {open&&!aim&&!board.aimAt&&env.objects.map(badge)}
     <div className="r73">
       <button className="r73-toggle" aria-expanded={open} onClick={()=>open?close():choose('')}><Glyph id="compass"/> Окружение <b>{env.objects.length}</b></button>
       {open&&<section aria-label="Интерактивное окружение">
         <header><strong>{actor?.name??'Окружение'}</strong><button onClick={close} aria-label="Закрыть окружение">×</button></header>
         {actor&&initiative?.tracker?.active&&<small className="r75-env-cost">{actor.id!==acting?'Дождитесь своего хода':'Первое простое взаимодействие с предметом бесплатно. Остальные требуют основного действия.'}</small>}
+        {inside&&<><h4>Ольховый брод · Трактир</h4>
+        <div className="r73-row">{keys.map(k=><button key={k} disabled={!near(k)||busy} onClick={()=>void send('inn',k)}>{labels[k]}</button>)}</div>
+        <p>Подойдите к предмету, чтобы воспользоваться им.</p></>}
         {aim?<div>
           <h4>{aim.op==='place'?'Разместить':aim.op==='throw'?'Бросить':'Положить'} · {environmentNames[aim.op==='place'?aim.kind:aim.item.kind]}</h4>
           <p>{aim.op==='place'&&ford&&aim.kind==='bridge'?'Заменит каменный пролёт на переправе.':'Выберите точку на земле или фигуру.'}</p>

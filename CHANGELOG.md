@@ -1,5 +1,9 @@
 # Changelog
 
+## Alder Ford · 2026-12-14
+
+[Interactive Dusk inn](docs/releases/ALDER_INN.md) with shared room state, furniture collision and four owner-created dining models.
+
 ## Spatial review · 2026-12-14
 
 [Server-backed hero appearances and automatic placement](docs/releases/HERO_FIGURES.md), migration 0059, optional owner-created Raider V5.

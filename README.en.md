@@ -1,5 +1,7 @@
 # NRI Platform
 
+Alder Ford village now includes the [Dusk inn](docs/releases/ALDER_INN.md). Open the door near a hero and enter together on the same board.
+
 On the active Alder Ford 3D map, open My heroes (Мои герои) to dress an owned character or create a freeform sheet and figure. [Checks and limits](docs/releases/HERO_FIGURES.md).
 
 [Unified build](docs/releases/UNIFIED_BUILD.md) · server-backed 3D studio and local hero appearance editor. Copies preserve scene layouts. Starting an encounter reveals enemies in a single transaction.

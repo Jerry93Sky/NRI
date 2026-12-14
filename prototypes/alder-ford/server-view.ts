@@ -11,11 +11,12 @@ import * as T from 'three';
 import { fordPlan } from './ford-plan';
 import { studioLayer, type Layout } from './studio-layer';
 import { flat, demo, heightSampler } from './atlas';
-import { same, cell, key, terrain, edge, role, foundation, groundMap } from './world';
-import { field, model, rooms, paint, bridgeModel, tint } from './scenery';
+import { same, cell, terrain, edge, role, foundation, groundMap } from './world';
+import { field, model, paint, bridgeModel, tint } from './scenery';
 import { outdoorScale } from './dimensions';
 import { metre, sill } from './units';
-import { porch } from './porch';
+import {makeInn,innHeight} from './inn';
+import {inInn,innDoor,innFixtures} from '../../packages/contracts/src/inn';
 import { deckHeight } from './spans';
 import { batchStatic } from './batches';
 import { graphics } from './graphics';
@@ -41,6 +42,7 @@ type Token = Point & {
   resources: ({ label: string; current: number; maximum: number } | null)[];
 };
 type Board = {
+  viewAsUserId?:string;
   spellArea?:{x:number;y:number;width:number;rotation:number;kind:string}|undefined;
   combatCue?:CombatCue;
   combatFocus?:boolean;
@@ -58,7 +60,7 @@ const px = 64;
 const toWorld = (n: number) => n / px - 15;
 const toPixel = (n: number) => (n + 15) * px;
 
-function village(scene: T.Scene, blank: boolean) {
+function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedule:()=>void,failed:()=>void) {
   const atlas = blank ? flat() : demo(),
     map = atlas.layers[1],
     ground = groundMap(map);
@@ -68,7 +70,7 @@ function village(scene: T.Scene, blank: boolean) {
     ground.get(cell({ x: Math.floor(x), z: Math.floor(z) })) === 'bridge' ? deckHeight : height(x, z);
   const bridge=bridgeModel(map);
   const props=environmentLayer(scene,groundHeight,bridge,blank);
-  const floor=props.floor;
+  const floor=(x:number,z:number)=>blank?props.floor(x,z):innHeight(x,z)??props.floor(x,z);
   setFootSurface(floor);
   const geo = field.geometry,
     v = geo.attributes.position;
@@ -76,70 +78,34 @@ function village(scene: T.Scene, blank: boolean) {
   v.needsUpdate = true;
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  const buildings = rooms(map),
-    staticParts = new T.Group(),
-    objects = new T.Group(),
-    interior = new T.Group();
+  const staticParts=new T.Group(),objects=new T.Group();
+  const inn=blank?undefined:makeInn(scene,canvas,()=>canvas.dataset.innModel==='fallback'?failed():schedule());
   const landscape=paint(map,false,height);
   const rail=landscape.getObjectByName('ford-parapet');
   if(rail)bridge.add(rail);
-  scene.add(field,landscape,bridge,objects,staticParts,interior);
+  scene.add(field,landscape,bridge,objects,staticParts);
   if(!blank) scene.add(understory(ground,height,blank));
-  const door = map.find((p) => p.kind === 'door' && p.x === -5 && p.z === 0)!;
-  const leaves = (blank ? [] : [false, true]).map((open) => {
-    const g = model(door, open);
-    g.scale.y = 0.39;
-    g.add(porch());
-    scene.add(g);
-    return g;
-  });
-  for (const h of buildings) {
-    h.roof.scale.y = 0.39;
-    const facade = new T.Group();
-    for (const p of atlas.layers[2]) if (edge(p.kind) && h.border.has(key(p))) facade.add(model(p));
-    h.roof.position.y = 2.3 * 0.39;
-    h.roof.add(facade);
-    scene.add(h.roof);
-  }
   for (const p of map) {
-    if (terrain(p.kind) || role(p.kind) || p === door) continue;
+    if (terrain(p.kind) || role(p.kind) || edge(p.kind) || ground.get(cell(p))==='wood') continue;
     const g = model(p, false, false, ground);
-    if (edge(p.kind)) g.scale.y = 0.39;
-    else g.scale.multiplyScalar(outdoorScale(p.kind));
+    g.scale.multiplyScalar(outdoorScale(p.kind));
     g.position.y = height(g.position.x, g.position.z) + (foundation(p) ? sill - 0.32 * g.scale.y : 0);
     g.userData.p = p;
     g.userData.units = outdoorScale(p.kind);
-    if (!edge(p.kind) && ground.get(cell(p)) === 'wood') interior.add(g);
-    else objects.add(g);
+    objects.add(g);
   }
   batchStatic(objects, staticParts);
   const air = climate(scene);
   air.bind(objects, map, [], scene);
   tint(false, 0, false);
   return {
-    air,objects,
+    air,objects,inn,
     props,
     floor,
     change(board: Board, snapshot: Snapshot) {
       if (blank) return;
-      const open = snapshot.segments.some(
-        (s) =>
-          s.kind === 'DOOR' &&
-          s.open &&
-          s.start.y === 960 &&
-          s.end.y === 960 &&
-          Math.min(s.start.x, s.end.x) === 640,
-      );
-      leaves[0].visible = !open;
-      leaves[1].visible = open;
-      interior.visible =
-        open ||
-        board.tokens.some(
-          (t) =>
-            t.sceneId === board.sceneId &&
-            ground.get(cell({ x: Math.floor(t.x / 2) - 15, z: Math.floor(t.y / 2) - 15 })) === 'wood',
-        );
-      buildings.forEach((h) => (h.roof.visible = !interior.visible));
+      const open=snapshot.segments.some(s=>innDoor(s)&&s.open);
+      inn?.change(open,open||board.tokens.some(t=>t.sceneId===board.sceneId&&t.opacity&&inInn(t)),snapshot.environment?.inn);
     },
   };
 }
@@ -247,7 +213,7 @@ export function startVillage(
     sun.shadow.camera.updateProjectionMatrix();
   }
   scene.add(new T.HemisphereLight('#d8e6ff', '#9992ac', 1.04), sun, rim);
-  const land = village(scene, blank);
+  const land = village(scene, blank,canvas,schedule,failed);
   const fx=magic(scene,new T.Group(),p=>new T.Vector3(p.x,land.floor(p.x,p.z),p.z));
   const template=new T.Group();
   scene.add(template);
@@ -264,7 +230,7 @@ export function startVillage(
     return {fill,line,kind};
   });
   const recent=new Set<string>();
-  let follow:T.Vector3|undefined;
+  let follow:T.Vector3|undefined,innFocus:T.Vector3|undefined,atInn=false;
   const sight=visionMesh(scene,toWorld,land.floor);
   const layer = studioLayer(scene, land.floor, sun);
   const figures = new Map<string, ReturnType<typeof actor>>();
@@ -342,7 +308,7 @@ export function startVillage(
       playing = !!board.studioPlay;
       studioMode = !!board.studioMode;
       focus.set(studioMode && !blank ? -3.45 : 0.5, 0, studioMode && !blank ? 2 : 0.4);
-      const hero=playing&&board.tokens.find(t=>t.id===board.selectedTokenIds[0]||t.ownerUserId);
+      const hero=playing&&(board.tokens.find(t=>t.id===board.selectedTokenIds[0])??board.tokens.find(t=>t.ownerUserId&&t.ownerUserId===board.viewAsUserId)??board.tokens.find(t=>t.ownerUserId));
       if(hero)focus.set(hero.x/2-15,0,hero.y/2-15);
       span = studioMode ? 13.5 : playing ? (blank ? 8.2 : 13) : 18;
       angle = studioMode ? -0.45 : playing ? -0.38 : 0.46;
@@ -459,6 +425,13 @@ export function startVillage(
     }
     canvas.dataset.heroFigures=String([...figures.values()].filter(f=>f.marker.startsWith('{')).length);
     land.change(board, projection);
+    const inside=!!land.inn&&playing&&board.tokens.some(t=>t.sceneId===board.sceneId&&inInn(t)&&
+      (t.id===board.selectedTokenIds[0]||t.ownerUserId===board.viewAsUserId&&!!t.ownerUserId));
+    if(inside!==atInn){
+      atInn=inside;
+      innFocus=playing?new T.Vector3(inside?-5.5:-4.5,0,inside?-2:.65):undefined;
+      if(playing){desiredSpan=inside?Math.max(11.9,6.85*canvas.clientWidth/Math.max(1,canvas.clientHeight)):12.8;desiredAngle=inside?-.09:-.37}
+    }
     schedule();
   }
   const clock = frameClock();
@@ -491,6 +464,10 @@ export function startVillage(
       view();
     }
     light.frame(elapsed,focus);
+    if(innFocus){
+      focus.lerp(innFocus,reduced?1:1-Math.exp(-dt*7));view();
+      if(focus.distanceTo(innFocus)<.01)innFocus=undefined;
+    }
     if(follow){
       focus.lerp(follow,1-Math.exp(-dt*9));
       camera.position.set(28*Math.sin(angle),23,28*Math.cos(angle)).add(focus);
@@ -546,6 +523,10 @@ export function startVillage(
       if (id === selected) visible.unshift(root);
       else visible.push(root);
     }
+    land.inn?.tick(reduced?1:dt,reduced?0:elapsed);
+    if(land.inn&&canvas.dataset.innView==='inside'){
+      for(const [id,p] of Object.entries(innFixtures))points.set('inn-'+id,screen({x:p.x*32,y:p.y*32}));
+    }
     land.props.animate(reduced?1:dt,elapsed);
     for(const o of dynamic?.objects??[]){
       const x=o.x/2-15,z=o.y/2-15;
@@ -594,7 +575,7 @@ export function startVillage(
     projection,
     update,
     pan(dx: number, dy: number) {
-      follow=undefined;
+      innFocus=follow=undefined;
       const f = span / canvas.clientWidth;
       focus.x = T.MathUtils.clamp(
         focus.x - f * (dx * Math.cos(angle) + dy * Math.sin(angle) * 1.58),
@@ -616,6 +597,7 @@ export function startVillage(
       view();schedule();
     },
     camera(action: string) {
+      innFocus=undefined;
       if (action === 'fit') {
         desiredSpan = 18;
         desiredAngle = 0.46;
@@ -634,7 +616,7 @@ export function startVillage(
       for(const {fill,line} of shapes){fill.geometry.dispose();line.geometry.dispose()}
       template.removeFromParent();surface.dispose();border.dispose();
       finish.dispose();fx.dispose();light.dispose();reflect.dispose();
-      land.props.clear();land.air.dispose();
+      land.inn?.dispose();land.props.clear();land.air.dispose();
       arc.geometry.dispose();arc.material.dispose();
       area.geometry.dispose();area.material.dispose();
       layer.dispose();

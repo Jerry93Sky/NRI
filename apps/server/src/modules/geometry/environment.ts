@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { and,eq,isNull,sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Server } from 'socket.io';
-import { durability,environmentNames,environmentSchema,extent,portable,structure,worldObjectSchema,
+import { inInn,innDoor,innDefaults,innFixtures,durability,environmentNames,environmentSchema,extent,portable,structure,worldObjectSchema,
   type EnvironmentCommand,type EnvironmentKind,type WorldObject,type Environment } from '@nri/contracts/spatial';
 import { blankItem } from '@nri/contracts/item-studio';
 import { dndEditionForPackage } from '@nri/contracts/dnd';
@@ -26,7 +26,7 @@ import { readGeometrySettings } from './service.js';
 import { demoScene,publicSegments } from './spatial.js';
 
 const stored=worldObjectSchema.extend({definition:z.uuid().optional(),itemVersion:z.int().optional()});
-const dataSchema=z.strictObject({flight:environmentSchema.shape.flight,objects:z.array(stored).max(96),log:environmentSchema.shape.log});
+const dataSchema=z.strictObject({inn:environmentSchema.shape.inn,flight:environmentSchema.shape.flight,objects:z.array(stored).max(96),log:environmentSchema.shape.log});
 type Data=z.infer<typeof dataSchema>&{version:number};
 type ObjectState=Data['objects'][number];
 type Figure=typeof tokens.$inferSelect;
@@ -40,7 +40,7 @@ async function load(tx:Transaction,sceneId:string):Promise<Data>{
   return row?{...dataSchema.parse(row.document),version:row.revision}:{objects:[],version:0,log:[]};
 }
 async function save(tx:Transaction,sceneId:string,d:Data){
-  const document=dataSchema.parse({flight:d.flight,objects:d.objects,log:d.log}),revision=d.version+1;
+  const document=dataSchema.parse({inn:d.inn,flight:d.flight,objects:d.objects,log:d.log}),revision=d.version+1;
   const [row]=await tx.insert(sceneEnvironment).values({sceneId,revision,document})
     .onConflictDoUpdate({target:sceneEnvironment.sceneId,set:{revision,document},setWhere:eq(sceneEnvironment.revision,d.version)})
     .returning({revision:sceneEnvironment.revision});
@@ -57,7 +57,7 @@ export async function environmentView(tx:Transaction,sceneId:string,campaignId:s
       AND (${manager} OR c.owner_user_id=${userId}) AND i.definition_revision=1
       AND def.sample_key in ('r73:book','r73:bottle','r73:stone') AND i.parent_id IS NULL AND i.equipped_slot IS NULL
       AND (${manager} OR (NOT t.hidden AND t.owner_user_id=${userId}))`);
-  return environmentSchema.parse({flight:d.flight,version:d.version,log:d.log,held:items.rows,
+  return environmentSchema.parse({inn:d.inn,flight:d.flight,version:d.version,log:d.log,held:items.rows,
     objects:d.objects.map(({definition:_,itemVersion:__,...o})=>o)});
 }
 async function definition(ctx:CampaignContext,kind:EnvironmentKind){
@@ -244,8 +244,9 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
       if(!manager&&!await playerSheetControl(tx,campaignId,t.characterId,userId))reject('FORBIDDEN',403);
       const budget=await tokenEconomy(ctx,t.id);
       if(battle&&!budget)reject('ENV_TURN');
-      if(budget)await tokenEconomy(ctx,t.id,{operation:op==='take'||op==='drop'?'object':'action',entryId:budget.entryId,turn:budget.turn,version:budget.version});
-      const point='point' in cmd?cmd.point:o;
+      if(budget)await tokenEconomy(ctx,t.id,{operation:op==='inn'||op==='take'||op==='drop'?'object':'action',entryId:budget.entryId,turn:budget.turn,version:budget.version});
+      if(cmd.op==='inn'&&(!plan.some(innDoor)||!inInn(t)))reject('ENV_BLOCKED');
+      const point=cmd.op==='inn'?innFixtures[cmd.fixture]:'point' in cmd?cmd.point:o;
       if(!point)reject('ENV_STALE');
       const range=op==='shoot'?12:op==='throw'?6:op==='drop'?1.5:1.75;
       const e=o?extent(o):{x:0,y:0};
@@ -253,7 +254,13 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
       if(distance(near,t)>range)reject('ENV_RANGE');
       const px=(p:Point)=>({x:p.x*32,y:p.y*32});
       if(!createSceneSight(scene,[{origin:px(t),radius:1920}],await readVisionBlockers(tx,sceneId)).canSeePoint(px(near)))reject('ENV_BLOCKED');
-      if(op==='take'||'point' in cmd){
+      if(cmd.op==='inn'){
+        const inn=d.inn??={...innDefaults};
+        const key=cmd.fixture;
+        inn[key]=!inn[key];
+        describe(d,key==='chest'?(inn.chest?'Сундук открыт':'Сундук закрыт'):
+          key==='hearth'?(inn.hearth?'Очаг разожжён':'Очаг погашен'):(inn.candles?'Свечи зажжены':'Свечи погашены'));
+      }else if(op==='take'||'point' in cmd){
         if(!t.characterId)reject('ENV_SHEET');
         const cid=t.characterId;
         const [sheet]=await tx.select().from(characters).where(and(eq(characters.id,cid),eq(characters.campaignId,campaignId),

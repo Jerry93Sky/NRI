@@ -1,5 +1,7 @@
 # EVERDOOR · матрица функций и зрелости
 
+[Трактир Dusk](../releases/ALDER_INN.md) · L1 · MANUAL_ACCEPTANCE_PENDING
+
 [Облик и автоматическая фигура](../releases/HERO_FIGURES.md) · L1 · MANUAL_ACCEPTANCE_PENDING · личный герой → серверная карта.
 
 [Единая сборка](../releases/UNIFIED_BUILD.md) · L1 · MANUAL_ACCEPTANCE_PENDING · сборка, редактор героя, копии сцен и совместная подготовка.

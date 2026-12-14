@@ -1,5 +1,7 @@
 # Публикация EVERDOOR
 
+[Alder Inn](ALDER_INN.md) integrates runtime derivatives of 4366958 and 489c762 on unified-build. Fetch and review covered 16 worktrees (15 others clean), no stash, the same 32 historical local commits (30 patch equivalents and two adaptations). Design sources and network experiments stay on their branches. NRI-closure, local databases, credentials and backups are excluded.
+
 Hero figures · [evidence](HERO_FIGURES.md). After fetch, 15 worktrees inspected, other 14 clean, stash empty, same 32 historical local commits (30 patch equivalents and two adaptations). Network experiments and design branches stay separate. Only the runtime derivative from 6c11594 is included. Excluded NRI-closure, local data, accounts, backups and logs.
 
 ## 14.12.2026 · Единая сборка

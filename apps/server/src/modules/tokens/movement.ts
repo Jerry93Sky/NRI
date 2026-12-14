@@ -1,3 +1,4 @@
+import { innDoor,innFixtures,innTables } from '@nri/contracts/spatial';
 import { playerSheetControl } from '../tokens/control.js';
 import { crossesGap } from '../geometry/environment.js';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
@@ -130,13 +131,26 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
         }
       }
       if (settings.obstacleMovementEnabled && paths.length) {
-        const blockers = movementBlockers(await readMovementObstacles(tx, sceneId));
+        const obstacles=await readMovementObstacles(tx, sceneId);
+        const blockers = movementBlockers(obstacles);
+        const furnishing: {x:number;y:number;halfX:number;halfY:number;edges:typeof blockers}[]=[];
+        if(campaignId===spatialDemoCampaignId&&scene.gridSize===32&&scene.width===1920&&scene.height===1920&&obstacles.some(innDoor)){
+          for(const {x,y,halfX:w,halfY:h} of [...Object.values(innFixtures),...innTables]){
+            const corners=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([dx,dy])=>({x:(x+dx!)*32,y:(y+dy!)*32}));
+            furnishing.push({x,y,halfX:w,halfY:h,edges:movementBlockers(corners.map((start,i)=>({kind:'WALL',blocksMovement:true,doorState:null,start,end:corners[(i+1)%4]!})))});
+          }
+        }
         for (const { previous, patch } of paths) {
           let start = { x: previous.x * scene.gridSize, y: previous.y * scene.gridSize };
           const intermediate = movement.kind === 'single' ? movement.waypoints : [];
           for (const point of [...intermediate, { x: patch.x ?? previous.x, y: patch.y ?? previous.y }]) {
             const end = { x: point.x * scene.gridSize, y: point.y * scene.gridSize };
             if (movementIsBlocked({ start, end }, scene, blockers)) return { error: 'MOVE_BLOCKED' };
+            // A legacy placement inside a newly furnished footprint can leave it.
+            for(const f of furnishing){
+              const contains=(p:typeof start)=>Math.abs(p.x/32-f.x)<f.halfX&&Math.abs(p.y/32-f.y)<f.halfY;
+              if(contains(end)||(!contains(start)&&movementIsBlocked({start,end},scene,f.edges)))return {error:'MOVE_BLOCKED'};
+            }
             start = end;
           }
         }
