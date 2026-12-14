@@ -1,3 +1,4 @@
+import { attackStealth } from '../initiative/stealth.js';
 import { payRule, settleRule } from '../initiative/economy.js';
 import { randomUUID } from 'node:crypto';
 import { rollServerDie } from '../../domain/serverDice.js';
@@ -375,8 +376,9 @@ export async function execute(ctx: CampaignContext, key: string, id: string, inp
           throw new RulesFault(422, 'INVALID_ACTION_INPUT');
         await spendInspiration(ctx, id);
       }
-      const circumstances = board?.longRange || input.spendInspiration ? {
-        advantage: Boolean(input.spendInspiration || input.d20?.advantage), disadvantage: Boolean(board?.longRange || input.d20?.disadvantage),
+      const unseen=edition&&await attackStealth(ctx,row.id,input);
+      const circumstances = unseen || board?.longRange || input.spendInspiration ? {
+        advantage: Boolean(unseen || input.spendInspiration || input.d20?.advantage), disadvantage: Boolean(board?.longRange || input.d20?.disadvantage),
       } : input.d20;
       const d20 = dndActionCircumstances(def, action.id, values, states, circumstances);
       const result = runtimeValue(

@@ -194,6 +194,15 @@ export const tokens = pgTable('tokens', {
 }, (t) => [index('tokens_scene_idx').on(t.sceneId), index('tokens_owner_idx').on(t.ownerUserId),
   index('tokens_character_idx').on(t.characterId).where(sql`${t.characterId} IS NOT NULL`),
   check('tokens_dimensions_check', sql`${t.width} BETWEEN 0.25 AND 100 AND ${t.height} BETWEEN 0.25 AND 100 AND ${t.opacity} BETWEEN 0 AND 1 AND ${t.rotation} BETWEEN -360000 AND 360000`), check('tokens_vision_radius_check', sql`${t.visionRadius} BETWEEN 0 AND 64`), check('tokens_resources_check', sql`jsonb_typeof(${t.resources}) = 'array' AND jsonb_array_length(${t.resources}) = 2 AND (${t.resources}->0->>'current')::integer BETWEEN 0 AND (${t.resources}->0->>'maximum')::integer AND (${t.resources}->1->>'current')::integer BETWEEN 0 AND (${t.resources}->1->>'maximum')::integer`)]);
+export const tokenStealth = pgTable('token_stealth', {
+  tokenId: uuid('token_id').primaryKey().references(()=>tokens.id,{onDelete:'cascade'}),
+  sceneId: uuid('scene_id').notNull().references(()=>scenes.id,{onDelete:'cascade'}),
+  version:integer('version').notNull().default(1),
+  data:jsonb('data').$type<{
+    owner:string|null; character:string|null; watch?:boolean; bearing?:number;
+    roll?:number; total?:number; spotted?:string[]; ready?:string;
+  }>().notNull(),
+},t=>[index('token_stealth_scene_idx').on(t.sceneId)]);
 export const sceneBuildingLevels = pgTable('scene_building_levels', {
   sceneId: uuid('scene_id').primaryKey().references(() => scenes.id, { onDelete: 'cascade' }),
   rootSceneId: uuid('root_scene_id').notNull().references(() => scenes.id, { onDelete: 'cascade' }),

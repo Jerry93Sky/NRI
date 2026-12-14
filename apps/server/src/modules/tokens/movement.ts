@@ -1,3 +1,4 @@
+import { noticeMovement } from '../initiative/stealth.js';
 import { payMovement } from '../initiative/economy.js';
 import { canMoveToken, idSchema, moveTokenSchema, tokenGroupPatchSchema, updateTokenGroupSchema } from '@nri/contracts';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
@@ -143,6 +144,7 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
       if (!token) throw new Error('Locked token changed before movement was applied');
       updated.push({ previous, token });
     }
+    if(paths.length)await noticeMovement(tx,sceneId,updated,movement.kind==='single'?movement.waypoints:[]);
     await tx.insert(auditEvents).values(updated.map(({ token }) => ({
       campaignId, actorId: session.userId, action: movement.kind === 'single' ? 'token.moved' : 'token.group_updated', targetId: token.id,
     })));

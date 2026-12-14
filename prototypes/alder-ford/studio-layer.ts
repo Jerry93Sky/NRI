@@ -1,10 +1,11 @@
+import { coverCorners } from '../../packages/contracts/src/spatial';
 import * as T from 'three';
 import { model, studioPaths } from './scenery';
 import { outdoorScale } from './dimensions';
 import { foundation, terrain, type Kind } from './world';
 import { sill } from './units';
 
-type Part = { id: string; kind: Kind; x: number; y: number; scale: number; angle: number; material: number };
+type Part = { coverWidth?:number | undefined; id: string; kind: Kind; x: number; y: number; scale: number; angle: number; material: number };
 export type Layout = {
   props: Part[];
   dusk: boolean;
@@ -164,7 +165,10 @@ export function studioLayer(
       }
     const pts: T.Vector3[] = [];
     const point = (x: number, z: number) => pts.push(new T.Vector3(x, floor(x, z) + 0.03, z));
-    if (doc.area) {
+    const selected=doc.highlight?.length===1?doc.props.find(p=>p.id===doc.highlight?.[0]):undefined;
+    if(selected?.coverWidth){
+      for(const p of coverCorners(selected))point(p.x/64-15,p.y/64-15);
+    }else if (doc.area) {
       const a = doc.area;
       for (let i = 0; i < 64; i++)
         point(

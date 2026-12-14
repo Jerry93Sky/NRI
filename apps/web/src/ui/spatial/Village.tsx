@@ -575,6 +575,11 @@ export default function Village(props: Props) {
                     ))}
                   </div>
                   <label>
+                    {props.ru?'Укрытие для скрытности':'Sight cover'} · {prop.coverWidth ? +(prop.coverWidth*prop.scale).toFixed(2)+(props.ru?' кл.':' cells') : (props.ru?'нет':'off')}
+                    <input type="range" min="0" max="8" step="0.25" value={prop.coverWidth??0}
+                      onChange={e=>select([{...prop,coverWidth:+e.target.value}])}/>
+                  </label>
+                  <label>
                     Масштаб {Math.round(prop.scale * 100)}%
                     <input
                       type="range"

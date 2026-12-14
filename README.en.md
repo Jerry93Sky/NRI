@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R7.2 · 3D stealth](docs/releases/R72_STEALTH.md) · sight cones, cover, readied ambushes and attacks with advantage in Alder Ford.
+
 [R7.1 · Turn economy](docs/releases/R71_ECONOMY.md) · actions, reactions, Dash and remaining movement on the D&D tabletop.
 
 [R7.0 · Combat HUD](docs/releases/R7_HOTBAR.md) · tabletop character actions, painted icons, tooltips and a turn order strip.

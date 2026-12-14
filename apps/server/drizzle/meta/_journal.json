@@ -414,6 +414,13 @@
       "when": 1796767200056,
       "tag": "0056_combat_economy",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796767200057,
+      "tag": "0057_stealth",
+      "breakpoints": true
     }
   ]
 }

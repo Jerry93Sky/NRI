@@ -92,6 +92,7 @@ export default function SpatialBoard({
     if (pick && !board.tokens.some((t) => pick.ids.includes(t.id))) setPick(null);
   }, [board, scene, instant, quality]);
   function select(t: PublicToken, hud = false) {
+    if(board.aimAt){board.aimAt(t.id);return;}
     board.onSelectObjects?.([]);
     board.onSelectTokens([t.id]);
     setFailure(false);
@@ -124,6 +125,7 @@ export default function SpatialBoard({
     const bounds = canvas.current.getBoundingClientRect();
     const p = engine.current.projection.world({ x: e.clientX - bounds.left, y: e.clientY - bounds.top });
     if (p.x < 0 || p.y < 0 || p.x > board.sceneWidth || p.y > board.sceneHeight) return;
+    if(board.aimAt)return;
     if (!d.token && placeWorld) {
       placeWorld(p, e.shiftKey);
       return;

@@ -1,3 +1,4 @@
+import { visionMesh } from '../../../../../prototypes/alder-ford/vision-mesh';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PublicToken } from '@nri/contracts';
@@ -328,6 +329,7 @@ export function startBoard(
     onFailure();
   };
   canvas.addEventListener('webglcontextlost', lost);
+  const sight=visionMesh(world,n=>n*scale.pixel,()=>0);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last = p.objects,
     lastScene = scene;
@@ -342,6 +344,7 @@ export function startBoard(
         last = next.objects;
         lastScene = projection;
       }
+      sight(next.stealthZones,next.tokens);
       const present = new Set<string>();
       for (const t of next.tokens) {
         if (t.sceneId !== next.sceneId) continue;

@@ -1,3 +1,4 @@
+import { visionMesh, type SightZones } from './vision-mesh';
 import { frameClock } from './frame-clock';
 import * as T from 'three';
 import { fordPlan } from './ford-plan';
@@ -24,12 +25,14 @@ type Point = { x: number; y: number };
 type Token = Point & {
   id: string;
   sceneId: string;
+  ownerUserId?:string|null;
   marker?: string;
   rotation: number;
   opacity: number;
   resources: ({ label: string; current: number; maximum: number } | null)[];
 };
 type Board = {
+  stealthZones?: SightZones | undefined;
   studioPlay?: boolean;
   studioMode?: boolean;
   sceneId: string;
@@ -180,6 +183,7 @@ export function startVillage(
   }
   scene.add(new T.HemisphereLight('#d8e6ff', '#9992ac', 1.04), sun, rim);
   const land = village(scene, blank);
+  const sight=visionMesh(scene,toWorld,land.floor);
   const layer = studioLayer(scene, land.floor, sun);
   const figures = new Map<string, ReturnType<typeof actor>>();
   const ring = new T.Mesh(
@@ -240,6 +244,8 @@ export function startVillage(
       playing = !!board.studioPlay;
       studioMode = !!board.studioMode;
       focus.set(studioMode && !blank ? -3.45 : 0.5, 0, studioMode && !blank ? 2 : 0.4);
+      const hero=playing&&board.tokens.find(t=>t.id===board.selectedTokenIds[0]||t.ownerUserId);
+      if(hero)focus.set(hero.x/2-15,0,hero.y/2-15);
       span = studioMode ? 13.5 : playing ? (blank ? 8.2 : 13) : 18;
       angle = studioMode ? -0.45 : playing ? -0.38 : 0.46;
       view();
@@ -257,6 +263,7 @@ export function startVillage(
       checked = projection.segments;
     }
     layer.sync(projection.studio);
+    sight(board.studioMode?undefined:board.stealthZones,board.tokens);
     selected = board.selectedTokenIds[0];
     const alive = new Set<string>();
     for (const t of board.tokens) {
@@ -272,6 +279,12 @@ export function startVillage(
         a.root.position.set(t.x / 2 - 15, 0, t.y / 2 - 15);
         a.heading = (t.rotation * Math.PI) / 180;
         a.root.rotation.y = a.heading;
+      }
+      const fan=board.stealthZones?.find(g=>g.id===t.id)?.outer;
+      if(fan&&fan.length>5){
+        const index=Math.floor(fan.length/4)*2;
+        const dx=fan[index]!-fan[0]!,dz=fan[index+1]!-fan[1]!;
+        if(dx||dz)a.heading=Math.atan2(dx,dz);
       }
       a.dest.set(t.x / 2 - 15, 0, t.y / 2 - 15);
       const hp = t.resources.find((r) => r && r.maximum > 0 && /^(hp|оз|хиты)$/i.test(r.label))?.current;

@@ -70,6 +70,7 @@ const prop = z.strictObject({
   y: z.number().min(0).max(1920),
   angle: z.number().min(-360).max(360),
   scale: z.number().min(0.35).max(2),
+  coverWidth: z.number().min(0).max(8).optional(),
   material: z.int().min(0).max(3),
 });
 const props = z
@@ -103,6 +104,13 @@ export const studioSchema = z.strictObject({
 });
 export type Studio = z.infer<typeof studioSchema>;
 export type Prop = Studio['props'][number];
+// Width is in unscaled five-foot cells. Village Studio uses 32 pixels per cell.
+export function coverCorners(p:Pick<Prop,'x'|'y'|'scale'|'angle'|'coverWidth'>):ScenePoint[]{
+  if(!p.coverWidth)return [];
+  const angle=p.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const w=p.coverWidth*16*p.scale,h=Math.min(8*p.scale,w);
+  return [[-w,-h],[w,-h],[w,h],[-w,h]].map(([x=0,y=0])=>({x:p.x+x*c-y*s,y:p.y+x*s+y*c}));
+}
 export const spatialSceneSchema = z.strictObject({
   studio: studioSchema.optional(),
   sceneId: z.uuid(),

@@ -1,3 +1,4 @@
+import { noticeMovement } from '../initiative/stealth.js';
 import { asc, eq } from 'drizzle-orm';
 import { studioSchema, type Studio, isFordScene, spatialSceneSchema } from '@nri/contracts/spatial';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
@@ -64,6 +65,7 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
         .insert(sceneStudios)
         .values({ sceneId, ...data })
         .onConflictDoUpdate({ target: sceneStudios.sceneId, set: data });
+      await noticeMovement(tx,sceneId);
     }
     const { revision, props, dusk } = studio;
     return spatialSceneSchema.parse({

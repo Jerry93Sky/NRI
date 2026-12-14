@@ -1,3 +1,4 @@
+import { useStealth } from './Stealth';
 import { useTurnEconomy } from './TurnEconomy';
 import { BattleBar, type BattleControls } from './BattleBar';
 import { hasExpandedDndRules } from '@nri/contracts/dnd';
@@ -164,6 +165,8 @@ export function TokenCharacterActions({ hud, campaignId, tokens, socket, connect
     } finally { sending.current = false; setBusy(false); }
   }
 
+  const stealth=useStealth(socket,campaignId,selected,boardTokens,hud?.showZones,
+    [journalRevision,hud?.turnVersion].join('/'),canManage,i18n.language.startsWith('ru'));
   const turn=useTurnEconomy(socket,campaignId,tokenId,connected ? hud?.turnVersion??0 : 0,
     [journalRevision,selected?.version,sheet?.character.revision].join('/'),canManage);
   if (!tokens.length) return null;
@@ -172,10 +175,10 @@ export function TokenCharacterActions({ hud, campaignId, tokens, socket, connect
     if (!selected || !connected) return null;
     const ru = i18n.language.startsWith('ru');
     if (!sheet || sheet.character.pin.formatVersion !== 2 || sheet.character.archivedAt)
-      return <BattleBar controls={{...hud,turn}} storage="" name={selected.name} actions={[]} cards={[]} values={{}} ru={ru}
+      return <BattleBar controls={{...hud,stealth,turn}} storage="" name={selected.name} actions={[]} cards={[]} values={{}} ru={ru}
         translated={false} choose={()=>{}} close={()=>{}} busy={disabled} current="" />;
     return <CharacterRuleActions key={sheet.character.id} path={base+'/characters/'+sheet.character.id}
-      hud={{...hud,turn,sheet:()=>onOpenSheet(sheet.character.id,tokenId),name:sheet.character.name,values:sheet.character.values}} revision={sheet.character.revision}
+      hud={{...hud,stealth,turn,sheet:()=>onOpenSheet(sheet.character.id,tokenId),name:sheet.character.name,values:sheet.character.values}} revision={sheet.character.revision}
       manager={canManage} disabled={disabled} refresh={journalRevision} onCommitted={()=>void load()}
       viewerId={viewerId} board={board} packageId={sheet.character.pin.packageId} packageVersion={sheet.character.pin.version}/>;
   }

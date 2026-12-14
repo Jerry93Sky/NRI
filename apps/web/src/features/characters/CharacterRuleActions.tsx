@@ -1,3 +1,4 @@
+import { stealthError } from './Stealth';
 import { turnInfo, combatError } from './TurnEconomy';
 import { BattleBar, type BattleControls } from './BattleBar';
 import { useEffect, useRef, useState } from 'react';
@@ -281,6 +282,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
       else ruleRunResponseSchema.parse(raw);
       setRetry(null);
       hud?.turn?.reload();
+      hud?.stealth?.reload();
       if (intent.method === 'POST' && intent.path.startsWith(endpoint)) setJournalOpen(true);
       if (intent.data.spendInspiration) setSpendInspiration(false);
       setAttempt((value) => value + 1);
@@ -302,7 +304,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
     }
   }
 
-  const combatReason=combatError(error,copy===russian);
+  const combatReason=combatError(error,copy===russian)||stealthError(error,copy===russian);
   const reason = combatReason || (error === 'INSPIRATION_UNAVAILABLE' || error === 'INSPIRATION_ALREADY_HELD' ? copy.inspirationUnavailable :
     error === 'HIT_DAMAGE_UNAVAILABLE' ? copy.hitDamageUnavailable : error === 'TARGET_OUT_OF_RANGE' ? copy.outOfRange : error === 'TARGET_ARMOUR_UNAVAILABLE' || error === 'NOT_FOUND' && needsArmour && pickedToken ? copy.targetUnavailable :
     error === 'OUTCOME_UNKNOWN' ? copy.unknown : error === 'REVISION_CONFLICT' ? copy.conflict
@@ -321,7 +323,11 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
       aria-pressed={entry.id === action?.id} onClick={() => { chooseAction(entry.id); actionPicker.current?.focus(); }}>{dndActionName(entry.id, entry.label, localizedDnd)}</button>)}</div>
   </div>;
   const [slot, setSlot] = useState('');
-  const charge = action && turnInfo(hud?.turn?.state??null,copy===russian,action.id,spellId,(action.attackCard?.reach[1]??Infinity)<=5);
+  const conceal=hud?.stealth?.view;
+  const unaware=action?.id.includes("attack")&&conceal?.total!=null&&conceal.observers.some(o=>o.id===boardTarget?.id&&!o.detected);
+  const ready=Boolean(action?.attackCard&&conceal?.ready&&hud?.turn?.state&&!hud.turn.state.active);
+  const ambush=ready&&boardTarget?.id===conceal?.ready&&unaware;
+  const charge = action && turnInfo(hud?.turn?.state??null,copy===russian,action.id,spellId,(ready&&!boardTarget)||ambush||(action.attackCard?.reach[1]??Infinity)<=5);
   const aim = hud?.aim;
   const aiming = Boolean(slot && !charge?.reason && supportsBoardTarget && !boardTarget && !busy && !retry && !disabled);
   useEffect(() => {
@@ -339,7 +345,9 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
       busy={disabled||busy||Boolean(retry)} current={slot} close={close} />}
     {(!hud || slot || retry) && <section key={hud ? slot : 'sheet'} className={'sheet-rule-actions'+(hud?' r7-command':'')} aria-label={copy.title}>
     {hud && <button className="r7-close" disabled={busy||Boolean(retry)} onClick={close} aria-label={isRu?'Закрыть действие':'Close action'}>×</button>}
-    {charge&&<p className={charge.reason?'r71-denied':'r71-cost'}>{charge.reason||charge.label}</p>}
+    {unaware&&<p className="r71-cost">{isRu?'Атака из скрытности · преимущество':'Hidden attack · advantage'}</p>}
+    {ambush&&<p className="r71-cost">{isRu?'Засада · реакция':'Ambush · reaction'}</p>}
+    {charge&&!ambush&&<p className={charge.reason?'r71-denied':'r71-cost'}>{charge.reason||charge.label}</p>}
     {hud && aiming && <p className="r7-aim">{isRu?'Укажите цель на карте или в очереди':'Pick a target on the map or turn strip'}</p>}
     {!hud && <h3>{copy.title}</h3>}
     {error && <p role="alert">{reason} <button type="button" className="quiet-button" onClick={() => {
@@ -456,7 +464,7 @@ export function CharacterRuleActions({ hud, path, revision, manager, disabled, r
         <button type="button" className="button primary" disabled={Boolean(charge?.reason||hud?.turn?.pending||charge?.opportunity&&!boardTarget) || boardSelectionLost || cardNeedsTarget && !boardTarget || Boolean(targetField && !target) || !validDifficulty || !validSpell}
           onClick={() => void send({ path: endpoint, method: 'POST', data: { actionId: action.id, expectedRevision: revision,
             mode: executionMode,
-            ...(charge?.opportunity&&{opportunity:true}),
+            ...(ambush?{ambush:true}:charge?.opportunity?{opportunity:true}:{}),
             ...(hud?.turn?.state&&{turnStamp:{entryId:hud.turn.state.entryId,turn:hud.turn.state.turn,version:hud.turn.state.version}}),
             ...(action.d20 && { d20: { advantage, disadvantage } }),
             ...(useClassicInspiration && spendInspiration && { spendInspiration: true }),

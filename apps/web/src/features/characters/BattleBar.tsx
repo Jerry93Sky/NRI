@@ -1,3 +1,4 @@
+import { StealthPanel, type ShowZones, type StealthControls } from './Stealth';
 import { TurnEconomy, turnInfo, type TurnControls } from './TurnEconomy';
 import { spellArt } from './spellArt';
 import spellAtlas from './spells.png';
@@ -8,6 +9,7 @@ import { dndActionDescription, dndActionName, dndOptionName } from './dndPresent
 import './battle.css';
 
 export type BattleControls = {
+  showZones?:ShowZones; stealth?:StealthControls;
   turnVersion:number;
   turn?:TurnControls;
   sheet: () => void;
@@ -84,7 +86,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const row = shown.slice(index*count,(index+1)*count);
   const hover = row.find(s=>s.id===tip);
   function economy(slot:Slot){
-    return turnInfo(controls.turn?.state??null,ru,slot.action.id,slot.card?.spellId,(slot.action.attackCard?.reach[1]??Infinity)<=5);
+    return turnInfo(controls.turn?.state??null,ru,slot.action.id,slot.card?.spellId,Boolean(slot.action.attackCard&&controls.stealth?.view?.ready)||(slot.action.attackCard?.reach[1]??Infinity)<=5);
   }
   function exhausted(slot:Slot) {
     return slot.action.costs.some(c=>{const left=values[c.fieldId];return typeof left==="number"&&left<c.amount});
@@ -124,6 +126,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const utility = (id:number,label:string,run:()=>void,disabled=false)=>
     <button className="r7-art utility" style={paint(id)} aria-label={label} title={label} disabled={disabled} onClick={run}/>;
   return <div ref={root} className={'r7-bar'+(mini?' mini':'')} role="region" aria-label={local('Быстрые действия','Hotbar')}>
+    {controls.stealth&&!mini&&<StealthPanel control={controls.stealth} turn={controls.turn} ru={ru} busy={busy}/>}
     {controls.turn&&!mini&&<TurnEconomy turn={controls.turn} ru={ru} busy={busy}/>}
     {hover&&!mini&&<div role="tooltip" id="r7-tip"><i className="r7-art" style={paint(hover.icon)}/>
       <strong>{hover.label}</strong>{economy(hover)&&<div className="r71-cost">{economy(hover)?.label}</div>}<p>{hover.detail}</p>{hover.cost&&<b>{hover.cost}</b>}

@@ -86,6 +86,7 @@ export const ruleCommandSchema = z
     expectedTargetRevision: revision.optional(),
     boardTarget: ruleBoardTargetSchema.optional(),
     opportunity: z.literal(true).optional(),
+    ambush: z.literal(true).optional(),
     turnStamp:z.strictObject({entryId:z.uuid(),turn:z.int().positive(),version:z.int().nonnegative()}).optional(),
     d20: dndD20ContextSchema.optional(),
     spendInspiration: z.literal(true).optional(),
@@ -93,6 +94,7 @@ export const ruleCommandSchema = z
     concentrationTarget: z.literal('self').optional(),
     damageComponents: dndDamageComponentsSchema.optional(),
   })
+  .refine(v=>!v.ambush || Boolean(!v.opportunity && v.boardTarget && /^(weapon-attack|unarmed-attack)/.test(v.actionId)))
   .refine(v=>!v.opportunity || Boolean(v.boardTarget && /^(weapon-attack|unarmed-attack)/.test(v.actionId)))
   .refine((v) => Boolean(v.targetCharacterId) === Boolean(v.expectedTargetRevision) &&
     (!v.boardTarget || (!v.targetCharacterId && v.difficulty === undefined &&
@@ -253,3 +255,20 @@ export function spellLimit(s:Economy,id:string,spell?:string) {
     (castsSlot&&s.bonusCast)||(bonusSpell&&s.slotCast));
   return {blocked,castsSlot,bonusSpell};
 }
+
+export const stealthCommandSchema = z.strictObject({
+  version:z.int().nonnegative(), tokenVersion:z.int().nonnegative(),
+  operation:z.enum(['hide','reveal','ready','cancel','watch','neutral','left','right']),
+  target:z.uuid().optional(),
+});
+export type StealthCommand=z.infer<typeof stealthCommandSchema>;
+export const stealthViewSchema=z.strictObject({
+  version:z.int().nonnegative(), tokenId:z.uuid(),tokenVersion:z.int().nonnegative(),
+  roll:z.int().nullable(), total:z.int().nullable(), ready:z.uuid().nullable(),
+  watcher:z.boolean(), bearing:z.number(), exposed:z.boolean(),
+  observers:z.array(z.strictObject({
+    id:z.uuid(), zone:z.enum(['clear','cover','edge','center']), detected:z.boolean(),
+    outer:z.array(z.number()).max(180), inner:z.array(z.number()).max(180),
+  })),
+});
+export type StealthView=z.infer<typeof stealthViewSchema>;

@@ -1,3 +1,4 @@
+import { noticeMovement } from '../initiative/stealth.js';
 import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { obstacleEndpoints, openingWallConnections, planWallGroupMove, reshapeConnectedOpening, sameScenePoint, sceneGeometryScale, segmentFitsScene, splitWallOpening,
   type cutWallOpeningSchema, type geometryHistorySchema, type moveWallGroupSchema, type ObstacleFields, type SceneObstacle } from '@nri/contracts/geometry';
@@ -165,6 +166,7 @@ export async function applyObstacleCommand(tokenHash: string, sceneId: string, c
       await tx.update(sceneGeometry).set({ revision: revision + 1 }).where(eq(sceneGeometry.sceneId, sceneId));
       await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action, targetId: sceneId });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [sceneId]);
+      await noticeMovement(tx,sceneId);
       return { campaignId, obstacle: null, replayed: false } as const;
     }
 
@@ -277,6 +279,7 @@ export async function applyObstacleCommand(tokenHash: string, sceneId: string, c
     });
     await tx.insert(auditEvents).values({ campaignId, actorId: actor.userId, action, targetId: row.id });
     if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [row.id]);
+    await noticeMovement(tx,sceneId);
     return { campaignId, obstacle: command.kind === 'delete' ? null : obstacleView(row, campaignId), replayed: false } as const;
   });
 }

@@ -48,6 +48,8 @@ async function save(tx:Transaction,state:Economy) {
 }
 
 export async function beginTurn(tx:Transaction,id:string) {
+  await tx.execute(sql`UPDATE token_stealth SET data=data-'ready',version=version+1
+    WHERE token_id=(SELECT token_id FROM initiative_entries WHERE id=${id}) AND data ? 'ready'`);
   await tx.update(initiativeEntries).set({economy:fresh(),economyRevision:sql`${initiativeEntries.economyRevision}+1`})
     .where(eq(initiativeEntries.id,id));
 }
@@ -89,7 +91,7 @@ export async function payRule(ctx:Actor,characterId:string,input:RuleCommand,edi
   if(cost==='free')return;
   const row=await find(ctx.tx,ctx.campaignId,{characterId});
   if(!row){
-    if(input.opportunity||input.turnStamp)conflict('COMBAT_STALE');
+    if(input.opportunity||input.ambush||input.turnStamp)conflict('COMBAT_STALE');
     return;
   }
   if(!ctx.manager&&(row.hidden||row.token.ownerUserId!==ctx.userId))throw new RulesFault(403,'FORBIDDEN');
@@ -104,7 +106,10 @@ export async function payRule(ctx:Actor,characterId:string,input:RuleCommand,edi
     s.slotCast ||= limit.castsSlot;
     s.bonusCast ||= limit.bonusSpell;
   }
-  if(input.opportunity){
+  if(input.ambush){
+    if(s.active)conflict('COMBAT_NOT_TURN');
+    spend(s,'reaction');
+  } else if(input.opportunity){
     if(!melee||s.active)conflict('COMBAT_NOT_TURN');
     spend(s,'reaction');
   } else if(cost==='surge'){

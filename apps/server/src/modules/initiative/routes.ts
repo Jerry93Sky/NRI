@@ -1,7 +1,9 @@
+import { stealthView } from './stealth.js';
+import { stealthCommandSchema,stealthViewSchema } from '@nri/contracts/rule-http';
 import { combatEditSchema, economySchema } from '@nri/contracts/rule-http';
 import { tokenEconomy } from './economy.js';
 import { RulesFault } from '../rulesets/packages.js';
-import { withCampaignAudience } from '../../realtime/campaignAudience.js';
+import { withCampaignAudience,withSceneAudience } from '../../realtime/campaignAudience.js';
 import { idSchema } from '@nri/contracts';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -19,6 +21,49 @@ import { changeInitiative, editInitiativeSchema, initiativeProjection, initiativ
 const errorStatus = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SCENE_NOT_ACTIVE: 409, INVALID_TOKEN: 400 };
 
 export function registerInitiativeRoutes(app: FastifyInstance, io: Server) {
+  app.route({
+    method:['GET','POST'],url:'/api/campaigns/:campaignId/stealth/:tokenId',
+    async handler(request,reply){
+      const cookie=request.cookies[cookieName];
+      if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
+      const params=request.params as {campaignId:string;tokenId:string};
+      const campaignId=parseBody(idSchema,params.campaignId), tokenId=parseBody(idSchema,params.tokenId);
+      const cmd=request.method==='POST'?parseBody(stealthCommandSchema,request.body):undefined;
+      reply.header('Cache-Control','private, no-store');
+      const draw=(request.query as {draw?:string}).draw==='1';
+      try{
+        const result=await db.transaction(async tx=>{
+          const hash=digest(cookie);
+          const actor=await lockCampaignActor(tx,hash,campaignId,{strength:cmd?'update':'share'});
+          if('error' in actor)throw new RulesFault(404,'NOT_FOUND');
+          const state=await stealthView({tx,campaignId,userId:actor.userId,manager:actor.role!=='PLAYER'},tokenId,cmd,draw);
+          if(!await commandSessionIsActive(tx,hash))throw new RulesFault(401,'UNAUTHENTICATED');
+          const [subject]=cmd&&state?await tx.select().from(tokens).where(eq(tokens.id,tokenId)):[];
+          return {state,subject};
+        });
+        if(cmd&&!result.state)return reply.code(404).send({error:'NOT_FOUND'});
+        const subject=result.subject;
+        if(subject)void withSceneAudience(io,campaignId,subject.sceneId,async (tx,scope)=>{
+          const [scene]=await tx.select().from(scenes).where(eq(scenes.id,subject.sceneId));
+          if(!scene)return;
+          for(const who of scope.recipients){
+            if(who.role==='PLAYER'){
+              if(subject.hidden||(subject.ownerUserId&&subject.ownerUserId!==who.userId))continue;
+              const projection=await readPlayerSceneProjection(tx,scene,who.userId);
+              if(projection&&!projection.tokenIds.has(tokenId))continue;
+            }
+            if(!scope.canSend(who))continue;
+            who.socket.emit('stealth:changed',{campaignId});
+            if(subject.ownerUserId)who.socket.emit('combat:changed',{campaignId});
+          }
+        }).catch(()=>request.log.warn('Stealth refresh failed'));
+        return stealthViewSchema.nullable().parse(result.state);
+      }catch(error){
+        if(error instanceof RulesFault)return reply.code(error.status).send({error:error.code});
+        throw error;
+      }
+    },
+  });
   app.route({
     method:['GET','POST'],url:'/api/campaigns/:campaignId/initiative/economy/:tokenId',
     async handler(request,reply) {
