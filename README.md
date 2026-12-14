@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Локальный аудит производительности](docs/testing/FORD_LOCAL_AUDIT.md) · повторные замеры автономной деревни, стола и World Studio, журнал долгой сессии и проверка отдельных параметров графики.
+
 [World Studio](docs/releases/WORLD_STUDIO.md) · в лаборатории мастер может создать карту, поставить лагерь, настроить встречу и провести бой на одной сцене. [Реальный экран](docs/releases/world-wheel.png)
 
 [Ольховый брод в серверной кампании](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · в открытой лаборатории два героя и шесть анимированных существ используют серверные позиции и управление доступом. У ведущего есть выбор облика и карточки способностей. [Запуск](docs/architecture/SPATIAL_INTEGRATION.md) · [Вид игрока](docs/releases/ford-player.png)

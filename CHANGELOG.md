@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · Диагностика Alder Ford
+
+Добавлены [сценарии локального аудита](docs/testing/FORD_LOCAL_AUDIT.md) и замеры подтверждений команд. Профили продукта и правила игры сохранены.
+
 ## 2026-12-14 · World Studio · MANUAL_ACCEPTANCE_PENDING
 
 - Added revisioned 3D layouts, GM-only encounter preparation, reusable kits and in-play controls to the opt-in lab. Migration 0055_world_studio adds scene_studios. [Scope and checks](docs/releases/WORLD_STUDIO.md).

@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Local performance audit](docs/testing/FORD_LOCAL_AUDIT.md) · repeatable standalone village, tabletop and World Studio measurements, long-session logging and individual graphics setting trials.
+
 [World Studio](docs/releases/WORLD_STUDIO.md) · in the lab the GM can create a map, place a camp, prepare an encounter and run combat on one board. [In-app capture](docs/releases/world-wheel.png)
 
 [Alder Ford in a server campaign](docs/releases/SPATIAL_INTEGRATION_AND_PERFORMANCE.md) · two heroes and six animated bestiary figures share server positions and access control in the open lab. The GM can change appearances and read ability cards. [Setup](docs/architecture/SPATIAL_INTEGRATION.md) · [Player view](docs/releases/ford-player.png)

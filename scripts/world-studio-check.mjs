@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const { chromium, expect } = createRequire(process.cwd() + '/apps/web/package.json')('@playwright/test');
 const home = '.data/spatial-lab/',
@@ -70,7 +70,8 @@ try {
   const draft = (await scenes()).find((s) => s.title.endsWith(title));
   const url = origin + '/api/scenes/' + draft.id;
   const read = async (p) => (await (await p.request.get(url + '/spatial')).json()).studio;
-  const rev = async (n) => expect(g.locator('.ws')).toHaveAttribute('data-revision', String(n));
+  let extra = 0;
+  const rev = async (n) => expect(g.locator('.ws')).toHaveAttribute('data-revision', String(n + extra));
   const canvas = g.getByTestId('spatial-board');
   await g.locator('.ws-library').click();
   await click('Мои наборы');
@@ -112,6 +113,11 @@ try {
   await shot(g, 'detail');
   await g.locator('.ws-right').waitFor();
   await g.locator('[title="Материал 2"]').click();
+  if (process.argv.includes('--audit')) {
+    const fields = g.locator('.ws-right input[type=range]');
+    await fields.nth(0).press('ArrowRight');
+    await fields.nth(1).press('ArrowRight');
+  }
   await click('Готово');
   await rev(2);
   await g.locator('button[title="Отменить правку карты"]').click();
@@ -126,6 +132,47 @@ try {
   });
   assert.equal(result.status(), 409);
   console.log('edit and history ok');
+  if (process.argv.includes('--audit')) {
+    const edited = now.props.find((p) => p.material === 1);
+    assert.ok(edited.scale !== 1 && edited.angle !== 0);
+    const next = async () => {
+      extra++;
+      await rev(4);
+    };
+    const hit = async () => {
+      await g.waitForTimeout(640);
+      await g.mouse.click(694, 421);
+    };
+    await hit();
+    await click('Копировать');
+    await click('Поставить');
+    await next();
+    assert.equal((await read(g)).props.length, 14);
+    await hit();
+    await click('Удалить');
+    await next();
+    assert.equal((await read(g)).props.length, 7);
+    const undo = async () => {
+      await g.locator('button[title="Отменить правку карты"]').click();
+      await next();
+    };
+    await undo();
+    await undo();
+    await hit();
+    await click('Разгруппировать');
+    await next();
+    assert.equal(new Set((await read(g)).props.map((p) => p.group)).size, 7);
+    await undo();
+    await g.locator('.ws-library').click();
+    await click('Отдельные предметы →');
+    await g.locator('.ws-shelf button').first().click();
+    await g.locator('.ws-right .ws-gold, .ws-actions .ws-gold').first().click();
+    await next();
+    assert.equal((await read(g)).props.length, 8);
+    await undo();
+    console.log('scale, rotation, copy, delete, ungroup, item OK');
+  }
+
   await g.locator('.ws nav button').nth(2).click();
   await click('Лесная поляна с домом');
   await click('Поставить');
@@ -168,6 +215,8 @@ try {
     frames.at(-1),
     frames.filter((t) => t > 250).length,
   );
+  if (process.argv.includes('--audit'))
+    writeFileSync(home + 'studio-' + Date.now() + '.json', JSON.stringify({ raf: samples, canvas: frames }));
   console.log('draft ready', title);
   const a = await open(1),
     b = await open(2);
