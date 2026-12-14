@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Создание персонажа • EVERDOOR</title>
+    <link rel="icon" href="portal.svg" />
+    <link rel="stylesheet" href="studio.css" />
+    <script type="module" src="studio.ts"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="portal.svg" alt="" />EVERDOOR</div>
+      <div class="headerTitle">Создание персонажа</div>
+      <div class="system">D&D 2024 <i>✦</i> Уровень 1</div>
+    </header>
+    <main>
+      <aside>
+        <div class="eyebrow">Персонаж игрока</div>
+        <h1 id="name"></h1>
+        <nav aria-label="Этапы создания"></nav>
+        <div id="summary"></div>
+      </aside>
+      <section id="scene" aria-label="Предпросмотр">
+        <button id="figure" title="Тяните для вращения, нажмите для портрета" aria-label="Вращение и масштаб">
+          <canvas width="512" height="1024"></canvas>
+        </button>
+        <div class="tools">
+          <button id="left" aria-label="Повернуть влево">↶</button><button id="zoom">Портрет</button
+          ><button id="random">Случайный облик</button
+          ><button id="right" aria-label="Повернуть вправо">↷</button>
+        </div>
+      </section>
+      <article><div id="panel"></div></article>
+    </main>
+    <footer>
+      <button id="back"></button><span id="status" role="status"></span><button id="next"></button>
+    </footer>
+    <dialog>
+      <h2>Портрет героя</h2>
+      <p>
+        Образ и история сохранены в этом браузере. Можно скачать портрет и использовать его в листе персонажа.
+      </p>
+      <button id="download">Скачать портрет</button> <button id="close">Вернуться</button>
+    </dialog>
+  </body>
+</html>

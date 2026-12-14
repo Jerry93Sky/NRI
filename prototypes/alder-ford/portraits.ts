@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { Kit } from './art';
 import { features } from './anatomy';
-export function portraitKit(male: boolean, keeper = false) {
+export function portraitKit(masculine: boolean, keeper = false, cut?: number) {
   const face = new Kit();
-  features(face, male, keeper);
+  features(face, masculine, keeper);
+  const male = cut === undefined ? masculine : cut !== 2;
   // Swept shell leaves a real opening from brow to jaw.
   const points: number[] = [],
     triangles: number[] = [],
@@ -263,6 +264,67 @@ export function portraitKit(male: boolean, keeper = false) {
       });
       strand(path, n < 3 ? 0.024 : 0.008, tones[n % 4]);
     }
+  if (cut === 0 || cut === 1) {
+    for (let i = 0; i < 60; i++) {
+      const t = i / 59,
+        drift = Math.sin(6.6 * i);
+      strand(
+        [
+          v(0.021, 0.23, -0.063),
+          v(0.044 - 0.066 * t, 0.231 + 0.012 * drift, 0.032),
+          v(0.045 - 0.082 * t, 0.18 + 0.024 * t, 0.137 + 0.009 * drift),
+          v(-0.05 - 0.039 * t, 0.14 + 0.03 * t, 0.142 - 0.014 * t),
+          v(-0.126 - 0.012 * t, 0.073 + 0.035 * drift, 0.077),
+        ],
+        i % 4 === 0 ? 0.016 : 0.004,
+        tones[i % 4],
+      );
+    }
+  }
+  if (cut === 0) {
+    // Layered waves wrap behind the pointed ears, tapering down to the shoulders.
+    for (let i = 0; i < 148; i++) {
+      const u = 1.13 + (i * 4.02) / 147,
+        side = Math.sin(u),
+        back = Math.cos(u),
+        w = Math.sin(i * 12.7);
+      const strandPath = [
+        v(0.018, 0.23, -0.025),
+        v(0.114 * side, 0.19, 0.15 * back - 0.025),
+        v(0.145 * side, 0.1, 0.2 * back - 0.036),
+      ];
+      for (let j = 0; j <= 8; j++) {
+        const t = j / 8,
+          phase = 5 * u + 6 * t;
+        strandPath.push(
+          v(
+            side * (0.15 + 0.09 * t + 0.023 * Math.sin(phase) + 0.014 * w),
+            0.046 - t * (0.44 + 0.085 * w + 0.06 * Math.sin(u * 11)),
+            back * (0.208 + 0.075 * t) - 0.037 + 0.034 * Math.cos(phase) + 0.095 * t * side ** 6,
+          ),
+        );
+      }
+      strand(strandPath, i % 4 === 0 ? 0.025 : 0.009, tones[i % 4]);
+    }
+    for (const sign of [-1, 1])
+      for (let i = 0; i < 36; i++) {
+        const q = i / 35,
+          f = Math.sin(3.62 * i);
+        strand(
+          [
+            v(0.021, 0.22, -0.03),
+            v(0.078 * sign, 0.182, 0.109),
+            v(sign * (0.112 + 0.03 * q), 0.07, 0.108 - 0.055 * q),
+            v(sign * (0.129 + 0.03 * q), -0.06, 0.109 + 0.02 * f),
+            v(sign * (0.165 + 0.022 * f), -0.185, 0.172 + 0.015 * f),
+            v(sign * (0.14 + 0.025 * q), -0.31, 0.25 + 0.012 * f),
+            v(sign * (0.189 + 0.02 * f), -0.41 + 0.1 * f, 0.256),
+          ],
+          i % 4 === 0 ? 0.017 : 0.006,
+          tones[i % 4],
+        );
+      }
+  }
   const strands = new T.BufferGeometry();
   strands.setAttribute('position', new T.Float32BufferAttribute(locks, 3));
   strands.setAttribute('color', new T.Float32BufferAttribute(colours, 3));

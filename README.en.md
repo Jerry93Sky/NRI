@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Player character creation concept](prototypes/player-creator/README.md) · local 3D preview and a level-one draft.
+
 [Alder Ford and World Studio performance](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · incremental object updates, frame pacing and Low measurements on Radeon RX Vega M GL and Intel HD 630. Isolated lab, manual acceptance pending.
 
 [Local performance audit](docs/testing/FORD_LOCAL_AUDIT.md) · repeatable standalone village, tabletop and World Studio measurements, long-session logging and individual graphics setting trials.

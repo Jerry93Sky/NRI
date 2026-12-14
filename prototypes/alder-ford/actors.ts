@@ -17,9 +17,10 @@ const leather = '#502d20',
   boot = '#392521';
 const sideBias = (i: number, look?: CreatureLook) =>
   look === 'witch' || look === 'bell' || (!look && i === 0) ? -1 : 1;
-export function traveller(i: number, look?: CreatureLook) {
+export function traveller(i: number, look?: CreatureLook, playerMale?: boolean, cut?: number) {
+  const male = playerMale ?? i === 1;
   const cloak = look ? cloth[look] : ['#69222a', '#293945', '#495636'][i],
-    figure = anatomy(i === 1),
+    figure = anatomy(male),
     linen = i === 2 ? '#f8ddaf' : '#826747';
   const root = new T.Group();
   const parts = new Map<T.Bone, Kit>();
@@ -273,7 +274,7 @@ export function traveller(i: number, look?: CreatureLook) {
   }
   parts.set(body, dress);
   head.scale.set(0.88, 0.7, 0.779);
-  const faceKit = portraitKit(i === 1, i === 2);
+  const faceKit = portraitKit(male, playerMale === undefined && i === 2, cut);
   const sway = joint(body, 0, 0.446, 0.14);
   if (look) {
     const charms = new Kit();
@@ -292,7 +293,7 @@ export function traveller(i: number, look?: CreatureLook) {
     const thigh = joint(pelvis, 0.107 * side, 0, 0),
       shin = joint(thigh, 0, -0.365, 0),
       foot = joint(shin, 0, -0.332, 0);
-    const arm = joint(body, side * (i === 1 ? 0.238 : 0.217), 0.434, 0),
+    const arm = joint(body, side * (male ? 0.238 : 0.217), 0.434, 0),
       fore = joint(arm, 0, -0.312, 0);
     const a = new Kit(),
       b = new Kit(),
@@ -419,7 +420,7 @@ export function traveller(i: number, look?: CreatureLook) {
   bindFigure(
     root,
     parts,
-    i === 1,
+    male,
     figure.body,
     [
       pelvis,
@@ -430,10 +431,10 @@ export function traveller(i: number, look?: CreatureLook) {
         .reverse()
         .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
     ],
-    i === 2,
-    i + ':' + (look ?? 'base'),
+    playerMale === undefined && i === 2,
+    i + ':' + (look ?? 'base') + (playerMale === undefined ? '' : ':player:' + male + ':' + cut),
   );
-  root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
+  root.scale.set(male ? 0.815 : 0.721, male ? 1.134 : 1.069, 0.822);
   if (look === 'bell') {
     root.scale.x *= 1.13;
     root.scale.z *= 1.07;
@@ -446,6 +447,7 @@ export function traveller(i: number, look?: CreatureLook) {
     heading = root.rotation.y;
   return {
     root,
+    head,
     update(time: number, dt: number, distance: number, dir: number | undefined) {
       const {
         down = 0,
