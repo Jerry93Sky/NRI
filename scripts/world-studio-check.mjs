@@ -274,15 +274,16 @@ try {
   const actors = async (path) => await (await g.request.get(path + '/tokens')).json();
   const heroes = (await actors(originalPath)).filter((t) => t.ownerUserId);
   assert.equal(heroes.length, 2);
-  const restore = async () => {
+  const restore = async (completed) => {
     const api = async (path, data, method = 'POST') => {
       const r = await g.request.fetch(origin + '/api/' + path, { method, headers: { Origin: origin }, data });
       assert.ok(r.ok(), path + ' ' + r.status());
     };
-    const tracker = (
-      await (await g.request.get(origin + '/api/campaigns/' + campaignId + '/initiative')).json()
-    ).tracker;
-    if (tracker?.active && tracker.sceneId === draft.id)
+    const {tracker,entries} = await (await g.request.get(origin + '/api/campaigns/' + campaignId + '/initiative')).json();
+    // The projected tracker has no sceneId. Only stop a fight on our own temporary map.
+    const roster = new Set((await actors(url)).map(t => t.id));
+    if (tracker?.active && entries.length && entries.every(e => roster.has(e.tokenId)) &&
+        (await scenes()).some(scene => scene.id === draft.id && scene.isActive))
       await api('campaigns/' + campaignId + '/initiative/stop', { expectedVersion: tracker.version });
     for (const t of await actors(url)) {
       const old = heroes.find((o) => o.id === t.id);
@@ -298,6 +299,13 @@ try {
     const prev = (await scenes()).find((s) => s.id === original.id);
     if (!prev.isActive)
       await api('scenes/' + original.id + '/activate', { expectedVersion: prev.version }, 'PUT');
+    // Let both clients switch their live view before archiving the previous map.
+    if (completed && !prev.isActive) {
+      for (const peer of [a,b]) {
+        const figures = await (await peer.request.get(originalPath + '/tokens')).json();
+        await expect(peer.locator('[data-ford-figures="' + figures.length + '"]')).toHaveCount(1, {timeout:30000});
+      }
+    }
     const current = (await scenes()).find((s) => s.id === draft.id);
     if (current && !current.isActive)
       await api('scenes/' + current.id + '/archive', { expectedVersion: current.version }, 'PUT');
@@ -309,6 +317,7 @@ try {
       assert.ok(aborted > 0);
     }
   };
+  let completed = false;
   try {
     for (const [i, t] of heroes.entries()) {
       await click('Перенести героя');
@@ -396,12 +405,14 @@ try {
     await expect(active).not.toHaveText(first);
     for (const p of [a, b]) await expect(p.locator('[data-ford-figures="4"]')).toHaveCount(1);
     if (race) {
-      // A single failed spatial read must not permanently downgrade the user's profile.
-      await a.route('**/api/scenes/*/spatial', route => route.fulfill({status:503,json:{error:'TEMPORARY'}}), {times:1});
+      // Keep the outage active until fallback. Reconnect can supersede an in-flight read.
+      const spatialRead = url + '/spatial';
+      await a.route(spatialRead, route => route.fulfill({status:503,json:{error:'TEMPORARY'}}));
       await a.reload();
       await expect(a.locator('.spatial-switch [role="alert"]')).toBeVisible({timeout:15000});
       await expect(a.getByTestId('spatial-profile')).toHaveValue('classic');
       await expect(a.locator('.r7-turn > div button')).toHaveCount(4);
+      await a.unroute(spatialRead);
       console.log('temporary 3D failure kept initiative in Classic');
     }
     await a.reload();
@@ -412,9 +423,14 @@ try {
     g.once('dialog', d => d.accept());
     await g.locator('.ws-next button').first().click();
     await expect(g.locator('.ws-next')).toHaveCount(0);
+    completed = true;
     console.log('initiative and reload ok');
+  } catch (error) {
+    console.error('Scenario failed before cleanup:', error.message.slice(0,350));
+    await shot(a,'player-error');
+    throw error;
   } finally {
-    await restore();
+    await restore(completed);
   }
 
   assert.deepEqual(errors, []);
