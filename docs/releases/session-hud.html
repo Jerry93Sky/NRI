@@ -1,0 +1,66 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EVERDOOR · Концепт боевого экрана</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#ffefcd;background:#101718;font:15px system-ui}main{height:100dvh;min-height:570px;position:relative;overflow:hidden;background:linear-gradient(#071416cd,transparent 32%,#0b100f20 55%,#040c0eee),url('../../apps/server/assets/caravan/alder-ford.webp') center 53%/cover}
+button{color:inherit;cursor:pointer;background:linear-gradient(#223537,#101b20);border:1px solid #977749;border-radius:6px;font:inherit;position:relative}
+button:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid #ffdc8a;outline-offset:2px;box-shadow:0 0 17px #e6ad5277;z-index:3}
+header,footer,.center,#slots,#tabs,#order{display:flex;align-items:center;justify-content:center;gap:10px}
+header{padding:18px 0;flex-direction:column;background:linear-gradient(#07161bbb,transparent)}
+small,#round{color:#f4cd8e;letter-spacing:2px;font:12px system-ui;text-transform:uppercase}
+.face{width:64px;height:68px;background:url('../../apps/web/src/ui/spatial/portraits.png') var(--pos)/300% 300%;border:2px solid var(--side);box-shadow:0 4px 10px #000b}
+.face span{position:absolute;bottom:0;left:0;right:0;font:12px system-ui;padding:9px 0 3px;background:linear-gradient(transparent,#071213)}
+.face i{position:absolute;bottom:-3px;height:4px;left:0;background:var(--side);width:var(--hp)}
+.face.active:before{content:'◆';color:#ffdc8a;position:absolute;top:-16px;left:40%;text-shadow:0 1px 5px #000}.active{border-color:gold;box-shadow:0 0 0 3px #be9650}
+.unit{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);border-radius:100%;height:56px;width:56px}
+.unit span{bottom:-25px;border-radius:4px;background:#081419dd;white-space:nowrap;left:50%;transform:translateX(-50%);width:max-content;padding:3px 8px}.unit i{display:none}
+footer{position:absolute;bottom:18px;width:100%;flex-direction:column}
+#tray,#hint,#tabs,#status{background:#0b171a;border:1px solid #a68d5a;border-radius:9px;padding:11px 15px;box-shadow:0 6px 26px #0008}
+#tray{display:flex;align-items:center;gap:20px}#tabs{padding:3px}#tabs button{border:0;background:none;color:#c5c6b7;font-size:14px;padding:5px 13px}#tabs button[aria-pressed=true]{background:#334441;outline:none;color:#ffe1a3}
+#slots button{width:54px;height:55px;display:grid;place-items:center;background:radial-gradient(at bottom,var(--tone),#0b161a);color:var(--ink);border-color:var(--tone)}
+svg{width:34px;height:34px;stroke:currentColor;stroke-width:1.55;fill:none;stroke-linecap:round;stroke-linejoin:round}
+kbd{position:absolute;left:3px;top:0;font-size:11px;color:#ffe5ba}#next{padding:12px;background:#694524}
+#hint{position:absolute;width:min(310px,95vw);pointer-events:none;z-index:10;font-size:14px;line-height:1.5}h2{font:23px Georgia;margin:0 0 6px;color:#ffe1a3}p{margin:6px 0;color:#dce1dc}#status{padding:6px 14px;font-size:14px;text-align:center}#hero{font:20px Georgia}#hero div{font:12px system-ui;color:#98dbc0;margin-top:5px}
+@media(max-width:850px){#tray{flex-wrap:wrap;justify-content:center;gap:9px;padding:7px}#slots{order:-1;width:100%;gap:5px}#slots button{width:min(10.5vw,47px);height:44px}#tabs{gap:0}#tabs button{padding:5px 6px;font-size:12px}.unit{top:calc(var(--y) * .78)}#status{font-size:12px}.unit span{font-size:11px}svg{width:26px}#next{padding:6px}}
+</style>
+<main><header><small>EVERDOOR　·　МАКЕТ БОЯ</small><div id="order"></div><div id="round"></div></header>
+<section id="field" aria-label="Цели на карте"></section>
+<footer><div id="status" role="status">Выберите действие и цель на карте или в очереди</div><div id="tabs"></div>
+<div id="tray"><div id="hero"></div><div id="slots"></div><button id="next" title="Сменить ход в макете">Далее　›</button></div></footer>
+<aside id="hint" role="tooltip" hidden></aside></main>
+<script>
+const $=id=>document.getElementById(id)
+const actors=[['Мира',0,31,53,18,22],['Вожак',3,62,38,24,30],['Ян',1,44,59,12,16],['Страж',4,74,47,10,16]]
+const groups=['Все','Атаки','Заклинания','Тактика']
+const data=[
+[1,'Удар клинком','Действие · 5 фт','Атака по одной цели. Урон 1к8 + 3 при попадании.','M4 20L10 14M5 11L13 19M8 13L18 3L22 2L21 6L11 16M3 19L5 21'],
+[1,'Выстрел','Действие · 80 фт','Выберите видимую цель. Укрытие и дальность проверяются перед броском.','M4 3Q19 5 21 20L4 3M5 19L20 4M14 4H20V10M4 16L5 19L8 20'],
+[2,'Огненный снаряд','Заговор · 120 фт','Атака заклинанием. Урон 1к10 огнём. Ячейка не требуется.','M13 2Q14 9 6 11L6 7Q-2 21 12 22Q27 20 17 7L16 12Q17 5 13 2M12 14Q6 21 12 22Q19 21 12 14'],
+[2,'Направляющий снаряд','I круг · 120 фт · 2 из 2','При попадании наносит 4к6 урона излучением. Выберите цель для предпросмотра.','M12 1L14 10L23 12L14 14L12 23L10 14L1 12L10 10ZM4 4L6 6M18 18L20 20M4 20L6 18M18 6L20 4'],
+[2,'Щит веры','Бонусное · Концентрация','+2 к КД выбранного существа. Перед заменой концентрации нужно подтверждение.','M12 2L21 6Q21 17 12 22Q3 17 3 6ZM12 6V16M8 10H16'],
+[3,'Спрятаться','Скрытность · По решению мастера','Запросить проверку. Результат определяется отдельно для каждого наблюдателя.','M2 12Q11 0 22 12Q13 24 2 12M3 21L21 3M10 14A3 3 0 0 1 14 10'],
+[3,'Обшарить карманы','Ловкость рук · Вплотную','Выберите NPC. Мастер определит доступные предметы и последствия провала.','M5 11V7A2 2 0 0 1 9 7V12V4A2 2 0 0 1 13 4V12V6A2 2 0 0 1 17 6V13V9Q21 6 21 11V15Q20 22 13 22H10L2 14Q1 11 5 11Z'],
+[3,'Проверить укрытие','Предпросмотр · Без расхода','Укажите цель, чтобы оценить линию атаки. Укрытие и незаметность проверяются отдельно.','M2 21V10H14V21ZM2 15H14M8 10V15M5 15V21M11 15V21M9 6Q15 1 22 8M22 3V8H17']]
+let turn=0,group=0,chosen=-1,target=-1
+function message(){ $('status').textContent=(chosen<0?'Выберите действие':data[chosen][1])+(target<0?'　·　Выберите цель':'　→　'+actors[target][0])+(chosen>=0&&target>=0?'　·　Предпросмотр, без броска':'') }
+function bind(b,title,cost,body){function show(){let h=$('hint');h.innerHTML='<h2>'+title+'</h2><small>'+cost+'</small><p>'+body+'</p>';h.hidden=false;const r=b.getBoundingClientRect();const slot=b.closest('#slots')&&innerWidth>850;if(slot){h.style.left=(r.x<innerWidth*.6?22:innerWidth-h.offsetWidth-22)+'px';h.style.top=(document.getElementById("status").getBoundingClientRect().top-h.offsetHeight-12)+'px';return}h.style.left=Math.max(6,Math.min(innerWidth-h.offsetWidth-6,r.x+r.width/2-h.offsetWidth/2))+'px';h.style.top=(r.y>h.offsetHeight+12?r.top-h.offsetHeight-10:r.bottom+10)+'px'}
+b.onmouseenter=b.onfocus=show;b.onblur=b.onmouseleave=()=>{$('hint').hidden=true};b.setAttribute('aria-label',title+'. '+cost+'. '+body)}
+function pick(i){target=i;document.querySelectorAll('.face').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id==i));message()}
+function render(){
+$('hint').hidden=true
+const a=turn%actors.length
+$('round').textContent='Раунд '+(1+Math.floor(turn/actors.length))+'　·　Ход — '+actors[a][0]
+$('hero').innerHTML='Мира<div>18 / 22 ОЗ　◆ ◆</div>'
+for(const id of ['field','order']){$(id).replaceChildren();actors.forEach(([name,k,x,y,h,m],i)=>{
+const b=document.createElement('button');b.className='face '+(i===a?'active ':'')+(id==='field'?'unit':'')
+b.style.cssText='--pos:'+k%3*50+'% '+Math.floor(k/3)*50+'%;--side:'+(i%2?'#e68469':'#6dcfb7')+';--hp:'+100*h/m+'%;--x:'+x+'%;--y:'+y+'%'
+b.innerHTML='<span>'+name+'</span><i></i>';b.dataset.id=i;b.onclick=()=>pick(i);bind(b,name,(i%2?'Противник':'Союзник')+(i===a?' · Сейчас ходит':''),'Выбрать целью');$(id).append(b)})}
+$('tabs').replaceChildren();groups.forEach((g,i)=>{const b=document.createElement('button');b.textContent=g;b.setAttribute('aria-pressed',i===group);b.onclick=()=>{group=i;chosen=-1;render()};$('tabs').append(b)})
+$('slots').replaceChildren()
+data.forEach(([kind,name,cost,body,path],i)=>{if(group&&kind!==group)return
+const b=document.createElement('button');b.style.cssText=['','--tone:#95553a;--ink:#ffce95','--tone:#456397;--ink:#aee6ff','--tone:#397567;--ink:#aff9ca'][kind]
+b.innerHTML='<kbd>'+(i+1)+'</kbd><svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';b.setAttribute('aria-pressed',false)
+bind(b,name,cost,body);b.onclick=()=>{chosen=chosen===i?-1:i;for(const c of $('slots').children)c.setAttribute('aria-pressed',c===b&&chosen===i);message()};$('slots').append(b)})
+pick(target)}
+$('next').onclick=()=>{turn++;target=chosen=-1;render()}
+document.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape'){target=chosen=-1;render()}else if(/^[1-8]$/.test(e.key)){group=0;render();const b=$('slots').children[+e.key-1];b.focus();b.click()}}
+render()
+</script></html>

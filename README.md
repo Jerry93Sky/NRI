@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Аудит партии с друзьями](docs/releases/FRIENDS_SESSION_AUDIT.md) · шесть локальных сценариев и [интерактивный макет боевой панели](docs/releases/session-hud.html).
+
 [Оптимизация Alder Ford и World Studio](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · обновления отдельных объектов, ограничитель кадров и замеры Low на Radeon RX Vega M GL и Intel HD 630. Отдельная лаборатория, ручная приёмка ожидается.
 
 [Локальный аудит производительности](docs/testing/FORD_LOCAL_AUDIT.md) · повторные замеры автономной деревни, стола и World Studio, журнал долгой сессии и проверка отдельных параметров графики.
