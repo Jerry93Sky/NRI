@@ -2144,7 +2144,7 @@ export function App() {
             <TokenCharacterActions key={scene.id+actor.id+role} initialToken={actor.id} campaignId={campaign.campaign.id}
               tokens={[actor]} socket={socket} connected={connected} canManage={canManage} viewerId={user.id}
               boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
-                showZones:setStealthZones,turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
+                spatial:spatialDemo,showZones:setStealthZones,turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
                 preview:setCombatAim,aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>{rollDice();window.dispatchEvent(new Event('everdoor:show-roll'))},
                 sheet:()=>{openCharacters();setPortraitToken(actor.id)},
                 inventory:()=>{openCharacters('characters','inventory');setPortraitToken(actor.id)}

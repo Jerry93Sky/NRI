@@ -173,6 +173,9 @@ export function TokenCharacterActions({ hud, campaignId, tokens, socket, connect
   const disabled = !connected || busy || Boolean(intent);
   if (hud) {
     if (!selected || !connected) return null;
+    // Leave the entrance clear on ordinary maps. The compact hero card already
+    // provides the basic commands for unlinked figures outside initiative.
+    if (!sheet && !hud.spatial && !hud.turnVersion) return null;
     const ru = i18n.language.startsWith('ru');
     if (!sheet || sheet.character.pin.formatVersion !== 2 || sheet.character.archivedAt)
       return <BattleBar controls={{...hud,stealth,turn,portrait:selected.imageAssetId}} storage="" name={selected.name} actions={[]} cards={[]} values={{}} ru={ru}

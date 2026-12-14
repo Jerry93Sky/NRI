@@ -14,6 +14,7 @@ import '../tabletop/regalia/table.css';
 export type BattleControls = {
   showZones?:ShowZones; stealth?:StealthControls;
   turnVersion:number;
+  spatial?:boolean;
   turn?:TurnControls;
   portrait?: string | null | undefined;
   maximum?: unknown;
@@ -46,7 +47,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const [pins,setPins] = useState(() => storage ? read(storage+'-pins') : []);
   const [page,setPage] = useState(0);
   const [tip,setTip] = useState('');
-  const [mini,setMini] = useState(false);
+  const [mini,setMini] = useState(!storage && !controls.spatial);
   const [width,setWidth] = useState(600);
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef('');
