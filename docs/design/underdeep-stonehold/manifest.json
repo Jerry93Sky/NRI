@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "70f60501b05b3a67f2a2d9036c16ba5dd374b70f6cd72f1186e2b00263d8a1c4",
+    "bytes": 37239904,
+    "nodes": 38,
+    "meshes": 38,
+    "normalMaps": 9,
+    "triangles": 157964
+  },
+  "Stonegate": {
+    "sha256": "14122008b01ff7844d4df5ba26c3887c1334062785a3a663edb12b87fd7c2857",
+    "bytes": 32238360,
+    "nodes": 155,
+    "meshes": 23,
+    "normalMaps": 9,
+    "triangles": 449376
+  },
+  "Throne": {
+    "sha256": "7ffa044b1a769f4ca0958de312ce511a11ee1e1c8388f21d9fd510f29c66e856",
+    "bytes": 26931724,
+    "nodes": 138,
+    "meshes": 14,
+    "normalMaps": 7,
+    "triangles": 344520
+  },
+  "Foundry": {
+    "sha256": "75b6723729ecb0247b9eacaa855dcf13102684fb034a2184650b463a47946cab",
+    "bytes": 24837636,
+    "nodes": 107,
+    "meshes": 19,
+    "normalMaps": 6,
+    "triangles": 240656
+  }
+}
