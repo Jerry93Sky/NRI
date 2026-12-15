@@ -1,3 +1,4 @@
+import { villageLook } from '../characters/villageLooks.js';
 import {combatUnits} from './combat.js';
 import { environmentView } from './environment.js';
 import { noticeMovement } from '../initiative/stealth.js';
@@ -63,13 +64,18 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
     }
     const { revision, props, dusk, atmosphere } = studio;
     // Only cosmetics of already visible placements cross the scene boundary.
-    const looks = await tx.select({id: tokens.id, look:characterLooks.appearance}).from(tokens)
+    const looks = await tx.select({id:tokens.id,look:characterLooks.appearance,marker:tokens.marker,
+      controller:tokens.ownerUserId,owner:characters.ownerUserId,kind:characters.kind}).from(tokens)
       .innerJoin(characters,and(eq(characters.id,tokens.characterId),eq(characters.campaignId,scene.campaignId)))
-      .innerJoin(characterLooks,eq(characterLooks.characterId,characters.id))
+      .leftJoin(characterLooks,eq(characterLooks.characterId,characters.id))
       .where(and(eq(tokens.sceneId,sceneId),isNull(tokens.deletedAt),isNull(characters.archivedAt),
         manager ? undefined : and(eq(tokens.hidden,false),gt(tokens.opacity,0))));
     return spatialSceneSchema.parse({
-      looks:Object.fromEntries(looks.map(row=>[row.id,row.look])),
+      looks:Object.fromEntries(looks.flatMap(row=>{
+        const fallback=row.kind==='PC'&&row.controller&&row.controller===row.owner?villageLook(row.marker):null;
+        const look=row.look??fallback;
+        return look?[[row.id,look]]:[];
+      })),
       sceneId,
       revision: geometry.revision,
       segments,

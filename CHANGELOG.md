@@ -1,5 +1,11 @@
 # Changelog
 
+## Alder Ford · Village rendering and starter figures · 2026-12-15
+
+- Resolve Ultra at up to twice the output width and height, improve shadows, lighting, foliage and the response of cobbles to weather. Lower the camera on outdoor approach.
+- Use the existing character creator rigs for two legacy village PCs with matching ownership. Derive initial cosmetics from their visible markers and preserve saved looks.
+- [Visual checks and limits](docs/releases/ALDER_BUILDINGS.md).
+
 ## Alder Ford · Modular buildings · 2026-12-15
 
 - Integrate both owner house libraries, six editable recipes and eight multi-node market stalls.

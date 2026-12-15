@@ -236,7 +236,7 @@ export function startVillage(
   let checked: Snapshot['segments'] | undefined;
   graphics.choose(q);
   const settings = graphics.settings;
-  const renderer = new T.WebGLRenderer({ canvas, antialias: !!settings.antialias });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: q==='balanced', powerPreference: q==='ultra'||q==='high'?'high-performance':'default' });
   const finish=finishPass(renderer,q);
   renderer.setPixelRatio(Math.min(devicePixelRatio, settings.pixelRatio) * settings.scale);
   renderer.shadowMap.enabled = !!settings.shadows;
@@ -250,7 +250,7 @@ export function startVillage(
   rim.position.set(8, 7, 11);
   sun.castShadow = !!settings.shadows;
   if (settings.shadows) {
-    sun.shadow.mapSize.setScalar(settings.shadows);
+    sun.shadow.mapSize.setScalar(q==='ultra'?Math.min(4096,renderer.capabilities.maxTextureSize):settings.shadows);
     Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, far: 48 });
 
     sun.shadow.normalBias = 0.008;
@@ -330,6 +330,17 @@ export function startVillage(
       return { x: toPixel(out.x), y: toPixel(out.z) };
     },
   };
+  // Lower the lens on approach while keeping the optical centre and focus
+  // distance fixed. Projection, picking and drag use the same elevation.
+  function elevation(){
+    if(!playing||studioMode||atInn)return .688;
+    return T.MathUtils.lerp(.425,.688,T.MathUtils.smoothstep(span,4.2,13.5));
+  }
+  function positionLens(){
+    const pitch=elevation(),distance=Math.hypot(28,23),radius=distance*Math.cos(pitch);
+    camera.position.set(radius*Math.sin(angle),distance*Math.sin(pitch),radius*Math.cos(angle)).add(focus);
+    camera.lookAt(focus);
+  }
   function view() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -339,8 +350,7 @@ export function startVillage(
     canvas.parentElement?.style.setProperty('--miniature-height',Math.max(46,w*.58/span)+'px');
     const dy = (span * h) / w / 2;
     Object.assign(camera, { left: -span / 2, right: span / 2, top: dy, bottom: -dy });
-    camera.position.set(28 * Math.sin(angle), 23, 28 * Math.cos(angle)).add(focus);
-    camera.lookAt(focus);
+    positionLens();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
@@ -424,9 +434,9 @@ export function startVillage(
       overview??={focus:focus.clone(),span:desiredSpan,angle:desiredAngle};
       framed=editing.id;
       const x=editing.x/64-15,z=editing.y/64-15;
-      focus.set(x,land.floor(x,z)+.72,z);
-      span=desiredSpan=Math.max(8,4.7*canvas.clientWidth/Math.max(1,canvas.clientHeight));
-      angle=desiredAngle=-.48;
+      focus.set(x,land.floor(x,z)+.82,z);
+      span=desiredSpan=Math.max(8,4.72*canvas.clientWidth/Math.max(1,canvas.clientHeight));
+      angle=desiredAngle=-.51;
       innFocus=follow=undefined;
       view();
     }else if(!editing&&overview){
@@ -542,8 +552,7 @@ export function startVillage(
     }
     if(follow){
       focus.lerp(follow,1-Math.exp(-dt*9));
-      camera.position.set(28*Math.sin(angle),23,28*Math.cos(angle)).add(focus);
-      camera.lookAt(focus);camera.updateMatrixWorld();
+      positionLens();camera.updateMatrixWorld();
       if(focus.distanceTo(follow)<.01)follow=undefined;
     }
     const points = new Map<string, Point>(),
@@ -651,12 +660,12 @@ export function startVillage(
       innFocus=follow=undefined;
       const f = span / canvas.clientWidth;
       focus.x = T.MathUtils.clamp(
-        focus.x - f * (dx * Math.cos(angle) + dy * Math.sin(angle) * 1.58),
+        focus.x - f * (dx * Math.cos(angle) + dy * Math.sin(angle) / Math.sin(elevation())),
         -15,
         15,
       );
       focus.z = T.MathUtils.clamp(
-        focus.z - f * (dy * Math.cos(angle) * 1.58 - dx * Math.sin(angle)),
+        focus.z - f * (dy * Math.cos(angle) / Math.sin(elevation()) - dx * Math.sin(angle)),
         -15,
         15,
       );

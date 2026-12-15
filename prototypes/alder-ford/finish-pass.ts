@@ -4,16 +4,20 @@ import * as T from 'three';
 // Opposite samples remove the constant slope of a flat road or bridge.
 export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'high'|'ultra'){
   if(profile==='low'||profile==='balanced')return {paint:(_camera:T.OrthographicCamera,draw:()=>void)=>draw(),dispose(){}};
+  // Shade subpixels, including leaf cutouts, specular highlights and normal maps.
+  // Limit the additional working set for high-DPI monitors and large windows.
+  const ultra=profile==='ultra';
+  const limit=Math.min(renderer.capabilities.maxTextureSize,renderer.getContext().getParameter(renderer.getContext().MAX_RENDERBUFFER_SIZE));
   const hdr=renderer.extensions.has('EXT_color_buffer_float');
   const target=new T.WebGLRenderTarget(1,1,{
     type:hdr?T.HalfFloatType:T.UnsignedByteType,
     depthTexture:new T.DepthTexture(1,1),
-    samples:Math.min(4,renderer.capabilities.maxSamples),
+    samples:ultra?0:Math.min(4,renderer.capabilities.maxSamples),
   });
   const scene=new T.Scene(), lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
   const inverse=new T.Vector2(), view=new T.Vector2();
   const material=new T.ShaderMaterial({
-    uniforms:{frame:{value:target.texture},depthMap:{value:target.depthTexture},inverseSize:{value:inverse},
+    uniforms:{resolveStep:{value:new T.Vector2()},frame:{value:target.texture},depthMap:{value:target.depthTexture},inverseSize:{value:inverse},
       worldUV:{value:view},rangeZ:{value:120}},
     depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 coord;
@@ -21,10 +25,13 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
     fragmentShader:`
     varying vec2 coord;
     uniform sampler2D frame,depthMap;
-    uniform vec2 inverseSize,worldUV;
+    uniform vec2 inverseSize,worldUV,resolveStep;
     uniform float rangeZ;
     void main(){
-      vec3 center=texture2D(frame,coord).rgb;
+      // Resolve in scene-linear space. Zero offset at native scale.
+      vec2 slant=vec2(resolveStep.x,-resolveStep.y);
+      vec3 center=(texture2D(frame,coord+resolveStep).rgb+texture2D(frame,coord-resolveStep).rgb+
+                   texture2D(frame,coord+slant).rgb+texture2D(frame,coord-slant).rgb)*.25;
       float here=texture2D(depthMap,coord).r;
       float occlusion=0.;
       vec3 bloom=vec3(0.);
@@ -46,14 +53,23 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
       }
       vec3 neighbors=(texture2D(frame,coord+vec2(inverseSize.x,0.)).rgb+texture2D(frame,coord-vec2(inverseSize.x,0.)).rgb+
         texture2D(frame,coord+vec2(0.,inverseSize.y)).rgb+texture2D(frame,coord-vec2(0.,inverseSize.y)).rgb)*.25;
-      vec3 c=center+clamp(.38*(center-neighbors),-.17*center,.22*center);
-      c*=1.-.83*occlusion/float(count);
-      c+=.24*bloom/float(count);
+      // Keep local contrast in midtones without ringing at silhouettes.
+      vec3 detail=center-neighbors;
+      vec3 c=center+clamp(.32*detail/(1.+12.*abs(detail)),-.12*center,.15*center);
+      c*=1.-.92*occlusion/float(count);
+      c+=.15*bloom/float(count);
       float luminance=dot(c,vec3(.2126,.7152,.0722));
-      c=mix(vec3(luminance),c,1.09);
-      c*=mix(vec3(.92,.995,1.09),vec3(1.09,1.015,.94),smoothstep(.045,.6,luminance));
-      c=max(vec3(.002,.003,.004),c*1.055-.004);
-      c*=1.-.35*dot(coord-.5,coord-.5);
+      c=mix(vec3(luminance),c,.98);
+      c*=mix(vec3(.92,1.,1.095),vec3(1.065,1.018,.967),smoothstep(.036,.5,luminance));
+      // Soft shoulder retains texture in bright walls and practical lights.
+      c=max(vec3(0.),c*1.13)+vec3(.0006,.001,.0017);
+      vec3 over=max(c-.46,0.);
+      c=c-over+over/(1.+over/.54);
+      // Aerial perspective affects only distant geometry beyond the
+      // focal plane of the village camera. Leave the play area sharp.
+      float air=smoothstep(39.,53.,here*rangeZ);
+      c=mix(c,vec3(.32,.43,.5),air*.21*smoothstep(.0,.08,luminance));
+      c*=1.-.48*dot(coord-.5,coord-.5);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
@@ -63,8 +79,16 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
   return {
     paint(camera:T.OrthographicCamera,draw:()=>void){
       renderer.getDrawingBufferSize(inverse);
-      target.setSize(inverse.x,inverse.y);
-      inverse.set(1/inverse.x,1/inverse.y);
+      const w=inverse.x,h=inverse.y;
+      if(!w||!h)return;
+      const scale=ultra?Math.max(1,Math.min(2,limit/Math.max(w,h),Math.sqrt(8400000/(w*h)))):1;
+      const width=Math.floor(w*scale),height=Math.floor(h*scale);
+      if(width!==target.width||height!==target.height){
+        target.setSize(width,height);
+        renderer.domElement.dataset.fordRender=width+'x'+height;
+      }
+      material.uniforms.resolveStep.value.set(.5*(1/w-1/width),.5*(1/h-1/height));
+      inverse.set(1/w,1/h);
       view.set(1/(camera.right-camera.left),1/(camera.top-camera.bottom));
       material.uniforms.rangeZ.value=camera.far-camera.near;
       const previous=renderer.getRenderTarget();
@@ -72,6 +96,6 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
       finally{renderer.setRenderTarget(previous)}
       renderer.render(scene,lens);
     },
-    dispose(){quad.geometry.dispose();target.dispose();material.dispose()}
+    dispose(){delete renderer.domElement.dataset.fordRender;quad.geometry.dispose();target.dispose();material.dispose()}
   };
 }

@@ -495,7 +495,28 @@ material.onBeforeCompile = (shader, renderer) => {
     vec3 slabs=texture2D(fordAtlas,atlasUV).rgb;
     float cobbles=smoothstep(.22,.88,cover.a+grit*.16)*step(.89,panel);
     cobbles=max(cobbles,verge*.86);
-    float seams=1.-smoothstep(.043,.173,slabs.g);
+    // Laid stone courses. Offset each row and round the chipped corners.
+    // Use the scanned atlas for mineral grain rather than baking highlights
+    // into the joints. The bevel receives the same moving light as the inn.
+    vec2 course=metres*vec2(2.46,3.98);
+    course+=.036*vec2(sin(6.7*g.y)+sin(11.*g.x+3.*g.y),cos(7.*g.x)+sin(9.*g.y));
+    course+=.061*(earth.rg-.17)+.039*(scree.gb-.2);
+    float row=floor(course.y);
+    course.x+=.5*mod(row,2.)+.21*sin(row*8.15);
+    vec2 brick=floor(course);
+    vec3 hash3=fract(brick.xyx*vec3(.1031,.103,.0973));
+    hash3+=dot(hash3,hash3.yzx+33.33);
+    vec2 die=fract((hash3.xx+hash3.yz)*hash3.zy);
+    vec2 paver=fract(course)-.5;
+    paver.y+=paver.x*(die.y-.5)*.069;
+    vec2 corner=max(abs(paver)-vec2(.356,.301),0.)*vec2(1.5,1.);
+    float d=length(corner)+.034*grit+.015*sin(73.*g.x+93.*g.y);
+    float seams=smoothstep(.143,.208,d);
+    vec2 bevel=sign(paver)*corner/max(.015,length(corner))*smoothstep(.076,.199,d)*(1.-seams);
+    vec3 mineral=mix(vec3(.092,.092,.084),vec3(.224,.192,.155),die.x)*(.77+.40*die.y);
+    mineral*=clamp(.65+2.25*slabs.g+.8*(fine-.2),.53,1.66);
+    vec3 grout=vec3(.042,.035,.025)*(.5+2.4*earth.g);
+    slabs=mix(mineral,grout,seams);
     float wet=pool(g*.73+.08*grit)*damp*cobbles;
     float moss=cobbles*seams*smoothstep(.12,.81,variation+.41*verge+grassScan.g*.75);
     groundTex.rgb=mix(groundTex.rgb,slabs*vec3(.86,.99,1.14)*(.78+.53*variation),cobbles);
@@ -534,8 +555,11 @@ material.onBeforeCompile = (shader, renderer) => {
         `
       #include <normal_fragment_maps>
       vec2 relief=(texture2D(meadowNormals,sod).xy-.5)*lawn+(texture2D(soilNormals,silt).xy-.5)*(verge+.65*exposed);
-      vec2 chips=vec2(texture2D(fordAtlas,atlasUV+vec2(.0018,0.)).g,texture2D(fordAtlas,atlasUV+vec2(0.,.0018)).g)-slabs.gg;
-      relief+=chips*cobbles*3.85*(1.-wet);
+
+      // Suppress the soil normal below the paving. A wet sett reflects as
+      // one slab, without pinpricks of sky in every grain of dirt.
+      relief*=1.-.82*cobbles;
+      relief+=(bevel*.77+(die-.5)*.12+(earth.rg-.16)*.36)*cobbles*(1.-wet);
       normal=normalize(normal+mat3(viewMatrix)*vec3(relief.x,0.,relief.y)*.86);
       vec3 flowNormal=normalize(vec3(.33*(eddy.x-ripple.x),1.,.51*(eddy.y-ripple.y)));
       normal=normalize(mix(normal,mat3(viewMatrix)*flowNormal,water));
@@ -545,14 +569,14 @@ material.onBeforeCompile = (shader, renderer) => {
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(clamp(roughnessFactor-.29*damp-.4*wet,.13,1.),.21+.19*shoal,water);`,
+      roughnessFactor=mix(clamp(roughnessFactor-.24*damp-.35*wet,.22,1.),.21+.19*shoal,water);`,
       )
       .replace(
         '#include <opaque_fragment>',
         `
 
  outgoingLight*=canopy(worldXZ);
- outgoingLight+=skyGleam(g,slabs.g*9.)*(wet*.49+.024*damp*cobbles);
+ outgoingLight+=skyGleam(g,die.x+.46*seams)*(wet*.48+.011*damp*cobbles);
  // Warm, broken highlights below the windows on the south face of the inn.
  vec2 nearInn=vec2(max(abs(g.x+5.25)-3.36,0.),max(g.y-.22,0.));
  float windowBand=pow(.5+.5*cos(g.x*6.86+grit*.65),7.);

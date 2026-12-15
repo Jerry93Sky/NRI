@@ -39,6 +39,19 @@ try{
  const post=(page,data,key=crypto.randomUUID())=>page.request.post(api,{data,headers:{Origin:origin,'Idempotency-Key':key}});
  const list=await get(p);
  const before=await get(p,map+'/tokens');
+ // On a fresh village clone both legacy placements use the same defaults
+ // in the roster and on the board, without creating a saved revision.
+ const projected=(await get(p,map+'/spatial')).looks;
+ for(const [client,marker,gender] of [[p,'ford:mira',0],[b,'ford:yan',1]]){
+   const roster=await get(client);
+   const placement=before.find(t=>t.marker===marker&&t.ownerUserId===roster.viewer);
+   assert.ok(placement);
+   // The public token projection omits characterId. Match by its visible look.
+   const pc=roster.heroes.find(h=>h.look&&JSON.stringify(h.look)===JSON.stringify(projected[placement.id]));
+   assert.ok(pc);
+   if(pc.revision===0){assert.equal(pc.look?.gender,gender);assert.equal(pc.look?.race,1)}
+   assert.deepEqual(projected[placement.id],pc.look);
+ }
  const editor=await p.context().newPage();
  editor.on('pageerror',e=>console.log(e.message.slice(0,160)));
  await editor.goto(origin+href);

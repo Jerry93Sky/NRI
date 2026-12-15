@@ -31,24 +31,24 @@ function foliage(needle: boolean) {
   const g = c.getContext('2d')!,
     k = new Kit();
   g.scale(3, 3);
-  for (let n = 0; n < 425; n++) {
+  for (let n = 0; n < (needle?460:286); n++) {
     const a = k.rand() * Math.PI * 2,
       r = Math.sqrt(k.rand()),
       x = 128 + 106 * r * Math.cos(a) * (0.91 + 0.14 * Math.sin(5 * a)),
       y = 128 + 105 * r * Math.sin(a) * (0.92 + 0.14 * Math.cos(3 * a));
     if (needle && Math.abs(x - 128) > (240 - y) * 0.57) continue;
-    const l = 3 + 7 * k.rand();
+    const l = needle?5+9*k.rand():6+9*k.rand();
     g.save();
     g.translate(x, y);
     g.rotate(needle ? Math.sign(128 - x) * 0.85 : a + k.rand());
     g.fillStyle = k.pick(['#657151', '#485237', '#96a47c', '#404933']);
     g.beginPath();
-    g.ellipse(0, 2, needle ? 2 : 5, l + 1, 0, 0, 7);
+    g.ellipse(0, 2, needle ? 2 : 6, l + 1, 0, 0, 7);
     g.fill();
     g.fillStyle = k.pick(['#b9bd87', '#edebb9', '#ffffff', '#b0c499', '#e5ebc5']);
     g.beginPath();
     g.moveTo(-1, -l);
-    const breadth = needle ? 1.4 : 5;
+    const breadth = needle ? 2.3 : 7.5;
     g.quadraticCurveTo(breadth, -0.28 * l, 0, l);
     g.quadraticCurveTo(-breadth * 1.35, 0.17 * l, -1, -l);
     g.fill();
@@ -91,8 +91,11 @@ function foliage(needle: boolean) {
     #ifdef USE_INSTANCING_COLOR
       vec3 branch=instanceMatrix[3].xyz-vec3(0.,.61,0.);
       vec3 direction=normalize(mat3(modelMatrix)*branch+vec3(0.,.001,0.));
-      float key=dot(direction,normalize(vec3(-10.,13.,9.)));
-      vColor.rgb*=mix(vec3(.48,.57,.67),vec3(1.42,1.34,1.12),smoothstep(-.65,.95,key));
+      float key=dot(direction,normalize(vec3(-19.,14.,14.)));
+      float crown=smoothstep(.22,1.,instanceMatrix[3].y);
+      float tip=clamp(.65+position.y*.7,0.,1.);
+      vColor.rgb*=mix(vec3(.24,.38,.48),vec3(1.88,1.57,1.14),
+        smoothstep(-.36,.96,key)*(.44+.56*crown))*(.48+.92*tip);
     #endif`,
     );
   };
@@ -190,17 +193,17 @@ export function grove(p: Piece, size: number) {
     if (willow && r > 0.18)
       for (let m = 0; m < 4; m++)
         leaves.add(
-          tip.x + s * 0.09,
-          tip.y - m * 0.11,
-          tip.z + c * 0.09,
-          0.11,
-          0.32,
-          0.11,
+          tip.x + s * (0.09+.018*m),
+          tip.y - m * 0.083,
+          tip.z + c * (0.09+.018*m),
+          0.147,
+          0.245,
+          0.147,
           wood.pick(palette),
           spray,
           0,
-          a,
-          0.05,
+          a+.18*m,
+          .18*Math.cos(a*2),
         );
     if (apple)
       wood.add(tip.x + s * 0.08, tip.y - 0.058, tip.z + c * 0.08, 0.017, 0.019, 0.017, '#c7411d', fruit);

@@ -1,7 +1,8 @@
 import { crossesGap,innOccupants } from '../geometry/environment.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { villageLook } from './villageLooks.js';
+import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import { furnitureFootprints, innDoor, heroCommandSchema, heroListSchema } from '@nri/contracts/spatial';
 import { characterLooks, characters, scenes, tokens } from '../../db/schema.js';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
@@ -25,13 +26,22 @@ async function activeMap(ctx: CampaignContext, owner: string, write=true) {
   return map;
 }
 
-async function roster(ctx: CampaignContext) {
+async function roster(ctx: CampaignContext,sceneId:string) {
   const rows = await ctx.tx.select({id:characters.id,name:characters.name,package:characters.packageId,
     revision:characterLooks.revision,look:characterLooks.appearance}).from(characters)
     .leftJoin(characterLooks,eq(characterLooks.characterId,characters.id))
     .where(and(eq(characters.campaignId,ctx.campaignId),eq(characters.kind,'PC'),
       eq(characters.ownerUserId,ctx.userId),isNull(characters.archivedAt))).orderBy(asc(characters.id));
-  return heroListSchema.parse({viewer:ctx.userId, heroes: rows.map(row=>({...row,revision:row.revision??0,
+  // Match the visible, owned scene placement. Never infer a hidden token
+  // from a difference in an otherwise accessible character's defaults.
+  const defaults=new Map<string,ReturnType<typeof villageLook>>();
+  if(rows.some(row=>!row.look)){
+    const visible=await ctx.tx.select({id:tokens.characterId,marker:tokens.marker}).from(tokens)
+      .where(and(eq(tokens.sceneId,sceneId),eq(tokens.ownerUserId,ctx.userId),
+        eq(tokens.hidden,false),gt(tokens.opacity,0),isNull(tokens.deletedAt))).orderBy(asc(tokens.id));
+    for(const t of visible)if(t.id&&!defaults.has(t.id))defaults.set(t.id,villageLook(t.marker));
+  }
+  return heroListSchema.parse({viewer:ctx.userId, heroes: rows.map(row=>({...row,look:row.look??defaults.get(row.id)??null,revision:row.revision??0,
     manual:row.package===manualSheet.pin.packageId}))});
 }
 
@@ -77,7 +87,7 @@ export function registerHeroFigures(app: FastifyInstance,io:Server) {
   const path='/api/campaigns/:campaignId/scenes/:sceneId/heroes';
   app.get(path,request=>campaignScope(actor(request),param(request,'campaignId'),false,async ctx=>{
     if((await activeMap(ctx,ctx.userId,false))?.id!==param(request,'sceneId')) fail(404,'NOT_FOUND');
-    return roster(ctx);
+    return roster(ctx,param(request,'sceneId'));
   }));
   app.post(path,{bodyLimit:4096},async(request,reply)=>{
     const campaignId=param(request,'campaignId'),sceneId=param(request,'sceneId');
@@ -87,7 +97,7 @@ export function registerHeroFigures(app: FastifyInstance,io:Server) {
     const result=await campaignScope(actor(request),campaignId,true,async ctx=>{
       const map=await activeMap(ctx,ctx.userId);
       if(!map || map.id!==sceneId) fail(404,'NOT_FOUND');
-      const list=await roster(ctx);
+      const list=await roster(ctx,sceneId);
       return mutate(ctx,key,'hero.figure',{sceneId,...input},201,async()=>{
         let hero:Hero;
         if(input.action==='create'){

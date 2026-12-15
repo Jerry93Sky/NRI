@@ -1,12 +1,12 @@
 # EVERDOOR · матрица функций и зрелости
 
-[Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · шесть схем, сборка с нуля, серверная дверь и восемь лавок.
+[Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · Ultra (повышенное разрешение и освещение), шесть схем, сборка с нуля, серверная дверь и восемь лавок.
 
 [Комнаты, места и добыча](../releases/INN_ROOMS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · R9.4, 97 предметов интерьера и рынка, две группы проверок на копии.
 
 [Трактир Dusk](../releases/ALDER_INN.md) · L1 · MANUAL_ACCEPTANCE_PENDING
 
-[Облик и автоматическая фигура](../releases/HERO_FIGURES.md) · L1 · MANUAL_ACCEPTANCE_PENDING · личный герой → серверная карта.
+[Облик и автоматическая фигура](../releases/HERO_FIGURES.md) · L1 · MANUAL_ACCEPTANCE_PENDING · личный герой → серверная карта. Начальные образы Миры и Яна [проверены на копии](../releases/ALDER_BUILDINGS.md).
 
 [Единая сборка](../releases/UNIFIED_BUILD.md) · L1 · MANUAL_ACCEPTANCE_PENDING · сборка, редактор героя, копии сцен и совместная подготовка.
 

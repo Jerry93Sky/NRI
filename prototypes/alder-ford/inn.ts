@@ -48,7 +48,8 @@ async function decode(){
    geo.setAttribute('color',new T.BufferAttribute(rgb,3,true));
    geo.computeVertexNormals();geo.computeBoundingSphere();
    const material=new T.MeshStandardMaterial({map:textures.get(mat)??null,vertexColors:true,
-     roughness:.88,side:T.DoubleSide,emissive:mat==='glass'?0xff8a26:0,emissiveIntensity:.82});
+     bumpMap:textures.get(mat)??null,bumpScale:mat==='flagstone'?.019:.004,
+     roughness:mat==='wooden-floor'?.61:.84,side:T.DoubleSide,emissive:mat==='glass'?0xff8a26:0,emissiveIntensity:.82});
    const mesh=new T.Mesh(geo,material);
    mesh.name=part;mesh.userData.surface=mat;mesh.receiveShadow=mesh.castShadow=true;
    template.add(mesh);

@@ -70,7 +70,7 @@ export function climate(scene: T.Scene) {
     color: '#bfc0b6',
     map: soft,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.063,
     depthWrite: false,
   });
   attachSight(smokeMat);
