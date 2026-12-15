@@ -1,0 +1,178 @@
+{
+  "Apples": {
+    "file": "Apples.glb",
+    "sha256": "087c9f7195f0411ce1502ccca5dd5465d15c0f5e0c45883565b35d2d0a6df283",
+    "triangles": 25472,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.437,
+      0.4402,
+      0.2773
+    ]
+  },
+  "Balance": {
+    "file": "Balance.glb",
+    "sha256": "7888e9c11129d088f885332e532e817d76b3830edcaf0a23534e797922059711",
+    "triangles": 3948,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.686,
+      0.248,
+      0.565
+    ]
+  },
+  "Bolt": {
+    "file": "Bolt.glb",
+    "sha256": "435f468bb04ccef3bd8faff9cc4117d249d8128ecf3516c70a1bc0d366fd6918",
+    "triangles": 4044,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.489,
+      0.158,
+      0.158
+    ]
+  },
+  "Crowns": {
+    "file": "Crowns.glb",
+    "sha256": "0a561daf41d00093c772e8a2abca0ffde3cd0e14b984045e34756237628cd846",
+    "triangles": 7236,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.2425,
+      0.165,
+      0.046
+    ]
+  },
+  "DucatBag": {
+    "file": "DucatBag.glb",
+    "sha256": "fcb58ce7282f226f36fb21eb840ec835484837fd8adb8d0715bc5bb37cfe8f7f",
+    "triangles": 6092,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.1977,
+      0.2071,
+      0.2166
+    ]
+  },
+  "Easel": {
+    "file": "Easel.glb",
+    "sha256": "1adbe367e5a6c9abffdaaa50bddb8f4daa68d2e0742c6a72c32db12677d4d22e",
+    "triangles": 2248,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.618,
+      0.3935,
+      0.6183
+    ]
+  },
+  "Linen": {
+    "file": "Linen.glb",
+    "sha256": "561f448e1e4e8b8ccf60d24f894ec6c0178a4e7fa3a8618eebb51245ef17b520",
+    "triangles": 1136,
+    "normalMaps": 4,
+    "dimensionsXYZ_m": [
+      0.326,
+      0.267,
+      0.152
+    ]
+  },
+  "MadderAwning": {
+    "file": "MadderAwning.glb",
+    "sha256": "496de97e9a4114e846e903eeabc9f4051e58a1b43e44a9d43fb0cbb536e7afe0",
+    "triangles": 26452,
+    "normalMaps": 4,
+    "dimensionsXYZ_m": [
+      2.399,
+      1.5826,
+      2.498
+    ]
+  },
+  "OpenCounter": {
+    "file": "OpenCounter.glb",
+    "sha256": "85ad2f3db04ab23a98c5f65328d04afbde51a93f8e921c262119d7c1fde3d324",
+    "triangles": 3872,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      1.976,
+      0.767,
+      0.82
+    ]
+  },
+  "Pears": {
+    "file": "Pears.glb",
+    "sha256": "505e9769bef3199a4cc3a99e50ac4203acc5019d52af7a502025fb4c371d354c",
+    "triangles": 25712,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.437,
+      0.4402,
+      0.3011
+    ]
+  },
+  "PlankCounter": {
+    "file": "PlankCounter.glb",
+    "sha256": "23a5cc9758faeeb9a11626ba3b8afa7ae476305be9b0ebdce0c7f990ba91114c",
+    "triangles": 7772,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.976,
+      0.767,
+      0.82
+    ]
+  },
+  "Purse": {
+    "file": "Purse.glb",
+    "sha256": "0926b7e765feb8d1623e36f4d6ff033acc14996d3f416d2470680931e78c2ca9",
+    "triangles": 6092,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.1634,
+      0.1726,
+      0.1632
+    ]
+  },
+  "Silks": {
+    "file": "Silks.glb",
+    "sha256": "ea8ead73a4122afdf8d6482e1fa79db8718837b69c0aebecb35eac5add540d6d",
+    "triangles": 12132,
+    "normalMaps": 3,
+    "dimensionsXYZ_m": [
+      0.489,
+      0.272,
+      0.252
+    ]
+  },
+  "SpruceAwning": {
+    "file": "SpruceAwning.glb",
+    "sha256": "05a44783a4ac49ab382e64367cfbdaf436f4fb789a2fc6832aa105016f4582c8",
+    "triangles": 26452,
+    "normalMaps": 4,
+    "dimensionsXYZ_m": [
+      2.399,
+      1.5824,
+      2.498
+    ]
+  },
+  "Steps": {
+    "file": "Steps.glb",
+    "sha256": "2ed399113988de759ea236eae0ad5d4a5d88a21e160622fb7a4413895e2a827e",
+    "triangles": 1440,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.763,
+      0.6145,
+      0.386
+    ]
+  },
+  "Weights": {
+    "file": "Weights.glb",
+    "sha256": "59048bbc56226f763c73afa65c9bf56f5ad57f68330fc05c9e34771a684d8f8d",
+    "triangles": 4140,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.2724,
+      0.062,
+      0.0667
+    ]
+  }
+}
