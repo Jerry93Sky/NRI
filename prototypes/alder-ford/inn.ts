@@ -6,6 +6,8 @@ import {innFixtures,innTables,innDefaults} from '../../packages/contracts/src/in
 import type {Kind} from './world';
 
 const maps:Record<string,string>={
+ 'slate':new URL('./inn/slate.png',import.meta.url).href,
+ 'mossy-masonry':new URL('./inn/mossy-masonry.png',import.meta.url).href,
  'aged-oak':new URL('./inn/aged-oak.png',import.meta.url).href,
  'wooden-floor':new URL('./inn/wooden-floor.png',import.meta.url).href,
  'flagstone':new URL('./inn/flagstone.png',import.meta.url).href,
@@ -47,9 +49,28 @@ async function decode(){
    geo.setAttribute('uv',new T.BufferAttribute(uv,2));
    geo.setAttribute('color',new T.BufferAttribute(rgb,3,true));
    geo.computeVertexNormals();geo.computeBoundingSphere();
-   const material=new T.MeshStandardMaterial({map:textures.get(mat)??null,vertexColors:true,
-     bumpMap:textures.get(mat)??null,bumpScale:mat==='flagstone'?.019:.004,
-     roughness:mat==='wooden-floor'?.61:.84,side:T.DoubleSide,emissive:mat==='glass'?0xff8a26:0,emissiveIntensity:.82});
+   const stone=mat==='weathered';
+   const map=textures.get(stone?'lime-plaster':mat)??null;
+   const material=new T.MeshStandardMaterial({map,vertexColors:true,
+     bumpMap:map,bumpScale:mat==='flagstone'?.019:stone?.011:.004,
+     roughness:mat==='wooden-floor'?.61:stone?.58:.84,side:T.DoubleSide,emissive:mat==='glass'?0xff8a26:0,emissiveIntensity:.82});
+   if(stone){
+     // The Blender roof uses two noise layers and moss on the upper faces.
+     // Approximate those in local space, with no new sampler or baked light.
+     material.onBeforeCompile=shader=>{
+       shader.vertexShader='varying vec3 slateP;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+         '#include <begin_vertex>\n slateP=position;');
+       shader.fragmentShader='varying vec3 slateP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+         #include <color_fragment>
+         vec2 p=slateP.xz+.31*slateP.yy;
+         float n=texture2D(map,p*.31).g;
+         float pores=texture2D(map,p*2.35).r;
+         float patina=smoothstep(.51,.68,n+.44*pores+.048*sin(5.*p.x+sin(p.y*8.)));
+         diffuseColor.rgb*=.72+.65*pores;
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.069,.085,.029)*(.47+pores),.76*patina);
+       `);
+     };
+   }
    const mesh=new T.Mesh(geo,material);
    mesh.name=part;mesh.userData.surface=mat;mesh.receiveShadow=mesh.castShadow=true;
    template.add(mesh);

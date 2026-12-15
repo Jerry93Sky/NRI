@@ -19,14 +19,14 @@ function make(o:Pick<WorldObject,"kind"|"hp"|"burning">,rise=0,omitPost?:(x:numb
   const rim='#463026',gold='#e3af54';
   if(platform(o)){
     const half=bridge?2:1,depth=bridge?3:1;
-    const boards=half*14;
+    const boards=half*20;
     const width=half*2/boards;
     for(let i=0;i<boards;i++){
       const x=-half+width*(i+.5), y=-.049+k.rand()*.006;
       const wood=k.pick(o.burning?['#8e5536','#522e1d','#a67657']:['#dbc9b0','#cbc1b4','#fbf1dd','#d6d5d3','#f8e2c6']);
-      k.add(x,y,0,width-.004,.09,depth+.045*k.rand(),wood,oakBoard,.003*(k.rand()-.5),0,.017*(k.rand()-.5));
+      k.add(x,y,0,width-.005,.09,depth+.045*k.rand(),wood,oakBoard,.003*(k.rand()-.5),0,.017*(k.rand()-.5));
       for(const side of [-1,1]){
-        for(const pin of [-1,1])k.add(x+pin*.036,y+.046,side*(depth/2-.14),.016,.009,.016,'#3f372c',tube);
+        for(const pin of [-1,1])k.add(x+pin*.026,y+.046,side*(depth/2-.14),.016,.009,.016,'#3f372c',tube);
         if(k.rand()<.52)k.add(x+.035,y+.045,side*(depth/2-.14),.003,.003,k.rand()*.32,'#332621');
       }
     }
@@ -74,7 +74,7 @@ function make(o:Pick<WorldObject,"kind"|"hp"|"burning">,rise=0,omitPost?:(x:numb
         for(let i=0;i<24;i++){
           const u=(i+.5)/24;
           k.add(x+span*u,.31-.091*Math.sin(u*Math.PI),z,.032,span/24+.009,.032,
-            i%2?'#a88252':'#e6c691',tube,0,0,Math.PI/2-Math.atan(.091*Math.PI/span*Math.cos(Math.PI*u)));
+            i%2?'#876747':'#ae9474',tube,0,0,Math.PI/2-Math.atan(.091*Math.PI/span*Math.cos(Math.PI*u)));
         }
       }
     }

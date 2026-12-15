@@ -510,13 +510,17 @@ material.onBeforeCompile = (shader, renderer) => {
     vec2 paver=fract(course)-.5;
     paver.y+=paver.x*(die.y-.5)*.069;
     vec2 corner=max(abs(paver)-vec2(.356,.301),0.)*vec2(1.5,1.);
-    float d=length(corner)+.034*grit+.015*sin(73.*g.x+93.*g.y);
+    float d=length(corner)+.073*grit+.017*sin(73.*g.x+93.*g.y)+.045*(die.x-.5);
     float seams=smoothstep(.143,.208,d);
     vec2 bevel=sign(paver)*corner/max(.015,length(corner))*smoothstep(.076,.199,d)*(1.-seams);
     vec3 mineral=mix(vec3(.092,.092,.084),vec3(.224,.192,.155),die.x)*(.77+.40*die.y);
     mineral*=clamp(.65+2.25*slabs.g+.8*(fine-.2),.53,1.66);
     vec3 grout=vec3(.042,.035,.025)*(.5+2.4*earth.g);
+    float erosion=smoothstep(.55,.95,variation+.30*grit+.22*die.y);
+    float weeds=seams*clamp(variation*1.6-.41+2.*(grassScan.g-.14),0.,1.);
     slabs=mix(mineral,grout,seams);
+    slabs=mix(slabs,vec3(.11,.076,.044)*(.54+2.7*earth.g),.65*erosion);
+    slabs=mix(slabs,vec3(.082,.107,.041)*(.51+grassScan.g*4.),weeds*.84);
     float wet=pool(g*.73+.08*grit)*damp*cobbles;
     float moss=cobbles*seams*smoothstep(.12,.81,variation+.41*verge+grassScan.g*.75);
     groundTex.rgb=mix(groundTex.rgb,slabs*vec3(.86,.99,1.14)*(.78+.53*variation),cobbles);
@@ -581,7 +585,7 @@ material.onBeforeCompile = (shader, renderer) => {
  vec2 nearInn=vec2(max(abs(g.x+5.25)-3.36,0.),max(g.y-.22,0.));
  float windowBand=pow(.5+.5*cos(g.x*6.86+grit*.65),7.);
  float amber=exp(-dot(nearInn,nearInn)*.67)*step(-.05,g.y);
- outgoingLight+=vec3(.68,.27,.059)*amber*windowBand*cobbles*damp*(wet+.065)*(.36+.77*seams);
+ outgoingLight+=vec3(.68,.27,.059)*amber*(.12+windowBand)*cobbles*damp*(wet+.13)*(.65+.37*seams);
  if(water>.01){
     vec3 skySpec=skylight*(.008+.035*crest);
     if(hasMirror>.5) {

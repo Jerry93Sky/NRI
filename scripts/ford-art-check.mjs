@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { furnitureBounds } from '../packages/contracts/src/furnitureBounds.ts';
@@ -53,3 +54,23 @@ for(const hand of ['Hand.L','Hand.R']){
   assert.ok(red.size>2,hand+' has lost its nail and skin colours');
 }
 console.log(catalog.length+' variants, five bank meshes, previews, shared textures and both skinned V8 hands passed');
+
+// A readable inn mesh alone cannot catch a silently flattened Blender material.
+const inn='prototypes/alder-ford/inn/';
+const stream=gunzipSync(readFileSync(inn+'dusk.bin'));
+const groups=new Set();
+let cursor=0;
+while(cursor<stream.length){
+  const key=stream.toString('ascii',cursor,cursor+24).split('\x00')[0];
+  const vertices=stream.readUInt32LE(cursor+24);
+  assert.ok(vertices>0&&vertices%3===0&&!groups.has(key),key);
+  groups.add(key);
+  cursor+=28+vertices*13;
+}
+assert.equal(cursor,stream.length);
+for(const key of ['roof:slate','roof:weathered','front:mossy-masonry','leaf:aged-oak','base:flagstone','base:wooden-floor','shell:lime-plaster']){
+  assert.ok(groups.has(key),key);
+  const texture=key.split(':')[1];
+  if(texture!=='weathered')assert.equal(readFileSync(inn+texture+'.png').readUInt32BE(),0x89504e47);
+}
+console.log('Inn roof, stone, floor and door batches present');

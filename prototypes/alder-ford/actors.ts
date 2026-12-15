@@ -630,7 +630,20 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       const support =
         1 - T.MathUtils.smoothstep(Math.max(down * 2, block, windup, lunge, recoil, evade), 0, 0.76);
       const motion=balance?.(dt,phase,walk,support,breath);
+      // Transfer weight over one planted foot. Fade out before locomotion,
+      // impact, sitting, casting and the combat stance take over.
+      const stance=root.userData.rest;
+      const ease=stance&&!combat?idle*support*(1-(root.userData.sitting??0))*(1-cast):0;
+      const leadSide=stance==='trail'?-1:1;
+      const hipShift=leadSide*ease*(.035+.01*Math.sin(.82*time+i));
+      if(ease){
+        body.rotation.y+=leadSide*ease*(.225+.053*breath);
+        body.rotation.z+=hipShift*.92;
+        head.rotation.y-=leadSide*ease*.17;
+        head.rotation.x-=.09*ease;
+      }
       if(motion){
+        motion.shift+=hipShift;
         pelvis.position.x+=motion.shift;
         body.rotation.z+=motion.lean;
         body.rotation.y=body.rotation.y-.097*Math.sin(phase)*walk+motion.turn;
@@ -638,7 +651,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         head.rotation.x-=.62*motion.tilt;
         head.rotation.y-=.53*motion.turn;
       }
-      const targets = limbs.map(({ side }) => footTarget(root, side, phase, walk, brace, cadence));
+      const targets = limbs.map(({ side }) => footTarget(root, side, phase, walk, brace+.39*ease, cadence));
       for(let j=0;j<targets.length;j++){
         const sole=soles[j], target=targets[j];
         const x=limbs[j].side*.107+target.lateral,z=target.depth+.044;
@@ -673,6 +686,18 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         arm.rotation.x -= cast * 1.52 + block * 0.76 + swing * (side > 0 ? 1.91 : -0.45);
         arm.rotation.z += side * (cast * 0.54 + recoil * 0.35);
         fore.rotation.x -= block * 1.31 + cast * 0.42;
+        if(ease && motion){
+          if(side===leadSide){
+            const strap=stance==='trail';
+            arm.rotation.x+=ease*(strap?.055:.12);
+            arm.rotation.z+=side*ease*(strap?.13:.21);
+            arm.rotation.y-=side*ease*(strap?.53:.54);
+            fore.rotation.x-=ease*(strap?.51:.56);
+          }else{
+            arm.rotation.x-=ease*.15;
+            fore.rotation.x-=ease*.17;
+          }
+        }
         const lead = side > 0;
         thigh.rotation.x -=
           0.62 * bendKnee + 0.34 * windup + brace * (lead ? 0.38 : 0.13) + lunge * (lead ? 0.68 : -0.35);

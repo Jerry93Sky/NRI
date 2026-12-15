@@ -558,6 +558,7 @@ export function startVillage(
     const points = new Map<string, Point>(),
       visible: T.Group[] = [];
     ring.visible = false;
+    const activeRoot=selected?figures.get(selected)?.root:undefined;
     for (const [id, a] of figures) {
       const root = a.root,
         p = root.position,
@@ -602,7 +603,8 @@ export function startVillage(
       root.userData.sitting=T.MathUtils.damp(root.userData.sitting??0,root.userData.seat&&!a.down&&d<.15?1:0,11,reduced?1:dt);
       a.update(elapsed, dt, distance / metre, root.userData.seat?.angle??root.userData.face??a.heading);
       points.set(id, screen({ x: toPixel(p.x), y: toPixel(p.z) }));
-      if (id === selected) visible.unshift(root);
+      if(id===selected)visible.unshift(root);
+      else if(a.player)visible.splice(visible[0]===activeRoot&&activeRoot?1:0,0,root);
       else visible.push(root);
     }
     land.inn?.tick(reduced?1:dt,reduced?0:elapsed);
@@ -619,7 +621,7 @@ export function startVillage(
       points.set(o.id,{x:(1+v.x)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2});
     }
     project(points);
-    clearView(camera, visible, visible.length >= 2);
+    clearView(camera, visible, visible.length > 0);
     land.air.update(
       reduced?0:elapsed,
       reduced ? 0 : dt,

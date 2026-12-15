@@ -59,8 +59,8 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
       c*=1.-.92*occlusion/float(count);
       c+=.15*bloom/float(count);
       float luminance=dot(c,vec3(.2126,.7152,.0722));
-      c=mix(vec3(luminance),c,.98);
-      c*=mix(vec3(.92,1.,1.095),vec3(1.065,1.018,.967),smoothstep(.036,.5,luminance));
+      c=mix(vec3(luminance),c,.92);
+      c*=mix(vec3(.83,.99,1.14),vec3(1.065,1.018,.967),smoothstep(.036,.5,luminance));
       // Soft shoulder retains texture in bright walls and practical lights.
       c=max(vec3(0.),c*1.13)+vec3(.0006,.001,.0017);
       vec3 over=max(c-.46,0.);

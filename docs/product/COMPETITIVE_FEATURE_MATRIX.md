@@ -1,6 +1,6 @@
 # EVERDOOR · матрица функций и зрелости
 
-[Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · Ultra (повышенное разрешение и освещение), шесть схем, сборка с нуля, серверная дверь и восемь лавок.
+[Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · Ultra (повышенное разрешение и освещение), [материалы и кадры](../releases/ALDER_VISUAL_REVIEW.md) IN_PROGRESS, шесть схем, сборка с нуля, серверная дверь и восемь лавок.
 
 [Комнаты, места и добыча](../releases/INN_ROOMS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · R9.4, 97 предметов интерьера и рынка, две группы проверок на копии.
 

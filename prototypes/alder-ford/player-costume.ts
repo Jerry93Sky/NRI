@@ -260,6 +260,21 @@ export function tailor(
     map: (_, r, s) => s * r * 0.92,
   });
 
+  if(steel||scale){
+    // Separate cloth collar and overlapping mantle. The shoulder stays
+    // covered as the upper arm swings independently of the chest.
+    panel({
+      origin:body,slot:13,color:dye,
+      rings:[[127,43,660,758],[136,56,650,766],[157,89,637,773],[178,104,632,775]],
+      folds:.027,
+      shift:(s,c,y)=>-.00183*(Math.max(0,c)**2*27+9*s+4*Math.sin(s*9+y*.05)),
+    });
+    panel({
+      origin:body,slot:18,color:leather,
+      rings:[[172,104,631,776],[178,105,630,777],[181,104,631,776]],
+      shift:(s,c,y)=>-.00183*(Math.max(0,c)**2*27+9*s+4*Math.sin(s*9+y*.05)),
+    });
+  }
   if (hooded) {
     for (let j = 0; j < 3; j++) {
       const d = j * 13;
@@ -433,7 +448,7 @@ export function tailor(
           [680, 125, 604, 801],
           [end, 137, 599, 822],
         ]
-      : [[end, 111, 622, 790]];
+      : [[end, steel ? 113 : 123, steel ? 620 : 610, 795]];
     panel({
       origin: body,
       slot: robe ? (outfit === 4 ? 15 : 13) : steel ? 11 : 13,
@@ -487,8 +502,8 @@ export function tailor(
       [154, 10, 684, 715, axis - 21],
       [161, 20, 677, 728, axis - 12],
       [173, 25, 675, 735, axis - 4],
-      [195, 30, 673, 740, axis - 2],
-      [216, 30, 672, 741, axis],
+      [195, steel ? 33 : 30, steel ? 669 : 673, 740, axis - 2],
+      [216, steel ? 33 : 30, steel ? 668 : 672, 741, axis],
       [239, 28, 673, 739, axis - 1],
       [258, 27, 673, 737, axis - 2],
       [280, 24, 676, 735, axis - 1],
@@ -603,9 +618,13 @@ export function tailor(
           rings: [
             [144, 9, 687, 729, axis - 6],
             [153, 27, 671, 745, axis - 6],
-            [174, 37, 663, 753, axis],
-            [206, 38, 662, 750, axis],
-            [216, 36, 662, 749, axis],
+            [174, 41, 659, 755, axis - 5],
+            [198, 43, 656, 755, axis - 5],
+            [207, 42, 656, 754, axis - 5],
+            [210, 41, 657, 753, axis - 5],
+            [214, 44, 654, 756, axis - 5],
+            [223, 43, 655, 755, axis - 5],
+            [226, 40, 658, 751, axis - 5],
           ],
         });
         panel({

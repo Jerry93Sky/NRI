@@ -1,5 +1,9 @@
 # Changelog
 
+## Alder Ford · Materials and poses · 2026-12-15
+
+[In-game comparison](docs/releases/ALDER_VISUAL_REVIEW.md) · Preserve Blender textures and tints on the inn, refine idle poses, clothing and local lighting. Visual review remains open.
+
 ## Alder Ford · Village rendering and starter figures · 2026-12-15
 
 - Resolve Ultra at up to twice the output width and height, improve shadows, lighting, foliage and the response of cobbles to weather. Lower the camera on outdoor approach.

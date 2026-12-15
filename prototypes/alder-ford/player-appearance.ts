@@ -263,6 +263,8 @@ export function heroRig(s: HeroLook) {
     outfit: s.outfit,
     costume: tailor,
   });
+  // A reserved stance for armour, a higher hand near the pack strap for travel.
+  rig.root.userData.rest=s.outfit===2?'armour':s.outfit===3?'trail':'relaxed';
   const mesh = rig.root.children.find((n) => n instanceof T.SkinnedMesh) as T.SkinnedMesh;
   const original = mesh.geometry.attributes.color;
   fitFigure(mesh, s);

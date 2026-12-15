@@ -116,7 +116,13 @@ oakFinish.onBeforeCompile=shader=>{
       float film=puddle*faceUp*(.57+.43*canopy(timberPos.xz));
       vec3 glint=skyGleam(timberPos.xz,oak.g*7.+grain*3.);
       outgoingLight=mix(outgoingLight,glint*vec3(.69,.85,.96),film*.59);
+      // Patches of sunlight reflected along the grain of the wet deck.
+      vec2 uvDeck=timberPos.xz-piers.xy;
+      float sunPatch=exp(-pow(abs(uvDeck.x+.33*uvDeck.y+.78+.2*sin(uvDeck.y*5.)),2.)*4.);
+      float fibre=smoothstep(.04,.24,oak.g+grain*1.6);
       outgoingLight+=glint*(damp*.041+film*.14)*faceUp;
+      outgoingLight+=sunMod*vec3(1.,.53,.20)*sunPatch*faceUp*(.071+.87*film+.35*damp*fibre);
+      outgoingLight*=1.-.4*smoothstep(1.09,1.49,abs(uvDeck.y))*faceUp*step(.5,piers.z);
       #include <opaque_fragment>
     `);
 };

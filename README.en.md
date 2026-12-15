@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Alder Ford in play](docs/releases/ALDER_VISUAL_REVIEW.md) · Compare the street and heroes before and after the inn material update. Visual work continues.
+
 [Rendering and heroes](docs/releases/ALDER_BUILDINGS.md) · Select 3D Ultra and zoom in during play. Mira and Yan use the character creator rigs on first entry. Saved appearance takes precedence.
 
 [Building in Alder Ford](docs/releases/ALDER_BUILDINGS.md) · Open Build → Buildings. The GM can design a house from scratch or edit six plans. There are 49 architectural modules and 105 catalogue entries including eight furnished stalls. MANUAL_ACCEPTANCE_PENDING.

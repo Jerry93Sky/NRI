@@ -8,7 +8,7 @@ import { tint } from './scenery';
 
 const sunPath = {
   dawn:   {beam:0xffc48a, sky:0xb1caff, haze:0xd9c7bc, direct:2.1, ambient:1.04, x:-21,y:11,z:-18},
-  day:    {beam:0xffe5bf, sky:0xbad9ff, haze:0xa9bbc0, direct:4.8,ambient:1.12, x:-19,y:14,z:14},
+  day:    {beam:0xffdfad, sky:0xb5d2ff, haze:0x9cabb6, direct:4.24,ambient:1.02, x:-19,y:13,z:8},
   sunset: {beam:0xffad5c, sky:0x9bafff, haze:0xba8882, direct:2.5,ambient:.91, x:22,y:10,z:-17},
   night:  {beam:0x86b7ff, sky:0x738ddc, haze:0x314866, direct:1.04,ambient:.64, x:9,y:21,z:-20},
 };
@@ -31,6 +31,9 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
       lamps.push(at);
     }
   }
+  // Cast from the village porch and windows into the street. Empty maps
+  // have no baked village objects. Reuse the nearest-light budget.
+  if(objects.children.length)lamps.push(new T.Vector3(-4.5,.87,.38),new T.Vector3(-2.89,.70,.42),new T.Vector3(-6.34,.70,.42));
   const lampCount=lamps.length;
   // Loose pollen by day and pools of fireflies at night. Keep individual sprites off the CPU.
   const particles=new T.BufferGeometry();
@@ -85,7 +88,7 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
     dome.color.set(phase.sky);
     dome.groundColor.set(night?0x695276:0xab9987);
     dome.intensity=phase.ambient*(w==='storm'?.71:.97);
-    rim.intensity=night?.27:time==='day'?.32:.47;
+    rim.intensity=night?.27:time==='day'?.27:.47;
     rim.color.set(night?0x6ab4ff:0xffe6c1);
     fog.color.set(phase.haze);
     fog.near=w==='mist'?23:w==='storm'?28:35;
@@ -94,7 +97,7 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
     rainLight.skylight.value.copy(dome.color).multiplyScalar(night?.18:time==='sunset'?.52:1);
     rainLight.damp.value=rain?1:w==='clearing'?.75:w==='mist'?.34:.06;
     rainLight.frost.value=w==='snow'?.64*power:0;
-    rainLight.sunMod.value=night||grey?.09:.49*power;
+    rainLight.sunMod.value=night||grey?.09:.61*power;
     beams.visible=!!settings.atmosphere&&!night&&!grey;
     glint.color.copy(sun.color);
     glint.opacity=(w==='clearing'?.009:.024)*power;

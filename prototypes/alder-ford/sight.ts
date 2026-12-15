@@ -90,7 +90,7 @@ export function updateSight(
 const party = [new T.Vector3(), new T.Vector3()];
 export function clearView(camera: T.Camera, models: T.Object3D[], enabled: boolean) {
   for (const [i, center] of party.entries()) {
-    if (!enabled || !models[i].visible) center.set(1000, 1000, 1000);
+    if (!enabled || !models[i]?.visible) center.set(1000, 1000, 1000);
     else {
       center.copy(models[i].position);
       center.y += 0.25;
@@ -121,7 +121,8 @@ export function sightline(m: T.Material) {
     #include <clipping_planes_fragment>
     for(int i=0;i<2;i++){
       vec3 delta=obstacleView-fordParty[i];
-      float d=dot(delta.xy,delta.xy);
+      vec2 oval=delta.xy*vec2(1.09,.86);
+      float d=dot(oval,oval);
       if(delta.z>.12 && d<.19){
         float pattern=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
         if(pattern>=smoothstep(.082,.19,d)) discard;

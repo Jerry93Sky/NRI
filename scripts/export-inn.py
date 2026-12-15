@@ -4,14 +4,14 @@ out=pathlib.Path("prototypes/alder-ford/inn")
 out.mkdir(exist_ok=True)
 random.seed(89)
 parts={}
-textures=['aged-oak','lime-plaster','wooden-floor','flagstone']
+textures=['aged-oak','lime-plaster','wooden-floor','flagstone','slate','mossy-masonry']
 for name in textures:
     image=bpy.data.images[name+'.png']
     assert image.packed_file
     (out/(name+'.png')).write_bytes(image.packed_file.data)
 palette={'aged-oak':'ffffff','wooden-floor':'ffffff','flagstone':'eeeeee','lime-plaster':'f5deb9',
  'Blackened iron':'39302a','Aged brass':'be8838','Kiln fired clay':'9b5434','Oxidised copper':'49645d',
- 'Amber glass':'ffc165','Folded edge':'565050','mossy-masonry':'635943','slate':'575561'}
+ 'Amber glass':'ffc165','Folded edge':'565050','mossy-masonry':'ffffff','slate':'ffffff'}
 for o in bpy.context.scene.objects:
     if o.type!='MESH' or o.hide_render: continue
     col=o.users_collection[0].name
@@ -34,8 +34,18 @@ for o in bpy.context.scene.objects:
         mat=mesh.materials[tri.material_index].name if mesh.materials else 'slate'
         tex=mat if mat in textures else 'glass' if mat=='Amber glass' else 'plain'
         color=palette.get(mat,'847769')
-        if mat.startswith('Granite'):color=['847765','ac9981','857968','a2927f','776859'][int(mat[-1])]
-        if mat.startswith('Slate '):color=['50515b','606370','736e6a','636371','525560','776f63'][int(mat[-1])]
+        # The numbered stone variants use a different image from the
+        # material named "slate". Keep their UVs and linear tint from Blender.
+        material=bpy.data.materials.get(mat)
+        if material and material.node_tree:
+            nodes=material.node_tree.nodes
+            mul=next((n for n in nodes if n.type=='MIX_RGB' and n.blend_type=='MULTIPLY'),None)
+            if mul:
+                src=next(n.image for n in nodes if n.type=='TEX_IMAGE')
+                tex=src.name.removesuffix('.png')
+                assert tex in textures and uv
+                color=''.join('%02x'%round(255*c**(1/2.2)) for c in mul.inputs[2].default_value[:3])
+                if mat.startswith('Slate '):tex='weathered'
         if mat.startswith('Sage'):color='52622a'
         k=random.uniform(.87,1.05) if tex=='plain' else 1
         rgb=[min(255,round(int(color[i:i+2],16)*k)) for i in (0,2,4)]
