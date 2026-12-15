@@ -1,0 +1,50 @@
+{
+  "Butcher": {
+    "file": "Butcher.glb",
+    "sha256": "d5266d44c5338a9cba49801296eb8139167c94b3f0aaa7a27c517e03c4bdfede",
+    "triangles": 210606,
+    "normalMaps": 11,
+    "meshes": 24,
+    "dimensionsXYZ_m": [
+      3.4272,
+      2.6704,
+      3.1185
+    ]
+  },
+  "Baker": {
+    "file": "Baker.glb",
+    "sha256": "d6c79f55b94661968f5d88b3827102149eb34114e29f9093b70d760d7778ae66",
+    "triangles": 126504,
+    "normalMaps": 10,
+    "meshes": 8,
+    "dimensionsXYZ_m": [
+      3.4377,
+      2.7324,
+      2.8598
+    ]
+  },
+  "Fisher": {
+    "file": "Fisher.glb",
+    "sha256": "813ad48e418c57b249c01aa642a7f9671481668d3f4bc6d1be1f836d3d1d08ba",
+    "triangles": 158564,
+    "normalMaps": 11,
+    "meshes": 11,
+    "dimensionsXYZ_m": [
+      3.3383,
+      2.6531,
+      2.8879
+    ]
+  },
+  "Orchard": {
+    "file": "Orchard.glb",
+    "sha256": "630601d9b8ae8893499c3ff5cf2caf68f07a0dee56433e333b02ff5d799c8bcd",
+    "triangles": 302136,
+    "normalMaps": 15,
+    "meshes": 25,
+    "dimensionsXYZ_m": [
+      3.3694,
+      2.7657,
+      3.1168
+    ]
+  }
+}
