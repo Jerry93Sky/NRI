@@ -1,0 +1,112 @@
+{
+  "Antlers": {
+    "file": "Antlers.glb",
+    "sha256": "d59da279bb6ec3740a9bc5e89facfa47529a8c581b0c5f339bddd04e7ad0b8ee",
+    "triangles": 6640,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.1459,
+      0.3212,
+      0.8634
+    ]
+  },
+  "Carpet": {
+    "file": "Carpet.glb",
+    "sha256": "d92d1ae51659bdc3762db0173f2cbf7d6f74a164379b61b29c1f05973a7bfdce",
+    "triangles": 21192,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.782,
+      1.447,
+      0.0222
+    ]
+  },
+  "Celadon": {
+    "file": "Celadon.glb",
+    "sha256": "d8887a50a55d5e0035f46cc78acdc68d465bf26cb293d1c3cbda07b6373ac377",
+    "triangles": 15360,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.3946,
+      0.3946,
+      0.6223
+    ]
+  },
+  "Crossing": {
+    "file": "Crossing.glb",
+    "sha256": "c492d0fa4c10558567e5ee4672b46bfe84ef38d1f0207e6de805ec19328d8289",
+    "triangles": 2200,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.253,
+      0.1025,
+      0.973
+    ]
+  },
+  "Drapes": {
+    "file": "Drapes.glb",
+    "sha256": "d25381e8b1cf618310cae79c3002fcf0744f8bfdcd3c49f4b03ad43b3ea3ba55",
+    "triangles": 43956,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.646,
+      0.2728,
+      2.1183
+    ]
+  },
+  "Hide": {
+    "file": "Hide.glb",
+    "sha256": "da447948ea2f1e2d94285fb316a671553edb855e71c35232029c74169ca46fc1",
+    "triangles": 14060,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.1864,
+      1.9601,
+      0.024
+    ]
+  },
+  "Mirror": {
+    "file": "Mirror.glb",
+    "sha256": "500bf6e127c6a9ddbda19904326fd1d0c2796871d7bf2ad6341a3f2532d5fd3d",
+    "triangles": 11544,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.846,
+      0.0875,
+      1.144
+    ]
+  },
+  "Ochre": {
+    "file": "Ochre.glb",
+    "sha256": "905b02cd3d4e31f3559b552bdd0d13b4b381735da4fcceeb411307bea80e6a5a",
+    "triangles": 15360,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.3488,
+      0.3483,
+      0.3836
+    ]
+  },
+  "Runner": {
+    "file": "Runner.glb",
+    "sha256": "b4590bcac26001885ca529c38e9e45ea3caf8cd52c48d8bdbea5d53ab01c0a89",
+    "triangles": 9768,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.6954,
+      2.5064,
+      0.0128
+    ]
+  },
+  "Stag": {
+    "file": "Stag.glb",
+    "sha256": "982e6ecefe867f159bbee571afdd921e231648f9aefed282947e746137a7f166",
+    "triangles": 13896,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.589,
+      0.1456,
+      1.5823
+    ]
+  }
+}
