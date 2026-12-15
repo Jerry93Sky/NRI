@@ -684,9 +684,19 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
           thigh.rotation.x = Math.min(thigh.rotation.x, -bend - shin.rotation.x * 0.53 - 0.06 * bendKnee);
           arm.rotation.x += 0.45 * fall;
         }
+        const sit=root.userData.sitting??0;
+        if(sit>0.001){
+          thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,-1.47,sit);
+          thigh.rotation.z=T.MathUtils.lerp(thigh.rotation.z,side*.14,sit);
+          shin.rotation.x=T.MathUtils.lerp(shin.rotation.x,1.51,sit);
+          foot.rotation.x*=1-sit;
+          arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.4,sit);
+          fore.rotation.x=T.MathUtils.lerp(fore.rotation.x,-.88,sit);
+        }
         arm.rotation.x += side * 0.46 * bendKnee;
         arm.rotation.z += side * (0.54 * bendKnee + 0.31 * down * (side === roll ? 1 : 0.25));
       }
+      if(root.userData.sitting)pelvis.position.y=T.MathUtils.lerp(pelvis.position.y,.66,root.userData.sitting);
     },
   };
 }

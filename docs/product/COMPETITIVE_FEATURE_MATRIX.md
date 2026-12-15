@@ -1,5 +1,7 @@
 # EVERDOOR · матрица функций и зрелости
 
+[Комнаты, места и добыча](../releases/INN_ROOMS.md) · L1 · IN_PROGRESS
+
 [Трактир Dusk](../releases/ALDER_INN.md) · L1 · MANUAL_ACCEPTANCE_PENDING
 
 [Облик и автоматическая фигура](../releases/HERO_FIGURES.md) · L1 · MANUAL_ACCEPTANCE_PENDING · личный герой → серверная карта.

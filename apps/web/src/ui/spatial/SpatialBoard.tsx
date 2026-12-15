@@ -1,6 +1,6 @@
 import {CombatTag} from './CombatTag';
 import { useEnvironment } from './Environment';
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useMemo,useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import {areaContains} from '@nri/contracts';
 import { innDoor, inInn, type SpatialScene } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
@@ -25,7 +25,7 @@ export type Props = {
   ru: boolean;
 };
 export default function SpatialBoard({
-  board,
+  board:source,
   scene,
   quality,
   photo,
@@ -37,10 +37,19 @@ export default function SpatialBoard({
   overlay,
   create = startBoard,
 }: Props) {
+  const [floorView,setFloorView]=useState<boolean>();
+  const guests=scene.environment?.upstairs??[];
+  const party=source.tokens.filter(t=>t.sceneId===source.sceneId&&t.ownerUserId===source.viewAsUserId);
+  const own=party.find(t=>t.id===source.selectedTokenIds[0])??party[0];
+  const upper=Boolean(source.village&&!editingWorld&&!placeWorld&&
+    (floorView??(own?guests.includes(own.id):source.canManage&&guests.includes(source.selectedTokenIds[0]??''))));
+  useLayoutEffect(()=>setFloorView(undefined),[source.sceneId,source.selectedTokenIds[0],scene.environment?.upstairs?.join('/')]);
+  const board=useMemo(()=>({...source,innUpper:upper,tokens:source.tokens.filter(t=>
+    t.sceneId!==source.sceneId||Boolean(scene.environment?.upstairs?.includes(t.id))===upper)}),[source,scene,upper]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof startBoard> | null>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
-  const world=useEnvironment(board,board.village&&!editingWorld&&!placeWorld?scene.environment:undefined,anchors.current,scene.segments.length>0);
+  const world=useEnvironment(board,board.village&&!editingWorld&&!placeWorld?scene.environment:undefined,anchors.current,scene.segments.length>0,upper);
   const template=board.village&&!editingWorld&&!placeWorld&&board.combatAim&&'shape' in board.combatAim?board.combatAim:null;
   const origin=board.tokens.find(t=>t.id===template?.source);
   const [cursor,setCursor]=useState<{x:number;y:number;locked:boolean}>();
@@ -71,7 +80,7 @@ export default function SpatialBoard({
     token?: PublicToken | undefined;
   } | null>(null);
   const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
-  const entrance=board.village&&!photo&&!editingWorld&&!placeWorld&&!board.aimAt&&!board.onPlaceAt&&
+  const entrance=!upper&&board.village&&!photo&&!editingWorld&&!placeWorld&&!board.aimAt&&!board.onPlaceAt&&
     scene.segments.some(s=>innDoor(s)&&s.open);
   const walker=entrance&&(selected??board.tokens.find(t=>t.sceneId===board.sceneId&&t.ownerUserId===board.viewAsUserId&&access(t)&&!t.hidden&&Math.hypot(t.x-21,t.y-30)<=2));
   async function cross(t:PublicToken){
@@ -229,6 +238,12 @@ export default function SpatialBoard({
     >
       {overlay}
       {world.panel}
+      {source.village&&!editingWorld&&!placeWorld&&!photo&&scene.segments.some(innDoor)&&
+        (source.canManage||party.some(t=>guests.includes(t.id))&&party.some(t=>!guests.includes(t.id)))&&
+        <div className="inn-levels" aria-label="Этаж трактира">
+          <button aria-pressed={!upper} onClick={()=>setFloorView(false)}>I · Зал</button>
+          <button aria-pressed={upper} onClick={()=>setFloorView(true)}>II · Комнаты ({guests.length})</button>
+        </div>}
       {walker&&access(walker)&&Math.hypot(walker.x-21,walker.y-30)<=2&&
         <button className="inn-cross" disabled={busy} onClick={()=>void cross(walker)}>
           {inInn(walker)?'Выйти на улицу':'Войти в трактир'} · {walker.name}

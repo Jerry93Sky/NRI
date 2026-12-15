@@ -132,7 +132,11 @@ export const worldObjectSchema=point.extend({
 });
 export type WorldObject=z.infer<typeof worldObjectSchema>;
 export * from '#inn';
+const treasure=z.enum(['book','bottle']);
 export const environmentSchema=z.strictObject({
+  upstairs:z.array(z.uuid()).optional(),
+  seated:z.record(z.uuid(),z.int().min(0).max(7)).optional(),
+  loot:z.array(treasure).max(2).optional(),
   inn:z.strictObject({hearth:z.boolean(),chest:z.boolean(),candles:z.boolean()}).optional(),
   flight:z.strictObject({id:z.uuid(),kind:environmentKind,from:point,to:point}).optional(),
   version:z.int().nonnegative(),objects:z.array(worldObjectSchema).max(96),
@@ -143,6 +147,9 @@ export type Environment=z.infer<typeof environmentSchema>;
 const stamp={version:z.int().nonnegative()};
 const actor={...stamp,tokenId:z.uuid(),tokenVersion:z.int().positive()};
 export const environmentCommand=z.discriminatedUnion('op',[
+  z.strictObject({...actor,op:z.enum(['ascend','descend','stand'])}),
+  z.strictObject({...actor,op:z.literal('sit'),seat:z.int().min(0).max(7)}),
+  z.strictObject({...actor,op:z.literal('loot'),kind:treasure}),
   z.strictObject({...actor,op:z.literal('inn'),fixture:z.enum(['hearth','chest','candles'])}),
   z.strictObject({...stamp,op:z.literal('place'),kind:environmentKind,point,across:z.boolean()}),
   z.strictObject({...stamp,op:z.enum(['restore','remove']),id:z.uuid()}),

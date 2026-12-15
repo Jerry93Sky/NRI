@@ -1,6 +1,6 @@
-import { innDoor,innFixtures,innTables } from '@nri/contracts/spatial';
+import { inInn,roomWalls,upstairsFurniture,stairWell,innDoor,innFixtures,innTables } from '@nri/contracts/spatial';
 import { playerSheetControl } from '../tokens/control.js';
-import { crossesGap } from '../geometry/environment.js';
+import { innOccupants,crossesGap } from '../geometry/environment.js';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { noticeMovement } from '../initiative/stealth.js';
 import { payMovement } from '../initiative/economy.js';
@@ -124,9 +124,28 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
       if (movement.expectedGeometryRevision !== undefined && settings.revision !== movement.expectedGeometryRevision) {
         return { error: 'CONFLICT' };
       }
-      if(campaignId===spatialDemoCampaignId){
+      const stays=campaignId===spatialDemoCampaignId&&paths.length?await innOccupants(tx,sceneId):undefined;
+      if(stays){
         for(const {previous,patch} of paths){
-          if(await crossesGap(tx,sceneId,[previous,...(movement.kind==='single'?movement.waypoints:[]),
+          if(stays.seated[previous.id]!==undefined)return {error:'MOVE_BLOCKED'};
+          if(!stays.upper.has(previous.id))continue;
+          const route=[previous,...(movement.kind==='single'?movement.waypoints:[]),{x:patch.x??previous.x,y:patch.y??previous.y}];
+          if(route.some(p=>!inInn(p)))return {error:'MOVE_BLOCKED'};
+          const pixel=(x:number,y:number)=>({x:x*32,y:y*32});
+          const walls=roomWalls.map(([x,y,a,b])=>({start:pixel(x,y),end:pixel(a,b)}));
+          for(const {x,y,halfX:w,halfY:h} of upstairsFurniture){
+            const corners=[pixel(x-w,y-h),pixel(x+w,y-h),pixel(x+w,y+h),pixel(x-w,y+h)];
+            corners.forEach((start,i)=>walls.push({start,end:corners[(i+1)%4]!}));
+          }
+          const edges=movementBlockers(walls.map(w=>({...w,kind:'WALL',doorState:null,blocksMovement:true})));
+          for(let i=1;i<route.length;i++){
+            const a=route[i-1]!,b=route[i]!;
+            if(movementIsBlocked({start:pixel(a.x,a.y),end:pixel(b.x,b.y)},scene,edges))return {error:'MOVE_BLOCKED'};
+          }
+        }
+        for(const {previous,patch} of paths){
+          if(stays.upper.has(previous.id))continue;
+          if(crossesGap(stays.gaps,[previous,...(movement.kind==='single'?movement.waypoints:[]),
             {x:patch.x??previous.x,y:patch.y??previous.y}]))return {error:'MOVE_BLOCKED'};
         }
       }
@@ -135,12 +154,13 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
         const blockers = movementBlockers(obstacles);
         const furnishing: {x:number;y:number;halfX:number;halfY:number;edges:typeof blockers}[]=[];
         if(campaignId===spatialDemoCampaignId&&scene.gridSize===32&&scene.width===1920&&scene.height===1920&&obstacles.some(innDoor)){
-          for(const {x,y,halfX:w,halfY:h} of [...Object.values(innFixtures),...innTables]){
+          for(const {x,y,halfX:w,halfY:h} of [...Object.values(innFixtures),...innTables,stairWell]){
             const corners=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([dx,dy])=>({x:(x+dx!)*32,y:(y+dy!)*32}));
             furnishing.push({x,y,halfX:w,halfY:h,edges:movementBlockers(corners.map((start,i)=>({kind:'WALL',blocksMovement:true,doorState:null,start,end:corners[(i+1)%4]!})))});
           }
         }
         for (const { previous, patch } of paths) {
+          if(stays?.upper.has(previous.id))continue;
           let start = { x: previous.x * scene.gridSize, y: previous.y * scene.gridSize };
           const intermediate = movement.kind === 'single' ? movement.waypoints : [];
           for (const point of [...intermediate, { x: patch.x ?? previous.x, y: patch.y ?? previous.y }]) {

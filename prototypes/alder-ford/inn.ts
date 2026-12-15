@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {buildRooms} from './inn-rooms';
 import {model} from './scenery';
 import {innFixtures,innTables,innDefaults} from '../../packages/contracts/src/inn';
 import type {Kind} from './world';
@@ -48,7 +49,7 @@ async function decode(){
    const material=new T.MeshStandardMaterial({map:textures.get(mat)??null,vertexColors:true,
      roughness:.88,side:T.DoubleSide,emissive:mat==='glass'?0xeb8d36:0,emissiveIntensity:.42});
    const mesh=new T.Mesh(geo,material);
-   mesh.name=part;mesh.receiveShadow=mesh.castShadow=true;
+   mesh.name=part;mesh.userData.surface=mat;mesh.receiveShadow=mesh.castShadow=true;
    template.add(mesh);
    if(count>9000)await new Promise(resolve=>setTimeout(resolve,0));
  }
@@ -60,6 +61,7 @@ export function makeInn(scene:T.Scene,canvas:HTMLCanvasElement,refresh:()=>void)
  const room=new T.Group(),hinge=new T.Group(),house=new T.Group();
  hinge.position.set(-4,0,.045);house.add(hinge);
  scene.add(room,house);
+ const rooms=buildRooms(scene,room);
  const add=(kind:Kind,x:number,y:number,scale=.44,rotation=0,active=false,h=0)=>{
    const m=model({kind,x:0,z:0,side:false},active);
    m.position.set(x/2-15,deck+h,y/2-15);m.rotation.y=rotation;m.scale.multiplyScalar(scale);room.add(m);
@@ -83,12 +85,14 @@ export function makeInn(scene:T.Scene,canvas:HTMLCanvasElement,refresh:()=>void)
  let alive=true,open=false,cut=false;
  const show=()=>{
    for(const m of house.children)if(m.name==='roof'||m.name==='front')m.visible=!cut;
-   room.visible=cut;
+   room.visible=cut&&!rooms.floor.visible;
+   canvas.dataset.innFloor=rooms.floor.visible?'2':'1';
    canvas.dataset.innView=cut?'inside':'outside';
  };
  (source??=decode()).then(template=>{
    if(!alive)return;
    for(const mesh of template.children){
+     if(mesh.userData.surface==='wooden-floor')rooms.texture((mesh as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>).material.map!);
      if(['Trestle','Chair','Stool','Settle'].includes(mesh.name)){
        for(const {x,y} of innTables.slice(0,2)){
          const m=mesh.clone();
@@ -112,7 +116,8 @@ export function makeInn(scene:T.Scene,canvas:HTMLCanvasElement,refresh:()=>void)
    if(alive){canvas.dataset.innModel='fallback';refresh()}
  });
  return {
-   change(door:boolean,inside:boolean,state=innDefaults){
+   change(door:boolean,inside:boolean,state=innDefaults,upper=false){
+     rooms.floor.visible=upper;
      open=door;cut=inside;show();
      lamps[0].visible=state.hearth;lamps[1].visible=state.candles;
      for(const pair of pairs){pair.on.visible=state[pair.key];pair.off.visible=!pair.on.visible}
@@ -121,6 +126,6 @@ export function makeInn(scene:T.Scene,canvas:HTMLCanvasElement,refresh:()=>void)
      hinge.rotation.y+=((open?1.57:0)-hinge.rotation.y)*Math.min(1,dt*11);
      lamps[0].intensity=1.36+.09*Math.sin(time*8)+.06*Math.sin(time*12);
    },
-   dispose(){alive=false;room.removeFromParent();house.removeFromParent();delete canvas.dataset.innModel}
+   dispose(){alive=false;rooms.dispose();delete canvas.dataset.innFloor;room.removeFromParent();house.removeFromParent();delete canvas.dataset.innModel}
  };
 }

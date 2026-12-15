@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { and,eq,isNull,sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Server } from 'socket.io';
-import { inInn,innDoor,innDefaults,innFixtures,durability,environmentNames,environmentSchema,extent,portable,structure,worldObjectSchema,
+import { canSit,innSeats,stairFoot,stairHead,inInn,innDoor,innDefaults,innFixtures,durability,environmentNames,environmentSchema,extent,portable,structure,worldObjectSchema,
   type EnvironmentCommand,type EnvironmentKind,type WorldObject,type Environment } from '@nri/contracts/spatial';
 import { blankItem } from '@nri/contracts/item-studio';
 import { dndEditionForPackage } from '@nri/contracts/dnd';
@@ -26,7 +26,7 @@ import { readGeometrySettings } from './service.js';
 import { demoScene,publicSegments } from './spatial.js';
 
 const stored=worldObjectSchema.extend({definition:z.uuid().optional(),itemVersion:z.int().optional()});
-const dataSchema=z.strictObject({inn:environmentSchema.shape.inn,flight:environmentSchema.shape.flight,objects:z.array(stored).max(96),log:environmentSchema.shape.log});
+const dataSchema=z.strictObject({upstairs:environmentSchema.shape.upstairs,seated:environmentSchema.shape.seated,loot:environmentSchema.shape.loot,inn:environmentSchema.shape.inn,flight:environmentSchema.shape.flight,objects:z.array(stored).max(96),log:environmentSchema.shape.log});
 type Data=z.infer<typeof dataSchema>&{version:number};
 type ObjectState=Data['objects'][number];
 type Figure=typeof tokens.$inferSelect;
@@ -40,7 +40,7 @@ async function load(tx:Transaction,sceneId:string):Promise<Data>{
   return row?{...dataSchema.parse(row.document),version:row.revision}:{objects:[],version:0,log:[]};
 }
 async function save(tx:Transaction,sceneId:string,d:Data){
-  const document=dataSchema.parse({inn:d.inn,flight:d.flight,objects:d.objects,log:d.log}),revision=d.version+1;
+  const document=dataSchema.parse({upstairs:d.upstairs,seated:d.seated,loot:d.loot,inn:d.inn,flight:d.flight,objects:d.objects,log:d.log}),revision=d.version+1;
   const [row]=await tx.insert(sceneEnvironment).values({sceneId,revision,document})
     .onConflictDoUpdate({target:sceneEnvironment.sceneId,set:{revision,document},setWhere:eq(sceneEnvironment.revision,d.version)})
     .returning({revision:sceneEnvironment.revision});
@@ -57,7 +57,17 @@ export async function environmentView(tx:Transaction,sceneId:string,campaignId:s
       AND (${manager} OR c.owner_user_id=${userId}) AND i.definition_revision=1
       AND def.sample_key in ('r73:book','r73:bottle','r73:stone') AND i.parent_id IS NULL AND i.equipped_slot IS NULL
       AND (${manager} OR (NOT t.hidden AND t.owner_user_id=${userId}))`);
-  return environmentSchema.parse({inn:d.inn,flight:d.flight,version:d.version,log:d.log,held:items.rows,
+  const visible=new Set<string>();
+  if(d.upstairs?.length||Object.keys(d.seated??{}).length){
+    const rows=await tx.select({id:tokens.id}).from(tokens).where(and(eq(tokens.sceneId,sceneId),
+      isNull(tokens.deletedAt),manager?undefined:and(eq(tokens.hidden,false),sql`${tokens.opacity}>0`)));
+    for(const row of rows)visible.add(row.id);
+  }
+  return environmentSchema.parse({
+    upstairs:d.upstairs?.filter(id=>visible.has(id)),
+    seated:d.seated&&Object.fromEntries(Object.entries(d.seated).filter(([id])=>visible.has(id))),
+    loot:d.inn?.chest?(d.loot??['book','bottle']):undefined,
+    inn:d.inn,flight:d.flight,version:d.version,log:d.log,held:items.rows,
     objects:d.objects.map(({definition:_,itemVersion:__,...o})=>o)});
 }
 async function definition(ctx:CampaignContext,kind:EnvironmentKind){
@@ -114,8 +124,11 @@ async function impact(tx:Transaction,campaignId:string,changes:Changes,t:Figure,
 
 }
 const inside=(o:WorldObject,p:Point)=>{const e=extent(o);return Math.abs(p.x-o.x)<e.x&&Math.abs(p.y-o.y)<e.y};
-export async function crossesGap(tx:Transaction,sceneId:string,route:Point[]){
-  const gaps=(await load(tx,sceneId)).objects.filter(o=>structure(o)&&!o.hp);
+export async function innOccupants(tx:Transaction,sceneId:string){
+  const d=await load(tx,sceneId);
+  return {upper:new Set(d.upstairs),seated:d.seated??{},gaps:d.objects.filter(o=>structure(o)&&!o.hp)};
+}
+export function crossesGap(gaps:WorldObject[],route:Point[]){
   return gaps.some(o=>route.slice(1).some((b,i)=>{
     const a=route[i]!,e=extent(o);
     let lo=0,hi=1;
@@ -133,7 +146,7 @@ async function collapse(tx:Transaction,campaignId:string,d:Data,o:ObjectState,ch
   const lamp=o.kind==='chandelier';
   const damage=lamp?die(6)+die(6):die(6);
   for(const t of all){
-    if(t.hidden||!(lamp?distance(t,o)<=1.5:inside(o,t)))continue;
+    if(t.hidden||d.upstairs?.includes(t.id)||!(lamp?distance(t,o)<=1.5:inside(o,t)))continue;
     const axis=o.across?'y':'x',e=extent(o);
     // Prefer a free square at the nearest end. Never leave a survivor in a collapsed adjacent span.
     const side=t[axis]<o[axis]?-1:1;
@@ -156,7 +169,7 @@ async function burn(tx:Transaction,campaignId:string,d:Data,changes:Changes,all:
   delete d.flight;
   const burning=d.objects.filter(o=>o.burning&&o.hp>0);
   for(const o of burning){
-    for(const t of all)if(!t.hidden&&inside(o,t))await impact(tx,campaignId,changes,t,1);
+    for(const t of all)if(!t.hidden&&!d.upstairs?.includes(t.id)&&inside(o,t))await impact(tx,campaignId,changes,t,1);
     for(const other of d.objects){
       if(o===other||!structure(other)||!other.hp||other.burning||burning.includes(other))continue;
       const a=extent(o),b=extent(other);
@@ -203,7 +216,9 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
     const ctx:CampaignContext={tx,userId,manager,campaignId,tokenHash,members:actor.roles};
     const d=await load(tx,sceneId),changes=effects(sceneId);
     delete d.flight;
-    if(cmd.version!==d.version)reject('ENV_STALE');
+    // Pose and floor commands advance the token version and recheck availability
+    // under the scene lock. Unrelated guests may stand or climb concurrently.
+    if(cmd.version!==d.version&&!['sit','stand','ascend','descend'].includes(cmd.op))reject('ENV_STALE');
     const all=await figures(tx,sceneId);
     const [battle]=await tx.select().from(initiatives).where(and(eq(initiatives.campaignId,campaignId),
       eq(initiatives.sceneId,sceneId),eq(initiatives.active,true)));
@@ -242,11 +257,44 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
         if(sheet&&dndEditionForPackage(sheet)&&sheet.values['hit-points']===0)reject('ENV_DOWN');
       }
       if(!manager&&!await playerSheetControl(tx,campaignId,t.characterId,userId))reject('FORBIDDEN',403);
+      const upstairs=d.upstairs?.includes(t.id)??false;
+      const seated=d.seated?.[t.id]!==undefined;
+      const travel=cmd.op==='ascend'||cmd.op==='descend';
+      if((upstairs&&cmd.op!=='descend')||(seated&&cmd.op!=='stand'))reject('ENV_INVALID');
+      if(travel||cmd.op==='sit'||cmd.op==='stand'||cmd.op==='loot'){
+        if(!plan.some(innDoor)||!inInn(t)||t.locked)reject('ENV_BLOCKED');
+        if(battle&&cmd.op!=='stand'&&cmd.op!=='loot')reject('ENV_TURN');
+      }
       const budget=await tokenEconomy(ctx,t.id);
-      if(battle&&!budget)reject('ENV_TURN');
-      if(budget)await tokenEconomy(ctx,t.id,{operation:op==='inn'||op==='take'||op==='drop'?'object':'action',entryId:budget.entryId,turn:budget.turn,version:budget.version});
+      if(battle&&!budget&&cmd.op!=='stand')reject('ENV_TURN');
+      if(budget&&cmd.op!=='stand')await tokenEconomy(ctx,t.id,{operation:op==='loot'||op==='inn'||op==='take'||op==='drop'?'object':'action',entryId:budget.entryId,turn:budget.turn,version:budget.version});
+      if(cmd.op==='ascend'||cmd.op==='descend'||cmd.op==='sit'||cmd.op==='stand'){
+        let landing:Point|undefined;
+        if(cmd.op==='sit'){
+          const seat=innSeats[cmd.seat];
+          if(!seat||!canSit(t,seat)||!t.characterId)reject('ENV_RANGE');
+          const occupied=all.some(v=>d.seated?.[v.id]===cmd.seat);
+          if(occupied)reject('ENV_SPACE');
+          (d.seated??={})[t.id]=cmd.seat;
+        }else if(cmd.op==='stand'){
+          if(!seated)reject('ENV_INVALID');
+          delete d.seated![t.id];
+        }else{
+          if(upstairs!==(cmd.op==='descend'))reject('ENV_INVALID');
+          const from=upstairs?stairHead:stairFoot;
+          if(distance(t,from)>1.55||(upstairs?t.y>24.85:t.y<28.35))reject('ENV_RANGE');
+          const exit=upstairs?stairFoot:stairHead;
+          landing=[0,1,2].map(dx=>({x:exit.x+dx,y:exit.y})).find(pos=>
+            !all.some(v=>v.id!==t.id&&Boolean(d.upstairs?.includes(v.id))!==upstairs&&distance(v,pos)<.68));
+          if(!landing)reject('ENV_SPACE');
+          d.upstairs=upstairs?d.upstairs!.filter(id=>id!==t.id):[...(d.upstairs??[]),t.id];
+        }
+        const [next]=await tx.update(tokens).set({...landing,version:t.version+1}).where(eq(tokens.id,t.id)).returning();
+        changes.tokens.push({id:t.id,version:next!.version,publication:'update'});
+        if(landing)await noticeMovement(tx,sceneId,[{previous:t,token:next!}],[]);
+      }else{
       if(cmd.op==='inn'&&(!plan.some(innDoor)||!inInn(t)))reject('ENV_BLOCKED');
-      const point=cmd.op==='inn'?innFixtures[cmd.fixture]:'point' in cmd?cmd.point:o;
+      const point=cmd.op==='loot'?innFixtures.chest:cmd.op==='inn'?innFixtures[cmd.fixture]:'point' in cmd?cmd.point:o;
       if(!point)reject('ENV_STALE');
       const range=op==='shoot'?12:op==='throw'?6:op==='drop'?1.5:1.75;
       const e=o?extent(o):{x:0,y:0};
@@ -260,13 +308,22 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
         inn[key]=!inn[key];
         describe(d,key==='chest'?(inn.chest?'Сундук открыт':'Сундук закрыт'):
           key==='hearth'?(inn.hearth?'Очаг разожжён':'Очаг погашен'):(inn.candles?'Свечи зажжены':'Свечи погашены'));
-      }else if(op==='take'||'point' in cmd){
+      }else if(cmd.op==='loot'||op==='take'||'point' in cmd){
         if(!t.characterId)reject('ENV_SHEET');
         const cid=t.characterId;
         const [sheet]=await tx.select().from(characters).where(and(eq(characters.id,cid),eq(characters.campaignId,campaignId),
           isNull(characters.archivedAt))).for('update');
         if(!sheet||(!manager&&sheet.ownerUserId!==userId))reject('FORBIDDEN',403);
-        if('point' in cmd){
+        if(cmd.op==='loot'){
+          if(!d.inn?.chest)reject('ENV_INVALID');
+          const stock=d.loot??=['book','bottle'];
+          const index=stock.indexOf(cmd.kind);
+          if(index<0)reject('ENV_STALE');
+          const def=await definition(ctx,cmd.kind);
+          await pickup(ctx,cid,{...innFixtures.chest,id:randomUUID(),definition:def,kind:cmd.kind,hp:1,burning:false,across:false});
+          stock.splice(index,1);
+          describe(d,'Из сундука · '+environmentNames[cmd.kind]);
+        }else if('point' in cmd){
           const inventory=await environmentView(tx,sceneId,campaignId,manager,userId);
           const held=inventory.held.find(a=>a.id===cmd.id&&a.tokenId===t.id&&a.version===cmd.itemVersion);
           const holder=characterHolder(cid),item=(await listHeld(ctx,holder)).find(a=>a.id===cmd.id);
@@ -278,7 +335,7 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
           let damage=op==='throw'?(held.kind==='book'?1:die(4)):0;
           if(damage){
             d.flight={id:item.id,kind:held.kind,from:{x:t.x,y:t.y},to:cmd.point};
-            const target=all.find(a=>!a.hidden&&a.id!==t.id&&distance(point,a)<=.75);
+            const target=all.find(a=>!a.hidden&&a.id!==t.id&&!d.upstairs?.includes(a.id)&&distance(point,a)<=.75);
             if(target)await impact(tx,campaignId,changes,target,damage);else damage=0;
           }
           if(!smash)d.objects.push({...cmd.point,id:item.id,kind:held.kind,across:false,hp:1,burning:false,
@@ -304,6 +361,7 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
             else describe(d,environmentNames[o.kind]+' · осталось '+o.hp);
           }else reject('ENV_INVALID');
         }else reject('ENV_INVALID');
+      }
       }
       if(['shoot','throw','break','cut','ignite'].includes(op))
         await tx.execute(sql`UPDATE token_stealth SET data=data-'roll'-'total'-'spotted'-'ready',version=version+1 WHERE token_id=${t.id} AND data ? 'total'`);

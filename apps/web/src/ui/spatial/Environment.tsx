@@ -1,6 +1,6 @@
 import { Glyph } from '../../features/tabletop/regalia/Glyph';
 import {useEffect,useState} from 'react';
-import {innDefaults,innFixtures,inInn,durability,environmentNames,portable,structure,reachObject,environmentCommand,
+import {canSit,innSeats,stairFoot,stairHead,innDefaults,innFixtures,inInn,durability,environmentNames,portable,structure,reachObject,environmentCommand,
   type Environment,type EnvironmentKind,type WorldObject} from '@nri/contracts/spatial';
 import {api} from '../../services/api';
 import type {TableCanvasProps} from '../TableCanvas';
@@ -15,7 +15,7 @@ const errors:Record<string,string>={
   COMBAT_NOT_TURN:'Дождитесь своего хода.',COMBAT_ACTION:'Основное действие потрачено.',INVENTORY_FULL:'Нет места в инвентаре.',
 };
 const symbols={bridge:'≋',deck:'▤',chandelier:'✧',book:'▣',bottle:'♙',stone:'⬟'};
-export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,anchors:Map<string,HTMLButtonElement>,ford:boolean){
+export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,anchors:Map<string,HTMLButtonElement>,ford:boolean,upper=false){
   const [open,toggle]=useState(false),[id,select]=useState(''),[aim,setAim]=useState<Aim|null>(null);
   const [point,target]=useState<Point|null>(null),[across,rotate]=useState(false);
   const [busy,wait]=useState(false),[error,fail]=useState('');
@@ -44,17 +44,18 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
     if(aim.op==='place'&&aim.kind==='bridge'&&ford)return true;
     target({x:Math.round(p.x/16)/2,y:Math.round(p.y/16)/2});fail('');return true;
   }
-  async function send(op:string,fixture?:keyof typeof innDefaults){
+  async function send(op:string,fixture?:keyof typeof innDefaults,extra?:{seat:number}|{kind:string}){
     if(!env||busy)return;
     const stamp={version:env.version},source={tokenId:actor?.id,tokenVersion:actor?.version};
     const command=environmentCommand.safeParse({...stamp,op,...(
-      op==='inn'?{...source,fixture}:op==='tick'?{}:op==='restore'||op==='remove'?{id}:
+      ['ascend','descend','sit','stand','loot'].includes(op)?{...source,...extra}:op==='inn'?{...source,fixture}:op==='tick'?{}:op==='restore'||op==='remove'?{id}:
       aim?.op==='place'?{kind:aim.kind,across,point}:aim?{...source,point,id:aim.item.id,itemVersion:aim.item.version}:
       {...source,id})});
     if(!command.success){fail('Проверьте фигуру и точку на карте.');return}
     wait(true);fail('');
     try{
       await api('/api/scenes/'+board.sceneId+'/environment',{method:'POST',body:JSON.stringify(command.data)});
+      if(['ascend','descend','sit','stand'].includes(op))toggle(false);
       reset();if(['remove','take','place','throw','drop'].includes(op))select('');
     }catch(e){fail(errors[(e as Error).message]??'Действие не подтверждено сервером.')}
     finally{wait(false)}
@@ -72,23 +73,40 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
     obj?.kind==='chandelier'&&obj.hp?{x:obj.x,y:obj.y,radius:1.5}:undefined):undefined;
   const inn=env.inn??innDefaults;
   const labels={hearth:inn.hearth?'Погасить очаг':'Разжечь очаг',chest:inn.chest?'Закрыть сундук':'Открыть сундук',candles:inn.candles?'Погасить свечи':'Зажечь свечи'};
-  const inside=ford&&actor&&inInn(actor)&&!aim&&!board.aimAt;
+  const guest=ford&&actor&&inInn(actor)&&!aim&&!board.aimAt;
+  const seat=actor&&env.seated?.[actor.id];
+  const inside=guest&&!upper&&seat===undefined;
+  const landing=upper?stairHead:stairFoot;
+  const stairs=guest&&actor&&seat===undefined&&Math.hypot(actor.x-landing.x,actor.y-landing.y)<=1.55&&(upper?actor.y<=24.85:actor.y>=28.35);
+  const places=actor&&inside?innSeats.map((s,i)=>({...s,i})).filter(s=>canSit(actor,s)):[];
+  const occupied=Object.values(env.seated??{});
   const keys=Object.keys(innFixtures) as (keyof typeof innFixtures)[];
   const near=(k:keyof typeof innFixtures)=>actor&&Math.hypot(actor.x-innFixtures[k].x,actor.y-innFixtures[k].y)<=1.75;
   return {pick,inspect:aim?undefined:choose,preview,panel:<>
+    {guest&&<div className="inn-options">
+      {stairs&&<button disabled={busy} data-stairs={upper?'down':'up'} onClick={()=>void send(upper?'descend':'ascend')}>{upper?'↙ Спуститься в зал':'↗ На второй этаж'}</button>}
+      {seat!==undefined&&<button disabled={busy} data-stand onClick={()=>void send('stand')}>Встать · {innSeats[seat]?.name}</button>}
+      {places.map(s=><button key={s.i} data-seat={s.i} disabled={busy||occupied.includes(s.i)} onClick={()=>void send('sit',undefined,{seat:s.i})}>{occupied.includes(s.i)?'Занято':'Сесть'} · {s.name}</button>)}
+      {!open&&error&&<span role="alert">{error}</span>}
+    </div>}
     {inside&&keys.map(k=><button key={k} className="r73-pin inn-pin" data-inn={k}
       aria-label={labels[k]} title={labels[k]+(near(k)?'':' · подойдите ближе')}
       disabled={!near(k)||busy} ref={el=>{if(el)anchors.set('inn-'+k,el);else anchors.delete('inn-'+k)}}
       onClick={()=>{choose('');void send('inn',k)}}>{k==='hearth'?'♨':k==='chest'?'▣':'✧'}</button>)}
-    {open&&!aim&&!board.aimAt&&env.objects.map(badge)}
-    <div className="r73">
+    {!upper&&open&&!aim&&!board.aimAt&&env.objects.map(badge)}
+    {!upper&&<div className="r73">
       <button className="r73-toggle" aria-expanded={open} onClick={()=>open?close():choose('')}><Glyph id="compass"/> Окружение <b>{env.objects.length}</b></button>
       {open&&<section aria-label="Интерактивное окружение">
         <header><strong>{actor?.name??'Окружение'}</strong><button onClick={close} aria-label="Закрыть окружение">×</button></header>
         {actor&&initiative?.tracker?.active&&<small className="r75-env-cost">{actor.id!==acting?'Дождитесь своего хода':'Первое простое взаимодействие с предметом бесплатно. Остальные требуют основного действия.'}</small>}
         {inside&&<><h4>Ольховый брод · Трактир</h4>
         <div className="r73-row">{keys.map(k=><button key={k} disabled={!near(k)||busy} onClick={()=>void send('inn',k)}>{labels[k]}</button>)}</div>
-        <p>Подойдите к предмету, чтобы воспользоваться им.</p></>}
+        {inn.chest&&near('chest')&&<div className="inn-stock">
+          <h4>Сундук · {env.loot?.length??0}</h4>
+          {env.loot?.map(kind=><button data-loot={kind} key={kind} disabled={busy||!actor} onClick={()=>void send('loot',undefined,{kind})}>В рюкзак · {environmentNames[kind]}</button>)}
+          {!env.loot?.length&&<p>Сундук пуст</p>}
+        </div>}
+        <p>Подойдите к предмету, чтобы воспользоваться им. Лестница у левой стены, рядом со входом.</p></>}
         {aim?<div>
           <h4>{aim.op==='place'?'Разместить':aim.op==='throw'?'Бросить':'Положить'} · {environmentNames[aim.op==='place'?aim.kind:aim.item.kind]}</h4>
           <p>{aim.op==='place'&&ford&&aim.kind==='bridge'?'Заменит каменный пролёт на переправе.':'Выберите точку на земле или фигуру.'}</p>
@@ -126,6 +144,6 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
         {error&&<p role="alert">{error}</p>}
         {env.log.length>0&&<footer>{env.log.slice(0,3).map((msg,i)=><div key={i}>{msg}</div>)}</footer>}
       </section>}
-    </div>
+    </div>}
   </>};
 }

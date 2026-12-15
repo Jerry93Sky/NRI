@@ -16,7 +16,8 @@ import { field, model, paint, bridgeModel, tint } from './scenery';
 import { outdoorScale } from './dimensions';
 import { metre, sill } from './units';
 import {makeInn,innHeight} from './inn';
-import {inInn,innDoor,innFixtures} from '../../packages/contracts/src/inn';
+import {upperDeck} from './inn-rooms';
+import {inInn,innSeats,innDoor,innFixtures} from '../../packages/contracts/src/inn';
 import { deckHeight } from './spans';
 import { batchStatic } from './batches';
 import { graphics } from './graphics';
@@ -42,6 +43,7 @@ type Token = Point & {
   resources: ({ label: string; current: number; maximum: number } | null)[];
 };
 type Board = {
+  innUpper?:boolean;
   viewAsUserId?:string;
   spellArea?:{x:number;y:number;width:number;rotation:number;kind:string}|undefined;
   combatCue?:CombatCue;
@@ -70,7 +72,8 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
     ground.get(cell({ x: Math.floor(x), z: Math.floor(z) })) === 'bridge' ? deckHeight : height(x, z);
   const bridge=bridgeModel(map);
   const props=environmentLayer(scene,groundHeight,bridge,blank);
-  const floor=(x:number,z:number)=>blank?props.floor(x,z):innHeight(x,z)??props.floor(x,z);
+  let upstairs=false;
+  const floor=(x:number,z:number)=>upstairs&&x>=-9&&x<=-2&&z>=-6&&z<=0?upperDeck:blank?props.floor(x,z):innHeight(x,z)??props.floor(x,z);
   setFootSurface(floor);
   const geo = field.geometry,
     v = geo.attributes.position;
@@ -105,7 +108,8 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
     change(board: Board, snapshot: Snapshot) {
       if (blank) return;
       const open=snapshot.segments.some(s=>innDoor(s)&&s.open);
-      inn?.change(open,open||board.tokens.some(t=>t.sceneId===board.sceneId&&t.opacity&&inInn(t)),snapshot.environment?.inn);
+      upstairs=!!board.innUpper;
+      inn?.change(open,upstairs||open||board.tokens.some(t=>t.sceneId===board.sceneId&&t.opacity&&inInn(t)),snapshot.environment?.inn,upstairs);
     },
   };
 }
@@ -298,6 +302,7 @@ export function startVillage(
     camera.updateMatrixWorld();
   }
 
+  let previousUpper=false;
   let studioMode = false,
     playing = false;
   let dynamic:Environment|undefined;
@@ -338,8 +343,8 @@ export function startVillage(
         }
       }
     }
-    land.props.sync(projection.environment);
-    dynamic=projection.environment;
+    dynamic=board.innUpper?undefined:projection.environment;
+    land.props.sync(dynamic);
     const zone=board.spellArea;
     template.visible=!!zone;
     if(zone){
@@ -394,7 +399,9 @@ export function startVillage(
         const dx=fan[index]!-fan[0]!,dz=fan[index+1]!-fan[1]!;
         if(dx||dz)a.heading=Math.atan2(dx,dz);
       }
-      a.dest.set(t.x / 2 - 15, 0, t.y / 2 - 15);
+      const seat=innSeats[dynamic?.seated?.[t.id]??-1];
+      a.root.userData.seat=seat;
+      a.dest.set((seat??t).x/2-15,0,(seat??t).y/2-15);
       const stats=projection.combat?.find(unit=>unit.id===t.id);
       const hp = stats?.hp??t.resources.find((r) => r && r.maximum > 0 && /^(hp|оз|хиты)$/i.test(r.label))?.current;
       if(hp!==undefined&&a.hp!==undefined&&hp>a.hp&&!instant&&!reduced&&!fx.busy)
@@ -427,9 +434,10 @@ export function startVillage(
     land.change(board, projection);
     const inside=!!land.inn&&playing&&board.tokens.some(t=>t.sceneId===board.sceneId&&inInn(t)&&
       (t.id===board.selectedTokenIds[0]||t.ownerUserId===board.viewAsUserId&&!!t.ownerUserId));
-    if(inside!==atInn){
+    if(inside!==atInn||Boolean(board.innUpper)!==previousUpper){
+      previousUpper=!!board.innUpper;
       atInn=inside;
-      innFocus=playing?new T.Vector3(inside?-5.5:-4.5,0,inside?-2:.65):undefined;
+      innFocus=board.innUpper?new T.Vector3(-5.5,upperDeck,-2.45):playing?new T.Vector3(inside?-5.5:-4.5,0,inside?-2:.65):undefined;
       if(playing){desiredSpan=inside?Math.max(11.9,6.85*canvas.clientWidth/Math.max(1,canvas.clientHeight)):12.8;desiredAngle=inside?-.09:-.37}
     }
     schedule();
@@ -518,13 +526,14 @@ export function startVillage(
       root.userData.combat=Boolean(fx.active&&(same(a.dest,fx.active.from)||same(a.dest,fx.active.to)));
       root.userData.recoil=reduced?0:Math.max(root.userData.recoil,a.hit/.33);
       a.hit = Math.max(0, a.hit - dt);
-      a.update(elapsed, dt, distance / metre, root.userData.face??a.heading);
+      root.userData.sitting=T.MathUtils.damp(root.userData.sitting??0,root.userData.seat&&!a.down&&d<.15?1:0,11,reduced?1:dt);
+      a.update(elapsed, dt, distance / metre, root.userData.seat?.angle??root.userData.face??a.heading);
       points.set(id, screen({ x: toPixel(p.x), y: toPixel(p.z) }));
       if (id === selected) visible.unshift(root);
       else visible.push(root);
     }
     land.inn?.tick(reduced?1:dt,reduced?0:elapsed);
-    if(land.inn&&canvas.dataset.innView==='inside'){
+    if(land.inn&&canvas.dataset.innView==='inside'&&!previousUpper){
       for(const [id,p] of Object.entries(innFixtures))points.set('inn-'+id,screen({x:p.x*32,y:p.y*32}));
     }
     land.props.animate(reduced?1:dt,elapsed);
