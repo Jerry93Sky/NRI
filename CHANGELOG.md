@@ -1,5 +1,27 @@
 # Changelog
 
+## R9.4 · 2026-12-15
+
+[Ancestry faces and hair](docs/releases/R94_LINEAGES.md) adds six face profiles per ancestry, sex-specific material atlases, body and ear shaping, sculpted locks, braids and curls. The editor and table share the updated looks. Added a guard preview, arm IK and pose corrections. Existing appearance indices remain valid with revised rendering.
+
+Published the morning audit, model inventory, editable Blender scenes, rig inputs, hand views and walk previews. Added capture and gallery packaging commands.
+
+## R9.3 · 2026-12-15
+
+[Articulated player figures](docs/releases/R93_FIGURES.md) share a segmented spine, wrist and finger chains, shoulder and leg controls, and a live skeleton overlay. Added fitted clothing, linen and tied hair options, gait export, and a Blender import check. Older appearance indices keep their meanings.
+
+## R9.2 · 2026-12-15
+
+[Class-specific hero looks](docs/releases/R92_HEROES.md) in the creator and on the 3D table. Six outfit choices, six ancestry looks, face sculpting and height and build controls. Stored appearance offsets and class styling are optional for earlier records.
+
+## R9.1 · 2026-12-15
+
+[Alder Ford after the rain](docs/releases/R91_AFTER_RAIN.md) brings five original Blender meshes, shared visual and walkable deck geometry, updated hero finishes, revised light and water, and reproducible visual checks.
+
+## R9 · 2026-12-15
+
+[Integrated Alder Ford catalog](docs/releases/R9_INTEGRATION.md), 51 runtime model variants, shared movement footprints, Dusk cutaway for building, Raider with V8 hands, embroidered cloaks and creature motion.
+
 ## Alder Ford · 2026-12-14
 
 [Interactive Dusk inn](docs/releases/ALDER_INN.md) with shared room state, furniture collision and four owner-created dining models.

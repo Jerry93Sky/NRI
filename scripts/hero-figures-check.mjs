@@ -1,10 +1,9 @@
-import { signIn } from './ford-lab-session.mjs';
+import { signIn, labOrigin as origin } from './ford-lab-session.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const { chromium, expect } = createRequire(process.cwd() + '/apps/web/package.json')('@playwright/test');
-const home = '.data/spatial-lab/',
-  origin = (process.env.NRI_LAB_CLONE === '1' ? 'http://127.0.0.1:35613' : 'http://127.0.0.1:35513');
+const home = '.data/spatial-lab/';
 const { creds, campaignId } = JSON.parse(readFileSync(home + 'demo.json', 'utf8'));
 assert.ok(creds.every((u) => u.email.endsWith('@example.test')));
 assert.equal(process.env.NRI_LAB_CLONE,'1');
@@ -53,9 +52,23 @@ try{
   await editor.click('#close');
   return {data,key:await res.request().headerValue('idempotency-key'),...await res.json()};
  };
- await editor.click('#random');
+ await editor.locator('[data-key="race"][data-i="3"]').click();
+ await editor.locator('[data-key="detail"][data-i="2"]').first().click();
+ await editor.locator('[data-axis=jaw]').press('End');
+ await editor.locator('[data-key="detail"][data-i="3"]').first().click();
+ await editor.selectOption('[data-id="style"]','9');
+ if(await editor.locator('#classLook').count())await editor.click('#classLook');
  await editor.screenshot({path:home+'hero-edit.png'});
  const first=await save();
+ assert.equal(first.data.look.style,9);
+ assert.equal(first.data.look.outfit,5);
+ assert.equal(first.data.look.jaw,10);
+ assert.equal(first.data.look.race,3);
+ const updated=(await get(p)).heroes.find(h=>h.id===first.id);
+ assert.deepEqual(updated.look,first.data.look);
+ for(const bad of [{style:13},{outfit:7},{cut:7},{face:6},{race:6},{jaw:-1},{stature:11},{custom:16}]){
+   assert.equal((await post(p,{...first.data,look:{...first.data.look,...bad}})).status(),400);
+ }
  assert.equal(first.id,list.heroes[0].id);
  const count=async()=>Number(await board.getAttribute('data-hero-figures'));
  await expect.poll(count,{timeout:15000}).toBeGreaterThan(0);
@@ -66,12 +79,16 @@ try{
  console.log('edit and permissions passed');
  const old=await count();
  await editor.selectOption('#roster','');
- await editor.click('#random');
- for(let i=0;i<4;i++)await editor.click('#next');
+ await editor.locator('[data-key="race"][data-i="4"]').click();
+ await editor.click('#next');
+ await editor.locator('[data-key="job"][data-i="3"]').click();
+ for(let i=0;i<3;i++)await editor.click('#next');
  await editor.fill('#heroName','Лада '+Date.now().toString().slice(-6));
  await editor.fill('#bio','Путник');
  await editor.screenshot({path:home+'hero-create.png'});
  const hero=await save();
+ assert.equal(hero.data.look.style,4);
+ assert.equal(hero.data.look.cut,2);
  assert.equal((await post(p,hero.data,hero.key)).status(),200);
  await editor.close();
  await expect.poll(count,{timeout:15000}).toBe(old+1);
@@ -115,6 +132,23 @@ try{
  await expect(board).toHaveAttribute('data-raider','ready',{timeout:15000});
  await p.waitForTimeout(1000);await measure('with Raider');
  await p.screenshot({path:home+'hero-raider.png'});
+ const marker=p.locator('[data-look="ford:raider"]').last();
+ await marker.waitFor({state:'attached'});
+ const center=async(locator)=>{
+   const a=await locator.boundingBox(),b=await p.locator('canvas[data-inn-model]').boundingBox();
+   if(!a||!b)return;
+   const dx=b.x+b.width/2-a.x-a.width/2,dy=b.y+b.height/2-a.y-a.height/2+68;
+   await p.mouse.move(640,320);
+   await p.mouse.down();await p.mouse.move(640+dx,320+dy,{steps:10});await p.mouse.up();
+   await p.waitForTimeout(600);
+ };
+ await center(marker);
+ await p.mouse.move(705,355);
+ for(let i=0;i<7;i++)await p.mouse.wheel(0,-100);
+ await p.waitForTimeout(1300);
+ await p.keyboard.press('h');
+ await p.waitForTimeout(500);
+ await p.screenshot({path:home+'raider-close.png'});
  console.log('hidden projection and Raider passed');
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

@@ -1,4 +1,5 @@
-import { inInn,roomWalls,upstairsFurniture,stairWell,innDoor,innFixtures,innTables } from '@nri/contracts/spatial';
+import { readStudio } from '../geometry/spatial.js';
+import { inInn,roomWalls,upstairsFurniture,furnitureFootprints,innDoor,isFordScene } from '@nri/contracts/spatial';
 import { playerSheetControl } from '../tokens/control.js';
 import { innOccupants,crossesGap } from '../geometry/environment.js';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
@@ -82,7 +83,7 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
 
     const role = (await lockCampaignRoles(tx, campaignId, [session.userId])).get(session.userId);
     if (!role) return { error: inaccessible };
-    const [scene] = await tx.select({ isActive: scenes.isActive, archivedAt: scenes.archivedAt, width: scenes.width,
+    const [scene] = await tx.select({ title:scenes.title, backgroundAssetId:scenes.backgroundAssetId, gridOffsetX:scenes.gridOffsetX, gridOffsetY:scenes.gridOffsetY, projection:scenes.projection, isActive: scenes.isActive, archivedAt: scenes.archivedAt, width: scenes.width,
       height: scenes.height, unitLabel:scenes.unitLabel, unitsPerCell:scenes.unitsPerCell, gridSize: scenes.gridSize }).from(scenes)
       .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, campaignId))).for('share').limit(1);
     const viewing = role === 'PLAYER' && scene ? await isPlayerScene(tx, { id: sceneId, campaignId }, session.userId) : scene?.isActive ?? false;
@@ -152,13 +153,10 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
       if (settings.obstacleMovementEnabled && paths.length) {
         const obstacles=await readMovementObstacles(tx, sceneId);
         const blockers = movementBlockers(obstacles);
-        const furnishing: {x:number;y:number;halfX:number;halfY:number;edges:typeof blockers}[]=[];
-        if(campaignId===spatialDemoCampaignId&&scene.gridSize===32&&scene.width===1920&&scene.height===1920&&obstacles.some(innDoor)){
-          for(const {x,y,halfX:w,halfY:h} of [...Object.values(innFixtures),...innTables,stairWell]){
-            const corners=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([dx,dy])=>({x:(x+dx!)*32,y:(y+dy!)*32}));
-            furnishing.push({x,y,halfX:w,halfY:h,edges:movementBlockers(corners.map((start,i)=>({kind:'WALL',blocksMovement:true,doorState:null,start,end:corners[(i+1)%4]!})))});
-          }
-        }
+        const interiors=campaignId===spatialDemoCampaignId&&isFordScene(scene)&&scene.gridSize===32&&scene.width===1920&&scene.height===1920
+          ? furnitureFootprints((await readStudio(tx,sceneId)).props,obstacles.some(innDoor)).map(({contains,corners})=>({
+            contains,edges:movementBlockers(corners.map((start,i)=>({kind:'WALL',blocksMovement:true,doorState:null,start,end:corners[(i+1)%4]!})))
+          })) : [];
         for (const { previous, patch } of paths) {
           if(stays?.upper.has(previous.id))continue;
           let start = { x: previous.x * scene.gridSize, y: previous.y * scene.gridSize };
@@ -167,9 +165,9 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
             const end = { x: point.x * scene.gridSize, y: point.y * scene.gridSize };
             if (movementIsBlocked({ start, end }, scene, blockers)) return { error: 'MOVE_BLOCKED' };
             // A legacy placement inside a newly furnished footprint can leave it.
-            for(const f of furnishing){
-              const contains=(p:typeof start)=>Math.abs(p.x/32-f.x)<f.halfX&&Math.abs(p.y/32-f.y)<f.halfY;
-              if(contains(end)||(!contains(start)&&movementIsBlocked({start,end},scene,f.edges)))return {error:'MOVE_BLOCKED'};
+            for(const f of interiors){
+              if(f.contains(end.x/32,end.y/32) ||
+                (!f.contains(start.x/32,start.y/32)&&movementIsBlocked({start,end},scene,f.edges))) return {error:'MOVE_BLOCKED'};
             }
             start = end;
           }

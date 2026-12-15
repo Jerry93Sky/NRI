@@ -19,6 +19,8 @@ The R8 target illustration in docs/releases is an original generated concept for
 
 [MakeHuman](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) releases the base mesh, targets and bundled textures under [CC0](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md). Credits include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier. No MakeHuman software code is included.
 
+The [rig converter](../bake_rig.py) additionally uses [default.mhskel](https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default.mhskel) at the same revision, CC0, Data Collection AB, Joel Palmius and Jonas Hauquier. Run the Python script from a directory containing that file, base.obj, weights.json, male.target and female.target. It checks all five SHA-256 values before producing male-rig.json and female-rig.json here. No texture archive is needed for this step. The R9.3 GLBs combine the derived landmarks, mesh and weights with EVERDOOR costume geometry and original material studies.
+
 The offline converter [bake.py](../bake.py) uses these verified inputs in its working directory.
 
 - `base.obj` from `makehuman/data/3dobjs/base.obj` at the pinned revision.

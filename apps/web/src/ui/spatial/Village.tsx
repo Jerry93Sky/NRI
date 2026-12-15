@@ -1,3 +1,5 @@
+import { Thumbnail, FurnitureTray, furnitureLabels } from './Furniture';
+import { furnitureBounds } from '@nri/contracts/spatial';
 import { Glyph } from '../../features/tabletop/regalia/Glyph';
 import '../../features/tabletop/regalia/table.css';
 import { useEffect, useRef, useState } from 'react';
@@ -39,6 +41,7 @@ const steps = [0, 1, 2, 3, 4, 5];
 const home = { x: 875, y: 1214 };
 type Panel =
   | 'wheel'
+  | 'interior'
   | 'library'
   | 'objects'
   | 'nature'
@@ -491,11 +494,16 @@ export default function Village(props: Props) {
               <button onClick={() => setPanel('library')}>Наборы</button>
             </div>
           )}
+          {panel==='interior' && <FurnitureTray close={clear} place={asset=>{
+            const elevation=asset==='Wheel'?2.1:asset==='ShelfStock'?.834:asset==='Sconce'?1.5:0;
+            choose([{...pieces(6,scene.segments.length?home:{x:990,y:980})[0]!,kind:'crates',asset,elevation}],true);
+          }}/>}
           {panel === 'library' && (
             <aside className="ws-paper">
               <h2>
                 Библиотека <button onClick={clear}>×</button>
               </h2>
+              <button className="ford-open" onClick={()=>setPanel("interior")}>Интерьер · 41 предмет</button>
               <input placeholder="Поиск" value={search} onChange={(e) => query(e.target.value)} />
               <div className="ws-row">
                 <button aria-pressed={!favorites} onClick={() => fav(false)}>
@@ -620,7 +628,7 @@ export default function Village(props: Props) {
               {single && (
                 <aside className="ws-right">
                   <h2>
-                    {singles.includes(prop.kind)
+                    {prop.asset?furnitureLabels[prop.asset]:singles.includes(prop.kind)
                       ? labels[singles.indexOf(prop.kind) + 6]
                       : ((
                           { pine: 'Сосна', flowers: 'Цветы', rock: 'Валун', willow: 'Ива' } as Record<
@@ -630,7 +638,14 @@ export default function Village(props: Props) {
                         )[prop.kind] ?? 'Предмет')}
                     <button onClick={clear}>×</button>
                   </h2>
-                  {singles.includes(prop.kind) && <Art i={singles.indexOf(prop.kind) + 6} />}
+                  {prop.asset?<><Thumbnail asset={prop.asset} lit={prop.lit}/>
+                    {furnitureBounds[prop.asset].light && <button aria-pressed={prop.lit??true}
+                      onClick={()=>select([{...prop,lit:!(prop.lit??true)}])}>{prop.lit===false?'Зажечь':'Погасить'}</button>}
+                    <label>Высота · {prop.elevation??0} м
+                      <input type="range" min="0" max="4" step="0.01" value={prop.elevation??0}
+                        onChange={e=>select([{...prop,elevation:+e.target.value}])}/>
+                    </label>
+                  </>:singles.includes(prop.kind) && <Art i={singles.indexOf(prop.kind) + 6} />}
                   Материал
                   <div className="ws-row">
                     {['#c9ac76', '#657c47', '#993d31', '#355573'].map((c, i) => (

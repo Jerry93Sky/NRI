@@ -44,7 +44,7 @@ export function form(rings: Ring[], folds = 0, n = 24) {
   g.computeVertexNormals();
   return g;
 }
-export function mantle(color: string, trim: string) {
+export function mantle(color: string, trim: string, heraldry = false) {
   const k = new Kit(),
     v: number[] = [],
     ix: number[] = [];
@@ -66,10 +66,30 @@ export function mantle(color: string, trim: string) {
       if (j && r) ix.push(a - cols - 2, a - cols - 1, a, a - cols - 2, a, a - 1);
       // Inlaid border and diamond motif follow the folds and skin weights.
       const border = r === rows - 1 || j === 1 || j === cols - 1;
-      const motif = Math.abs(j - cols / 2) + Math.abs(r - 14) === 6 ||
-          (r === rows - 4 && j % 4 === 0) || (r>4 && r<27 && (j===4+Math.round(Math.sin(r*.77))||j===cols-4-Math.round(Math.sin(r*.77)))) ||
-          (j===cols/2 && r>=8 && r<=25);
-      thread.push(...(border || motif ? edging : dye).toArray());
+      const motif =
+        Math.abs(j - cols / 2) + Math.abs(r - 14) === 6 ||
+        (r === rows - 4 && j % 4 === 0) ||
+        (r > 4 &&
+          r < 27 &&
+          (j === 4 + Math.round(Math.sin(r * 0.77)) || j === cols - 4 - Math.round(Math.sin(r * 0.77)))) ||
+        (j === cols / 2 && r >= 8 && r <= 25);
+      if (!heraldry) {
+        thread.push(...(border || motif ? edging : dye).toArray());
+      } else {
+        // A woven eight-point compass rose. Keep the centre crisp as the cloth bends.
+        const dx = (j - 20) * 0.69,
+          dy = r - 14,
+          radius = Math.hypot(dx, dy);
+        const theta = Math.atan2(dy, dx);
+        const star = radius < 2.2 + 5.4 * Math.pow(Math.cos(4 * theta), 6);
+        const braid = r > 2 && r < 29 && Math.abs(Math.abs(j - 20) - 16 - Math.sin(r * 0.9)) < 0.72;
+        const arc = Math.abs(radius - 8.3) < 0.52 || (r === 28 && j % 4 === 0);
+        const accent = border || star || arc || braid;
+        const light = 0.84 + 0.14 * fold + 0.11 * Math.cos(u * 8 + t * 4) - 0.16 * t;
+        const tone = (accent ? edging : dye).clone().multiplyScalar(light);
+        if (radius < 1.6) tone.set('#339e92');
+        thread.push(...tone.toArray());
+      }
     }
   }
   const g = new T.BufferGeometry();
@@ -169,11 +189,19 @@ export function bindFigure(
       for (const pieces of batch.values())
         for (const [local, color] of pieces) {
           const base = pos.length / 3;
+          const bend = g.attributes.bend;
+          const child = bend ? bones.indexOf(g.userData.seam) : parent;
+          const other = g.userData.other ? bones.indexOf(g.userData.other) : 0;
           m.multiplyMatrices(bone.matrixWorld, local);
           nm.getNormalMatrix(m);
           for (let j = 0; j < g.attributes.position.count; j++) {
             x.fromBufferAttribute(g.attributes.position, j);
-            const blend = g.userData.cloth ? 0.74 * T.MathUtils.smoothstep(x.y, -0.35, 0) : 0;
+            const split = bend?.getY(j) ?? 0;
+            const blend = bend
+              ? bend.getX(j)
+              : g.userData.cloth
+                ? 0.74 * T.MathUtils.smoothstep(x.y, -0.35, 0)
+                : 0;
             x.applyMatrix4(m);
             pos.push(x.x, x.y, x.z);
             x.fromBufferAttribute(g.attributes.normal, j).applyNormalMatrix(nm);
@@ -186,8 +214,8 @@ export function bindFigure(
             if (pigment)
               colors.push(pigment.getX(j) * shade, pigment.getY(j) * shade, pigment.getZ(j) * shade);
             else colors.push(color.r * shade, color.g * shade, color.b * shade);
-            indices.push(id, parent, 0, 0);
-            weights.push(1 - blend, blend, 0, 0);
+            indices.push(id, child, other, 0);
+            weights.push(1 - blend - split, blend, split, 0);
           }
           if (g.index) for (const j of g.index.array) ix.push(base + j);
           else for (let j = 0; j < g.attributes.position.count; j++) ix.push(base + j);

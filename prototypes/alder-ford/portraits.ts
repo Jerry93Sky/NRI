@@ -1,10 +1,11 @@
+import { hood } from './player-hood';
 import * as T from 'three';
 import { Kit } from './art';
 import { features } from './anatomy';
 export function portraitKit(masculine: boolean, keeper = false, cut?: number) {
   const face = new Kit();
   features(face, masculine, keeper);
-  if (cut === 0 || cut === 1) return face;
+  if (cut !== undefined) return cut === 2 ? hood(face) : face;
   const male = cut === undefined ? masculine : false;
   // Swept shell leaves a real opening from brow to jaw.
   const points: number[] = [],

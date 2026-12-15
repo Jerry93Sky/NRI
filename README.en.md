@@ -1,5 +1,17 @@
 # NRI Platform
 
+[R9.4 · Faces and hair](docs/releases/R94_LINEAGES.md) gives each of six ancestries six faces per sex. Body proportions now vary by ancestry. Braids, curls and a guard stance are available. Open the [3D editor gallery](docs/releases/R94_GALLERY.html) in a local checkout.
+
+[December 15 materials](docs/releases/GITHUB_PUBLICATION_MANIFEST.md) include the initial audit, an inventory of 54 models, editable Blender scenes and walking previews.
+
+[R9.3 · Hero skeleton](docs/releases/R93_FIGURES.md) adds skeleton and walking previews. Both figures share the same rig design on the table. A linen outfit and two GLB models with a walk cycle are available.
+
+[R9.2 · Hero looks](docs/releases/R92_HEROES.md) expands the selection to six ancestry appearances and six outfits with face and body controls. Compare [12 class looks on the same hero](docs/releases/R92_CLASSES.html).
+
+[R9.1 · After the rain](docs/releases/R91_AFTER_RAIN.md) updates the timber bridge, banks, hero materials and light in Alder Ford. The report includes before and after frames and a video of the crossing.
+
+In the Alder Ford 3D editor, choose Build → Library → Interior (Строить → Библиотека → Интерьер) for [41 furnishings including ten lights and fireplaces](docs/releases/R9_INTEGRATION.md). The village also features an updated inn, cloaks and playable Raider mesh.
+
 Alder Ford village now includes the [Dusk inn](docs/releases/ALDER_INN.md). Open the door near a hero and enter together on the same board.
 
 On the active Alder Ford 3D map, open My heroes (Мои герои) to dress an owned character or create a freeform sheet and figure. [Checks and limits](docs/releases/HERO_FIGURES.md).

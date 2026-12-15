@@ -2,7 +2,7 @@
 export const innFixtures={
   hearth:{x:23,y:19,halfX:.88,halfY:.54},
   chest:{x:14,y:20,halfX:.71,halfY:.51},
-  candles:{x:16,y:23,halfX:1.55,halfY:.62},
+  candles:{x:16,y:23,halfX:1.7,halfY:.62},
 } as const;
 export const innTables=[
   {x:16,y:27,halfX:1.15,halfY:1.09},

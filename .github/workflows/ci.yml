@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first']
+    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first', 'codex/r9-integration', 'codex/r9-1-after-rain', 'codex/r9-2-portrait', 'codex/r9-3-figures', 'codex/r9-4-ancestry']
   pull_request:
   workflow_dispatch:
 
@@ -41,6 +41,8 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@12.23.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: node scripts/frame-clock-check.mjs
+      - run: node scripts/ford-art-check.mjs
+      - run: node scripts/ford-deck-check.mjs
       - run: pnpm audit
       - name: Check tracked files for secrets
         run: node scripts/check-tracked-secrets.mjs
