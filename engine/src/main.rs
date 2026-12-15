@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod actor;
 mod assets;
 mod gpu;
 mod land;
@@ -22,16 +23,16 @@ fn main() {
     let event_loop = EventLoop::new().unwrap();
     let win = Arc::new(
         WindowBuilder::new()
-            .with_title("Everdoor Engine   /   Ольховый брод")
+            .with_title("Everdoor Engine 0.2   /   Ольховый брод")
             .with_visible(false)
-            .with_inner_size(winit::dpi::PhysicalSize::new(1536, 960))
+            .with_inner_size(winit::dpi::PhysicalSize::new(1728, 1000))
             .with_min_inner_size(winit::dpi::PhysicalSize::new(920, 580))
             .build(&event_loop)
             .unwrap(),
     );
     std::panic::set_hook(Box::new(|info| {
         if let Some(home) = std::env::var_os("LOCALAPPDATA") {
-            let p = PathBuf::from(home).join("EverdoorEngine/Prototype01");
+            let p = PathBuf::from(home).join("EverdoorEngine/Prototype02");
             let _ = std::fs::create_dir_all(&p);
             let _ = std::fs::write(p.join("error.log"), info.to_string());
         }
@@ -66,11 +67,11 @@ fn main() {
         meshes.push(atlas.model(&root.join(dir).join(format!("{name}.glb")), None))
     }
     meshes.extend([
-        land::tree(),
+        land::tree(false),
         land::lamp(),
-        land::hero(false),
-        land::hero(true),
-        land::crossing(),
+        Mesh::default(),
+        Mesh::default(),
+        land::crossing(false),
     ]);
     for name in ["KIT Window", "KIT StoneWindow", "KIT Entry", "KIT Bench"] {
         meshes.push(atlas.model(
@@ -78,30 +79,57 @@ fn main() {
             Some(name),
         ));
     }
+    meshes.extend([land::crossing(true), land::tree(true), land::marker()]);
+    let mut actors = ["woman", "man"].map(|s| {
+        actor::Actor::read(
+            &mut atlas,
+            &root.join(format!("docs/art/character-reference/r93/models/{s}.glb")),
+        )
+    });
+    for (i, actor) in actors.iter_mut().enumerate() {
+        meshes[12 + i] = actor.pose(false, 0.).unwrap();
+    }
     let font = fontdue::Font::from_bytes(
         std::fs::read(PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("Fonts/segoeui.ttf"))
             .unwrap(),
         fontdue::FontSettings::default(),
     )
     .unwrap();
-    let mut gpu = pollster::block_on(gpu::Gpu::new(win.clone(), atlas, meshes));
+    let mut gpu = pollster::block_on(gpu::Gpu::new(win.clone(), atlas, meshes, actors));
     let mut world = world::World::new();
     let mut size = win.inner_size();
     world.aspect = size.width as f32 / size.height as f32;
     if let Some(dir) = shots {
         std::fs::create_dir_all(&dir).unwrap();
-        for name in ["Ford", "Inn", "Night", "Market", "Plan", "Build"] {
-            world.show = name == "Ford" || name == "Build";
+        for name in [
+            "Ford", "Stone", "Day", "Inn", "Night", "Market", "Plan", "Walk", "Build",
+        ] {
+            world.show = name == "Build";
+            world.save.stone = name == "Stone";
+            world.ortho = matches!(name, "Ford" | "Stone" | "Day" | "Night" | "Plan");
             world.save.night = name == "Night";
-            world.dark = world.save.night as i32 as f32;
+            world.dark = if name == "Day" {
+                0.
+            } else if name == "Night" {
+                1.
+            } else {
+                0.56
+            };
             (world.focus, world.zoom, world.yaw, world.pitch) = match name {
-                "Inn" => (vec3(-5.4, 1.87, -1.55), 10.7, 0.45, 0.36),
-                "Night" => (vec3(-1., 1., 0.51), 14.9, 0.61, 0.52),
-                "Market" => (vec3(7.7, 0.8, 0.414), 9.44, -0.68, 0.431),
-                "Build" => (vec3(-5., 0.612, 2.1), 8.42, 0.19, 0.562),
-                "Plan" => (Vec3::ZERO, 34., 0., 1.431),
+                "Inn" => (vec3(-7.9, 1.87, -1.55), 11.5, 0.45, 0.36),
+                "Night" => (vec3(0., 0.8, 1.2), 20., 0.707, 0.56),
+                "Market" => (vec3(13.38, 0.8, 0.414), 9.44, -0.68, 0.431),
+                "Build" => (vec3(-7.5, 0.612, 2.1), 8.42, 0.19, 0.562),
+                "Walk" => (vec3(2.96, 0.78, 2.58), 2.67, 0.66, 0.255),
+                "Plan" => (Vec3::ZERO, 48., 0., 1.431),
                 _ => (world.focus, world.zoom, world.yaw, world.pitch),
             };
+            world.walking = name == "Walk";
+            world.time = 0.04;
+            if world.walking {
+                world.save.heroes = [vec2(3.41, 2.56), vec2(2.44, 2.71)];
+                world.yaw_hero = [0.94, 1.3];
+            }
             if name == "Build" {
                 world.tool = Some(5);
                 world.cursor = vec2(0., -0.19);
@@ -152,7 +180,14 @@ fn main() {
                                             world.tool = None;
                                             world.goal = None
                                         }
-                                        KeyN => world.save.night = !world.save.night,
+                                        KeyN => {
+                                            (world.save.night, world.save.day) = (
+                                                !world.save.night && !world.save.day,
+                                                world.save.night,
+                                            )
+                                        }
+                                        KeyT => world.save.stone = !world.save.stone,
+                                        KeyV => world.ortho = !world.ortho,
                                         Tab => {
                                             world.save.active = 1 - world.save.active;
                                             world.goal = None
@@ -185,11 +220,13 @@ fn main() {
                                             }
                                         }
                                         Home => {
-                                            world.focus = vec3(-0.2, 0.76, 0.627);
-                                            world.zoom = 17.3;
-                                            world.yaw = -0.34;
-                                            world.pitch = 0.68;
-                                            world.follow = false
+                                            let base = world::World::new();
+                                            world.focus = base.focus;
+                                            world.zoom = base.zoom;
+                                            world.yaw = base.yaw;
+                                            world.pitch = base.pitch;
+                                            world.follow = false;
+                                            world.ortho = true
                                         }
                                         _ => {}
                                     }
@@ -204,7 +241,7 @@ fn main() {
                         let delta = pos - cursor;
                         cursor = pos;
                         if drag {
-                            world.yaw -= delta.x * 0.006;
+                            world.yaw -= if world.ortho { -1. } else { 1. } * delta.x * 0.006;
                             world.pitch = (world.pitch + delta.y * 0.006).clamp(0.24, 1.52)
                         }
                         world.cursor = vec2(

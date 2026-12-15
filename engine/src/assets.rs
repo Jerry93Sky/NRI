@@ -15,11 +15,12 @@ pub struct Vertex {
 pub struct Mesh(pub Vec<Vertex>);
 #[derive(Default)]
 pub struct Atlas {
+    pub params: HashMap<i32, Vec4>,
     pub maps: Vec<image::RgbaImage>,
     ids: HashMap<u64, f32>,
 }
 impl Atlas {
-    fn texture(&mut self, data: &[u8]) -> f32 {
+    pub fn texture(&mut self, data: &[u8]) -> f32 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         data.hash(&mut h);
@@ -132,6 +133,33 @@ impl Atlas {
                             }
                         });
                 }
+                let base = mat;
+                if let Some(tex) = material.normal_texture() {
+                    let src = tex.texture().source();
+                    mat = *textures
+                        .entry(src.index())
+                        .or_insert_with(|| match src.source() {
+                            gltf::image::Source::View { view, .. } => {
+                                self.texture(&bin[view.offset()..view.offset() + view.length()])
+                            }
+                            gltf::image::Source::Uri { uri, .. } => {
+                                assert!(
+                                    uri.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')
+                                        && uri.ends_with(".png")
+                                );
+                                self.texture(&std::fs::read(file.with_file_name(uri)).unwrap())
+                            }
+                        });
+                } else {
+                    mat = 0.;
+                }
+                if base > 0. {
+                    self.params.insert(
+                        base as i32,
+                        vec4(mat, pbr.roughness_factor(), pbr.metallic_factor(), 1.),
+                    );
+                }
+                mat = base;
                 if material.emissive_factor().iter().any(|e| *e > 0.02)
                     || material.name().unwrap_or("").contains("Amber glass")
                 {

@@ -6,16 +6,16 @@ pub fn rgb(c: u32) -> Vec3 {
 }
 pub fn bank(z: f32) -> f32 {
     if z < -6. {
-        ((-z - 6.) * 0.33).powf(1.34)
+        ((-z - 6.) * 0.23).powf(1.16)
     } else if z > 5. {
-        -((z - 5.) * 0.32).powf(1.28)
+        -((z - 5.) * 0.21).powf(1.17)
     } else {
         0.
     }
 }
 pub fn height(x: f32, z: f32) -> f32 {
-    if (z - 2.5).abs() < 1.53 && (x - 3.).abs() < 2.63 {
-        0.238 * (1. - ((x - 3.) / 2.63).powi(2))
+    if (z - 2.5).abs() < 1.28 && (x - 3.).abs() < 4.94 {
+        0.194 * (1. - ((x - 3.) / 4.94).powi(2))
     } else {
         0.
     }
@@ -80,280 +80,524 @@ impl Mesh {
         }
     }
 }
-pub fn tree() -> Mesh {
+
+struct Rng(u32);
+impl Rng {
+    fn f(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.0 >> 8) as f32 / 16777216.
+    }
+    fn diff(&mut self) -> f32 {
+        self.f() * 2. - 1.
+    }
+}
+impl Mesh {
+    fn tube(&mut self, a: Vec3, b: Vec3, r: f32, end: f32, c: u32, mat: f32) {
+        let axis = (b - a).normalize();
+        let x = axis
+            .cross(if axis.y.abs() > 0.96 {
+                Vec3::Z
+            } else {
+                Vec3::Y
+            })
+            .normalize();
+        let y = axis.cross(x);
+        let unit = |k: i32| x * (k as f32 * 0.7853982).cos() + y * (k as f32 * 0.7853982).sin();
+        for j in 0..8 {
+            let (p, q) = (unit(j), unit(j + 1));
+            self.quad(a + p * r, a + q * r, b + q * end, b + p * end, rgb(c), mat);
+        }
+    }
+    fn brick(&mut self, p: Vec3, d: Vec3, col: u32) {
+        let k = d * 0.5;
+        let r = k.min_element() * 0.29;
+        let loop_at = |h: f32, inset: f32| {
+            let a = k.x - inset;
+            let b = k.z - inset;
+            let o = r * 0.74;
+            [
+                (a - o, b),
+                (-a + o, b),
+                (-a, b - o),
+                (-a, -b + o),
+                (-a + o, -b),
+                (a - o, -b),
+                (a, -b + o),
+                (a, b - o),
+            ]
+            .map(|(x, z)| p + vec3(x, h, z))
+        };
+        let bot = loop_at(-k.y, 0.);
+        let mid = loop_at(k.y - r, 0.);
+        let top = loop_at(k.y, r);
+        for j in 0..8 {
+            let i = (j + 1) % 8;
+            let c = rgb(col);
+            self.quad(bot[j], bot[i], mid[i], mid[j], c, -8.);
+            self.quad(mid[j], mid[i], top[i], top[j], c, -8.);
+            self.tri(top[j], top[i], p + Vec3::Y * k.y, c, -8.);
+        }
+    }
+    fn leaves(&mut self, base: Vec3, r: f32, color: u32, rng: &mut Rng, count: usize) {
+        for _ in 0..count {
+            let a = rng.f() * TAU;
+            let h = rng.diff();
+            let d = (1. - h * h).sqrt();
+            let v = vec3(d * a.cos(), h, d * a.sin());
+            let p = base + v * r * (0.4 + rng.f() * 0.6);
+            let side = vec3(-a.sin(), rng.diff(), a.cos()) * r * (0.042 + rng.f() * 0.094);
+            let tip = p + v * r * 0.21 - Vec3::Y * r * 0.1;
+            let tint = rgb(color) * (0.64 + 0.59 * rng.f() + h * 0.22);
+            self.tri(p - side, p + side, tip, tint, -4.);
+            self.tri(p + side, p - side, p - v * r * 0.144, tint, -4.);
+        }
+    }
+}
+pub fn tree(willow: bool) -> Mesh {
     let mut m = Mesh::default();
-    let mut seed = 3898732u32;
-    let mut rnd = || {
-        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-        (seed >> 8) as f32 / 16777216.
-    };
-    for j in 0..7 {
-        let a = j as f32 * 0.9;
-        m.beam(
-            vec3(a.cos() * 0.47, 0.019, a.sin() * 0.47),
-            vec3(0.039, 0.53, 0.),
-            0.085,
-            0.106,
-            0x443222,
+    let mut rng = Rng(75816);
+    let bark = 0x493728;
+    for j in 0..10 {
+        let a = j as f32 * 2.4;
+        let root = vec3(a.cos(), 0., a.sin());
+        m.tube(
+            root * (0.64 + rng.f() * 0.47) - Vec3::Y * 0.085,
+            Vec3::Y * 0.32,
+            0.032,
+            0.162,
+            bark,
+            -7.,
         );
     }
-    m.beam(Vec3::ZERO, vec3(0.116, 1.81, 0.062), 0.205, 0.204, 0x493122);
-    m.beam(
-        vec3(0.116, 1.81, 0.062),
-        vec3(-0.083, 3.54, 0.18),
-        0.141,
-        0.129,
-        0x5b4731,
-    );
-    for j in 0..22 {
-        let a = j as f32 * 2.39;
-        let b =
-            vec3(a.sin(), 0., a.cos()) * (1. - (j as f32 / 22.).powi(3)) * (0.62 + rnd() * 0.65)
-                + Vec3::Y * (1.71 + j as f32 * 0.098);
-        let base = Vec3::Y * (b.y - 0.79) + vec3(0.066, 0., 0.07);
-        let joint = base.lerp(b, 0.52) - Vec3::Y * 0.119;
-        m.beam(base, joint, 0.081, 0.078, 0x50371f);
-        m.beam(joint, b, 0.048, 0.045, 0x674428);
-        let c = [0x658033, 0x707c27, 0x96a242, 0x91a134, 0x99a03a][j % 5];
-        m.oval(b, vec3(0.54, 0.467, 0.54), c, -4., 6);
-        for _ in 0..53 {
-            let t = rnd() * TAU;
-            let h = rnd() * 2. - 1.;
-            let d = (1. - h * h).sqrt();
-            let v = vec3(d * t.cos(), h, d * t.sin());
-            let u = b + v * (0.448 + 0.275 * rnd());
-            let side = vec3(-t.sin(), 0.37, t.cos()) * (0.061 + 0.11 * rnd());
-            let tint = rgb(c) * (0.63 + rnd() * 0.72 + h * 0.39);
-            m.tri(
-                u + v * 0.188,
-                u - side,
-                u + side - Vec3::Y * 0.114,
-                tint,
-                -4.,
-            );
-            m.tri(
-                u - side,
-                u - v * 0.194 + Vec3::Y * 0.158,
-                u + side - Vec3::Y * 0.114,
-                tint * 0.854,
-                -4.,
-            );
+    let knot = vec3(0.214, 1.31, -0.128);
+    m.tube(Vec3::Y * -0.19, knot, 0.298, 0.205, bark, -7.);
+    for j in 0..13 {
+        let a = j as f32 * 2.4;
+        let dir = vec3(a.sin(), 0., a.cos());
+        let b = dir * (1.44 - j as f32 * 0.084) * (0.74 + 0.46 * rng.f())
+            + Vec3::Y * (2.15 + j as f32 * 0.162);
+        let joint = knot.lerp(b, 0.55) + dir * 0.28 - Vec3::Y * 0.108;
+        m.tube(knot, joint, 0.115, 0.08, bark, -7.);
+        m.tube(joint, b, 0.083, 0.045, bark, -7.);
+        for k in 0..4 {
+            let p = b + vec3(rng.diff() * 0.52, rng.f() * 0.452, rng.diff() * 0.59);
+            m.tube(b, p, 0.038, 0.009, bark, -7.);
+            let col = if willow {
+                [0x697337, 0x697333, 0x889343, 0x989d47][k]
+            } else {
+                [0xa04d19, 0xa36b1e, 0x7d6624, 0xb47c2d][(j + k) % 4]
+            };
+            m.leaves(p, 0.675, col, &mut rng, if willow { 49 } else { 88 });
+            if willow {
+                for _ in 0..5 {
+                    let q = p
+                        + dir * (0.27 + rng.f() * 0.283)
+                        + vec3(rng.diff() * 0.32, 0., rng.diff() * 0.32);
+                    let h = (0.57 + rng.f() * 0.425) * q.y;
+                    let strand = |s: f32| {
+                        q + dir * (0.38 * (s * 2.39).sin() + 0.037 * (s * 23.).sin())
+                            - Vec3::Y * s * h
+                    };
+                    m.tube(p, q, 0.021, 0.009, bark, -7.);
+                    for l in 0..12 {
+                        m.tube(
+                            strand(l as f32 / 12.),
+                            strand((l + 1) as f32 / 12.),
+                            0.009,
+                            0.006,
+                            0x636536,
+                            -4.,
+                        );
+                    }
+                    for l in 0..60 {
+                        let f = l as f32 / 60.;
+                        let base = strand(f);
+                        let a = rng.f() * TAU;
+                        let side = vec3(a.cos(), 0., a.sin());
+                        let tip = base + side * (0.068 + rng.f() * 0.13) - Vec3::Y * 0.161;
+                        let w = side.cross(Vec3::Y) * 0.027;
+                        m.tri(base - w, tip, base + w, rgb(col) * (0.49 + rng.f()), -4.);
+                    }
+                }
+            }
         }
     }
     m
 }
 pub fn lamp() -> Mesh {
     let mut m = Mesh::default();
-    m.beam(Vec3::ZERO, Vec3::Y * 1.98, 0.082, 0.082, 0x51341e);
+    let beam = 0x533721;
+    m.beam(Vec3::ZERO, Vec3::Y * 2.01, 0.108, 0.107, beam);
     m.beam(
-        vec3(-0.25, 1.88, 0.),
-        vec3(0.375, 1.88, 0.),
-        0.082,
-        0.082,
-        0x533b25,
+        vec3(-0.18, 1.86, 0.),
+        vec3(0.522, 1.86, 0.),
+        0.076,
+        0.084,
+        beam,
     );
     m.beam(
-        vec3(0.263, 1.58, 0.),
-        vec3(0.263, 1.88, 0.),
-        0.031,
-        0.031,
-        0x221b0e,
+        vec3(0., 1.43, 0.),
+        vec3(0.306, 1.852, 0.),
+        0.055,
+        0.052,
+        beam,
     );
-    m.oval(
-        vec3(0.263, 1.54, 0.),
-        vec3(0.11, 0.18, 0.11),
+    for h in [0.161, 0.232, 1.36, 1.751, 1.939] {
+        m.beam(Vec3::Y * h, Vec3::Y * (h + 0.042), 0.128, 0.128, 0x302a21);
+    }
+    for v in &mut m.0 {
+        v.mat = -7.;
+    }
+    m.brick(vec3(0., 0.062, 0.), vec3(0.237, 0.126, 0.237), 0x726758);
+    m.tube(
+        vec3(0.386, 1.62, 0.),
+        vec3(0.386, 1.88, 0.),
+        0.013,
+        0.013,
+        0x251e19,
+        0.,
+    );
+    let p = vec3(0.386, 1.465, 0.);
+    m.beam(
+        p - Vec3::Y * 0.139,
+        p + Vec3::Y * 0.139,
+        0.178,
+        0.177,
         0xffcf73,
-        -5.,
-        10,
     );
-    for h in [1.36, 1.71] {
+    for v in m.0.iter_mut().rev().take(36) {
+        v.mat = -5.;
+    }
+    for x in [-0.092, 0.092] {
+        for z in [-0.092, 0.092] {
+            m.beam(
+                p + vec3(x, -0.162, z),
+                p + vec3(x, 0.162, z),
+                0.018,
+                0.018,
+                0x402811,
+            );
+        }
+    }
+    for h in [-0.158, 0.158] {
         m.beam(
-            vec3(0.138, h, 0.),
-            vec3(0.39, h, 0.),
-            0.239,
-            0.051,
-            0x503422,
+            p + vec3(-0.124, h, 0.),
+            p + vec3(0.124, h, 0.),
+            0.248,
+            0.035,
+            0x3e2e1d,
         );
     }
+    m.tube(
+        p + Vec3::Y * 0.183,
+        p + Vec3::Y * 0.248,
+        0.16,
+        0.02,
+        0x432d1b,
+        0.,
+    );
     m
 }
 pub fn ford() -> Mesh {
     let mut m = Mesh::default();
-    let mut seed = 174548u32;
-    let mut rnd = || {
-        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-        (seed >> 8) as f32 / 16777216.
-    };
+    let mut rng = Rng(947814);
     for j in -120..120 {
         let z = j as f32 * 0.25;
         let p = |i: f32, f: f32, h: f32| vec3(i + bank(z + f), h, z + f);
         m.quad(
-            p(0.72, 0., -0.092),
-            p(0.72, 0.25, -0.092),
-            p(5.28, 0.25, -0.092),
-            p(5.28, 0., -0.092),
-            rgb(0x206a70),
+            p(-1.72, 0., -1.071),
+            p(-1.72, 0.25, -1.071),
+            p(7.72, 0.25, -1.071),
+            p(7.72, 0., -1.071),
+            Vec3::ONE,
             -2.,
         );
-        for (a, b) in [(-34., 1.), (5., 34.)] {
+        for (x, s) in [(-1.5, -1.), (7.5, 1.)] {
             m.quad(
-                p(a, 0., 0.),
-                p(a, 0.25, 0.),
-                p(b, 0.25, 0.),
-                p(b, 0., 0.),
+                p(x, 0., 0.),
+                p(x, 0.25, 0.),
+                p(x + 35. * s, 0.25, 0.),
+                p(x + 35. * s, 0., 0.),
                 Vec3::ONE,
                 -3.,
             );
-        }
-        for x in [1., 5.] {
-            let r = 0.074 + rnd() * 0.22;
-            m.oval(
-                p(x + (rnd() - 0.5) * 0.273, 0., -0.032),
-                vec3(r, 0.48 * r, r),
-                [0x807460, 0x786952, 0x615e52][(rnd() * 3.) as usize],
-                0.,
-                6,
+            m.quad(
+                p(x, 0., 0.),
+                p(x, 0.25, 0.),
+                p(x - s * 0.134, 0.25, -1.45),
+                p(x - s * 0.134, 0., -1.45),
+                rgb(0x483e30),
+                -8.,
             );
-            if rnd() < 0.57 && (z - 2.5).abs() > 1.71 {
-                for _ in 0..13 {
-                    let a = p(x + rnd() * 0.355 - 0.18, rnd() * 0.18, -0.045);
-                    m.tri(
-                        a,
-                        a + Vec3::X * 0.036,
-                        a + vec3(rnd() * 0.18, 0.22 + rnd() * 0.416, rnd() * 0.18),
-                        rgb(0x97a544),
-                        0.,
-                    )
+            for k in 0..3 {
+                let r = 0.103 + rng.f().powi(2) * 0.461;
+                let h = -1.094 + k as f32 * 0.392;
+                let pos = p(
+                    x - s * (0.21 - 0.28 * h + rng.diff() * 0.247),
+                    rng.f() * 0.25,
+                    h,
+                );
+                m.oval(
+                    pos,
+                    vec3(r * 1.07, r * 0.86, r),
+                    [0x776b59, 0x554e46, 0x56514c, 0x625e55][(rng.f() * 4.) as usize],
+                    -8.,
+                    8,
+                );
+            }
+            if (z - 2.5).abs() > 1.39 {
+                let r = 0.137 + rng.f() * 0.356;
+                m.oval(p(x, 0.128, -0.216), vec3(r * 1.45, r, r), 0x514f47, -8., 8);
+                if rng.f() < 0.52 {
+                    let b = p(x + s * 0.36, 0.027, 0.093);
+                    m.leaves(
+                        b,
+                        0.34,
+                        if j % 3 == 0 { 0x9c461d } else { 0x596323 },
+                        &mut rng,
+                        92,
+                    );
                 }
             }
         }
     }
-    for _ in 0..19500 {
-        let x = rnd() * 34. - 17.;
-        let z = rnd() * 32. - 16.;
-        if ((x - bank(z)) - 3.).abs() < 2.26
-            || (z - 2.5).abs() < 1.53
-            || (x + 10.).abs() < 1.
-            || ((x - 8.).abs() < 1.)
-            || ((x + 5.5).abs() < 1.42 && z > 0.)
-            || (x > 4.9 && x < 12. && z < 5. && z > -3.)
+    for _ in 0..65600 {
+        let x = rng.diff() * 19.;
+        let z = rng.diff() * 17.;
+        let d = x - bank(z) - 3.;
+        if d.abs() < 4.41
+            || (z - 2.5).abs() < 1.32
+            || (x + 7.).abs() < 1.29 && z > 0.
+            || (x - 13.4).abs() < 1.23
+            || (x > 11. && x < 17.4 && z < 5. && z > -3.)
         {
             continue;
         }
-        let p = vec3(x, 0., z);
-        let c = rgb([0x84a344, 0x617731, 0xb7af52][(rnd() * 3.) as usize]);
-        for _ in 0..3 {
+        let p = vec3(x, -0.011, z);
+        let c = rgb([0x626e2b, 0x525722, 0x8c873c, 0x6a6129][(rng.f() * 4.) as usize]);
+        for _ in 0..4 {
             m.tri(
                 p,
-                p + vec3(0.032, 0., 0.019),
+                p + vec3(0.018, 0., 0.012),
                 p + vec3(
-                    rnd() * 0.18 - 0.09,
-                    0.06 + rnd() * 0.19,
-                    rnd() * 0.197 - 0.09,
+                    rng.diff() * 0.081,
+                    0.046 + rng.f() * 0.122,
+                    rng.diff() * 0.099,
                 ),
                 c,
-                0.,
+                -4.,
             )
         }
-        if rnd() < 0.037 {
+        if rng.f() < 0.068 {
             m.oval(
-                p + Vec3::Y * 0.181,
-                Vec3::splat(0.047),
-                if rnd() < 0.43 { 0xffbc2c } else { 0xffeee0 },
+                p + Vec3::Y * 0.143,
+                Vec3::splat(0.032),
+                if rng.f() < 0.5 { 0xd5923b } else { 0x9d88b9 },
                 0.,
                 4,
             )
         }
     }
-    m
-}
-pub fn crossing() -> Mesh {
-    let mut m = Mesh::default();
-    for j in 0..28 {
-        let x = 0.37 + (j as f32 + 0.5) * 5.26 / 28.;
-        let y = height(x, 2.5);
-        m.beam(
-            vec3(x, y - 0.07, 1.),
-            vec3(x, y - 0.07, 4.),
-            0.185,
-            0.144,
-            [0x94806a, 0x917152, 0x825c40, 0x917351][j % 4],
-        );
-        for z in [1., 4.] {
-            m.beam(
-                vec3(x, y - 0.24, z),
-                vec3(x, y - 0.02, z),
-                0.183,
-                0.246,
-                0x796d5c,
-            );
-        }
-    }
-    for z in [1., 4.] {
-        for j in 0..=6 {
-            let x = 0.37 + 5.26 * j as f32 / 6.;
-            let p = vec3(x, height(x, z), z);
-            m.beam(
-                p - Vec3::Y * 0.29,
-                p + Vec3::Y * 0.757,
-                0.122,
-                0.122,
-                0x604021,
-            );
-            m.oval(p + Vec3::Y * 0.724, Vec3::splat(0.091), 0xae8242, 0., 6);
-            if j < 6 {
-                let x2 = x + 5.26 / 6.;
-                for h in [0.269, 0.596] {
-                    m.beam(
-                        p + Vec3::Y * h,
-                        vec3(x2, height(x2, z) + h, z),
-                        0.072,
-                        0.081,
-                        0x734823,
-                    )
+    for x in [-1.97f32, 7.97] {
+        for z in [1.32, 3.68] {
+            for k in 0..5 {
+                let p = vec3(x + (k as f32 * 0.56 + 0.32) * (x - 3.).signum(), 0.012, z);
+                m.beam(p, p + Vec3::Y * 0.588, 0.095, 0.096, 0x5c4331);
+                if k < 4 {
+                    for h in [0.164, 0.41] {
+                        m.beam(
+                            p + Vec3::Y * h,
+                            p + vec3(0.56 * (x - 3.).signum(), h, 0.),
+                            0.049,
+                            0.079,
+                            0x75614b,
+                        );
+                    }
                 }
             }
         }
     }
-    for v in &mut m.0 {
-        v.mat = -7.;
+    for _ in 0..2267 {
+        let x = rng.diff() * 13.;
+        let z = rng.diff() * 10.;
+        let h = height(x, z);
+        if (x - bank(z) - 3.).abs() < 4.5 && (z - 2.5).abs() > 1.13 {
+            continue;
+        }
+        if h > 0. && (z - 2.5).abs() < 0.863 && rng.f() > 0.077 {
+            continue;
+        }
+        let p = vec3(x, h + 0.013, z);
+        m.tri(
+            p,
+            p + vec3(0.034, 0.009, 0.041),
+            p + vec3(rng.diff() * 0.08, 0.012, 0.08),
+            rgb(if rng.f() < 0.5 { 0x90532b } else { 0x995619 }),
+            0.,
+        );
     }
-    for j in 0..28 {
-        let x = 0.37 + (j as f32 + 0.5) * 5.26 / 28.;
-        for z in [1.209, 3.791] {
-            m.oval(
-                vec3(x, height(x, z) + 0.004, z),
-                vec3(0.021, 0.011, 0.021),
-                0x382e23,
-                0.,
-                6,
+    m
+}
+
+pub fn marker() -> Mesh {
+    let mut m = Mesh::default();
+    let p = |i: usize, r: f32| {
+        let a = i as f32 * TAU / 64.;
+        vec3(r * a.cos(), 0.031, r * a.sin())
+    };
+    for j in 0..64 {
+        if j % 16 != 0 {
+            m.quad(
+                p(j, 0.258),
+                p(j + 1, 0.258),
+                p(j + 1, 0.273),
+                p(j, 0.273),
+                Vec3::ONE,
+                -6.,
             );
         }
     }
-    for z in [1., 4.] {
-        for i in [0, 2, 4, 6] {
-            let x = 0.37 + 5.26 * i as f32 / 6.;
-            let top = height(x, z);
-            for j in 0..4 {
+    m
+}
+pub fn crossing(stone: bool) -> Mesh {
+    let mut m = Mesh::default();
+    let mut rng = Rng(389611);
+    let plank = 0x725441;
+    let grey = 0x796f63;
+    for i in 0..59 {
+        let x = -1.935 + (i as f32 + 0.5) * 9.87 / 59.;
+        let y = height(x, 2.5);
+        let mark = m.0.len();
+        if stone {
+            for j in 0..6 {
+                m.brick(
+                    vec3(x, y - 0.092, 1.56 + j as f32 * 0.376),
+                    vec3(0.166, 0.184, 0.375),
+                    grey,
+                )
+            }
+        } else {
+            m.beam(
+                vec3(x, y - 0.069, 1.362),
+                vec3(x, y - 0.069, 3.638),
+                0.164,
+                0.137,
+                plank,
+            );
+            for z in [1.525, 3.475] {
                 m.oval(
-                    vec3(x, top + 0.429 + j as f32 * 0.033, z),
-                    vec3(0.109, 0.026, 0.109),
-                    0xb48b51,
+                    vec3(x, y + 0.002, z),
+                    vec3(0.019, 0.007, 0.019),
+                    0x241e1b,
                     0.,
-                    10,
+                    6,
                 );
             }
-            for j in 0..2 {
-                m.oval(
-                    vec3(x, -0.29 + j as f32 * 0.162, z),
-                    vec3(0.264, 0.167, 0.247),
-                    0x726454,
-                    0.,
-                    8,
-                );
+            let v = 0.66 + 0.54 * rng.f();
+            for vert in &mut m.0[mark..mark + 36] {
+                vert.mat = -7.;
+                vert.tint *= v;
             }
         }
     }
+    for z in [1.428, 3.572] {
+        for i in 0..=6 {
+            let x = -1.92 + 1.64 * i as f32;
+            let p = vec3(x, height(x, z), z);
+            if stone {
+                m.brick(p + Vec3::Y * 0.23, vec3(0.244, 0.673, 0.263), grey);
+                m.brick(p + Vec3::Y * 0.572, vec3(0.296, 0.083, 0.301), grey);
+            } else {
+                let start = m.0.len();
+                m.beam(
+                    p - Vec3::Y * 0.43,
+                    p + Vec3::Y * 0.623,
+                    0.153,
+                    0.143,
+                    0x563e2b,
+                );
+                for v in &mut m.0[start..] {
+                    v.mat = -7.;
+                }
+                m.brick(p + Vec3::Y * 0.634, vec3(0.166, 0.037, 0.164), 0x675341);
+                for y in [0.012, 0.461, 0.576] {
+                    m.beam(
+                        p + Vec3::Y * y,
+                        p + Vec3::Y * (y + 0.032),
+                        0.161,
+                        0.161,
+                        0x342c28,
+                    );
+                }
+            }
+            if i < 6 {
+                let q = vec3(x + 1.64, height(x + 1.64, z), z);
+                if !stone {
+                    let a = m.0.len();
+                    for h in [-0.213, 0.145, 0.439] {
+                        m.beam(
+                            p + Vec3::Y * h,
+                            q + Vec3::Y * h,
+                            0.107,
+                            if h < 0. { 0.214 } else { 0.068 },
+                            0x604938,
+                        );
+                    }
+                    for v in &mut m.0[a..] {
+                        v.mat = -7.;
+                    }
+                } else {
+                    for a in 0..4 {
+                        for b in 0..3 {
+                            m.brick(
+                                p.lerp(q, (a as f32 + 0.5) * 0.25)
+                                    + Vec3::Y * (b as f32 * 0.144 + 0.072),
+                                vec3(0.412, 0.145, 0.202),
+                                grey,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        for i in 0..3 {
+            let center = -0.28 + 3.28 * i as f32;
+            let arch = |t: f32| {
+                vec3(
+                    center + t * 1.65,
+                    height(center, 2.5) - 0.296 - 0.81 * t * t,
+                    z,
+                )
+            };
+            for j in 0..16 {
+                let t = j as f32 * 0.125 - 1.;
+                if stone {
+                    let p = arch(t);
+                    let q = arch(t + 0.125);
+                    let a = p.with_y(height(p.x, 2.5));
+                    let b = q.with_y(height(q.x, 2.5));
+                    m.quad(p, q, b, a, rgb(0x70685a), -8.);
+                    m.beam(p, q, 0.223, 0.181, grey)
+                } else {
+                    m.beam(arch(t), arch(t + 0.125), 0.133, 0.128, 0x593e29);
+                }
+            }
+        }
+    }
+    for x in [-1.84, 1.36, 4.64, 7.84] {
+        for row in 0..6 {
+            for j in 0..6 {
+                let y = -1.206 + row as f32 * 0.181;
+                m.brick(
+                    vec3(x, y, 1.42 + j as f32 * 0.43),
+                    vec3(if row == 0 { 0.74 } else { 0.568 }, 0.186, 0.432),
+                    if row <= 1 { 0x5d603c } else { grey },
+                );
+            }
+        }
+        m.brick(vec3(x, -0.238, 2.5), vec3(0.635, 0.173, 2.71), grey);
+    }
+    let start = m.0.len();
     for i in 0..22 {
         let a = i as f32 * TAU / 22.;
         let p = vec3(8.5 + 0.72 * a.sin(), 0.303, 2.5 + 0.72 * a.cos());
@@ -430,97 +674,8 @@ pub fn crossing() -> Mesh {
         0.,
         16,
     );
-    m
-}
-pub fn hero(blue: bool) -> Mesh {
-    let mut m = Mesh::default();
-    for s in [-0.092, 0.092] {
-        m.beam(
-            vec3(s, 0.039, 0.037),
-            vec3(s, 0.451, 0.),
-            0.126,
-            0.125,
-            0x44332b,
-        );
-        m.beam(
-            vec3(s * 2., 0.619, 0.),
-            vec3(s * 2.57, 0.352, 0.043),
-            0.09,
-            0.104,
-            0x885633,
-        );
-        m.oval(
-            vec3(s * 2., 0.617, 0.),
-            vec3(0.113, 0.091, 0.119),
-            0xd6ac60,
-            0.,
-            8,
-        );
-    }
-    m.oval(
-        vec3(0., 0.49, 0.),
-        vec3(0.209, 0.267, 0.148),
-        0x492f20,
-        0.,
-        12,
-    );
-    m.oval(
-        vec3(0., 0.421, 0.),
-        vec3(0.213, 0.043, 0.159),
-        0xc7a569,
-        0.,
-        12,
-    );
-    m.oval(
-        vec3(0., 0.813, 0.),
-        vec3(0.132, 0.169, 0.135),
-        0xd59467,
-        0.,
-        12,
-    );
-    let c = if blue { 0x18466e } else { 0x982e23 };
-    m.oval(
-        vec3(0., 0.884, -0.029),
-        vec3(0.159, 0.153, 0.157),
-        c,
-        0.,
-        12,
-    );
-    for j in 0..10 {
-        let t = j as f32 * 0.2 - 1.;
-        let f = |v: f32, h: f32| {
-            vec3(
-                v * (0.3 - 0.16 * h),
-                0.125 + h * 0.606,
-                -0.29 + 0.194 * h + 0.032 * (v * 14.).sin() + 0.087 * v * v,
-            )
-        };
-        m.quad(
-            f(t, 0.),
-            f(t + 0.2, 0.),
-            f(t + 0.2, 1.),
-            f(t, 1.),
-            rgb(c),
-            0.,
-        );
-    }
-    for i in 0..48 {
-        let f = |i: i32, r: f32| {
-            vec3(
-                (i as f32 * TAU / 48.).sin() * r,
-                0.039,
-                (i as f32 * TAU / 48.).cos() * r,
-            )
-        };
-        let col = if blue { 0x61def8 } else { 0xffb539 };
-        m.quad(
-            f(i, 0.33),
-            f(i, 0.36),
-            f(i + 1, 0.36),
-            f(i + 1, 0.33),
-            rgb(col),
-            -6.,
-        );
+    for v in &mut m.0[start..] {
+        v.pos.x += 4.9;
     }
     m
 }

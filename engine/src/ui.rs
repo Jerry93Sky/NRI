@@ -47,10 +47,11 @@ pub fn paint(font: &Font, w: i32, h: i32, g: &World, fps: u32) -> Vec<u8> {
     let ink = [13, 23, 26, 232];
     let gold = [242, 196, 115, 255];
     let fg = [248, 242, 219, 255];
-    a.rect(22, 22, 244, 76, ink);
-    a.rect(22, 22, 3, 76, gold);
-    a.text(43, 48, 13., "E V E R D O O R    /    0.1", gold);
+    a.rect(22, 22, 244, 104, ink);
+    a.rect(22, 22, 3, 104, gold);
+    a.text(43, 48, 13., "E V E R D O O R    /    0.2", gold);
     a.text(42, 80, 24., "Ольховый брод", fg);
+    a.text(43, 110, 14., "T   Мост      V   Проекция", gold);
     a.rect(w - 215, 22, 193, 44, ink);
     a.text(
         w - 198,
@@ -58,8 +59,10 @@ pub fn paint(font: &Font, w: i32, h: i32, g: &World, fps: u32) -> Vec<u8> {
         16.,
         if g.save.night {
             "N   Ночь"
-        } else {
+        } else if g.save.day {
             "N   День"
+        } else {
+            "N   Сумерки"
         },
         gold,
     );

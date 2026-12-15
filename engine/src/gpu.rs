@@ -1,3 +1,4 @@
+use crate::actor::Actor;
 use crate::{assets::*, world::*};
 use glam::*;
 use std::sync::Arc;
@@ -12,6 +13,15 @@ pub struct Gpu {
     models: Vec<(Buffer, u32)>,
     inst: Buffer,
     uniform: Buffer,
+    actors: [Actor; 2],
+    params: [Vec4; 128],
+    mirror: TextureView,
+    mirror_depth: TextureView,
+    reflection: RenderPipeline,
+    refmap: BindGroup,
+    refglobal: BindGroup,
+    scene: TextureView,
+    post: RenderPipeline,
     global: [BindGroup; 2],
     maps: BindGroup,
     lit: RenderPipeline,
@@ -81,7 +91,12 @@ fn hud(d: &Device, p: &RenderPipeline, w: u32, h: u32) -> (Texture, BindGroup) {
     (t, bg)
 }
 impl Gpu {
-    pub async fn new(window: Arc<Window>, atlas: Atlas, meshes: Vec<Mesh>) -> Self {
+    pub async fn new(
+        window: Arc<Window>,
+        atlas: Atlas,
+        meshes: Vec<Mesh>,
+        actors: [Actor; 2],
+    ) -> Self {
         let size = window.inner_size();
         let instance = Instance::default();
         let surface = instance.create_surface(window).unwrap();
@@ -113,7 +128,7 @@ impl Gpu {
             let buffer = d.create_buffer_init(&util::BufferInitDescriptor {
                 label: None,
                 contents: bytemuck::cast_slice(&mesh.0),
-                usage: BufferUsages::VERTEX,
+                usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
             });
             models.push((buffer, mesh.0.len() as u32));
         }
@@ -125,8 +140,12 @@ impl Gpu {
                 mapped_at_creation: false,
             })
         };
-        let uniform = make(352, BufferUsages::UNIFORM);
+        let uniform = make(2400, BufferUsages::UNIFORM);
         let inst = make(32 * 512, BufferUsages::VERTEX);
+        let mut params = [vec4(0., 0.77, 0., 0.); 128];
+        for (id, val) in atlas.params {
+            params[id as usize] = val;
+        }
         let texture = tex(
             &d,
             TEX,
@@ -224,6 +243,26 @@ impl Gpu {
         };
         let lit = create("vs", false);
         let shadow = create("shadow", true);
+        let reflection = create("reflected", false);
+        let mirror = view(&tex(
+            &d,
+            1152,
+            768,
+            config.format,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT,
+            1,
+            1,
+        ));
+        let placeholder = view(&tex(
+            &d,
+            1,
+            1,
+            config.format,
+            TextureUsages::TEXTURE_BINDING,
+            1,
+            1,
+        ));
+        let mirror_depth = depth(&d, 1152, 768);
         let group = |p: &RenderPipeline| {
             d.create_bind_group(&BindGroupDescriptor {
                 label: None,
@@ -234,6 +273,7 @@ impl Gpu {
                 }],
             })
         };
+        let refglobal = group(&reflection);
         let global = [group(&shadow), group(&lit)];
         let sample = d.create_sampler(&SamplerDescriptor {
             address_mode_u: AddressMode::Repeat,
@@ -249,28 +289,36 @@ impl Gpu {
             mag_filter: FilterMode::Linear,
             ..Default::default()
         });
-        let maps = d.create_bind_group(&BindGroupDescriptor {
-            label: None,
-            layout: &lit.get_bind_group_layout(1),
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: BindingResource::TextureView(&view(&texture)),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::Sampler(&sample),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: BindingResource::TextureView(&shadowmap),
-                },
-                BindGroupEntry {
-                    binding: 3,
-                    resource: BindingResource::Sampler(&compare),
-                },
-            ],
-        });
+        let make_maps = |pipeline: &RenderPipeline, mirror: &TextureView| {
+            d.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &pipeline.get_bind_group_layout(1),
+                entries: &[
+                    BindGroupEntry {
+                        binding: 0,
+                        resource: BindingResource::TextureView(&view(&texture)),
+                    },
+                    BindGroupEntry {
+                        binding: 1,
+                        resource: BindingResource::Sampler(&sample),
+                    },
+                    BindGroupEntry {
+                        binding: 2,
+                        resource: BindingResource::TextureView(&shadowmap),
+                    },
+                    BindGroupEntry {
+                        binding: 3,
+                        resource: BindingResource::Sampler(&compare),
+                    },
+                    BindGroupEntry {
+                        binding: 4,
+                        resource: BindingResource::TextureView(mirror),
+                    },
+                ],
+            })
+        };
+        let maps = make_maps(&lit, &mirror);
+        let refmap = make_maps(&reflection, &placeholder);
         let module=d.create_shader_module(ShaderModuleDescriptor{label:None,source:ShaderSource::Wgsl("@group(0) @binding(0) var t:texture_2d<f32>; @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {return vec4f(f32((i<<1u)&2u)*2.-1.,f32(i&2u)*2.-1.,0.,1.);} @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f{return textureLoad(t,vec2i(p.xy),0);}".into())});
         let ui = d.create_render_pipeline(&RenderPipelineDescriptor {
             label: None,
@@ -296,9 +344,56 @@ impl Gpu {
             }),
             multiview: None,
         });
+        let module = d.create_shader_module(ShaderModuleDescriptor {
+            label: None,
+            source: ShaderSource::Wgsl(include_str!("post.wgsl").into()),
+        });
+        let post = d.create_render_pipeline(&RenderPipelineDescriptor {
+            label: None,
+            layout: None,
+            vertex: VertexState {
+                module: &module,
+                entry_point: "vs",
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(FragmentState {
+                module: &module,
+                entry_point: "fs",
+                compilation_options: Default::default(),
+                targets: &[Some(ColorTargetState {
+                    format: config.format,
+                    blend: None,
+                    write_mask: ColorWrites::ALL,
+                })],
+            }),
+            multiview: None,
+        });
+
+        let scene = view(&tex(
+            &d,
+            config.width,
+            config.height,
+            config.format,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT,
+            1,
+            1,
+        ));
         let (ui_texture, overlay) = hud(&d, &ui, config.width, config.height);
         let depth = depth(&d, config.width, config.height);
         Self {
+            actors,
+            params,
+            mirror,
+            mirror_depth,
+            reflection,
+            refmap,
+            refglobal,
+            scene,
+            post,
             d,
             q,
             surface,
@@ -324,10 +419,19 @@ impl Gpu {
         self.config.width = w;
         self.config.height = h;
         self.surface.configure(&self.d, &self.config);
+        self.scene = view(&tex(
+            &self.d,
+            w,
+            h,
+            self.config.format,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT,
+            1,
+            1,
+        ));
         self.depth = depth(&self.d, w, h);
         (self.ui_texture, self.overlay) = hud(&self.d, &self.ui, w, h);
     }
-    pub fn draw(&self, world: &World, ui: Option<&[u8]>, capture: Option<&str>) {
+    pub fn draw(&mut self, world: &World, ui: Option<&[u8]>, capture: Option<&str>) {
         let (w, h) = (self.config.width, self.config.height);
         if let Some(px) = ui {
             self.q.write_texture(
@@ -344,11 +448,18 @@ impl Gpu {
         let (vp, eye) = world.camera();
         let sun = Mat4::orthographic_rh(-22., 22., -22., 22., 0.1, 100.)
             * Mat4::look_at_rh(vec3(-0.56, 0.86, 0.47) * 41., Vec3::ZERO, Vec3::Y);
-        let mut data = [Vec4::ZERO; 22];
+        let mut data = [Vec4::ZERO; 150];
+        data[22..].copy_from_slice(&self.params);
         data[..4].copy_from_slice(&vp.to_cols_array_2d().map(Vec4::from));
         data[4..8].copy_from_slice(&sun.to_cols_array_2d().map(Vec4::from));
-        data[8] = eye.extend(1.);
+        data[8] = eye.extend(if world.ortho { 1. } else { 0. });
         data[9] = vec4(world.time, world.dark, w as f32, h as f32);
+        for (i, actor) in self.actors.iter_mut().enumerate() {
+            if let Some(mesh) = actor.pose(world.walking && world.save.active == i, world.time) {
+                self.q
+                    .write_buffer(&self.models[12 + i].0, 0, bytemuck::cast_slice(&mesh.0));
+            }
+        }
         let list = world.instances();
         let mut lamps: Vec<_> = list
             .iter()
@@ -358,9 +469,9 @@ impl Gpu {
             a.p.distance_squared(world.focus)
                 .total_cmp(&b.p.distance_squared(world.focus))
         });
-        for (l, item) in data[10..].iter_mut().zip(lamps) {
-            *l = (item.p + vec3(0.263 * item.angle.cos(), 1.54, -0.263 * item.angle.sin()))
-                .extend(4.3);
+        for (l, item) in data[10..22].iter_mut().zip(lamps) {
+            *l = (item.p + vec3(0.386 * item.angle.cos(), 1.465, -0.386 * item.angle.sin()))
+                .extend(6.8);
         }
         let mut v = vec![];
         for item in &list {
@@ -415,18 +526,31 @@ impl Gpu {
                 },
             })
         };
-        for j in 0..2 {
-            let colors = [color(LoadOp::Clear(Color {
-                r: 0.081,
-                g: 0.137,
-                b: 0.159,
-                a: 1.,
-            }))];
+        for j in 0..3 {
+            let colors = [Some(RenderPassColorAttachment {
+                view: if j == 1 { &self.mirror } else { &self.scene },
+                resolve_target: None,
+                ops: Operations {
+                    load: LoadOp::Clear(Color {
+                        r: 0.186,
+                        g: 0.25,
+                        b: 0.389,
+                        a: 1.,
+                    }),
+                    store: StoreOp::Store,
+                },
+            })];
             let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
                 label: None,
                 color_attachments: if j == 0 { &[] } else { &colors },
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                    view: if j == 0 { &self.shadowmap } else { &self.depth },
+                    view: if j == 0 {
+                        &self.shadowmap
+                    } else if j == 1 {
+                        &self.mirror_depth
+                    } else {
+                        &self.depth
+                    },
                     depth_ops: Some(Operations {
                         load: LoadOp::Clear(1.),
                         store: StoreOp::Store,
@@ -436,10 +560,24 @@ impl Gpu {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            pass.set_pipeline(if j == 0 { &self.shadow } else { &self.lit });
-            pass.set_bind_group(0, &self.global[j], &[]);
-            if j == 1 {
-                pass.set_bind_group(1, &self.maps, &[]);
+            pass.set_pipeline(if j == 0 {
+                &self.shadow
+            } else if j == 1 {
+                &self.reflection
+            } else {
+                &self.lit
+            });
+            pass.set_bind_group(
+                0,
+                if j == 1 {
+                    &self.refglobal
+                } else {
+                    &self.global[j / 2]
+                },
+                &[],
+            );
+            if j != 0 {
+                pass.set_bind_group(1, if j == 1 { &self.refmap } else { &self.maps }, &[]);
             }
             pass.set_vertex_buffer(1, self.inst.slice(..));
             for (i, item) in list.iter().enumerate() {
@@ -450,6 +588,36 @@ impl Gpu {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, i as u32..i as u32 + 1);
             }
+        }
+        {
+            let bg = self.d.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &self.post.get_bind_group_layout(0),
+                entries: &[
+                    BindGroupEntry {
+                        binding: 0,
+                        resource: BindingResource::TextureView(&self.scene),
+                    },
+                    BindGroupEntry {
+                        binding: 1,
+                        resource: BindingResource::TextureView(&self.depth),
+                    },
+                    BindGroupEntry {
+                        binding: 2,
+                        resource: self.uniform.as_entire_binding(),
+                    },
+                ],
+            });
+            let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
+                label: None,
+                color_attachments: &[color(LoadOp::Clear(Color::BLACK))],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&self.post);
+            pass.set_bind_group(0, &bg, &[]);
+            pass.draw(0..3, 0..1);
         }
         if world.show {
             let mut pass = enc.begin_render_pass(&RenderPassDescriptor {

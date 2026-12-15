@@ -28,7 +28,10 @@ fn item(id: usize, x: f32, z: f32, scale: f32, angle: f32) -> Item {
 pub struct Save {
     pub heroes: [Vec2; 2],
     pub active: usize,
+    #[serde(default)]
+    pub day: bool,
     pub night: bool,
+    pub stone: bool,
     pub props: Vec<Item>,
 }
 pub struct World {
@@ -51,6 +54,7 @@ pub struct World {
     pub scenery: Vec<Item>,
     pub goal: Option<Vec2>,
     pub walking: bool,
+    pub ortho: bool,
 }
 fn props() -> Vec<Item> {
     let mut out = vec![
@@ -64,7 +68,7 @@ fn props() -> Vec<Item> {
         (4, 10., -6., 0.56, -0.14),
         (2, 13.8, -1.2, 0.52, -1.4),
         (2, 13.2, 7.9, 0.51, -1.9),
-        (5, 6.83, -0.93, 0.62, 0.18),
+        (5, 8.03, -1.19, 0.62, 0.18),
         (6, 10.48, -0.97, 0.61, -0.42),
         (7, 11.02, 4.79, 0.58, -1.49),
     ] {
@@ -72,9 +76,9 @@ fn props() -> Vec<Item> {
     }
     for (x, z) in [
         (0., 0.61),
-        (0.019, 4.49),
-        (5.7, 0.58),
-        (5.68, 4.37),
+        (-1.14, 4.57),
+        (6.7, 0.65),
+        (6.75, 4.52),
         (-8.8, 0.33),
         (-2.1, 0.37),
         (7.98, -1.7),
@@ -101,8 +105,6 @@ fn props() -> Vec<Item> {
         (-13., -8.),
         (-8.99, -7.2),
         (-2.36, -7.46),
-        (-0.47, -3.49),
-        (-0.71, -0.697),
         (-8.9, 6.96),
         (-11., 5.8),
         (-13., 7.),
@@ -112,24 +114,43 @@ fn props() -> Vec<Item> {
         (11.657, 1.719),
         (12.48, -3.47),
         (10.31, 7.14),
-        (5.9, 7.56),
-        (4.87, 8.94),
-        (-2.51, 10.36),
+        (5.96, 9.33),
+        (4.87, 11.94),
+        (-5.71, 12.36),
     ]
     .into_iter()
     .enumerate()
     {
+        if z > 6. && x > 2. {
+            continue;
+        }
         let mut t = item(10, x, z, 0.73 + (j % 5) as f32 * 0.094, j as f32 * 1.72);
         t.brightness = 0.64 + (j % 4) as f32 * 0.18;
         out.push(t)
     }
-    for i in 0..103 {
+    out.push(item(20, -0.473, -2.21, 0.96, 0.34));
+    for i in 0..84 {
         let a = i as f32 * 2.4;
         let r = 15.5 + (i % 6) as f32 * 1.16;
         let x = a.sin() * r;
         let z = a.cos() * r;
+        if z > 7. && x > 1. {
+            continue;
+        }
         if (x - bank(z) - 3.).abs() > 3. {
             out.push(item(10, x, z, 1. + (i % 4) as f32 * 0.183, a));
+        }
+    }
+    for t in &mut out {
+        if t.id != 0 && t.id != 14 {
+            t.p.x += if t.p.x < 3. {
+                -2.5
+            } else if t.p.x >= 7.5 {
+                4.9
+            } else {
+                2.5
+            };
+            t.p.y = 0.;
         }
     }
     out
@@ -137,7 +158,7 @@ fn props() -> Vec<Item> {
 fn radius(id: usize) -> f32 {
     match id {
         8 | 9 => 0.247,
-        10 => 0.38,
+        10 | 20 => 0.38,
         LAMP => 0.14,
         5..=7 => 1.39,
         15..=18 => 0.49,
@@ -147,18 +168,18 @@ fn radius(id: usize) -> f32 {
 fn free(p: Vec2, r: f32, items: impl Iterator<Item = Item>) -> bool {
     let x = p.x;
     let z = p.y;
-    if !p.is_finite() || x.abs() > 14.5 - r || z.abs() > 14.5 - r {
+    if !p.is_finite() || x.abs() > 18.3 - r || z.abs() > 18.3 - r {
         return false;
     }
     let river = (x - bank(z) - 3.).abs();
-    if river < 2.04 + r && (z - 2.5).abs() > 1.4 - r {
+    if river < 4.54 + r && (z - 2.5).abs() > 1.07 - r {
         return false;
     }
-    if (x - 3.).abs() < 2.69 + r && ((z - 2.5).abs() - 1.5).abs() < r + 0.06 {
+    if (x - 3.).abs() < 4.95 + r && ((z - 2.5).abs() - 1.072).abs() < r + 0.06 {
         return false;
     }
-    if x > -9.05 - r && x < -1.95 + r && z > -6.07 - r && z < 0.025 + r
-        || p.distance(vec2(8.5, 2.5)) < 0.84 + r
+    if x > -11.55 - r && x < -4.45 + r && z > -6.07 - r && z < 0.025 + r
+        || p.distance(vec2(13.4, 2.5)) < 0.84 + r
     {
         return false;
     }
@@ -191,17 +212,19 @@ impl World {
     pub fn new() -> Self {
         Self {
             save: Save {
-                heroes: [vec2(-2.75, 2.31), vec2(-1.63, 3.32)],
+                heroes: [vec2(-3.88, 2.23), vec2(-2.73, 2.82)],
                 active: 0,
                 props: vec![],
                 night: false,
+                day: false,
+                stone: false,
             },
             time: 0.,
-            dark: 0.,
-            yaw: -0.34,
-            pitch: 0.68,
-            zoom: 17.3,
-            focus: vec3(-0.2, 0.76, 0.627),
+            dark: 0.56,
+            yaw: 0.636,
+            pitch: 0.523,
+            zoom: 17.35,
+            focus: vec3(2.62, 0.33, 2.88),
             aspect: 1.6,
             cursor: Vec2::ZERO,
             show: true,
@@ -214,6 +237,7 @@ impl World {
             scenery: props(),
             goal: None,
             walking: false,
+            ortho: true,
         }
     }
     pub fn camera(&self) -> (Mat4, Vec3) {
@@ -222,7 +246,16 @@ impl World {
             self.pitch.sin(),
             self.yaw.cos() * self.pitch.cos(),
         );
-        let eye = self.focus + dir * self.zoom;
+        let eye = self.focus + dir * if self.ortho { 35. } else { self.zoom };
+        if self.ortho {
+            let x = self.zoom * 0.5;
+            let y = x / self.aspect;
+            return (
+                Mat4::orthographic_rh(x, -x, -y, y, 0.1, 95.)
+                    * Mat4::look_at_rh(eye, self.focus, Vec3::Y),
+                eye,
+            );
+        }
         (
             Mat4::perspective_rh(0.83, self.aspect, 0.085, 99.)
                 * Mat4::look_at_rh(eye, self.focus, Vec3::Y),
@@ -230,7 +263,10 @@ impl World {
         )
     }
     pub fn hit(&self) -> Vec2 {
-        let (vp, eye) = self.camera();
+        let (vp, mut eye) = self.camera();
+        if self.ortho {
+            eye = vp.inverse().project_point3(self.cursor.extend(0.));
+        }
         let d = vp.inverse().project_point3(self.cursor.extend(0.92)) - eye;
         if d.y >= -0.00001 {
             return Vec2::splat(100.);
@@ -262,11 +298,18 @@ impl World {
         s.props.len() < 96
             && (TOOLS[k] != 5 || s.props.iter().filter(|o| o.id == 5).count() < 8)
             && free(p, r, self.scenery.iter().chain(&s.props).copied())
-            && (p.x - bank(p.y) - 3.).abs() > 2. + r
+            && (p.x - bank(p.y) - 3.).abs() > 4.5 + r
     }
     pub fn instances(&self) -> Vec<Item> {
         let mut list = self.scenery.clone();
+        if self.save.stone {
+            list[1].id = 19;
+        }
         list.extend(&self.save.props);
+        if self.show {
+            let p = self.save.heroes[self.save.active];
+            list.push(item(21, p.x, p.y, 1., 0.));
+        }
         for j in 0..2 {
             let p = self.save.heroes[j];
             let mut hero = item(12 + j, p.x, p.y, 1., self.yaw_hero[j]);
@@ -314,9 +357,17 @@ impl World {
     pub fn step(&mut self, dt: f32, input: Vec2, pan: bool) {
         self.walking = false;
         self.time += dt;
-        self.dark += ((self.save.night as i32 as f32) - self.dark) * (dt * 4.).min(1.);
+        self.dark += ((if self.save.night {
+            1.
+        } else if self.save.day {
+            0.
+        } else {
+            0.56
+        }) - self.dark)
+            * (dt * 4.).min(1.);
         let j = self.save.active;
         let a = self.save.heroes[j];
+        let input = vec2(if self.ortho { -input.x } else { input.x }, input.y);
         let mut dir = Mat2::from_angle(-self.yaw) * input.normalize_or_zero();
         if pan && dir != Vec2::ZERO {
             self.follow = false;
@@ -365,7 +416,7 @@ impl World {
     }
     pub fn slot(&mut self, load: bool) -> Result<(), Box<dyn std::error::Error>> {
         let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA")?)
-            .join("EverdoorEngine/Prototype01");
+            .join("EverdoorEngine/Prototype02");
         let path = dir.join("ford.json");
         if load {
             let mut s: Save = serde_json::from_slice(&std::fs::read(path)?)?;

@@ -48,4 +48,8 @@ for name in ["Baker","Merchant","Orchard","Cask","Sack"]:
         if "uri" in tex:
             assert tex["uri"].endswith(".png")
             asset(path.with_name(tex["uri"]))
+for name in ["woman", "man"]:
+    asset(repo/"docs/art/character-reference/r93/models"/(name+".glb"))
+shutil.copyfile(repo/"docs/art/character-reference/r93/README.md", notices/"HumanFigures.md")
+shutil.copyfile(repo/"prototypes/alder-ford/materials/README.md", notices/"AlderFord.md")
 print(out)
