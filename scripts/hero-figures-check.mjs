@@ -115,6 +115,23 @@ try{
  await expect(board).toHaveAttribute('data-raider','ready',{timeout:15000});
  await p.waitForTimeout(1000);await measure('with Raider');
  await p.screenshot({path:home+'hero-raider.png'});
+ const marker=p.locator('[data-look="ford:raider"]').last();
+ await marker.waitFor({state:'attached'});
+ const center=async(locator)=>{
+   const a=await locator.boundingBox(),b=await p.locator('canvas[data-inn-model]').boundingBox();
+   if(!a||!b)return;
+   const dx=b.x+b.width/2-a.x-a.width/2,dy=b.y+b.height/2-a.y-a.height/2+68;
+   await p.mouse.move(640,320);
+   await p.mouse.down();await p.mouse.move(640+dx,320+dy,{steps:10});await p.mouse.up();
+   await p.waitForTimeout(600);
+ };
+ await center(marker);
+ await p.mouse.move(705,355);
+ for(let i=0;i<7;i++)await p.mouse.wheel(0,-100);
+ await p.waitForTimeout(1300);
+ await p.keyboard.press('h');
+ await p.waitForTimeout(500);
+ await p.screenshot({path:home+'raider-close.png'});
  console.log('hidden projection and Raider passed');
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

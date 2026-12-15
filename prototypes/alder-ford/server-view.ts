@@ -25,7 +25,7 @@ import { climate } from './weather';
 import { traveller } from './actors';
 import { wolfRig } from './wolf-rig';
 import { looks, lookKeys } from './powers';
-import { setFootSurface } from './footing';
+import { groundDelta, setFootSurface } from './footing';
 import { clearView } from './sight';
 import {magic} from './magic';
 import type { CombatCue, CombatUnit } from '../../packages/contracts/src/spatial';
@@ -69,8 +69,8 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
   const groundHeight = (x: number, z: number) =>
     ground.get(cell({ x: Math.floor(x), z: Math.floor(z) })) === 'bridge' ? deckHeight : height(x, z);
   const bridge=bridgeModel(map);
-  const props=environmentLayer(scene,groundHeight,bridge,blank);
-  const floor=(x:number,z:number)=>blank?props.floor(x,z):innHeight(x,z)??props.floor(x,z);
+  const props=environmentLayer(scene,blank?groundHeight:(x,z)=>innHeight(x,z)??groundHeight(x,z),bridge,blank);
+  const floor=props.floor;
   setFootSurface(floor);
   const geo = field.geometry,
     v = geo.attributes.position;
@@ -105,7 +105,7 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
     change(board: Board, snapshot: Snapshot) {
       if (blank) return;
       const open=snapshot.segments.some(s=>innDoor(s)&&s.open);
-      inn?.change(open,open||board.tokens.some(t=>t.sceneId===board.sceneId&&t.opacity&&inInn(t)),snapshot.environment?.inn);
+      inn?.change(open,!!board.studioMode||open||board.tokens.some(t=>t.sceneId===board.sceneId&&t.opacity&&inInn(t)),snapshot.environment?.inn);
     },
   };
 }
@@ -113,11 +113,11 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
 let raiderSource:Promise<()=>T.Object3D>|undefined;
 async function loadRaider(){
   const [{GLTFLoader},{clone}]=await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'),import('three/examples/jsm/utils/SkeletonUtils.js')]);
-  const {scene}=await new GLTFLoader().loadAsync(new URL('./raider.glb',import.meta.url).href);
+  const {scene}=await new GLTFLoader().loadAsync(new URL('./raider-v8.glb',import.meta.url).href);
   return ()=>clone(scene);
 }
 type Motion=(time:number,dt:number,distance:number,heading:number)=>void;
-function raider(root:T.Object3D,fallback:Motion):Motion{
+function raider(root:T.Group,fallback:Motion,refresh:()=>void):Motion{
   let tick=fallback;
   (raiderSource??=loadRaider()).then(make=>{
     if(!root.parent)return;
@@ -132,6 +132,7 @@ function raider(root:T.Object3D,fallback:Motion):Motion{
     for(const child of [...root.children])release(child);
     root.add(figure);
     root.userData.raider=true;
+    refresh();
     let cycle=0,weight=0;
     tick=(time,dt,distance,heading)=>{
       root.rotation.y=heading;
@@ -139,15 +140,21 @@ function raider(root:T.Object3D,fallback:Motion):Motion{
       weight+=((distance>0.0001?1:0)-weight)*Math.min(1,dt*14);
       const step=Math.sin(cycle)*weight,breath=Math.sin(time*2.7)*.025;
       joints[0]!(step*.51);joints[1]!(-step*.51);
-      joints[2]!(-step*.28+breath);joints[3]!(step*.28-breath);
+      const {swing,windup,block,cast,ranged,recoil,evade,down}=root.userData;
+      const lean=.34*swing-.17*windup+.2*block-.28*recoil;
+      joints[2]!(-step*.28+breath-.72*block-.8*cast-.64*ranged+.32*down);
+      joints[3]!(step*.28-breath-1.25*windup+.87*swing-.32*block-.76*cast-.46*ranged+.28*down);
       joints[4]!(Math.max(0,step)*.67);joints[5]!(Math.max(0,-step)*.67);
-      joints[6]!(breath-.17*root.userData.recoil);joints[7]!(-breath);
+      joints[6]!(breath+lean);joints[7]!(-breath-lean*.46);
+      const left=groundDelta(root,-.105,0),right=groundDelta(root,.105,0);
+      figure.rotation.set(-1.48*down, .36*windup-.49*swing, .25*evade-.18*recoil+(right-left)*1.5*(1-down));
+      figure.position.set(.13*evade, Math.max(left,right,0)+.16*down+.019*Math.abs(step), .095*swing-.08*recoil);
     };
   }).catch(()=>{raiderSource=undefined;console.warn('Raider unavailable, keeping fallback')});
   return (...args)=>tick(...args);
 }
 
-function actor(marker: string,player:boolean,appearance?:HeroLook) {
+function actor(marker: string,player:boolean,refresh:()=>void,appearance?:HeroLook) {
   const look = lookKeys.find((k) => 'ford:' + k === marker);
   const form = look
     ? looks[look].form
@@ -161,7 +168,7 @@ function actor(marker: string,player:boolean,appearance?:HeroLook) {
   const update = rig?.update ?? wolfRig(root, look);
   root.scale.multiplyScalar(metre*(rig?1.57:1.39));
   const dest = new T.Vector3();
-  if(marker==='ford:raider') return {root,update:raider(root,update),marker,player,dest,down:false,heading:0,hit:0,hp:undefined as number|undefined};
+  if(marker==='ford:raider') return {root,update:raider(root,update,refresh),marker,player,dest,down:false,heading:0,hit:0,hp:undefined as number|undefined};
   return { root, update, marker, player, dest, down: false, heading: 0, hit: 0, hp: undefined as number | undefined };
 }
 function release(root: T.Object3D) {
@@ -232,7 +239,7 @@ export function startVillage(
   const recent=new Set<string>();
   let follow:T.Vector3|undefined,innFocus:T.Vector3|undefined,atInn=false;
   const sight=visionMesh(scene,toWorld,land.floor);
-  const layer = studioLayer(scene, land.floor, sun);
+  const layer = studioLayer(scene, land.floor, sun, schedule, !blank);
   const figures = new Map<string, ReturnType<typeof actor>>();
   const ring = new T.Mesh(
     new T.RingGeometry(0.22, 0.24, 48),
@@ -381,7 +388,7 @@ export function startVillage(
       const marker = appearance ? JSON.stringify(appearance) : t.marker ?? '';
       if (a?.marker !== marker || a.player!==Boolean(t.ownerUserId)) {
         if (a) release(a.root);
-        a = actor(marker,Boolean(t.ownerUserId),appearance);
+        a = actor(marker,Boolean(t.ownerUserId),schedule,appearance);
         figures.set(t.id, a);
         scene.add(a.root);
         a.root.position.set(t.x / 2 - 15, 0, t.y / 2 - 15);

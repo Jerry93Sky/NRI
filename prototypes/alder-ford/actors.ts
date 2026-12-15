@@ -338,7 +338,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
     dress.add(.097,.345,.265,.054,.054,.022,'#408578',oval);
   }
   parts.set(head, faceKit);
-  if (i !== 2 || player) parts.set(cape, mantle(cloak, player?'#ffcd70':trim));
+  if (i !== 2 || player || costume) parts.set(cape, mantle(costume?'#742338':cloak, player||costume?'#ffcd70':trim,!!costume||player));
   const limbs = [-1, 1].map((side) => {
     const thigh = joint(pelvis, 0.107 * side, 0, 0),
       shin = joint(thigh, 0, -0.365, 0),
@@ -512,6 +512,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
   if (look === 'reed') root.scale.y *= 0.95;
   root.rotation.y = i === 1 ? -0.65 : -0.17;
   root.add(contact(0.99, 0.74));
+  let drape=0, twist=0;
   let phase = 0,
     walk = 0,
     heading = root.rotation.y;
@@ -562,8 +563,10 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       head.rotation.x = -0.32 + 0.022 * breath;
       head.rotation.y = (i === 1 ? 0.11 : -0.09) + 0.13 * Math.sin(time * 0.85 + i);
       cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
-      cape.rotation.y = -body.rotation.y * 0.65;
-      cape.rotation.x = walk * (0.31 + 0.075 * Math.cos(2 * phase)) + 0.035 * breath;
+      twist=T.MathUtils.damp(twist,-body.rotation.y*.65+.26*swing-.17*block,11,dt);
+      cape.rotation.y = twist;
+      drape=T.MathUtils.damp(drape,walk*(.35+.09*Math.cos(2*phase))+.17*cast+.14*recoil+.08*swing,walk>.5?14:6,dt);
+      cape.rotation.x = drape + .035*breath;
       pelvis.position.y =
         T.MathUtils.lerp(
           pelvis.position.y,

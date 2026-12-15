@@ -1,7 +1,8 @@
+import { crossesGap } from '../geometry/environment.js';
 import type { FastifyInstance } from 'fastify';
 import type { Server } from 'socket.io';
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { heroCommandSchema, heroListSchema } from '@nri/contracts/spatial';
+import { furnitureFootprints, innDoor, heroCommandSchema, heroListSchema } from '@nri/contracts/spatial';
 import { characterLooks, characters, scenes, tokens } from '../../db/schema.js';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { isPlayerScene } from '../../domain/sceneLevels.js';
@@ -44,13 +45,16 @@ async function place(ctx: CampaignContext, map: typeof scenes.$inferSelect, hero
     .where(and(eq(tokens.sceneId,map.id),isNull(tokens.deletedAt)));
   const layout = await readStudio(ctx.tx,map.id);
   // Start on the village road, or in the middle of a newly built 60-cell map.
-  const village = map.title.endsWith(' · Деревня');
+  const village = map.title.endsWith(' · Деревня') || (await publicSegments(ctx.tx,map))?.some(innDoor);
+  const furniture = furnitureFootprints(layout.props,!!village);
   const cx = village ? 23 : 30, cy = village ? 32 : 30;
   for (let radius=0; radius<=6; radius++) for(let dx=-radius;dx<=radius;dx++) for(let dy=-radius;dy<=radius;dy++){
     if(Math.max(Math.abs(dx),Math.abs(dy))!==radius) continue;
     const x=cx+dx,y=cy+dy;
-    if(occupied.some(t=>Math.hypot(t.x-x,t.y-y)<1) ||
+    if(village && y<31) continue;
+    if(furniture.some(f=>f.contains(x,y)) || occupied.some(t=>Math.hypot(t.x-x,t.y-y)<1) ||
       layout.props.some(p=>Math.hypot(p.x/32-x,p.y/32-y)<1.5)) continue;
+    if(await crossesGap(ctx.tx,map.id,[{x,y},{x,y}])) continue;
     const [token] = await ctx.tx.insert(tokens).values({sceneId:map.id,characterId:hero.id,
       ownerUserId:hero.ownerUserId,manualCharacter:hero.packageId===manualSheet.pin.packageId,
       name:Array.from(hero.name).slice(0,48).join(''),x,y,hidden:false,color:'#438781'}).returning();

@@ -1,3 +1,7 @@
+import { inInn, innFixtures, innTables } from '#inn';
+import { furnitureBounds } from '#furniture-bounds';
+export { furnitureBounds };
+export type Furniture = keyof typeof furnitureBounds;
 import { z } from 'zod';
 import { obstacleKindSchema, type ScenePoint } from '@nri/contracts/geometry';
 
@@ -72,7 +76,11 @@ const prop = z.strictObject({
   scale: z.number().min(0.35).max(2),
   coverWidth: z.number().min(0).max(8).optional(),
   material: z.int().min(0).max(3),
-});
+  asset: z.enum(Object.keys(furnitureBounds) as [Furniture,...Furniture[]]).optional(),
+  lit: z.boolean().optional(),
+  elevation: z.number().min(0).max(4).optional(),
+}).refine(p => p.asset ? p.kind === 'crates' && (p.lit === undefined || furnitureBounds[p.asset].light)
+                       : p.lit === undefined && p.elevation === undefined);
 const props = z
   .array(prop)
   .max(256)
@@ -217,3 +225,27 @@ export const spatialSceneSchema = z.strictObject({
     .max(2048),
 });
 export type SpatialScene = z.infer<typeof spatialSceneSchema>;
+
+// Dusk's original dining set and room use a larger visual scale than the village.
+// A server cell spans half a render unit. Gameplay distances remain in scene units.
+export function furnishingScale(p: Pick<Prop,'x'|'y'>, hasInn:boolean){
+  return hasInn && inInn({x:p.x/32,y:p.y/32}) ? 1 : .56;
+}
+function footprint(x:number,y:number,w:number,h:number,angle=0){
+  const c=Math.cos(angle*Math.PI/180), s=Math.sin(angle*Math.PI/180);
+  const contains=(a:number,b:number)=>Math.abs((a-x)*c+(b-y)*s)<w && Math.abs((b-y)*c-(a-x)*s)<h;
+  const corners=([[-w,-h],[w,-h],[w,h],[-w,h]] as const).map(([u,v])=>({
+    x:32*(x+u*c-v*s),y:32*(y+u*s+v*c)
+  }));
+  return {contains,corners};
+}
+export function furnitureFootprints(props: Prop[], hasInn:boolean) {
+  const fixtures=hasInn?[...Object.values(innFixtures),...innTables].map(f=>
+    footprint(f.x,f.y,f.halfX,f.halfY)):[];
+  for(const p of props){
+    if(!p.asset || (p.elevation??0)>=1.9) continue;
+    const size=furnitureBounds[p.asset], scale=p.scale*furnishingScale(p,hasInn);
+    fixtures.push(footprint(p.x/32,p.y/32,size.width*scale/2,size.depth*scale/2,p.angle));
+  }
+  return fixtures;
+}

@@ -1,11 +1,13 @@
-import { coverCorners } from '../../packages/contracts/src/spatial';
+import { furnishing } from './ford-catalog';
+import { furnitureBounds } from '../../packages/contracts/src/furnitureBounds';
+import { coverCorners, furnishingScale } from '../../packages/contracts/src/spatial';
 import * as T from 'three';
 import { model, studioPaths } from './scenery';
 import { outdoorScale } from './dimensions';
 import { foundation, terrain, type Kind } from './world';
 import { sill } from './units';
 
-type Part = { coverWidth?:number | undefined; id: string; kind: Kind; x: number; y: number; scale: number; angle: number; material: number };
+type Part = { asset?: keyof typeof furnitureBounds | undefined; lit?: boolean | undefined; elevation?: number | undefined; coverWidth?:number | undefined; id: string; kind: Kind; x: number; y: number; scale: number; angle: number; material: number };
 export type Layout = {
   props: Part[];
   dusk: boolean;
@@ -17,6 +19,8 @@ export function studioLayer(
   scene: T.Scene,
   floor: (x: number, z: number) => number,
   _sun: T.DirectionalLight,
+  refresh:()=>void = ()=>{},
+  hasInn=false,
 ) {
   const paintPaths = studioPaths();
   let oldPath = '';
@@ -125,16 +129,26 @@ export function studioLayer(
       keep.add(p.id);
       let g = nodes.get(p.id);
       const old = applied.get(p.id);
-      if (!g || old?.kind !== p.kind) {
+      const changed=!old || old.kind!==p.kind || old.asset!==p.asset || old.lit!==p.lit;
+      if (!g || changed) {
         if (g) detach(g);
-        g = template(p).clone();
+        g = p.asset ? new T.Group() : template(p).clone();
+        if(p.asset){
+          const mount=g;
+          furnishing(p.asset,p.lit).then(mesh=>{
+            if(nodes.get(p.id)!==mount)return;
+            mount.add(mesh);
+            tint(mount,applied.get(p.id)?.material??0);
+            refresh();
+          }).catch(()=>console.warn('Missing furniture',p.asset));
+        }
         nodes.set(p.id, g);
         scene.add(g);
       }
       if (!old || old.kind !== p.kind || old.material !== p.material) tint(g, p.material);
       if (
         !old ||
-        old.kind !== p.kind ||
+        changed || p.elevation!==old.elevation ||
         p.x !== old.x ||
         p.y !== old.y ||
         p.scale !== old.scale ||
@@ -142,8 +156,9 @@ export function studioLayer(
       ) {
         const x = p.x / 64 - 15,
           z = p.y / 64 - 15;
-        g.position.set(x, floor(x, z) + 0.008, z);
-        g.scale.setScalar(p.scale);
+        const factor=p.asset?furnishingScale(p,hasInn):1;
+        g.position.set(x, floor(x, z) + 0.008 + factor*(p.elevation??0)/2, z);
+        g.scale.setScalar(p.scale*factor);
         g.rotation.y = (-p.angle * Math.PI) / 180;
       }
       applied.set(p.id, p);
@@ -152,7 +167,13 @@ export function studioLayer(
         fire.position.y += 0.33;
         fire.intensity = doc.dusk ? 2.3 : 1.75;
       }
-      if (doc.highlight?.includes(p.id)) box.expandByObject(g);
+      if (doc.highlight?.includes(p.id)) {
+        if(p.asset){
+          const b=furnitureBounds[p.asset];
+          for(const dx of [-1,1]) for(const dz of [-1,1])
+            box.expandByPoint(g.localToWorld(new T.Vector3(dx*b.width/4,0,dz*b.depth/4)));
+        }else box.expandByObject(g);
+      }
     }
     for (const [id, g] of nodes)
       if (!keep.has(id)) {

@@ -1,3 +1,4 @@
+import { furnishing } from './ford-catalog';
 import * as T from 'three';
 import {model} from './scenery';
 import {innFixtures,innTables,innDefaults} from '../../packages/contracts/src/inn';
@@ -69,15 +70,31 @@ export function makeInn(scene:T.Scene,canvas:HTMLCanvasElement,refresh:()=>void)
    add('rug',x,y,1.08);
    add('candles',x,y,.27,0,false,.022+.79*.5);
  }
- add('books',17,18.65);add('books',18,18.65);add('closet',19,18.65);
- add('bar',15.25,23);add('bar',16.8,23);
+ const decorate=(asset:Parameters<typeof furnishing>[0],x:number,y:number,h=0,lit=true)=>{
+   const mount=new T.Group();
+   mount.position.set(x/2-15,deck+h/2,y/2-15);
+   room.add(mount);
+   furnishing(asset,lit).then(mesh=>{
+     if(!alive)return;
+     mount.add(mesh);refresh();
+   }).catch(()=>console.warn('Missing inn furnishing',asset));
+   return mount;
+ };
+ decorate('Backbar',17.6,18.87);
+ decorate('ShelfStock',17.6,18.94,.834);
+ decorate('Keg',19,19);
+ for(const x of [15.15,16.85])decorate('Counter',x,23).scale.x=.95;
+ decorate('Wheel',18.9,25.1,2.1);
+ decorate('Sconce',22,18.55,1.58);
+ decorate('Sconce',24.35,18.55,1.58);
  add('rug',21,27,1.06).scale.z*=2.38;
  add('rug',21,22.7,1.06).scale.z*=1.83;
  add('rug',16,21.5,.75).scale.x*=1.8;
  const lamps=[new T.PointLight(0xff9a47,1.3,3.8),new T.PointLight(0xffc06d,.6,3)];
  lamps[0].position.set(-3.5,.62,-5.1);lamps[1].position.set(-7,.99,-3.5);room.add(...lamps);
  const pairs=Object.entries(innFixtures).map(([key,{x,y}])=>{
-   const variant=(flag:boolean)=>add(key as Kind,x,y,key==='hearth'?.58:.45,0,key==='chest'?flag:!flag,key==='candles'?.46:0);
+   const variant=(flag:boolean)=>key==='chest'?add('chest',x,y,.45,0,flag)
+     :key==='hearth'?decorate('Hearth',x,y,0,flag):decorate('Trio',x,y,1.038,flag);
    return {key:key as keyof typeof innDefaults,on:variant(true),off:variant(false)};
  });
  let alive=true,open=false,cut=false;

@@ -130,6 +130,11 @@ export function wolfRig(root: T.Group, look?: CreatureLook) {
       0.15 * Math.sin(time + style * 7) * alive,
       0.14 * recoil,
     );
+    // Briefly scent the air between strides. Yield to action poses immediately.
+    const watch=alive*(1-run)*(1-Math.max(swing,windup,cast,recoil));
+    const sniff=Math.pow(Math.max(0,Math.sin(time*1.12+style*7)),6)*watch;
+    neck.rotation.x-=.22*sniff;
+    neck.rotation.z+=.13*sniff*Math.sin(time*2.7);
     tail.rotation.set(
       0.25 * run - 0.32 * windup + 0.4 * Number(thorn),
       (ember ? 0.49 : 0.32) * Math.sin(time * (ember ? 6 : thorn ? 2 : 4) + style) * alive,
@@ -162,6 +167,7 @@ export function wolfRig(root: T.Group, look?: CreatureLook) {
         phase + (ember ? (i < 2 ? 0.37 * i : Math.PI + 0.37 * i) : i === 0 || i === 3 ? 0 : Math.PI),
       );
       leg.position.y = -0.07 + (sample(leg.position.x, leg.position.z) - (i < 2 ? rear : fore)) * alive;
+      leg.position.y+=run*alive*.054*Math.max(0,Math.cos(phase+(i===0||i===3?0:Math.PI)));
       leg.rotation.x =
         alive * (stride * run * 0.76 + (i < 2 ? 0.55 : -0.9) * pounce - 0.16 * windup) +
         down * (i < 2 ? 0.55 : -0.42);

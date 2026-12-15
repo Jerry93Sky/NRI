@@ -44,7 +44,7 @@ export function form(rings: Ring[], folds = 0, n = 24) {
   g.computeVertexNormals();
   return g;
 }
-export function mantle(color: string, trim: string) {
+export function mantle(color: string, trim: string, heraldry=false) {
   const k = new Kit(),
     v: number[] = [],
     ix: number[] = [];
@@ -69,7 +69,21 @@ export function mantle(color: string, trim: string) {
       const motif = Math.abs(j - cols / 2) + Math.abs(r - 14) === 6 ||
           (r === rows - 4 && j % 4 === 0) || (r>4 && r<27 && (j===4+Math.round(Math.sin(r*.77))||j===cols-4-Math.round(Math.sin(r*.77)))) ||
           (j===cols/2 && r>=8 && r<=25);
-      thread.push(...(border || motif ? edging : dye).toArray());
+      if(!heraldry){
+        thread.push(...(border || motif ? edging : dye).toArray());
+      }else{
+        // A woven eight-point compass rose. Keep the centre crisp as the cloth bends.
+        const dx=(j-20)*.69, dy=r-14, radius=Math.hypot(dx,dy);
+        const theta=Math.atan2(dy,dx);
+        const star=radius < 2.2+5.4*Math.pow(Math.cos(4*theta),6);
+        const braid=r>2 && r<29 && Math.abs(Math.abs(j-20)-16-Math.sin(r*.9))<.72;
+        const arc=Math.abs(radius-8.3)<.52 || (r===28 && j%4===0);
+        const accent=border||star||arc||braid;
+        const light=.84+.14*fold+.11*Math.cos(u*8+t*4)-.16*t;
+        const tone=(accent?edging:dye).clone().multiplyScalar(light);
+        if(radius<1.6)tone.set('#339e92');
+        thread.push(...tone.toArray());
+      }
     }
   }
   const g = new T.BufferGeometry();

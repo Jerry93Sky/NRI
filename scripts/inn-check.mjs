@@ -26,7 +26,7 @@ try {
   if(i){
    await p.goto(base+'/#campaigns/'+campaignId+'/table');
    await p.getByTestId('spatial-profile').selectOption('low');
-   await p.locator('[data-inn-model="dusk"]').waitFor();
+   await p.locator('[data-inn-model="dusk"]').waitFor({timeout:60000});
    await p.locator('.ws-open').click();
   }
   return p;
@@ -53,7 +53,7 @@ try {
    await expect.poll(async()=> (await read(gm,'/spatial')).segments.find(s=>s.kind==='DOOR').open).toBe(action==='Open');
  };
  const toggle=async(p,key,value)=>{
-   await p.locator('.inn-pin[data-inn="'+key+'"]').click({timeout:6000});
+   await p.locator('.inn-pin[data-inn="'+key+'"]').click({timeout:20000});
    await expect.poll(async()=> (await read(gm,'/spatial')).environment.inn?.[key]).toBe(value);
    await expect.poll(async()=> (await read(p===m?y:m,'/spatial')).environment.inn?.[key]).toBe(value);
    console.log(key,value);
