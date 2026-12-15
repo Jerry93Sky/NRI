@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "af5b2786696f2e8a63acaa5af7c8371d514d84054d3b83ebe75499ef0e6fb5ec",
+    "bytes": 17362744,
+    "nodes": 35,
+    "meshes": 35,
+    "normalMaps": 12,
+    "triangles": 160340
+  },
+  "Forester": {
+    "sha256": "9a5cffcadc6bb8529364166d3ec227c2a1808bd5225abef1e2c4fbbb9f7dc15c",
+    "bytes": 14617852,
+    "nodes": 42,
+    "meshes": 17,
+    "normalMaps": 12,
+    "triangles": 281086
+  },
+  "Farmstead": {
+    "sha256": "341a33210625985848190fd2f7cbf45916a04a8ae614d19f82c4e2fad64116c6",
+    "bytes": 15374692,
+    "nodes": 69,
+    "meshes": 20,
+    "normalMaps": 12,
+    "triangles": 496974
+  },
+  "Homestead": {
+    "sha256": "df617648047c9f85ff94e4312627e23afe18412a00cf85aee4eddaad8c317178",
+    "bytes": 15905788,
+    "nodes": 103,
+    "meshes": 30,
+    "normalMaps": 12,
+    "triangles": 527888
+  }
+}
