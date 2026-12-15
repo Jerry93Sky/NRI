@@ -1,0 +1,392 @@
+{
+  "BrazierOff": {
+    "file": "BrazierOff.glb",
+    "sha256": "9c457987e9fb75f64ee184519f83c5074955498db0e6166211bff6280851d6fe",
+    "triangles": 7288,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      0.706,
+      0.706,
+      0.6461
+    ],
+    "pointsXYZ_m": []
+  },
+  "BrazierOn": {
+    "file": "BrazierOn.glb",
+    "sha256": "ae5edfabaac1c622a58b00f13e5780a929048c909177b1b138c136c8f54d4912",
+    "triangles": 9996,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      0.706,
+      0.706,
+      0.9314
+    ],
+    "pointsXYZ_m": [
+      [
+        0.0,
+        -0.148,
+        0.721
+      ]
+    ]
+  },
+  "HallOff": {
+    "file": "HallOff.glb",
+    "sha256": "d864a64686c0962fec60deefe162e913ddea9df6e7e7f4c480fc2185687ed046",
+    "triangles": 7164,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      1.9243,
+      0.954,
+      1.4845
+    ],
+    "pointsXYZ_m": []
+  },
+  "HallOn": {
+    "file": "HallOn.glb",
+    "sha256": "c5b75ccc1ae16857653052fb76600b4d0f8c5094af8b198c59cf817c4ba8611c",
+    "triangles": 9872,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      1.9243,
+      0.954,
+      1.4845
+    ],
+    "pointsXYZ_m": [
+      [
+        0.0,
+        -0.148,
+        0.469
+      ]
+    ]
+  },
+  "HearthOff": {
+    "file": "HearthOff.glb",
+    "sha256": "8e4b7c08ff120f0d460ebfdca911550e4c928c21635877e9e2a9e5b6549f4c54",
+    "triangles": 6056,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      1.5677,
+      0.9545,
+      1.3154
+    ],
+    "pointsXYZ_m": []
+  },
+  "HearthOn": {
+    "file": "HearthOn.glb",
+    "sha256": "7a6fa93888eb8ffb294d8139fef29265b34affed55045f1ecbfe822faa541f49",
+    "triangles": 8764,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      1.5677,
+      0.9545,
+      1.3154
+    ],
+    "pointsXYZ_m": [
+      [
+        0.0,
+        -0.148,
+        0.469
+      ]
+    ]
+  },
+  "LampOff": {
+    "file": "LampOff.glb",
+    "sha256": "49dcc2f1ea2115cc9e9d158a320495a3387a7e114d03cb98050805f58f15eb04",
+    "triangles": 3544,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      0.4307,
+      0.292,
+      0.2208
+    ],
+    "pointsXYZ_m": []
+  },
+  "LampOn": {
+    "file": "LampOn.glb",
+    "sha256": "11f9cffa0f92e87d1cf168fd82830bdcd76b8ccc62df266c16de986daf6abeb2",
+    "triangles": 3744,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      0.4356,
+      0.292,
+      0.318
+    ],
+    "pointsXYZ_m": [
+      [
+        -0.204,
+        0.0,
+        0.258
+      ]
+    ]
+  },
+  "LanternOff": {
+    "file": "LanternOff.glb",
+    "sha256": "dbff58d134bfb4a6e9f247be8e880079dc25ae8640840e075950864d15bf8050",
+    "triangles": 5772,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      0.316,
+      0.316,
+      0.5742
+    ],
+    "pointsXYZ_m": []
+  },
+  "LanternOn": {
+    "file": "LanternOn.glb",
+    "sha256": "a780b5c4aa6793040579f218d2e4b470307d2ead322caed8521b90f836ebb8b7",
+    "triangles": 5972,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      0.316,
+      0.316,
+      0.5742
+    ],
+    "pointsXYZ_m": [
+      [
+        0.0,
+        0.0,
+        0.258
+      ]
+    ]
+  },
+  "SconceOff": {
+    "file": "SconceOff.glb",
+    "sha256": "52a2e3727ce6dd453006cc204ea58971ada13a6820107d88c294b43f9a0979a5",
+    "triangles": 1670,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      0.154,
+      0.273,
+      0.4318
+    ],
+    "pointsXYZ_m": []
+  },
+  "SconceOn": {
+    "file": "SconceOn.glb",
+    "sha256": "575afd2b6a07ab4e3e5a49cd672b7f0e1df4b00f8b38e5e262bfbdf42c82c47c",
+    "triangles": 1870,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      0.154,
+      0.273,
+      0.4923
+    ],
+    "pointsXYZ_m": [
+      [
+        0.0,
+        -0.213,
+        0.459
+      ]
+    ]
+  },
+  "TrioOff": {
+    "file": "TrioOff.glb",
+    "sha256": "169436c289fbc15a0287ba8575d68e90e8ed6b7f7fa9f71f03a80f485dbd9171",
+    "triangles": 6096,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      0.506,
+      0.244,
+      0.6555
+    ],
+    "pointsXYZ_m": []
+  },
+  "TrioOn": {
+    "file": "TrioOn.glb",
+    "sha256": "a5b7f4ad71e6ae9e1444868943be545886d8aafde0c94c92852860ee220fc756",
+    "triangles": 6696,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      0.506,
+      0.244,
+      0.716
+    ],
+    "pointsXYZ_m": [
+      [
+        0.0,
+        0.0,
+        0.681
+      ],
+      [
+        0.193,
+        0.0,
+        0.5861
+      ],
+      [
+        -0.193,
+        0.0,
+        0.60589
+      ]
+    ]
+  },
+  "TwinOff": {
+    "file": "TwinOff.glb",
+    "sha256": "44acc6e2bd1fc1f9379d7623cb062eeab9ff0d745b880a67cdbe283b292ede47",
+    "triangles": 3404,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      0.336,
+      0.273,
+      0.4318
+    ],
+    "pointsXYZ_m": []
+  },
+  "TwinOn": {
+    "file": "TwinOn.glb",
+    "sha256": "a8061ab8dc6dbfdd62ae90af01546d90120baa6568d7ad2ce077d626605a57aa",
+    "triangles": 3804,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      0.336,
+      0.273,
+      0.4923
+    ],
+    "pointsXYZ_m": [
+      [
+        -0.108,
+        -0.213,
+        0.459
+      ],
+      [
+        0.108,
+        -0.213,
+        0.459
+      ]
+    ]
+  },
+  "VigilOff": {
+    "file": "VigilOff.glb",
+    "sha256": "adc9cdc81a8aaebca0cc8d8a99a259aa0224aba65ddbc17d2b7247247f40377c",
+    "triangles": 8672,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      0.506,
+      0.506,
+      1.2555
+    ],
+    "pointsXYZ_m": []
+  },
+  "VigilOn": {
+    "file": "VigilOn.glb",
+    "sha256": "4bb4c923aacf5925f59dedf54ad47171f36fae0c19a8d8b453cc67eaf761f373",
+    "triangles": 9672,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      0.506,
+      0.506,
+      1.316
+    ],
+    "pointsXYZ_m": [
+      [
+        0.0,
+        0.0,
+        1.281
+      ],
+      [
+        0.193,
+        0.0,
+        1.19424
+      ],
+      [
+        0.0,
+        0.193,
+        1.19391
+      ],
+      [
+        -0.193,
+        0.0,
+        1.17778
+      ],
+      [
+        -0.0,
+        -0.193,
+        1.18502
+      ]
+    ]
+  },
+  "WheelOff": {
+    "file": "WheelOff.glb",
+    "sha256": "27d8483b5e513eef8d8b88fbe7794c96bcbc49190abd0b3e39d37fb305550250",
+    "triangles": 24704,
+    "emission": false,
+    "dimensionsXYZ_m": [
+      1.104,
+      1.104,
+      1.015
+    ],
+    "pointsXYZ_m": []
+  },
+  "WheelOn": {
+    "file": "WheelOn.glb",
+    "sha256": "b749c8f0bde8201b6834b42edf729fecc84d75c4a0d1d166b1ab3bd42268702d",
+    "triangles": 27104,
+    "emission": true,
+    "dimensionsXYZ_m": [
+      1.104,
+      1.104,
+      1.015
+    ],
+    "pointsXYZ_m": [
+      [
+        0.492,
+        0.0,
+        -0.65013
+      ],
+      [
+        0.42608,
+        0.246,
+        -0.68318
+      ],
+      [
+        0.246,
+        0.42608,
+        -0.6657
+      ],
+      [
+        0.0,
+        0.492,
+        -0.67697
+      ],
+      [
+        -0.246,
+        0.42608,
+        -0.68128
+      ],
+      [
+        -0.42608,
+        0.246,
+        -0.66277
+      ],
+      [
+        -0.492,
+        0.0,
+        -0.70662
+      ],
+      [
+        -0.42608,
+        -0.246,
+        -0.6625
+      ],
+      [
+        -0.246,
+        -0.42608,
+        -0.64627
+      ],
+      [
+        -0.0,
+        -0.492,
+        -0.70166
+      ],
+      [
+        0.246,
+        -0.42608,
+        -0.68598
+      ],
+      [
+        0.42608,
+        -0.246,
+        -0.67718
+      ]
+    ]
+  }
+}
