@@ -1,0 +1,152 @@
+{
+  "Block": {
+    "file": "Block.glb",
+    "sha256": "cde2ecfced9ca528ae5c310aea423e10db9baf85a63ec5592bd52ac9ba8385bd",
+    "triangles": 544,
+    "dimensionsXYZ_m": [
+      0.375,
+      0.2558,
+      0.033
+    ]
+  },
+  "Copper": {
+    "file": "Copper.glb",
+    "sha256": "d7e8c7da8bc50dcc23d0a3f63975b71d5faf1ccccdf6740b94e062bc10206b20",
+    "triangles": 1864,
+    "dimensionsXYZ_m": [
+      0.3715,
+      0.293,
+      0.0669
+    ]
+  },
+  "Garlic": {
+    "file": "Garlic.glb",
+    "sha256": "d33ca68735580cee9b7968fc08a59bef8402d24dd244dd01e21a19ee8adaf328",
+    "triangles": 12848,
+    "dimensionsXYZ_m": [
+      0.1401,
+      0.1403,
+      0.4586
+    ]
+  },
+  "Herbs": {
+    "file": "Herbs.glb",
+    "sha256": "7428a508f71c76f8a370713bd3f9f1edfa6199aec40645ca1cbbe736203afda9",
+    "triangles": 4178,
+    "dimensionsXYZ_m": [
+      0.2077,
+      0.2182,
+      0.4222
+    ]
+  },
+  "Jug": {
+    "file": "Jug.glb",
+    "sha256": "5080ad26e6d8a6582e97876055cf7b1d362cd17a325958f1244180d0615b3916",
+    "triangles": 5400,
+    "dimensionsXYZ_m": [
+      0.2546,
+      0.208,
+      0.267
+    ]
+  },
+  "Kettle": {
+    "file": "Kettle.glb",
+    "sha256": "91bb16de4ad4748da275251252e1c063eed7916629bf88b8932e295def3a6cb3",
+    "triangles": 3324,
+    "dimensionsXYZ_m": [
+      0.3618,
+      0.3083,
+      0.3239
+    ]
+  },
+  "Links": {
+    "file": "Links.glb",
+    "sha256": "a5dc146fef8d4474493a0fb7b33cf93dcb8ba6d5f4adb9dac7ed5bfdf3cb334d",
+    "triangles": 6654,
+    "dimensionsXYZ_m": [
+      0.1585,
+      0.0976,
+      0.4006
+    ]
+  },
+  "Loaf": {
+    "file": "Loaf.glb",
+    "sha256": "8e197175eebd5d1ba0c74d4b1e050f62918b87f8c38908eef9d8d9d263328138",
+    "triangles": 11584,
+    "dimensionsXYZ_m": [
+      0.292,
+      0.19,
+      0.1103
+    ]
+  },
+  "Paddle": {
+    "file": "Paddle.glb",
+    "sha256": "0fd25f0a46e23b136a8c4d6e010f5117c2da037e2703e7448eb2c595ff863a68",
+    "triangles": 876,
+    "dimensionsXYZ_m": [
+      0.498,
+      0.242,
+      0.0266
+    ]
+  },
+  "Pitcher": {
+    "file": "Pitcher.glb",
+    "sha256": "e70b52c90010ab2620b62ba1b5422b5123c73423dd06be46266129f386156186",
+    "triangles": 5400,
+    "dimensionsXYZ_m": [
+      0.255,
+      0.208,
+      0.331
+    ]
+  },
+  "Rack": {
+    "file": "Rack.glb",
+    "sha256": "d55174593e63476346e1c2f382c9b87eaa534805873706469ced42c168d429a9",
+    "triangles": 660,
+    "dimensionsXYZ_m": [
+      1.248,
+      0.159,
+      0.073
+    ]
+  },
+  "Skillet": {
+    "file": "Skillet.glb",
+    "sha256": "3842240d18398d8bf36f28bac970d823b9e9543840fd4a7028278138ee53926e",
+    "triangles": 1608,
+    "dimensionsXYZ_m": [
+      0.5184,
+      0.293,
+      0.1094
+    ]
+  },
+  "Stew": {
+    "file": "Stew.glb",
+    "sha256": "0c01f46949142633efc2c62bc0e5809f29fd21468f175debf0f9ed5c4ef3e398",
+    "triangles": 7720,
+    "dimensionsXYZ_m": [
+      0.4402,
+      0.388,
+      0.3498
+    ]
+  },
+  "Wedge": {
+    "file": "Wedge.glb",
+    "sha256": "bd2f3793d7566bf1c31c148cfed48136ec3a81f56e5a321cd392be828f8d0cf7",
+    "triangles": 1630,
+    "dimensionsXYZ_m": [
+      0.1602,
+      0.0973,
+      0.079
+    ]
+  },
+  "WheelCheese": {
+    "file": "WheelCheese.glb",
+    "sha256": "bdf9139cee2c4d5a5d53787172bdf8ee8125f31dee6dd4f65c15a45dba920bef",
+    "triangles": 1640,
+    "dimensionsXYZ_m": [
+      0.2396,
+      0.1858,
+      0.079
+    ]
+  }
+}
