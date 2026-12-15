@@ -1,0 +1,1518 @@
+{
+  "Junction": [
+    {
+      "module": "Cracked",
+      "xyz": [
+        -4,
+        0,
+        0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ruins",
+      "xyz": [
+        -4,
+        -1,
+        0.325
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        -2,
+        0,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -2,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        -2,
+        -1,
+        0.325
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Arch",
+      "xyz": [
+        0,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        2,
+        0,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        2,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        2,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        4,
+        0,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ruins",
+      "xyz": [
+        4,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        0,
+        -4,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        -1,
+        -4,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        1,
+        -4,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        0,
+        -2,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        -1,
+        -2,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        1,
+        -2,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        0,
+        2,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -1,
+        2,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        1,
+        2,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cracked",
+      "xyz": [
+        0,
+        4,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -1,
+        4,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        1,
+        4,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        -1,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        -1,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        1,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        1,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Arch",
+      "xyz": [
+        -5,
+        0,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Grate",
+      "xyz": [
+        -5,
+        0,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Arch",
+      "xyz": [
+        5,
+        0,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Stairs",
+      "xyz": [
+        0,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Brazier",
+      "xyz": [
+        -2.121,
+        0.339,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Brazier",
+      "xyz": [
+        2.133,
+        0.339,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Creepers",
+      "xyz": [
+        -3.082,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        3,
+        0,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    }
+  ],
+  "Crypt": [
+    {
+      "module": "Flagstone",
+      "xyz": [
+        -4,
+        -3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cracked",
+      "xyz": [
+        -4,
+        -1,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cracked",
+      "xyz": [
+        -4,
+        1,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        -4,
+        3,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -4,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        -4,
+        -4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        -3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        -1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crossing",
+      "xyz": [
+        -2,
+        -1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        -2,
+        3,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -2,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        -2,
+        -4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        0,
+        -3,
+        0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cracked",
+      "xyz": [
+        0,
+        -1,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        0,
+        1,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        0,
+        3,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Arch",
+      "xyz": [
+        0,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crossing",
+      "xyz": [
+        2,
+        -1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        2,
+        3,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        2,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        2,
+        -4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        4,
+        -3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cracked",
+      "xyz": [
+        4,
+        -1,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        4,
+        1,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flagstone",
+      "xyz": [
+        4,
+        3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        4,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LowWall",
+      "xyz": [
+        4,
+        -4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Grate",
+      "xyz": [
+        0,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ruins",
+      "xyz": [
+        -5,
+        -3,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -5,
+        -1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Sarcophagus",
+      "xyz": [
+        -4,
+        -1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Garden"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -5,
+        1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Sarcophagus",
+      "xyz": [
+        -4,
+        1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Garden"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        -5,
+        3,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        -3,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        -3,
+        2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        -3,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Brazier",
+      "xyz": [
+        -3.858,
+        -2.804,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Brazier",
+      "xyz": [
+        -3.858,
+        2.428,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Creepers",
+      "xyz": [
+        -2.24,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        -2.554,
+        1.688,
+        0.182
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Ruins",
+      "xyz": [
+        5,
+        -3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        5,
+        -1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Sarcophagus",
+      "xyz": [
+        4,
+        -1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Garden"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        5,
+        1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Sarcophagus",
+      "xyz": [
+        4,
+        1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Garden"
+    },
+    {
+      "module": "Ashlar",
+      "xyz": [
+        5,
+        3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        3,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        3,
+        2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        3,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Brazier",
+      "xyz": [
+        3.858,
+        -2.804,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Brazier",
+      "xyz": [
+        3.858,
+        2.428,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Creepers",
+      "xyz": [
+        2.24,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        2.554,
+        1.688,
+        0.182
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Sarcophagus",
+      "xyz": [
+        0,
+        2.88,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    }
+  ],
+  "Grotto": [
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        -3,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        -1,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        1,
+        0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        3,
+        0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -4,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        -3,
+        0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        -1,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        3,
+        0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -2,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        0,
+        -3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        0,
+        -1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        0,
+        1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        0,
+        3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        2,
+        1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        2,
+        3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        2,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        -3,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        -1,
+        0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        3,
+        0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        4,
+        4,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "CaveMouth",
+      "xyz": [
+        0,
+        3.29,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        -4,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -5,
+        -1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        -4,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -5,
+        1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        -4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -5,
+        3,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        -4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        -3.718,
+        1.503,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Spire",
+      "xyz": [
+        -2.989,
+        2.561,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Shard",
+      "xyz": [
+        -3.773,
+        -2.433,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Spire",
+      "xyz": [
+        -4.498,
+        -3.49,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        4,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        5,
+        -1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        4,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        5,
+        1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        5,
+        3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        3.718,
+        1.503,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Spire",
+      "xyz": [
+        2.989,
+        2.561,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Shard",
+      "xyz": [
+        3.773,
+        -2.433,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Spire",
+      "xyz": [
+        4.498,
+        -3.49,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "PitProps",
+      "xyz": [
+        -2,
+        0.94,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "PitProps",
+      "xyz": [
+        -2,
+        -1.653,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Gangway",
+      "xyz": [
+        0,
+        -1,
+        0.152
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Gangway",
+      "xyz": [
+        2,
+        -1,
+        0.152
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crossing",
+      "xyz": [
+        0,
+        1,
+        0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        -1.621,
+        -3.326,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    },
+    {
+      "module": "Creepers",
+      "xyz": [
+        -2.146,
+        3.456,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Garden"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "902f5d97bddf1a250b7731d16c50eb11d0123aa0bc346f56dda0b659001895bf",
+    "bytes": 17604580,
+    "nodes": 23,
+    "meshes": 23,
+    "normalMaps": 6,
+    "triangles": 51248
+  },
+  "Junction": {
+    "sha256": "4a98ea728182dbe5e0558eca421ff93633d1c971dd5e4ef07831ddf5c14c4f69",
+    "bytes": 14978776,
+    "nodes": 38,
+    "meshes": 12,
+    "normalMaps": 4,
+    "triangles": 58044
+  },
+  "Crypt": {
+    "sha256": "6ab6fb47a0682089890482aacee90c7c8b5e2b7014ebad805eb3ad25674d7c43",
+    "bytes": 15463292,
+    "nodes": 59,
+    "meshes": 14,
+    "normalMaps": 5,
+    "triangles": 128996
+  },
+  "Grotto": {
+    "sha256": "3b8bad5cf99cb05ae517304841439634d94da1afa2641f8d67a2933d63b8991e",
+    "bytes": 16277116,
+    "nodes": 54,
+    "meshes": 12,
+    "normalMaps": 6,
+    "triangles": 147596
+  }
+}
