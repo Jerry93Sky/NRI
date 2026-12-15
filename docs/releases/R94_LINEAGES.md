@@ -6,6 +6,8 @@ MANUAL_ACCEPTANCE_PENDING · 15 декабря 2026
 
 [Открыть галерею локально](R94_GALLERY.html) · [Редактор](r94/creator.png) · [Шесть вариантов человека](r94/humans.png) · [Причёски](r94/hair.png) · [Игровой стол](r94/party.png)
 
+[В полный рост](r94/builds.png) · [Причёски в профиль](r94/profile.png) · [Видео походки с поворотом и показом скелета](r94/walking.mp4)
+
 ![Сравнение шести рас](r94/ancestries.png)
 
 ## Устройство
@@ -30,6 +32,16 @@ node scripts/portrait-views.mjs faces --faces
 node scripts/portrait-views.mjs cuts --hair
 node scripts/portrait-views.mjs figures --figures
 node scripts/portrait-views.mjs ancestry --thumbs
+node scripts/portrait-views.mjs builds --builds
+node scripts/portrait-views.mjs film --film
 ```
 
 Кадры записываются в `.data/portraits/<имя>`. Команды используют временные браузерные черновики без учётной записи.
+
+Для обновления галереи перенесите выбранные файлы face-*.jpg в prototypes/player-creator и race-*.png в docs/releases/r94. Затем выполните `node scripts/pack-hero-gallery.mjs cuts`. Он использует снимки из каталога cuts, упаковывает оба ракурса причёсок, проверяет загрузку изображений и обновляет обзорные кадры. Галерея использует относительные пути и работает без подключения к сети.
+
+Видео составлено из двух последовательностей по 192 кадра. Камера поворачивается вокруг модели, при ходьбе включается и выключается наложение скелета. Время рендера каждого кадра задаётся отдельно. Запись показывает анимацию и не измеряет частоту кадров приложения.
+
+```sh
+ffmpeg -framerate 24 -i .data/portraits/film/body-0-%03d.png -framerate 24 -i .data/portraits/film/body-1-%03d.png -filter_complex hstack -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart .data/walking.mp4
+```

@@ -1,5 +1,15 @@
 # Публикация EVERDOOR
 
+## 15.12.2026 · Интеграция R9 и редактор персонажей
+
+Ветка `codex/r9-4-ancestry` объединяет все 11 коммитов за 15 декабря, обнаруженные до публикации дополнительных материалов. После fetch проверены 15 локальных веток и восемь рабочих копий. На момент проверки не осталось локальных коммитов вне origin. Stash пуст.
+
+- [Утренний аудит](audit-2026-12-15/audit.html) описывает состояние до интеграции R9. Восемь исходных кадров используются по относительным ссылкам. [Реестр 54 моделей в CSV](audit-2026-12-15/models.csv) и [JSON](audit-2026-12-15/models.json). Для каждой модели проверены размер и SHA-256 по Git-объекту на указанной ревизии.
+- [R9.1](R91_AFTER_RAIN.md) · [R9.2](R92_HEROES.md) · [R9.3](R93_FIGURES.md) · [R9.4](R94_LINEAGES.md)
+- [Модели Blender и GLB](../art/character-reference/r93/models/) · [Данные для сборки скелета](../art/character-reference/r93/rig-inputs/) · [Источники материалов лица](../art/character-reference/r94/) · [Интерактивная галерея](R94_GALLERY.html)
+
+В публикацию не входят настройки окружения, пользовательские профили браузеров, сеансы, локальные базы и резервные копии, установщики, журналы и временные файлы рендера. Архивы с повторными копиями опубликованных моделей заменены доступными отдельно исходными файлами.
+
 [Alder Inn](ALDER_INN.md) integrates runtime derivatives of 4366958 and 489c762 on unified-build. Fetch and review covered 16 worktrees (15 others clean), no stash, the same 32 historical local commits (30 patch equivalents and two adaptations). Design sources and network experiments stay on their branches. NRI-closure, local databases, credentials and backups are excluded.
 
 Hero figures · [evidence](HERO_FIGURES.md). After fetch, 15 worktrees inspected, other 14 clean, stash empty, same 32 historical local commits (30 patch equivalents and two adaptations). Network experiments and design branches stay separate. Only the runtime derivative from 6c11594 is included. Excluded NRI-closure, local data, accounts, backups and logs.

@@ -31,7 +31,8 @@ try {
   const thumbnails = process.argv[3] === '--thumbs' || matching || builds || haircuts || faces;
   const tailoring = process.argv[3] === '--wardrobe';
   const hood = process.argv[3] === '--hood';
-  const figures = hood || process.argv[3] === '--figures';
+  const film = process.argv[3] === '--film';
+  const figures = hood || film || process.argv[3] === '--figures';
   const samples = haircuts
     ? Array.from({ length: 14 }, (_, i) => {
         const gender = Math.floor(i / 7),
@@ -104,6 +105,47 @@ try {
     await page.goto(server.resolvedUrls.local[0] + 'hero.html');
     const canvas = page.locator('#figure canvas');
     await expect(canvas).toHaveAttribute('data-framing', 'full', { timeout: 60000 });
+    if (film) {
+      const b = await canvas.boundingBox();
+      const x = Math.round(b.x + b.width / 2);
+      const clip = { x: x - 228, y: 94, width: 456, height: 776 };
+      await page.locator('#linenLook').click();
+      await page.waitForTimeout(600);
+      await page.mouse.move(x, 410);
+      await page.mouse.down();
+      await page.mouse.move(x + 22, 410);
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+      await page.evaluate(() => {
+        const queue = [];
+        let now = performance.now();
+        window.requestAnimationFrame = (cb) => queue.push(cb);
+        window.nextFrame = () => {
+          now += 1000 / 24;
+          for (const cb of queue.splice(0)) cb(now);
+        };
+      });
+      await page.mouse.move(x, 410);
+      await page.mouse.down();
+      for (let i = 0; i < 192; i++) {
+        await page.evaluate((i) => {
+          if (i === 9) document.querySelector('#stride').click();
+          if (i === 48 || i === 156) document.querySelector('#skeleton').click();
+        }, i);
+        const turn = Math.min(1, Math.max(0, (i - 17) / 164));
+        await page.mouse.move(x - 449 * (turn - Math.sin(turn * 2 * Math.PI) / (2 * Math.PI)), 410);
+        await page.evaluate(() => window.nextFrame());
+        await page.screenshot({
+          path: folder + '/' + name + '-' + String(i).padStart(3, '0') + '.png',
+          clip,
+        });
+        if (i % 24 === 0) console.log(name, i);
+        assert.deepEqual(errors, []);
+      }
+      await page.mouse.up();
+      await page.close();
+      continue;
+    }
     if (figures) {
       if (!hood) {
         await page.locator('#linenLook').click();

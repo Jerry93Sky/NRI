@@ -21,6 +21,7 @@ figcaption{text-align:center;padding:6px;font-size:clamp(13px,1.3vw,19px)}
 figure a:focus-visible img,figure a:hover img{filter:brightness(1.09)}
 main.set{grid-template-columns:repeat(3,1fr);max-width:1010px;margin:auto}
 main.hair{grid-template-columns:repeat(4,1fr)}
+main.builds img{aspect-ratio:468/794}
 main.hair img{aspect-ratio:1;object-position:50% 63%}
 p{color:#b4c9c4;font:14px/1.5 system-ui}
 @media(max-width:950px){main{grid-template-columns:repeat(3,1fr)}main.hair{grid-template-columns:repeat(3,1fr)}}
@@ -55,12 +56,16 @@ function face(r,g,i,label){
  portrait('../../prototypes/player-creator/face-'+r+'-'+g+'-'+i+'.jpg',label);
 }
 function render(){
- buttons('nav',['Все расы',...races,'Причёски'],section,i=>section=i);
+ buttons('nav',['Все расы',...races,'Причёски','В профиль','В полный рост'],section,i=>section=i);
  buttons('#gender',['Женские','Мужские'],gender,i=>gender=i);
  main.replaceChildren();
- main.className=section===0?'':section===7?'hair':'set';
+ main.className=section===0?'':section===9?'builds':section>=7?'hair':'set';
  if(!section){
    for(const g of [gender,1-gender])races.forEach((r,i)=>face(i,g,0,r));
+ }else if(section===9){
+   races.forEach((name,i)=>portrait('r94/race-'+gender+'-'+i+'.png',name));
+ }else if(section===8){
+   hair.forEach((name,i)=>portrait('r94/profile-'+gender+'-'+i+'.jpg',name));
  }else if(section===7){
    hair.forEach((name,i)=>portrait('r94/hair-'+gender+'-'+i+'.jpg',name));
  }else{

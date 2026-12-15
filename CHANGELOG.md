@@ -4,6 +4,8 @@
 
 [Ancestry faces and hair](docs/releases/R94_LINEAGES.md) adds six face profiles per ancestry, sex-specific material atlases, body and ear shaping, sculpted locks, braids and curls. The editor and table share the updated looks. Added a guard preview, arm IK and pose corrections. Existing appearance indices remain valid with revised rendering.
 
+Published the morning audit, model inventory, editable Blender scenes, rig inputs, hand views and walk previews. Added capture and gallery packaging commands.
+
 ## R9.3 · 2026-12-15
 
 [Articulated player figures](docs/releases/R93_FIGURES.md) share a segmented spine, wrist and finger chains, shoulder and leg controls, and a live skeleton overlay. Added fitted clothing, linen and tied hair options, gait export, and a Blender import check. Older appearance indices keep their meanings.
