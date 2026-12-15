@@ -1,0 +1,4618 @@
+{
+  "JunctionMine": [
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        -4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        -2,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        0,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        2,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        4,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -7,
+        1.236,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -7,
+        4.989,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        -4,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        -2,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        0,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        2,
+        3.2
+      ],
+      "yaw": 180,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        4,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5,
+        1.236,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -5,
+        4.989,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        -4,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        -2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        0,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        2,
+        3.2
+      ],
+      "yaw": 180,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        4,
+        3.2
+      ],
+      "yaw": 180,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -3,
+        1.236,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -3,
+        4.989,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        -4,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        -2,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        0,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        2,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        4,
+        3.2
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -1,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -1,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -1,
+        4.989,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        -4,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        -2,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        0,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        2,
+        3.2
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        1,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        1,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        4,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        1,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        1,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        1,
+        1.236,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        1,
+        4.989,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        -4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        -2,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        0,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        2,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        3,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        3,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        4,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        3,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        3,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        3,
+        1.236,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        -4,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        -2,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        0,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        2,
+        3.2
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        4,
+        3.2
+      ],
+      "yaw": 180,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        5,
+        4.989,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        -4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        -2,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        0,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        2,
+        3.2
+      ],
+      "yaw": 180,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        4,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        7,
+        1.236,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        7,
+        4.989,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -7.895,
+        -4,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -7.895,
+        0,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        7.895,
+        -4,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        7.895,
+        0,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -7,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -5,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -3,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        1,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        3,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Switch",
+      "xyz": [
+        -1,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -1,
+        0,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        -1,
+        0.872,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lining",
+      "xyz": [
+        -1.0,
+        1.963,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -1.736,
+        0.748,
+        2.378
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Stops",
+      "xyz": [
+        3.391,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Coil",
+      "xyz": [
+        6.533,
+        -1.774,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cart",
+      "xyz": [
+        -4.767,
+        -2,
+        0.592
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Load",
+      "xyz": [
+        -4.767,
+        -2,
+        1.101
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cart",
+      "xyz": [
+        1.678,
+        -2,
+        0.592
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -7,
+        2,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -5,
+        2,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -3,
+        2,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        -1,
+        2,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        1,
+        2,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Turn",
+      "xyz": [
+        3,
+        2,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        3,
+        4,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        3,
+        3.669,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lining",
+      "xyz": [
+        3.0,
+        4.76,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        2.264,
+        3.545,
+        5.578
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fall",
+      "xyz": [
+        3,
+        5.313,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Marker",
+      "xyz": [
+        4.872,
+        3.991,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fall",
+      "xyz": [
+        -5.969,
+        2.171,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        -4.414,
+        2.114,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        -2.485,
+        2,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Cart",
+      "xyz": [
+        0.611,
+        2,
+        3.792
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Load",
+      "xyz": [
+        0.611,
+        2,
+        4.301
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Flight",
+      "xyz": [
+        5,
+        -0.978,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -7,
+        1.104,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -5,
+        1.104,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -3,
+        1.104,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -1,
+        1.104,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        1,
+        1.104,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        3,
+        1.104,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        7,
+        1.104,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        -5,
+        0.516,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        -3,
+        0.516,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        1,
+        0.516,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pitwood",
+      "xyz": [
+        -5.321,
+        -0.407,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -3.236,
+        -0.317,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -3.236,
+        -0.317,
+        1.162
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        6.901,
+        2.67,
+        3.525
+      ],
+      "yaw": -9,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        6.901,
+        2.67,
+        4.362
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -3.783,
+        -4.12,
+        0.325
+      ],
+      "yaw": 13,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -3.783,
+        -4.12,
+        1.162
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -4.774,
+        -4.139,
+        0.325
+      ],
+      "yaw": 7,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pitwood",
+      "xyz": [
+        -2.172,
+        3.966,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        2.472,
+        -3.938,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Fall",
+      "xyz": [
+        6.429,
+        -4.197,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shoring",
+      "xyz": [
+        6.836,
+        0.479,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        5.947,
+        -3.395,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -2.02,
+        1.387,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        -6.522,
+        -0.463,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        -0.31,
+        4.146,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    }
+  ],
+  "DeepShaft": [
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        -5,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        -3,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        -1,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        1,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        3,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        5,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5,
+        5.622,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5,
+        5.622,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -5,
+        5.51,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        -5,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        -3,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        -1,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        1,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        5,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -3,
+        5.622,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -3,
+        5.622,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -3,
+        5.51,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        -5,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        -3,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        -1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        3,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -1,
+        5,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -1,
+        5.622,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -1,
+        5.622,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -1,
+        5.51,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        -5,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        -3,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        -1,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        1,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        1,
+        5,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        1,
+        5.622,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        1,
+        5.622,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        1,
+        5.51,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        3,
+        -5,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        3,
+        -3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        3,
+        -1,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        3,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        5,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        3,
+        5.622,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        5,
+        -5,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        5,
+        -3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        5,
+        -1,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        1,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        5,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        5,
+        5.622,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5.83,
+        -3,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5.83,
+        -1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5.83,
+        1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5.81,
+        1,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5.83,
+        3,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -5.81,
+        3,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -5,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        2.312,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -5,
+        3,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        2.312,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -3,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        2.312,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -3,
+        3,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        2.312,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -1,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -1,
+        3.667,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -1,
+        3,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -1,
+        3.667,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        1,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        1,
+        3.667,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        1,
+        3,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        1,
+        3.667,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        3,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        3,
+        2.312,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        5,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        2.312,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -5,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        1.638,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -5,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        -0.362,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -3,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        1.638,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -3,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        -0.362,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        3,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        3,
+        1.638,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        3,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        3,
+        -0.362,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        5,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        1.638,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        5,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        -0.362,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -5,
+        1,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        1.638,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -5,
+        -1,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        -0.362,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -3,
+        1,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        1.638,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        -3,
+        -1,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -3,
+        -0.362,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -5,
+        -1.855,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -2.063,
+        -1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -2.063,
+        1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -5,
+        3.941,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -3,
+        3.941,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -1,
+        3.941,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -3,
+        -1.855,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -2.063,
+        -1,
+        6.725
+      ],
+      "yaw": 90,
+      "layer": "Roof"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -2.063,
+        1,
+        6.725
+      ],
+      "yaw": 90,
+      "layer": "Roof"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -5,
+        3.941,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -3,
+        3.941,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -1,
+        3.941,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        3,
+        -1.875,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        5,
+        -1.875,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        2.082,
+        1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        2.082,
+        -1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "LiftGuide",
+      "xyz": [
+        0,
+        0,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LiftGuide",
+      "xyz": [
+        0,
+        0,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        0,
+        1.436,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper",
+      "scale": [
+        1,
+        0.57,
+        1
+      ]
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -0.957,
+        1.968,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        0.957,
+        1.968,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "LiftGuide",
+      "xyz": [
+        0,
+        0,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Deck",
+      "xyz": [
+        0,
+        1.436,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof",
+      "scale": [
+        1,
+        0.57,
+        1
+      ]
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -0.957,
+        1.968,
+        6.725
+      ],
+      "yaw": 90,
+      "layer": "Roof"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        0.957,
+        1.968,
+        6.725
+      ],
+      "yaw": 90,
+      "layer": "Roof"
+    },
+    {
+      "module": "Headframe",
+      "xyz": [
+        0,
+        0,
+        9.925
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Cage",
+      "xyz": [
+        0,
+        0,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "HoistLine",
+      "xyz": [
+        0,
+        0,
+        3.095
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        0,
+        -4.3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        0,
+        -2.3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Cart",
+      "xyz": [
+        0,
+        -3.551,
+        0.592
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Load",
+      "xyz": [
+        0,
+        -3.551,
+        1.101
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Winch",
+      "xyz": [
+        -2.946,
+        -0.842,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "SurveyDesk",
+      "xyz": [
+        -3.22,
+        2.983,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -3.992,
+        2.986,
+        7.611
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Coil",
+      "xyz": [
+        3.219,
+        -0.473,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Marker",
+      "xyz": [
+        -1.775,
+        -4.684,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        0.828,
+        -0.841,
+        5.964
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Ladder",
+      "xyz": [
+        -3.213,
+        -2.117,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ladder",
+      "xyz": [
+        -4.839,
+        -2.114,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        -4.91,
+        -0.526,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -3,
+        -3.417,
+        0.325
+      ],
+      "yaw": 8,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -3,
+        -3.417,
+        1.162
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -2.629,
+        0.875,
+        3.525
+      ],
+      "yaw": 8,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -2.629,
+        0.875,
+        4.362
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -4.51,
+        -0.85,
+        6.725
+      ],
+      "yaw": 8,
+      "layer": "Roof"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -4.51,
+        -0.85,
+        7.562
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        4.859,
+        -1.186,
+        3.525
+      ],
+      "yaw": 8,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        4.859,
+        -1.186,
+        4.362
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -0.821,
+        3.121,
+        6.725
+      ],
+      "yaw": 8,
+      "layer": "Roof"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -0.821,
+        3.121,
+        7.562
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Pitwood",
+      "xyz": [
+        3.981,
+        1.216,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        0,
+        0,
+        9.68
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Fluorite",
+      "xyz": [
+        4.591,
+        -3.646,
+        0.146
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        2.412,
+        -4.823,
+        0.172
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        1.814,
+        4.972,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        -2.212,
+        4.966,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Fall",
+      "xyz": [
+        -4.464,
+        -4.606,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        0.796,
+        -1.219,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    }
+  ],
+  "Rift": [
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        -4,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        -2,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        0,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        0,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        -0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        2,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        4,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -7,
+        4,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -7,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -7,
+        4.877,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        -4,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        -2,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        0,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        0,
+        3.2
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        -0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        2,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        4,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -5,
+        4,
+        3.2
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        -5,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -5,
+        4.877,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -3,
+        -4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        -2,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -3,
+        0,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -3,
+        2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -3,
+        4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -3,
+        4.834,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        -4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        -2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        0,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -1,
+        4.834,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        -4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        -2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        0,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        1,
+        4.834,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        3,
+        -4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        -2,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        3,
+        0,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        3,
+        2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        3,
+        4,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        3,
+        4.834,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        -4,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        -4,
+        3.2
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        -4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        -3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        -2,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        -2,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        -2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        -1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        0,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        0,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        -0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        2,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        2,
+        3.2
+      ],
+      "yaw": 180,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        4,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        5,
+        4,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        5,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        5,
+        4.877,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        -4,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        -4,
+        3.2
+      ],
+      "yaw": 270,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        -4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        -3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        -2,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        -2,
+        3.2
+      ],
+      "yaw": 180,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        -2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        -1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        0,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        0,
+        3.2
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        -0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        0.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        2,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        2,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        1.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        2.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        4,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        7,
+        4,
+        3.2
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        3.519,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bent",
+      "xyz": [
+        7,
+        4.481,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        7,
+        4.877,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -4.283,
+        0,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -7.958,
+        0,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -4.283,
+        2,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -7.958,
+        2,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -4.283,
+        4,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -7.958,
+        4,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        -3.727,
+        0,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        -3.727,
+        2,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Anchor",
+      "xyz": [
+        -4,
+        0,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -4.146,
+        2,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        -4.146,
+        4,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fluorite",
+      "xyz": [
+        -2.787,
+        -3.499,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        4.283,
+        -4,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        4.283,
+        -2,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        4.283,
+        0,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        7.958,
+        0,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        4.283,
+        2,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        7.958,
+        2,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        4.283,
+        4,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        7.958,
+        4,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        3.727,
+        0,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Seam",
+      "xyz": [
+        3.727,
+        2,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Anchor",
+      "xyz": [
+        4,
+        0,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        4.146,
+        2,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Rail",
+      "xyz": [
+        4.146,
+        4,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fluorite",
+      "xyz": [
+        2.787,
+        -3.499,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scarp",
+      "xyz": [
+        -7,
+        -0.728,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flight",
+      "xyz": [
+        -5,
+        -2.981,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "RopeBridge",
+      "xyz": [
+        0,
+        0,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Tarp",
+      "xyz": [
+        -5.917,
+        2.328,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Pallet",
+      "xyz": [
+        -5.917,
+        2.328,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Ashpit",
+      "xyz": [
+        -5.541,
+        0.338,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Kettle",
+      "xyz": [
+        -5.541,
+        0.338,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Coil",
+      "xyz": [
+        -4.846,
+        2.718,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -6.811,
+        -0.214,
+        3.525
+      ],
+      "yaw": -11,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -6.811,
+        -0.214,
+        4.362
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fluorite",
+      "xyz": [
+        -3.14,
+        2.987,
+        0.19
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Fluorite",
+      "xyz": [
+        1.39,
+        3.759,
+        0.161
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        -6.634,
+        -2.324,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "CaveMouth",
+      "xyz": [
+        6.002,
+        2.57,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        6,
+        -4,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        6,
+        -2,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        6,
+        0,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        6,
+        2,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Straight",
+      "xyz": [
+        6,
+        4,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fall",
+      "xyz": [
+        6.066,
+        3.674,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Stops",
+      "xyz": [
+        6,
+        -4.584,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Cart",
+      "xyz": [
+        6,
+        -2.013,
+        3.792
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        4.358,
+        -0.032,
+        4.807
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -4.288,
+        0.018,
+        4.772
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Spire",
+      "xyz": [
+        7.214,
+        -3.664,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Creepers",
+      "xyz": [
+        2.386,
+        4.197,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Gangway",
+      "xyz": [
+        0,
+        -2.063,
+        0.166
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Gangway",
+      "xyz": [
+        -2,
+        -2.063,
+        0.166
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Gangway",
+      "xyz": [
+        2,
+        -2.063,
+        0.166
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Ladder",
+      "xyz": [
+        3.479,
+        -1.479,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Marker",
+      "xyz": [
+        -6.522,
+        -4.415,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        6.921,
+        -2.433,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        6.878,
+        1.391,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    }
+  ]
+}

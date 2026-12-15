@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "cbe9746d6b82838d5ab3efdd218dd65c58241c8ffd0536e388755b1d80005ce5",
+    "bytes": 37173716,
+    "nodes": 44,
+    "meshes": 44,
+    "normalMaps": 11,
+    "triangles": 146376
+  },
+  "JunctionMine": {
+    "sha256": "4a73c27e30c75db417c0f68b9b49a026261918087c2d560ccefdd05de6d30589",
+    "bytes": 27408176,
+    "nodes": 146,
+    "meshes": 24,
+    "normalMaps": 9,
+    "triangles": 322804
+  },
+  "DeepShaft": {
+    "sha256": "869b35e0a3d0813b1d90d010f4b90e29e5659dfbcb74c59e18ccaf82fce98d0c",
+    "bytes": 27541348,
+    "nodes": 159,
+    "meshes": 26,
+    "normalMaps": 9,
+    "triangles": 299716
+  },
+  "Rift": {
+    "sha256": "5e3a58a1529ebf25d6b0456a56d9599f9524757407f2f3c3b1dc018dba74ba92",
+    "bytes": 34904720,
+    "nodes": 155,
+    "meshes": 29,
+    "normalMaps": 11,
+    "triangles": 420588
+  }
+}
