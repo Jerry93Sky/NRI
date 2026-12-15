@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "9b83920ae2ce91296259a25cdaca952c3c43ee78a3e8d6fff604bab876e20300",
+    "bytes": 46204300,
+    "nodes": 49,
+    "meshes": 49,
+    "normalMaps": 19,
+    "triangles": 563604
+  },
+  "Crosswing": {
+    "sha256": "bb988c5b6053caa8010aebc0575c78fc1655a88ffd86531913044e4c54767aa7",
+    "bytes": 33800692,
+    "nodes": 91,
+    "meshes": 26,
+    "normalMaps": 19,
+    "triangles": 1002018
+  },
+  "Mercer": {
+    "sha256": "814569533dd4e17fb4051be7f85e4324a6fe3fd667c0feea6d01ec1b9ddfdd96",
+    "bytes": 28911904,
+    "nodes": 100,
+    "meshes": 32,
+    "normalMaps": 19,
+    "triangles": 949548
+  },
+  "Wayfarer": {
+    "sha256": "cfceabaddc570f065f6c925e967dbd6edcca2f3ce3b79042dd20797c2044a6a5",
+    "bytes": 27823404,
+    "nodes": 112,
+    "meshes": 30,
+    "normalMaps": 19,
+    "triangles": 1013833
+  }
+}
