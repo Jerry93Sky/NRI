@@ -1,0 +1,42 @@
+{
+  "Modules": {
+    "sha256": "e494a0c32fd9db1a57ad4061ee1b723057d1d3b4dd36c6be616c2b31095b95b1",
+    "bytes": 48024108,
+    "nodes": 43,
+    "meshes": 43,
+    "normalMaps": 16,
+    "triangles": 310686
+  },
+  "Sanctum": {
+    "sha256": "ca1452992ffe80951b66b64db95c49e344bee231f6f707648bc3f5f0adffd92b",
+    "bytes": 28032504,
+    "nodes": 97,
+    "meshes": 16,
+    "normalMaps": 11,
+    "triangles": 498752
+  },
+  "Canal": {
+    "sha256": "e1dcbe4e3f4a18769a95451efcd2d7c71c5a9c12cefa362838fb44d6d0524a6c",
+    "bytes": 25818600,
+    "nodes": 114,
+    "meshes": 19,
+    "normalMaps": 11,
+    "triangles": 643208
+  },
+  "Zenith": {
+    "sha256": "1a46b1c24685512287542d81ed6864f4c6441ae4eef3244fbd1abfcf2224b014",
+    "bytes": 28520644,
+    "nodes": 121,
+    "meshes": 20,
+    "normalMaps": 11,
+    "triangles": 645840
+  },
+  "Wyrm": {
+    "sha256": "5b00b015c06368e0b30b4f900fa6c04d77184dd8a37b343bcaaf5e4915ff8f01",
+    "bytes": 27372452,
+    "nodes": 97,
+    "meshes": 16,
+    "normalMaps": 10,
+    "triangles": 339802
+  }
+}

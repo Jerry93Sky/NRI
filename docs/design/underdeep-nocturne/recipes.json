@@ -1,0 +1,4300 @@
+{
+  "Sanctum": [
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -2,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        0,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -2,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        0,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -4,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -2,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        0,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "LanternHall",
+      "xyz": [
+        -5.47,
+        4.14,
+        3.525
+      ],
+      "yaw": 15,
+      "layer": "Upper"
+    },
+    {
+      "module": "Spindle",
+      "xyz": [
+        -5.47,
+        4.14,
+        6.725
+      ],
+      "yaw": 15,
+      "layer": "Upper"
+    },
+    {
+      "module": "Stair",
+      "xyz": [
+        -4,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        -2.519,
+        -4.43,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Needle",
+      "xyz": [
+        -5.97,
+        -1.7,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Standard",
+      "xyz": [
+        -5.94,
+        -1.826,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        -2.84,
+        0.546,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Thicket",
+      "xyz": [
+        -5.89,
+        1.47,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Amethyst",
+      "xyz": [
+        -2.83,
+        5.04,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -6.86,
+        1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -6.86,
+        3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -6.86,
+        5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -1,
+        0.088,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "LanternHall",
+      "xyz": [
+        5.47,
+        4.14,
+        3.525
+      ],
+      "yaw": -15,
+      "layer": "Upper"
+    },
+    {
+      "module": "Spindle",
+      "xyz": [
+        5.47,
+        4.14,
+        6.725
+      ],
+      "yaw": -15,
+      "layer": "Upper"
+    },
+    {
+      "module": "Stair",
+      "xyz": [
+        4,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        2.519,
+        -4.43,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Needle",
+      "xyz": [
+        5.97,
+        -1.7,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Standard",
+      "xyz": [
+        5.94,
+        -1.826,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        2.84,
+        0.546,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Thicket",
+      "xyz": [
+        5.89,
+        1.47,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Amethyst",
+      "xyz": [
+        2.83,
+        5.04,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        6.86,
+        1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        6.86,
+        3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        6.86,
+        5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        1,
+        0.088,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        0,
+        4.98,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Dais",
+      "xyz": [
+        0,
+        3.34,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Weaver",
+      "xyz": [
+        0,
+        3.34,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Font",
+      "xyz": [
+        0,
+        -1.361,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        0,
+        -5.382,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Curtain",
+      "xyz": [
+        -2,
+        -0.154,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Curtain",
+      "xyz": [
+        0,
+        -0.154,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Curtain",
+      "xyz": [
+        2,
+        -0.154,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    }
+  ],
+  "Canal": [
+    {
+      "module": "Inlay",
+      "xyz": [
+        -7,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -7,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -7,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -7,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -7,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -7,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -7,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -7,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -7,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -5,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -5,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -5,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -5,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -5,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -5,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -5,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -5,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -5,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -3,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -3,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -3,
+        -3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -3,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -3,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -3,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -3,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -3,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -3,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -3,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -3,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        -3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        -1,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        1,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -1,
+        5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        -3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        -1,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        1,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        1,
+        5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        3,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        3,
+        -5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        3,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        3,
+        -3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        3,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        3,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        3,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        3,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        3,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        3,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        3,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        3,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        5,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        5,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        5,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        5,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        5,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        5,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        5,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        5,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        5,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        7,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        7,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        7,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        7,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        7,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        7,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        7,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        7,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        7,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "LanternHall",
+      "xyz": [
+        -5.89,
+        4.226,
+        3.525
+      ],
+      "yaw": 24,
+      "layer": "Upper"
+    },
+    {
+      "module": "Spindle",
+      "xyz": [
+        -5.89,
+        4.226,
+        6.725
+      ],
+      "yaw": 24,
+      "layer": "Upper"
+    },
+    {
+      "module": "Stair",
+      "xyz": [
+        -5,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        -2.382,
+        -0.147,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        -2.477,
+        4.073,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Silks",
+      "xyz": [
+        -6.899,
+        -3.994,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Vials",
+      "xyz": [
+        -6.899,
+        -3.994,
+        1.239
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Silks",
+      "xyz": [
+        -7.019,
+        1.379,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Vials",
+      "xyz": [
+        -7.019,
+        1.379,
+        4.439
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        -3.28,
+        -4.637,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        -3.28,
+        -4.637,
+        1.168
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -2.092,
+        -3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -2.092,
+        1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -2.092,
+        5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -3.916,
+        -3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "LanternHall",
+      "xyz": [
+        5.89,
+        4.226,
+        3.525
+      ],
+      "yaw": -24,
+      "layer": "Upper"
+    },
+    {
+      "module": "Spindle",
+      "xyz": [
+        5.89,
+        4.226,
+        6.725
+      ],
+      "yaw": -24,
+      "layer": "Upper"
+    },
+    {
+      "module": "Stair",
+      "xyz": [
+        5,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        2.382,
+        -0.147,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        2.477,
+        4.073,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Silks",
+      "xyz": [
+        6.899,
+        -3.994,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Vials",
+      "xyz": [
+        6.899,
+        -3.994,
+        1.239
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Silks",
+      "xyz": [
+        7.019,
+        1.379,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Vials",
+      "xyz": [
+        7.019,
+        1.379,
+        4.439
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        3.28,
+        -4.637,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lamp",
+      "xyz": [
+        3.28,
+        -4.637,
+        4.368
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        2.092,
+        -5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        2.092,
+        -3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        2.092,
+        1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        2.092,
+        5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        3.916,
+        -3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        3.916,
+        -5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Span",
+      "xyz": [
+        0,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Span",
+      "xyz": [
+        0,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Skiff",
+      "xyz": [
+        0.898,
+        -4.074,
+        0.193
+      ],
+      "yaw": 86,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pier",
+      "xyz": [
+        -1,
+        -5,
+        0.251
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bolts",
+      "xyz": [
+        -0.831,
+        -5.58,
+        0.413
+      ],
+      "yaw": -9,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bolts",
+      "xyz": [
+        3.015,
+        5.382,
+        3.525
+      ],
+      "yaw": 12,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crate",
+      "xyz": [
+        3.288,
+        4.495,
+        3.525
+      ],
+      "yaw": -8,
+      "layer": "Upper"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        -3.171,
+        3.432,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Standard",
+      "xyz": [
+        -3.239,
+        5.107,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Thicket",
+      "xyz": [
+        7.29,
+        5.38,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Skiff",
+      "xyz": [
+        0.433,
+        1,
+        0.193
+      ],
+      "yaw": 106,
+      "layer": "Ground"
+    }
+  ],
+  "Zenith": [
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        -5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        0,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        -5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        -5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        -3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        -3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        0,
+        -3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        -3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        -3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        -1,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        0,
+        -1,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -1,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        -1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        -1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -2,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        0,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        1,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -2,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        0,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        3,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        3,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        3,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        3,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -6,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -6,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -4,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -4,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        -2,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        -2,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        0,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        0,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        2,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        2,
+        5,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        4,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        4,
+        5,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bastion",
+      "xyz": [
+        6,
+        5,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Inlay",
+      "xyz": [
+        6,
+        5,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Stair",
+      "xyz": [
+        -4,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        -5.85,
+        -3.778,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Needle",
+      "xyz": [
+        -6,
+        -1.558,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Standard",
+      "xyz": [
+        -6,
+        -1.727,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Thicket",
+      "xyz": [
+        -6,
+        -5.168,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -6.916,
+        -5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -6.916,
+        -3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        -6.916,
+        -1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Stair",
+      "xyz": [
+        4,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        5.85,
+        -3.778,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Needle",
+      "xyz": [
+        6,
+        -1.558,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Standard",
+      "xyz": [
+        6,
+        -1.727,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Thicket",
+      "xyz": [
+        6,
+        -5.168,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        6.916,
+        -5,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        6.916,
+        -3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        6.916,
+        -1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Stair",
+      "xyz": [
+        -1,
+        4,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Dais",
+      "xyz": [
+        2.623,
+        4.19,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Orrery",
+      "xyz": [
+        2.623,
+        4.19,
+        7.175
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        1.85,
+        5.607,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        -0.92,
+        2.63,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        6.41,
+        2.472,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Font",
+      "xyz": [
+        -5.39,
+        3.01,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Portal",
+      "xyz": [
+        -5.138,
+        5.12,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Amethyst",
+      "xyz": [
+        -0.582,
+        -2.681,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        -0.582,
+        -2.681,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "LanternHall",
+      "xyz": [
+        5.58,
+        4.277,
+        6.725
+      ],
+      "yaw": -18,
+      "layer": "Roof"
+    },
+    {
+      "module": "Spindle",
+      "xyz": [
+        5.58,
+        4.277,
+        9.925
+      ],
+      "yaw": -18,
+      "layer": "Roof"
+    },
+    {
+      "module": "Chart",
+      "xyz": [
+        -2.924,
+        1.638,
+        3.525
+      ],
+      "yaw": 9,
+      "layer": "Upper"
+    },
+    {
+      "module": "Calendar",
+      "xyz": [
+        -1.529,
+        5.7,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Calendar",
+      "xyz": [
+        5.38,
+        1.48,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Lace",
+      "xyz": [
+        0.081,
+        0.103,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Thicket",
+      "xyz": [
+        -6.273,
+        1.415,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Wisp",
+      "xyz": [
+        -3.599,
+        5.274,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Curtain",
+      "xyz": [
+        2,
+        1.87,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Curtain",
+      "xyz": [
+        4,
+        1.87,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Curtain",
+      "xyz": [
+        6,
+        1.87,
+        6.725
+      ],
+      "yaw": 0,
+      "layer": "Roof"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        -2,
+        -0.142,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        0,
+        -0.142,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        2,
+        -0.142,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        -3,
+        -5,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        3,
+        -5,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        -3,
+        -3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        3,
+        -3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        -3,
+        -1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        3,
+        -1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    }
+  ],
+  "Wyrm": [
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        -5,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        0,
+        -5,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        4,
+        -5,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -6,
+        -3,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        -3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        -2,
+        -3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        0,
+        -3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Pool",
+      "xyz": [
+        2,
+        -3,
+        0.155
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        -3,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        6,
+        -3,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -6,
+        -1,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        -1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        -1,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        0,
+        -1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        2,
+        -1,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        -1,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        6,
+        -1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -6,
+        1,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -6,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        1,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -4,
+        1,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        0,
+        1,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        2,
+        1,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        6,
+        1,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -6,
+        3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -6,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        3,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -2,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        0,
+        3,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        0,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        2,
+        3,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        2,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        4,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        6,
+        3,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        6,
+        3,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -6,
+        5,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -6,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -4,
+        5,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -4,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        -2,
+        5,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        -2,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        0,
+        5,
+        0.0
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        0,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        2,
+        5,
+        0.0
+      ],
+      "yaw": 270,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        2,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        4,
+        5,
+        0.0
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        4,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bedrock",
+      "xyz": [
+        6,
+        5,
+        0.0
+      ],
+      "yaw": 180,
+      "layer": "Ground"
+    },
+    {
+      "module": "Shelf",
+      "xyz": [
+        6,
+        5,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -6,
+        5.47,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -4,
+        5.47,
+        3.525
+      ],
+      "yaw": -12,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fangs",
+      "xyz": [
+        -4,
+        5.54,
+        5.995
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -2,
+        5.47,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        0,
+        5.47,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fangs",
+      "xyz": [
+        0,
+        5.54,
+        5.995
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        2,
+        5.47,
+        3.525
+      ],
+      "yaw": -12,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        4,
+        5.47,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fangs",
+      "xyz": [
+        4,
+        5.54,
+        5.995
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        6,
+        5.47,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -6.481,
+        -3,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -6.481,
+        -1,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -6.481,
+        1,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        -6.481,
+        3,
+        3.525
+      ],
+      "yaw": 90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        6.481,
+        -3,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        6.481,
+        -1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        6.481,
+        1,
+        0.325
+      ],
+      "yaw": -90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Crag",
+      "xyz": [
+        6.481,
+        3,
+        3.525
+      ],
+      "yaw": -90,
+      "layer": "Upper"
+    },
+    {
+      "module": "Maw",
+      "xyz": [
+        0,
+        -4.679,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Flight",
+      "xyz": [
+        0,
+        0,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Skull",
+      "xyz": [
+        -3.917,
+        1.687,
+        3.525
+      ],
+      "yaw": 19,
+      "layer": "Upper"
+    },
+    {
+      "module": "Ribs",
+      "xyz": [
+        3.694,
+        -0.71,
+        0.325
+      ],
+      "yaw": 31,
+      "layer": "Ground"
+    },
+    {
+      "module": "Clutch",
+      "xyz": [
+        4.141,
+        3.676,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Hoard",
+      "xyz": [
+        -1.271,
+        4.489,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Hoard",
+      "xyz": [
+        -3.61,
+        4.283,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Coffer",
+      "xyz": [
+        1.411,
+        4.28,
+        3.525
+      ],
+      "yaw": -28,
+      "layer": "Upper"
+    },
+    {
+      "module": "Coffer",
+      "xyz": [
+        -2.177,
+        2.644,
+        3.525
+      ],
+      "yaw": 21,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fangs",
+      "xyz": [
+        -4.684,
+        -2.736,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Fangs",
+      "xyz": [
+        4.728,
+        1.117,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Fangs",
+      "xyz": [
+        -5.57,
+        3.26,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fangs",
+      "xyz": [
+        -3.982,
+        -0.586,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scorch",
+      "xyz": [
+        -2.169,
+        -0.471,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scorch",
+      "xyz": [
+        2.833,
+        2.721,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Scorch",
+      "xyz": [
+        -2.947,
+        1.138,
+        3.525
+      ],
+      "yaw": 0,
+      "layer": "Upper"
+    },
+    {
+      "module": "Fungi",
+      "xyz": [
+        3.84,
+        -3.43,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        -4.04,
+        -4.9,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Scree",
+      "xyz": [
+        1.981,
+        1.05,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        2,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        -2,
+        -2,
+        0.325
+      ],
+      "yaw": 0,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        -1,
+        -4.71,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    },
+    {
+      "module": "Bank",
+      "xyz": [
+        1,
+        -4.71,
+        0.325
+      ],
+      "yaw": 90,
+      "layer": "Ground"
+    }
+  ]
+}
