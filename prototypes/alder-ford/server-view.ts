@@ -1,3 +1,5 @@
+import { contact } from './furniture';
+import { riverbank } from './riverbank';
 import {finishPass} from './finish-pass';
 import {understory} from './understory';
 import {daylight} from './daylight';
@@ -12,7 +14,7 @@ import { fordPlan } from './ford-plan';
 import { studioLayer, type Layout } from './studio-layer';
 import { flat, demo, heightSampler } from './atlas';
 import { same, cell, terrain, edge, role, foundation, groundMap } from './world';
-import { field, model, paint, bridgeModel, tint } from './scenery';
+import { field, model, paint, tint } from './scenery';
 import { outdoorScale } from './dimensions';
 import { metre, sill } from './units';
 import {makeInn,innHeight} from './inn';
@@ -68,7 +70,7 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
     height = heightSampler(atlas, 1);
   const groundHeight = (x: number, z: number) =>
     ground.get(cell({ x: Math.floor(x), z: Math.floor(z) })) === 'bridge' ? deckHeight : height(x, z);
-  const bridge=bridgeModel(map);
+  const bridge=new T.Group();
   const props=environmentLayer(scene,blank?groundHeight:(x,z)=>innHeight(x,z)??groundHeight(x,z),bridge,blank);
   const floor=props.floor;
   setFootSurface(floor);
@@ -82,8 +84,12 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
   const inn=blank?undefined:makeInn(scene,canvas,()=>canvas.dataset.innModel==='fallback'?failed():schedule());
   const landscape=paint(map,false,height);
   const rail=landscape.getObjectByName('ford-parapet');
-  if(rail)bridge.add(rail);
+  if(rail){
+    rail.removeFromParent();
+    rail.traverse(n=>{if(n instanceof T.InstancedMesh)n.dispose()});
+  }
   scene.add(field,landscape,bridge,objects,staticParts);
+  const removeBank=blank?undefined:riverbank(scene,height,()=>{canvas.dataset.riverbank="ready";schedule()});
   if(!blank) scene.add(understory(ground,height,blank));
   for (const p of map) {
     if (terrain(p.kind) || role(p.kind) || edge(p.kind) || ground.get(cell(p))==='wood') continue;
@@ -99,7 +105,7 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
   air.bind(objects, map, [], scene);
   tint(false, 0, false);
   return {
-    air,objects,inn,
+    air,objects,inn,removeBank,
     props,
     floor,
     change(board: Board, snapshot: Snapshot) {
@@ -114,6 +120,12 @@ let raiderSource:Promise<()=>T.Object3D>|undefined;
 async function loadRaider(){
   const [{GLTFLoader},{clone}]=await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'),import('three/examples/jsm/utils/SkeletonUtils.js')]);
   const {scene}=await new GLTFLoader().loadAsync(new URL('./raider-v8.glb',import.meta.url).href);
+  // Match the hands to the darker ochre-green skin baked into the body atlas.
+  scene.traverse(n=>{
+    if(n instanceof T.Mesh && n.material instanceof T.MeshStandardMaterial && /^Hand\.[LR] skin$/.test(n.material.name)){
+      n.material.color.setRGB(.73,.59,.63);
+    }
+  });
   return ()=>clone(scene);
 }
 type Motion=(time:number,dt:number,distance:number,heading:number)=>void;
@@ -132,7 +144,7 @@ function raider(root:T.Group,fallback:Motion,refresh:()=>void):Motion{
       return (x:number)=>{joint.quaternion.copy(rest);joint.rotateX(x)};
     });
     for(const child of [...root.children])release(child);
-    root.add(figure);
+    root.add(figure,contact(.93,.68));
     root.userData.raider=true;
     refresh();
     let cycle=0,weight=0;
@@ -209,7 +221,7 @@ export function startVillage(
   const sun = new T.DirectionalLight('#ffe0ae', 3.13),
     rim = new T.DirectionalLight('#b4ccff', 0.34);
   sun.position.set(-10, 11, 6);
-  rim.position.set(6, 4, -12);
+  rim.position.set(8, 7, 11);
   sun.castShadow = !!settings.shadows;
   if (settings.shadows) {
     sun.shadow.mapSize.setScalar(settings.shadows);
@@ -625,7 +637,7 @@ export function startVillage(
       for(const {fill,line} of shapes){fill.geometry.dispose();line.geometry.dispose()}
       template.removeFromParent();surface.dispose();border.dispose();
       finish.dispose();fx.dispose();light.dispose();reflect.dispose();
-      land.inn?.dispose();land.props.clear();land.air.dispose();
+      land.removeBank?.();delete canvas.dataset.riverbank;land.inn?.dispose();land.props.clear();land.air.dispose();
       arc.geometry.dispose();arc.material.dispose();
       area.geometry.dispose();area.material.dispose();
       layer.dispose();

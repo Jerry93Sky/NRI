@@ -8,7 +8,7 @@ import { tint } from './scenery';
 
 const sunPath = {
   dawn:   {beam:0xffc48a, sky:0xb1caff, haze:0xd9c7bc, direct:2.1, ambient:1.04, x:-21,y:11,z:-18},
-  day:    {beam:0xffe0b0, sky:0xd0e7ff, haze:0xa3bbbe, direct:4.19,ambient:.91, x:-12,y:18,z:-15},
+  day:    {beam:0xffdfa8, sky:0xc2dcff, haze:0x9caeb4, direct:4.05,ambient:1.26, x:-15,y:17,z:-10},
   sunset: {beam:0xffad5c, sky:0x9bafff, haze:0xba8882, direct:2.5,ambient:.91, x:22,y:10,z:-17},
   night:  {beam:0x86b7ff, sky:0x738ddc, haze:0x314866, direct:1.04,ambient:.64, x:9,y:21,z:-20},
 };
@@ -83,9 +83,9 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
     sun.color.copy(light);
     sun.intensity=phase.direct*factor;
     dome.color.set(phase.sky);
-    dome.groundColor.set(night?0x695276:0x918597);
+    dome.groundColor.set(night?0x695276:0xab9987);
     dome.intensity=phase.ambient*(w==='storm'?.71:.97);
-    rim.intensity=night?.27:time==='day'?.38:.47;
+    rim.intensity=night?.27:time==='day'?.78:.47;
     rim.color.set(night?0x6ab4ff:0xffe6c1);
     fog.color.set(phase.haze);
     fog.near=w==='mist'?23:w==='storm'?28:35;
@@ -121,7 +121,7 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
       const p=lamps[i];
       if(!p){lamp.intensity=0;return}
       lamp.position.copy(p);
-      lamp.intensity=(night?1.95:sky.time==='day'?.7:1.16)*(.96+.04*Math.cos(time*8+i*4));
+      lamp.intensity=(night?1.95:sky.time==='day'?1.26:1.16)*(.96+.04*Math.cos(time*8+i*4));
     });
   }
   return {change,frame,get mode(){return modes[sky.weather]},get night(){return night},

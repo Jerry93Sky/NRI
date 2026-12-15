@@ -114,6 +114,22 @@ export function groom(short: boolean, tabletop=false) {
       lock(strand, j >= 52 ? 0.00065 + 0.0009 * q : 0.006 + 0.004 * q, 0.36 + 0.59 * random());
     }
   }
+  // Three plaits pass over and under each other along a lock at the temple.
+  // Use the same strand batch and pigment as the crown.
+  if(!short) for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      const path:T.Vector3[]=[];
+      const steps=tabletop?42:66;
+      for(let j=0;j<=steps;j++){
+        const f=j/steps, phase=f*PI*15+i*2*PI/3;
+        const width=.011*(1-.38*f);
+        path.push(v(side*(.109+.104*f+.014*sin(f*PI*3)+width*sin(phase)),
+           .109-f*.49,
+           .106+f*.132-.038*sin(f*PI*1.45)+.006*cos(phase*2)));
+      }
+      lock(path,.0085,.78+.17*i);
+    }
+  }
   // Off-centre fringe. Each wisp leaves the part and disappears behind the temple.
   for (let j = 0; j < 110; j++) {
     const t = j / 109,
@@ -200,9 +216,11 @@ export function groom(short: boolean, tabletop=false) {
    #include <color_fragment>
    float u=fibre.x+.012*sin(9.*fibre.y);
    float thread=.23*sin(43.*u)+.18*sin(92.*u)+.13*sin(147.*u);
-   diffuseColor.rgb*=.85+thread*(1.-smoothstep(.01,.1,fwidth(u)));
+   float dye=.64+.41*smoothstep(0.,.42,fibre.y);
+   diffuseColor.rgb*=dye*(.9+thread*(1.-smoothstep(.01,.1,fwidth(u))));
    `,
       );
   };
+  mat.customProgramCacheKey=()=> 'woven-hair-v3';
   return new T.Mesh(g, mat);
 }

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ольховый брод · R9.1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1440px,96%);color:#e6dfcd;background:#10181a;font:16px/1.5 system-ui}
+header{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:24px 0}
+h1,h2{font:normal clamp(27px,3vw,44px) Georgia,serif;margin:3px 0}
+small{color:#d8b576;text-transform:uppercase;letter-spacing:.13em}
+nav{display:flex;flex-wrap:wrap;gap:5px}
+button{color:#ffeac4;font:inherit;background:#18282c;cursor:pointer;padding:9px 16px;border:1px solid #6c664e;border-radius:4px}
+button[aria-pressed=true]{color:#102024;background:#eed7a9}
+figure{margin:0;position:relative;--split:45%;background:#16272b;overflow:hidden;border:1px solid #71674e}
+figure img,section img,video{display:block;width:100%}
+#previous{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure::after{position:absolute;content:"";top:0;bottom:0;left:var(--split);width:2px;background:#ffedc8;box-shadow:0 0 5px #000;pointer-events:none}
+input{width:100%;margin:12px 0;accent-color:#e1c48b;cursor:ew-resize}
+span{position:absolute;top:10px;padding:3px 11px;background:#0b1417de;border-radius:2px}
+#old{left:10px}#new{right:10px}
+p{margin:0;color:#c6c2b9}
+section{margin:32px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(480px,100%),1fr));gap:18px}
+h2{font-size:23px;margin-bottom:12px}
+a{color:#e6ce95}
+</style>
+<header><div><small>Everdoor &nbsp; / &nbsp; После дождя</small><h1>Ольховый брод</h1></div>
+<nav aria-label="Ракурс"><button aria-pressed="true" data-view="FORD">Переправа</button><button aria-pressed="false" data-view="PARTY">Герои</button><button aria-pressed="false" data-view="FACE">Портрет</button></nav></header>
+<figure><img id="current" src="R91_FORD.png" alt="Новая версия"><img id="previous" src="R91_FORD_BEFORE.png" alt="Предыдущая версия">
+<span id="old">R9</span><span id="new">R9.1</span></figure>
+<input type="range" min="0" max="100" value="45" aria-label="Доля предыдущей версии">
+<p>Передвиньте ползунок, чтобы сравнить кадры. Стол снят на профиле 3D Medium. Портрет снят в примерочной.</p>
+<section><div><h2>Художественный ориентир</h2><a href="R8_TARGET.png"><img src="R8_TARGET.png" alt="Согласованный концепт"></a></div>
+<div><h2>Проход по мосту в игре</h2><video controls preload="metadata" poster="R91_STANDING.png" src="R91_WALK.webm"></video></div></section>
+<script>
+const range=document.querySelector('input'),figure=document.querySelector('figure');
+range.oninput=()=>figure.style.setProperty('--split',range.value+'%');
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{
+  for(const item of document.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
+  const view=button.dataset.view;
+  document.querySelector('#previous').src='R91_'+view+'_BEFORE.png';
+  document.querySelector('#current').src='R91_'+view+'.png';
+};
+</script>
+</html>

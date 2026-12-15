@@ -14,6 +14,17 @@ function decode(path){
   return {doc,bin};
 }
 
+const bank=decode('prototypes/alder-ford/riverbank.glb').doc;
+assert.deepEqual(bank.meshes.map(m=>m.name).sort(),['Fern','Loosestrife','Schist0','Schist1','Schist2']);
+for(const {primitives} of bank.meshes){
+  assert.equal(primitives.length,1);
+  const {attributes,indices}=primitives[0];
+  const count=bank.accessors[attributes.POSITION].count;
+  assert.equal(bank.accessors[attributes.COLOR_0].count,count);
+  assert.equal(bank.accessors[attributes.NORMAL].count,count);
+  assert.ok(bank.accessors[indices].count <= 3*2400);
+}
+
 const dir='apps/web/public/ford/';
 const catalog=Object.entries(furnitureBounds).flatMap(([name,b])=>b.light?[name+'On',name+'Off']:[name]);
 assert.deepEqual(readdirSync(dir).filter(f=>f.endsWith('.glb')).sort(),catalog.map(n=>n+'.glb').sort());
@@ -41,4 +52,4 @@ for(const hand of ['Hand.L','Hand.R']){
   }
   assert.ok(red.size>2,hand+' has lost its nail and skin colours');
 }
-console.log(catalog.length+' variants, previews, shared textures and both skinned V8 hands passed');
+console.log(catalog.length+' variants, five bank meshes, previews, shared textures and both skinned V8 hands passed');

@@ -95,10 +95,13 @@ oakFinish.onBeforeCompile=shader=>{
     .replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 oak=texture2D(fordAtlas,grainUV).rgb;
-      float puddle=pool(timberPos.xz)*damp;
-      diffuseColor.rgb*=oak*vec3(1.09,1.27,1.55)*(1.-damp*.21);
+      // Water gathers along the fibres, broken at raised bands of latewood.
+      float basin=pool(timberPos.xz*vec2(.91,.67)+oak.g*.083);
+      float puddle=smoothstep(.16,.71,basin+.36*(.11-oak.g))*damp;
+      float grain=texture2D(fordAtlas,grainUV+vec2(0.,.0012)).g-oak.g;
+      diffuseColor.rgb*=oak*vec3(1.14,1.24,1.49)*(1.-damp*.27)*(1.+1.45*grain);
       float stain=1.-smoothstep(-.44,-.13,timberPos.y+oak.g*.32);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.29,.51,.31),stain);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.21,.41,.27),stain);
       float lichen=smoothstep(.22,.38,oak.g)*smoothstep(.76,.97,pool(timberPos.zx*2.7));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.117,.134,.051),lichen*.69);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.77,.84),frost*smoothstep(.02,.19,oak.g)*.79);
@@ -109,7 +112,11 @@ oakFinish.onBeforeCompile=shader=>{
     `)
     .replace('#include <opaque_fragment>',`
       outgoingLight*=canopy(timberPos.xz);
-      outgoingLight+=skyGleam(timberPos.xz,oak.g*15.)*(puddle*.49+damp*.032)*smoothstep(.48,.97,abs(inverseTransformDirection(normal,viewMatrix).y));
+      float faceUp=smoothstep(.48,.97,inverseTransformDirection(normal,viewMatrix).y);
+      float film=puddle*faceUp*(.57+.43*canopy(timberPos.xz));
+      vec3 glint=skyGleam(timberPos.xz,oak.g*7.+grain*3.);
+      outgoingLight=mix(outgoingLight,glint*vec3(.69,.85,.96),film*.59);
+      outgoingLight+=glint*(damp*.041+film*.14)*faceUp;
       #include <opaque_fragment>
     `);
 };

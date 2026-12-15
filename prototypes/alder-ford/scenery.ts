@@ -490,18 +490,22 @@ material.onBeforeCompile = (shader, renderer) => {
     groundTex.rgb*=1.-.52*cover.b;
     groundTex.rgb*=1.-.085*verge;
 
-    vec2 street=(g+vec2(.007*sin(g.y*5.),.013*cos(g.x*4.)))*vec2(.315,.632);
+    vec2 street=(g+vec2(.014*sin(g.y*5.),.016*cos(g.x*4.)))*vec2(.427,.764);
     vec2 atlasUV=vec2(street.x,.004+.489*(1.-abs(mod(street.y,2.)-1.)));
     vec3 slabs=texture2D(fordAtlas,atlasUV).rgb;
     float cobbles=smoothstep(.22,.88,cover.a+grit*.16)*step(.89,panel);
     cobbles=max(cobbles,verge*.86);
-    float wet=pool(g+.07*grit)*damp*cobbles;
-    groundTex.rgb=mix(groundTex.rgb,slabs*vec3(1.,1.05,1.14)*(.91+.42*variation),cobbles);
-    groundTex.rgb*=mix(vec3(1.),vec3(.62,.85,.82),lawn)* (1.-.24*damp);
+    float seams=1.-smoothstep(.043,.173,slabs.g);
+    float wet=pool(g*.73+.08*grit)*damp*cobbles;
+    float moss=cobbles*seams*smoothstep(.12,.81,variation+.41*verge+grassScan.g*.75);
+    groundTex.rgb=mix(groundTex.rgb,slabs*vec3(.86,.99,1.14)*(.78+.53*variation),cobbles);
+    groundTex.rgb*=mix(vec3(1.),vec3(.57,.91,.86),lawn)* (1.-.24*damp);
+    groundTex.rgb=mix(groundTex.rgb,vec3(.083,.102,.042)*(.67+grassScan.g),.64*moss);
+    groundTex.rgb*=1.-.33*wet;
     groundTex.rgb=mix(groundTex.rgb,vec3(.72,.79,.87),frost*(.72+.26*grit-.42*cobbles));
     vec2 curl=vec2(sin(29.*g.x+5.*wobble.x),cos(31.*g.y+4.*wobble.y));
     float foamRim=1.-smoothstep(.0,.11,abs(cover.r-.59+.083*curl.y+.03*curl.x));
-    current*=vec3(.21,.56,.47);
+    current*=vec3(.153,.464,.415);
     current+=vec3(.035,.17,.122)*shoal + vec3(.36,.39,.39)*foamRim*(.25+.75*crest);
 
     float rapid=abs(sin(g.x*13.+clock*.97+sin(g.y*3.1-clock*.6)+eddy.r*6.));
@@ -511,11 +515,15 @@ material.onBeforeCompile = (shader, renderer) => {
       vec2 relative=g-piers.xy;
       float bay=clamp(floor((relative.x+1.9)/.76+.5),0.,5.);
       vec2 column=vec2(relative.x+1.9-bay*.76,abs(relative.y)-1.41);
-      float radius=length(column*vec2(1.,.76));
+      float downstream=max(column.y,0.);
+      column.x+=downstream*(.095*sin(clock*1.7+bay*2.35+g.y*4.)+.037*curl.y);
+      float radius=length(column*vec2(1.,.78));
       float phase=radius*39.-clock*4.+curl.y*.94+eddy.x*15.+ripple.g*7.;
       float ring=smoothstep(.71,.99,sin(phase));
       float wash=1.-smoothstep(.07,.38+eddy.g*.39,radius);
-      froth=(.086+ring*.59+crest*.48)*wash;
+      float tail=abs(abs(column.x)-.053-.129*downstream+eddy.r*.055);
+      float wake=(1.-smoothstep(.0,.096,tail))*(1.-smoothstep(.18,1.21,downstream))*step(0.,column.y);
+      froth=(.058+ring*.38+crest*.39)*wash + wake*(.058+.33*crest+.19*lace);
       current*=1.-.44*(1.-smoothstep(1.3,1.81,abs(relative.y)))*(1.-smoothstep(1.75,2.1,abs(relative.x)));
     }
     diffuseColor*=mix(groundTex,vec4(current,1.),water);
@@ -527,7 +535,7 @@ material.onBeforeCompile = (shader, renderer) => {
       #include <normal_fragment_maps>
       vec2 relief=(texture2D(meadowNormals,sod).xy-.5)*lawn+(texture2D(soilNormals,silt).xy-.5)*(verge+.65*exposed);
       vec2 chips=vec2(texture2D(fordAtlas,atlasUV+vec2(.0018,0.)).g,texture2D(fordAtlas,atlasUV+vec2(0.,.0018)).g)-slabs.gg;
-      relief+=chips*cobbles*2.9*(1.-wet);
+      relief+=chips*cobbles*3.85*(1.-wet);
       normal=normalize(normal+mat3(viewMatrix)*vec3(relief.x,0.,relief.y)*.86);
       vec3 flowNormal=normalize(vec3(.33*(eddy.x-ripple.x),1.,.51*(eddy.y-ripple.y)));
       normal=normalize(mix(normal,mat3(viewMatrix)*flowNormal,water));
@@ -544,7 +552,12 @@ material.onBeforeCompile = (shader, renderer) => {
         `
 
  outgoingLight*=canopy(worldXZ);
- outgoingLight+=skyGleam(g,slabs.g*16.)*(wet*.44+.027*damp*cobbles);
+ outgoingLight+=skyGleam(g,slabs.g*9.)*(wet*.49+.024*damp*cobbles);
+ // Warm, broken highlights below the windows on the south face of the inn.
+ vec2 nearInn=vec2(max(abs(g.x+5.25)-3.36,0.),max(g.y-.22,0.));
+ float windowBand=pow(.5+.5*cos(g.x*6.86+grit*.65),7.);
+ float amber=exp(-dot(nearInn,nearInn)*.67)*step(-.05,g.y);
+ outgoingLight+=vec3(.68,.27,.059)*amber*windowBand*cobbles*damp*(wet+.065)*(.36+.77*seams);
  if(water>.01){
     vec3 skySpec=skylight*(.008+.035*crest);
     if(hasMirror>.5) {
@@ -555,7 +568,7 @@ material.onBeforeCompile = (shader, renderer) => {
     }
     outgoingLight+=water*skylight*vec3(.69,.85,.82)*(froth+foamRim*(.15+.29*crest));
     outgoingLight+=skySpec*water*(.72-.33*shoal);
-    outgoingLight+=water*skylight*lace*crest*crest*.35;
+    outgoingLight+=water*skylight*lace*crest*crest*.54;
  }
  vec2 distGrid=abs(fract(worldXZ+.5)-.5)/max(fwidth(worldXZ),vec2(.0001));
  float line=1.-smoothstep(.0,.85,min(distGrid.x,distGrid.y));

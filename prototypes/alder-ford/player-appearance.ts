@@ -1,3 +1,5 @@
+import { eyelids } from './player-lids';
+import { playerMaterial } from './player-finishes';
 import * as T from 'three';
 import { anatomy } from './anatomy';
 import { traveller } from './actors';
@@ -185,7 +187,32 @@ export function heroRig(s:HeroLook) {
   const original=mesh.geometry.attributes.color;
   fitBoots(mesh,s);
   mesh.userData.unique=true;
-  const {details,locks}=pigmentHero(s,rig,mesh,original,tones[s.cloth],hairs[s.hair]);
+  const {details,locks,iris,skin}=pigmentHero(s,rig,mesh,original,tones[s.cloth],hairs[s.hair]);
+  // Match the creation portrait, retaining the shared skinned base and its visibility shader.
+  const finish=playerMaterial(mesh.material as T.MeshStandardMaterial);
+  finish.iris.copy(iris);
+  const lids=eyelids(!!s.gender);
+  lids.mesh.userData.unique=lids.mesh.userData.ownMaterial=true;
+  lids.mesh.material.color.copy(skin);
+  rig.head.add(lids.mesh);
+  const update=rig.update;
+  let lastBlink=0;
+  const phase=s.race*.93+s.eyes*.38+s.face*1.14;
+  rig.update=(time,dt,distance,dir)=>{
+    update(time,dt,distance,dir);
+    const alive=1-(rig.root.userData.down??0);
+    const t=time+phase;
+    const blink=1-alive*Math.min(1,Math.abs((t%4.91)-3.4)/.125);
+    if(blink!==lastBlink){lids.blink(blink);lastBlink=blink}
+    finish.gaze.set(alive*.0012*Math.sin(t*.83),alive*.0004*Math.sin(t*1.47));
+    rig.head.rotation.z=0;
+    if(!rig.root.userData.combat && distance<.001){
+      rig.head.rotation.y+=alive*.073*Math.sin(t*.92);
+      rig.head.rotation.z+=alive*.017*Math.sin(t*1.3);
+    }
+  };
+  mesh.material=finish.mat;
+  mesh.userData.ownMaterial=true;
   details.traverse(n=>{if(n instanceof T.Mesh){n.userData.unique=true;n.userData.ownMaterial=true}});
   if(s.cut!==2){
     let template=hairTemplates.get(s.cut);
@@ -193,6 +220,7 @@ export function heroRig(s:HeroLook) {
     const hair=template.clone();
     hair.material=template.material.clone();
     hair.material.onBeforeCompile=template.material.onBeforeCompile;
+    hair.material.customProgramCacheKey=template.material.customProgramCacheKey;
     hair.material.color.copy(locks);
     hair.userData.ownMaterial=true;
     rig.head.add(hair);

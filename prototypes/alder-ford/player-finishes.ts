@@ -1,5 +1,5 @@
 import * as T from 'three';
-const loader = new T.TextureLoader();
+const loader = typeof document==='undefined'?{loadAsync:async (_url:string)=>new T.Texture()}:new T.TextureLoader();
 export const [faceAtlas, textile] = await Promise.all([
   loader.loadAsync(new URL('../player-creator/complexion.png', import.meta.url).href),
   loader.loadAsync(new URL('../player-creator/costume.png', import.meta.url).href),
@@ -45,22 +45,32 @@ export function playerMaterial(base: T.MeshStandardMaterial) {
     float socketEdge=smoothstep(.73,1.14,length(eyelid/vec2(.024,.009)));
     float lash=1.-smoothstep(.65,1.1,length(eyelid/vec2(.025,.010)));
     vec3 detailFace=texture2D(skinAtlas,vec2(tx/1774.,1.-ty/887.)).rgb;
-    float occlusion=1.-.24*smoothstep(.055,.108,ax)-.17*smoothstep(.1,.18,h);
-    albedo=mix(albedo,mix(vec3(.122,.044,.026),detailFace,socketEdge)*occlusion,coverageFace);
-    albedo*=1.-.42*lash;
+    float occlusion=1.-.17*smoothstep(.055,.108,ax)-.14*smoothstep(.1,.18,h);
+    float malarTint=1.-smoothstep(.008,.053,length((vec2(ax,h)-vec2(.055,.006))*vec2(.93,1.52)));
+    float bridge=1.-smoothstep(.001,.017,length(vec2(ax,(h-.025)*.31)));
+    float contour=smoothstep(.0,.13,headPos.z);
+    detailFace*=mix(vec3(1.),vec3(1.17,.958,.94),malarTint);
+    detailFace+=vec3(.039,.023,.014)*bridge*contour;
+    float lip=1.-smoothstep(.4,1.,length(vec2(ax/.041,(h-mouthY)/.013)));
+    detailFace*=mix(vec3(1.),vec3(1.14,.86,.92),lip*(1.-beard*.7));
+    albedo=mix(albedo,mix(vec3(.159,.066,.044),detailFace,socketEdge)*occlusion,coverageFace);
+    albedo*=1.-.34*lash;
+    float pores=fract(sin(dot(floor(headPos.xy*1067.),vec2(12.9898,78.233)))*43758.545);
+    float crisp=1.-smoothstep(.00045,.0018,length(fwidth(headPos)));
+    albedo*=1.+(pores-.5)*.084*coverageFace*crisp;
     albedo=mix(albedo,vec3(.08,.017,.012),.8*(1.-smoothstep(.73,1.,length(vec2(ax/.04,(h-mouthY)/.0027))))*coverageFace);
     diffuseColor.rgb*=mix(vec3(1.),albedo,skin);
     if(eye>.5){
      vec2 ball=vec2((headPos.x-sign(headPos.x)*mix(.04327,.04397,beard)),h-.044);
      ball.y+=.001*beard-.0009;ball-=gaze;
-     float radius=length(ball);
+     float radius=length(ball)*1.055;
      float phase=atan(ball.y,ball.x);
      vec3 irisTint=irisTone*(.65+.24*sin(47.*phase)+.17*cos(81.*phase+500.*radius));
      irisTint*=.55+.6*smoothstep(.001,.006,radius);
      irisTint=mix(irisTint,vec3(.013,.009,.006),smoothstep(.006,.008,radius));
      irisTint=mix(vec3(.004),irisTint,smoothstep(.0027,.0034,radius));
-     diffuseColor.rgb=(.79-.48*smoothstep(.0,.005,ball.y))*mix(irisTint,vec3(.41,.36,.33),smoothstep(.0082,.009,radius));
-     diffuseColor.rgb+=vec3(.81)* (1.-smoothstep(.0006,.0014,length(ball-vec2(-.002,.0028))));
+     diffuseColor.rgb=(.79-.48*smoothstep(.0,.005,ball.y))*mix(irisTint,vec3(.338,.283,.255),smoothstep(.0082,.009,radius));
+     diffuseColor.rgb+=vec3(.68)* (1.-smoothstep(.0006,.00125,length(ball-vec2(-.002,.0028))));
     }
     `,
         )
@@ -90,9 +100,10 @@ export function playerMaterial(base: T.MeshStandardMaterial) {
       float fade=1.-smoothstep`,
         )
         .replace('1.-.39*socket*frontal', '1.-.26*socket*frontal')
-        .replace('brow*.49', 'brow*.85')
+        .replace('brow*.49', 'brow*.62')
+        .replace('outgoingLight+=skin*edgeGlow', 'outgoingLight+=skin*(.097*diffuseColor.rgb+.016*vec3(1.,.51,.39)); outgoingLight+=skin*edgeGlow')
         .replace('.86-.33*skin-.41*hair-.68*eye', '.8-.20*skin-.43*hair-.68*eye');
   };
-  mat.customProgramCacheKey = () => 'player-atelier-v2';
+  mat.customProgramCacheKey = () => 'player-atelier-v3';
   return { mat, iris, gaze };
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## R9.1 · 2026-12-15
+
+[Alder Ford after the rain](docs/releases/R91_AFTER_RAIN.md) brings five original Blender meshes, shared visual and walkable deck geometry, updated hero finishes, revised light and water, and reproducible visual checks.
+
 ## R9 · 2026-12-15
 
 [Integrated Alder Ford catalog](docs/releases/R9_INTEGRATION.md), 51 runtime model variants, shared movement footprints, Dusk cutaway for building, Raider with V8 hands, embroidered cloaks and creature motion.

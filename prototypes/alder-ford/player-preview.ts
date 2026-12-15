@@ -17,11 +17,11 @@ export function preview(canvas: HTMLCanvasElement) {
     camera = new T.PerspectiveCamera(26, 1, 0.02, 16);
   const pivot = new T.Group();
   scene.add(pivot);
-  scene.add(new T.HemisphereLight('#fff1dc', '#b5b4aa', 1.05));
+  scene.add(new T.HemisphereLight('#fff0d9', '#c4b8af', 1.24));
   for (const [color, power, x, y, z] of [
-    ['#fff1d9', 2.75, 4, 4, 4],
+    ['#fff2e5', 2.65, 4, 3, 5],
     ['#ffcf91', 4.2, 1, 2, -3],
-    ['#abd9ff', 1.38, -3, 1, 0.6],
+    ['#acd6ff', 1.58, -3, 1, 1.35],
   ] as const) {
     const l = new T.DirectionalLight(color, power);
     l.position.set(x, y, z);

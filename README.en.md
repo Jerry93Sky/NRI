@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R9.1 · After the rain](docs/releases/R91_AFTER_RAIN.md) updates the timber bridge, banks, hero materials and light in Alder Ford. The report includes before and after frames and a video of the crossing.
+
 In the Alder Ford 3D editor, choose Build → Library → Interior (Строить → Библиотека → Интерьер) for [41 furnishings including ten lights and fireplaces](docs/releases/R9_INTEGRATION.md). The village also features an updated inn, cloaks and playable Raider mesh.
 
 Alder Ford village now includes the [Dusk inn](docs/releases/ALDER_INN.md). Open the door near a hero and enter together on the same board.

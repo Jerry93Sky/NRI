@@ -512,6 +512,11 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
   if (look === 'reed') root.scale.y *= 0.95;
   root.rotation.y = i === 1 ? -0.65 : -0.17;
   root.add(contact(0.99, 0.74));
+  const soles=limbs.map(()=>{
+    const shade=contact(.39,.55);
+    root.add(shade);
+    return shade;
+  });
   let drape=0, twist=0;
   let phase = 0,
     walk = 0,
@@ -616,6 +621,13 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       const support =
         1 - T.MathUtils.smoothstep(Math.max(down * 2, block, windup, lunge, recoil, evade), 0, 0.76);
       const targets = limbs.map(({ side }) => footTarget(root, side, phase, walk, brace, cadence));
+      for(let j=0;j<targets.length;j++){
+        const sole=soles[j], target=targets[j];
+        const x=limbs[j].side*.107+target.lateral,z=target.depth+.044;
+        sole.visible=down<.5;
+        sole.position.set(x,groundDelta(root,x,z)+.011,z);
+        sole.rotation.x=-Math.PI*.5+target.pitch;
+      }
       pelvis.position.y = T.MathUtils.lerp(
         pelvis.position.y,
         Math.min(pelvis.position.y, targets[0].maxY, targets[1].maxY),

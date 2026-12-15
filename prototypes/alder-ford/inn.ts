@@ -47,7 +47,7 @@ async function decode(){
    geo.setAttribute('color',new T.BufferAttribute(rgb,3,true));
    geo.computeVertexNormals();geo.computeBoundingSphere();
    const material=new T.MeshStandardMaterial({map:textures.get(mat)??null,vertexColors:true,
-     roughness:.88,side:T.DoubleSide,emissive:mat==='glass'?0xeb8d36:0,emissiveIntensity:.42});
+     roughness:.88,side:T.DoubleSide,emissive:mat==='glass'?0xff8a26:0,emissiveIntensity:.82});
    const mesh=new T.Mesh(geo,material);
    mesh.name=part;mesh.receiveShadow=mesh.castShadow=true;
    template.add(mesh);
