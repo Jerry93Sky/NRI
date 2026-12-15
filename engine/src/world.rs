@@ -1,0 +1,415 @@
+use crate::land::{bank, height};
+use glam::*;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+pub const LAMP: usize = 11;
+pub const TOOLS: [usize; 9] = [8, 9, 10, LAMP, 5, 15, 16, 17, 18];
+const SCALES: [f32; 9] = [0.715, 0.725, 0.85, 1., 0.62, 0.5, 0.5, 0.5, 0.5];
+#[derive(Clone, Copy, Serialize, Deserialize)]
+pub struct Item {
+    pub id: usize,
+    pub p: Vec3,
+    pub scale: f32,
+    pub angle: f32,
+    pub flag: f32,
+    pub brightness: f32,
+}
+fn item(id: usize, x: f32, z: f32, scale: f32, angle: f32) -> Item {
+    Item {
+        id,
+        p: vec3(x, height(x, z), z),
+        scale,
+        angle,
+        flag: 0.,
+        brightness: 1.,
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Save {
+    pub heroes: [Vec2; 2],
+    pub active: usize,
+    pub night: bool,
+    pub props: Vec<Item>,
+}
+pub struct World {
+    pub save: Save,
+    pub time: f32,
+    pub dark: f32,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub focus: Vec3,
+    pub zoom: f32,
+    pub aspect: f32,
+    pub cursor: Vec2,
+    pub show: bool,
+    pub tool: Option<usize>,
+    pub turn: f32,
+    pub msg: String,
+    pub until: f32,
+    pub yaw_hero: [f32; 2],
+    pub follow: bool,
+    pub scenery: Vec<Item>,
+    pub goal: Option<Vec2>,
+    pub walking: bool,
+}
+fn props() -> Vec<Item> {
+    let mut out = vec![
+        item(0, 0., 0., 1., 0.),
+        item(14, 0., 0., 1., 0.),
+        item(1, 0., 0., 1., 0.),
+    ];
+    for (id, x, z, s, a) in [
+        (2, -12.4, -4.2, 0.53, 0.42),
+        (3, -5.7, -10.2, 0.56, -0.11),
+        (4, 10., -6., 0.56, -0.14),
+        (2, 13.8, -1.2, 0.52, -1.4),
+        (2, 13.2, 7.9, 0.51, -1.9),
+        (5, 6.83, -0.93, 0.62, 0.18),
+        (6, 10.48, -0.97, 0.61, -0.42),
+        (7, 11.02, 4.79, 0.58, -1.49),
+    ] {
+        out.push(item(id, x, z, s, a))
+    }
+    for (x, z) in [
+        (0., 0.61),
+        (0.019, 4.49),
+        (5.7, 0.58),
+        (5.68, 4.37),
+        (-8.8, 0.33),
+        (-2.1, 0.37),
+        (7.98, -1.7),
+        (9.67, 4.79),
+        (-10., -2.),
+        (-4., -7.),
+        (8.76, -3.69),
+    ] {
+        out.push(item(LAMP, x, z, 1., 0.));
+    }
+    for (x, z) in [
+        (-8.2, 0.28),
+        (-7.73, 0.34),
+        (-8., 0.78),
+        (6.13, 0.32),
+        (9.64, 0.031),
+        (11.64, 3.54),
+    ] {
+        out.push(item(8, x, z, 0.64, 0.))
+    }
+    for (j, (x, z)) in [
+        (-10., 0.21),
+        (-12., 2.),
+        (-13., -8.),
+        (-8.99, -7.2),
+        (-2.36, -7.46),
+        (-0.47, -3.49),
+        (-0.71, -0.697),
+        (-8.9, 6.96),
+        (-11., 5.8),
+        (-13., 7.),
+        (-6.64, 10.24),
+        (6.18, -4.62),
+        (6.423, -7.3),
+        (11.657, 1.719),
+        (12.48, -3.47),
+        (10.31, 7.14),
+        (5.9, 7.56),
+        (4.87, 8.94),
+        (-2.51, 10.36),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut t = item(10, x, z, 0.73 + (j % 5) as f32 * 0.094, j as f32 * 1.72);
+        t.brightness = 0.64 + (j % 4) as f32 * 0.18;
+        out.push(t)
+    }
+    for i in 0..103 {
+        let a = i as f32 * 2.4;
+        let r = 15.5 + (i % 6) as f32 * 1.16;
+        let x = a.sin() * r;
+        let z = a.cos() * r;
+        if (x - bank(z) - 3.).abs() > 3. {
+            out.push(item(10, x, z, 1. + (i % 4) as f32 * 0.183, a));
+        }
+    }
+    out
+}
+fn radius(id: usize) -> f32 {
+    match id {
+        8 | 9 => 0.247,
+        10 => 0.38,
+        LAMP => 0.14,
+        5..=7 => 1.39,
+        15..=18 => 0.49,
+        _ => 0.,
+    }
+}
+fn free(p: Vec2, r: f32, items: impl Iterator<Item = Item>) -> bool {
+    let x = p.x;
+    let z = p.y;
+    if !p.is_finite() || x.abs() > 14.5 - r || z.abs() > 14.5 - r {
+        return false;
+    }
+    let river = (x - bank(z) - 3.).abs();
+    if river < 2.04 + r && (z - 2.5).abs() > 1.4 - r {
+        return false;
+    }
+    if (x - 3.).abs() < 2.69 + r && ((z - 2.5).abs() - 1.5).abs() < r + 0.06 {
+        return false;
+    }
+    if x > -9.05 - r && x < -1.95 + r && z > -6.07 - r && z < 0.025 + r
+        || p.distance(vec2(8.5, 2.5)) < 0.84 + r
+    {
+        return false;
+    }
+    for t in items {
+        let d = p - t.p.xz();
+        let local = (Mat2::from_angle(t.angle) * d).abs();
+        if t.id == 17 && r < 0.2 && local.x < 0.244 - r * 0.69 {
+            continue;
+        }
+        let b = match t.id {
+            15..=18 => vec2(0.497, 0.106),
+            2 => vec2(1.71, 1.43),
+            3 => vec2(1.99, 2.65),
+            4 => vec2(2.94, 2.24),
+            5..=7 => vec2(1., 0.79),
+            _ => {
+                if radius(t.id) > 0. && d.length() < radius(t.id) + r {
+                    return false;
+                }
+                continue;
+            }
+        };
+        if local.cmplt(b + Vec2::splat(r)).all() {
+            return false;
+        }
+    }
+    true
+}
+impl World {
+    pub fn new() -> Self {
+        Self {
+            save: Save {
+                heroes: [vec2(-2.75, 2.31), vec2(-1.63, 3.32)],
+                active: 0,
+                props: vec![],
+                night: false,
+            },
+            time: 0.,
+            dark: 0.,
+            yaw: -0.34,
+            pitch: 0.68,
+            zoom: 17.3,
+            focus: vec3(-0.2, 0.76, 0.627),
+            aspect: 1.6,
+            cursor: Vec2::ZERO,
+            show: true,
+            tool: None,
+            turn: 0.,
+            msg: String::new(),
+            until: 0.,
+            yaw_hero: [1.2, -0.69],
+            follow: false,
+            scenery: props(),
+            goal: None,
+            walking: false,
+        }
+    }
+    pub fn camera(&self) -> (Mat4, Vec3) {
+        let dir = vec3(
+            self.yaw.sin() * self.pitch.cos(),
+            self.pitch.sin(),
+            self.yaw.cos() * self.pitch.cos(),
+        );
+        let eye = self.focus + dir * self.zoom;
+        (
+            Mat4::perspective_rh(0.83, self.aspect, 0.085, 99.)
+                * Mat4::look_at_rh(eye, self.focus, Vec3::Y),
+            eye,
+        )
+    }
+    pub fn hit(&self) -> Vec2 {
+        let (vp, eye) = self.camera();
+        let d = vp.inverse().project_point3(self.cursor.extend(0.92)) - eye;
+        if d.y >= -0.00001 {
+            return Vec2::splat(100.);
+        }
+        (eye - d * (eye.y / d.y)).xz()
+    }
+    fn preview(&self) -> Option<Item> {
+        let k = self.tool?;
+        let p = (self.hit() * 4.).round() / 4.;
+        if p.abs().max_element() > 16. {
+            return None;
+        }
+        let mut t = item(TOOLS[k], p.x, p.y, SCALES[k], self.turn);
+        t.flag = if self.allowed(p, k, &self.save)
+            && self
+                .save
+                .heroes
+                .iter()
+                .all(|h| free(*h, 0.19, std::iter::once(t)))
+        {
+            1.
+        } else {
+            2.
+        };
+        Some(t)
+    }
+    fn allowed(&self, p: Vec2, k: usize, s: &Save) -> bool {
+        let r = radius(TOOLS[k]);
+        s.props.len() < 96
+            && (TOOLS[k] != 5 || s.props.iter().filter(|o| o.id == 5).count() < 8)
+            && free(p, r, self.scenery.iter().chain(&s.props).copied())
+            && (p.x - bank(p.y) - 3.).abs() > 2. + r
+    }
+    pub fn instances(&self) -> Vec<Item> {
+        let mut list = self.scenery.clone();
+        list.extend(&self.save.props);
+        for j in 0..2 {
+            let p = self.save.heroes[j];
+            let mut hero = item(12 + j, p.x, p.y, 1., self.yaw_hero[j]);
+            if j == self.save.active && self.walking {
+                hero.flag = -1.;
+            }
+            list.push(hero)
+        }
+        if let Some(t) = self.preview() {
+            list.push(t)
+        }
+        list
+    }
+    pub fn say(&mut self, s: &str) {
+        self.msg = s.into();
+        self.until = self.time + 2.25
+    }
+    pub fn place(&mut self) {
+        if self.tool.is_none() {
+            self.goal = Some(self.hit());
+            return;
+        }
+        if let Some(mut item) = self.preview() {
+            if item.flag == 1. {
+                item.flag = 0.;
+                self.save.props.push(item);
+                return;
+            }
+        }
+        self.say("Здесь нет места")
+    }
+    pub fn remove(&mut self) {
+        let p = self.hit();
+        if let Some(i) = self
+            .save
+            .props
+            .iter()
+            .rposition(|t| t.p.xz().distance(p) < radius(t.id) + 0.293)
+        {
+            self.save.props.remove(i);
+        } else {
+            self.say("Укажите добавленный объект у основания")
+        }
+    }
+    pub fn step(&mut self, dt: f32, input: Vec2, pan: bool) {
+        self.walking = false;
+        self.time += dt;
+        self.dark += ((self.save.night as i32 as f32) - self.dark) * (dt * 4.).min(1.);
+        let j = self.save.active;
+        let a = self.save.heroes[j];
+        let mut dir = Mat2::from_angle(-self.yaw) * input.normalize_or_zero();
+        if pan && dir != Vec2::ZERO {
+            self.follow = false;
+            self.focus += vec3(dir.x, 0., dir.y) * dt * self.zoom * 0.48;
+            self.focus = self.focus.clamp(vec3(-14., 0., -14.), vec3(14., 5., 14.));
+            return;
+        }
+        if dir != Vec2::ZERO {
+            self.goal = None
+        }
+        if let Some(goal) = self.goal {
+            if a.distance(goal) < 0.093 {
+                self.goal = None
+            } else {
+                dir = (goal - a).normalize_or_zero()
+            }
+        }
+        if dir != Vec2::ZERO {
+            self.yaw_hero[j] = dir.x.atan2(dir.y);
+            let delta = dir * dt * 2.74;
+            let mut next = a;
+            for d in [vec2(delta.x, 0.), vec2(0., delta.y)] {
+                let q = next + d;
+                if q.distance(self.save.heroes[1 - j]) > 0.425
+                    && free(
+                        q,
+                        0.19,
+                        self.scenery.iter().chain(&self.save.props).copied(),
+                    )
+                {
+                    next = q
+                }
+            }
+            if next == a {
+                self.goal = None;
+                self.say("Проход закрыт")
+            } else {
+                self.walking = true;
+                self.save.heroes[j] = next
+            }
+        }
+        if self.follow {
+            let p = self.save.heroes[j];
+            self.focus = self.focus.lerp(vec3(p.x, 0.633, p.y), (dt * 8.).min(1.))
+        }
+    }
+    pub fn slot(&mut self, load: bool) -> Result<(), Box<dyn std::error::Error>> {
+        let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA")?)
+            .join("EverdoorEngine/Prototype01");
+        let path = dir.join("ford.json");
+        if load {
+            let mut s: Save = serde_json::from_slice(&std::fs::read(path)?)?;
+            if s.active > 1
+                || s.heroes[0].distance(s.heroes[1]) < 0.42
+                || !s
+                    .heroes
+                    .iter()
+                    .all(|p| free(*p, 0.19, self.scenery.iter().copied()))
+            {
+                return Err("hero".into());
+            }
+            for t in std::mem::take(&mut s.props) {
+                let k = TOOLS.iter().position(|v| *v == t.id).ok_or("kind")?;
+                if !self.allowed(t.p.xz(), k, &s)
+                    || !t.angle.is_finite()
+                    || t.flag != 0.
+                    || t.p.y != 0.
+                    || t.brightness != 1.
+                    || t.scale != SCALES[k]
+                {
+                    return Err("prop".into());
+                }
+                s.props.push(t);
+            }
+            if !s
+                .heroes
+                .iter()
+                .all(|p| free(*p, 0.19, s.props.iter().copied()))
+            {
+                return Err("blocked hero".into());
+            }
+            self.save = s;
+            self.goal = None;
+            self.tool = None;
+            self.follow = true;
+            self.say("Сцена загружена");
+        } else {
+            std::fs::create_dir_all(&dir)?;
+            let tmp = dir.join(format!("ford-{}.tmp", std::process::id()));
+            std::fs::write(&tmp, serde_json::to_vec_pretty(&self.save)?)?;
+            std::fs::rename(tmp, path)?;
+            self.say("Сцена сохранена");
+        }
+        Ok(())
+    }
+}
