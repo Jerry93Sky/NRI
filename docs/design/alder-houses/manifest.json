@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "727fe6a4ff3306d942a2d193fcfdafa9cea99816af923d02b99d9807824d5e5c",
+    "bytes": 27843964,
+    "nodes": 34,
+    "meshes": 34,
+    "normalMaps": 19,
+    "triangles": 308422
+  },
+  "Cottage": {
+    "sha256": "aaee80ee69f0421aa081c06a3d6babea0fa47b386b557500807f29ca8d2708f8",
+    "bytes": 22976540,
+    "nodes": 39,
+    "meshes": 19,
+    "normalMaps": 19,
+    "triangles": 470314
+  },
+  "Workshop": {
+    "sha256": "78c82d297af023ba959ba13882a72683e8db88d2d552d6fe241a0dcb2eec09b9",
+    "bytes": 24559860,
+    "nodes": 73,
+    "meshes": 22,
+    "normalMaps": 19,
+    "triangles": 777440
+  },
+  "Townhouse": {
+    "sha256": "14087fc135e0aa25417bcd02ade91b00d07e91dabbae399b4231dc61dd48d754",
+    "bytes": 24929464,
+    "nodes": 100,
+    "meshes": 29,
+    "normalMaps": 19,
+    "triangles": 855054
+  }
+}
