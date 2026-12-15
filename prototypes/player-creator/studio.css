@@ -633,5 +633,11 @@ dialog::backdrop {
 .tools #stride[aria-pressed=true]{color:#ffe1a3;background:#443322}
 @media(max-width:1300px){.tools button{padding-inline:.48em}.tools{gap:.22em}}
 
-#skeleton{position:absolute;top:3%;right:5%;color:#e2c893;background:#091518df;font-size:.86em;padding:.52em 1em;border:1px solid #977749}
-#skeleton[aria-pressed=true]{color:#a7f2e3;border-color:#76ccbd;background:#152f33}
+#pose,#skeleton{position:absolute;top:3%;right:5%;color:#e2c893;background:#091518df;font-size:.86em;padding:.52em 1em;border:1px solid #977749}
+#pose[aria-pressed=true],#skeleton[aria-pressed=true]{color:#a7f2e3;border-color:#76ccbd;background:#152f33}
+
+#panel .cuts{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#panel .cuts button{padding:.68em .15em;font-size:.86em}
+#pose{right:auto;left:5%}
+#panel .faces button[data-key=face]{padding:0 0 .36em}
+#panel .faces .thumb{height:clamp(54px,8.3vh,96px);background-position:50% 49%}

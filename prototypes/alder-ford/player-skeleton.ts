@@ -1,3 +1,4 @@
+import { reachSolver } from './player-reach';
 import * as T from 'three';
 import { landmarks, type Segment } from './player-hands';
 
@@ -217,6 +218,7 @@ export function skeleton(body: T.Bone, limbs: Limb[], male: boolean) {
     tibia.userData.region = 'tibia';
     return {
       side,
+      reach: reachSolver(arm, humerus, fore, radius, wrist, side),
       coupling,
       arm,
       fore,
@@ -236,11 +238,20 @@ export function skeleton(body: T.Bone, limbs: Limb[], male: boolean) {
   const root = pelvis.parent!;
   root.updateMatrixWorld(true);
   for (const label of data.names) if (!root.getObjectByName(label)) throw Error('Missing joint ' + label);
+  const target = vec();
   const identity = new T.Quaternion(),
     turn = new T.Quaternion();
   return {
     chest,
-    pose: (walk: number, phase: number, breath: number, effort: number, down: number) => {
+    pose: (
+      walk: number,
+      phase: number,
+      breath: number,
+      effort: number,
+      down: number,
+      cast: number,
+      guard: number,
+    ) => {
       const drive = 1 - down;
       turn.copy(body.quaternion);
       for (let i = 0; i < 17; i++)
@@ -267,6 +278,12 @@ export function skeleton(body: T.Bone, limbs: Limb[], male: boolean) {
         a.shoulder.rotation.y = -a.side * (0.11 * elevation + 0.072 * swing);
         a.scapula.rotation.z = a.side * 0.24 * elevation;
         a.humerus.rotation.y = a.side * (0.04 * walk + 0.08 * elevation);
+        const amount = clamp(Math.max(cast, guard) * drive, 0, 1);
+        if (amount > 0) {
+          if (guard > cast) target.set(-a.side * 0.056, 0.054, 0.21);
+          else target.set(a.side * 0.028, 0.022 + 0.042 * a.side, 0.336 + 0.034 * a.side);
+          a.reach(target, amount);
+        }
         const twist = 0.56 * a.wrist.rotation.y;
         a.radius.rotation.y = twist;
         a.wrist.rotation.y -= twist;

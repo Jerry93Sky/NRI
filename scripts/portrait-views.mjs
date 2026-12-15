@@ -24,36 +24,57 @@ try {
   });
   const errors = [];
   const gallery = process.argv[3] === '--classes';
-  const thumbnails = process.argv[3] === '--thumbs';
+  const faces = process.argv[3] === '--faces';
+  const haircuts = process.argv[3] === '--hair';
+  const builds = process.argv[3] === '--builds';
+  const matching = process.argv[3] === '--matching';
+  const thumbnails = process.argv[3] === '--thumbs' || matching || builds || haircuts || faces;
   const tailoring = process.argv[3] === '--wardrobe';
   const hood = process.argv[3] === '--hood';
   const figures = hood || process.argv[3] === '--figures';
-  const samples = figures
-    ? [0, 1].map((gender) => [
-        'body-' + gender,
-        { gender, race: 1, cut: hood ? 2 : gender ? 1 : 4, circlet: 0, outfit: 6, skin: 1, hair: 0 },
-      ])
-    : tailoring
-      ? Array.from({ length: 14 }, (_, i) => {
-          const gender = Math.floor(i / 7),
-            outfit = i % 7;
-          return ['coat-' + gender + '-' + outfit, { gender, outfit, race: 1, cut: gender, circlet: 0 }];
-        })
-      : thumbnails
-        ? Array.from({ length: 12 }, (_, i) => {
-            const gender = Math.floor(i / 6),
-              race = i % 6;
-            return [
-              'race-' + gender + '-' + race,
-              { gender, race, cut: gender, circlet: Number(race === 0) },
-            ];
+  const samples = haircuts
+    ? Array.from({ length: 14 }, (_, i) => {
+        const gender = Math.floor(i / 7),
+          cut = i % 7;
+        return [
+          'hair-' + gender + '-' + cut,
+          { gender, cut, race: 1, skin: 1, circlet: 0, hair: 2, outfit: 6 },
+        ];
+      })
+    : figures
+      ? [0, 1].map((gender) => [
+          'body-' + gender,
+          { gender, race: 1, cut: hood ? 2 : gender ? 1 : 4, circlet: 0, outfit: 6, skin: 1, hair: 0 },
+        ])
+      : tailoring
+        ? Array.from({ length: 14 }, (_, i) => {
+            const gender = Math.floor(i / 7),
+              outfit = i % 7;
+            return ['coat-' + gender + '-' + outfit, { gender, outfit, race: 1, cut: gender, circlet: 0 }];
           })
-        : [
-            ['elf', {}],
-            ['man', { name: 'Рен', gender: 1, race: 1, cut: 1, hair: 2, eyes: 2, circlet: 0 }],
-            ['human', { name: 'Ива', race: 1, face: 2, skin: 2, hair: 4, cut: 1, circlet: 0 }],
-            ['horns', { name: 'Тар', gender: 1, race: 2, face: 1, skin: 3, eyes: 3, cut: 2, circlet: 0 }],
-          ];
+        : thumbnails
+          ? Array.from({ length: 12 }, (_, i) => {
+              const gender = Math.floor(i / 6),
+                race = i % 6;
+              return [
+                'race-' + gender + '-' + race,
+                {
+                  gender,
+                  race,
+                  cut: faces ? (gender ? 1 : 4) : matching || builds ? 1 : gender,
+                  circlet: 0,
+                  skin: 1,
+                  hair: matching || builds ? 2 : 0,
+                  outfit: 6,
+                },
+              ];
+            })
+          : [
+              ['elf', {}],
+              ['man', { name: 'Рен', gender: 1, race: 1, cut: 1, hair: 2, eyes: 2, circlet: 0 }],
+              ['human', { name: 'Ива', race: 1, face: 2, skin: 2, hair: 4, cut: 1, circlet: 0 }],
+              ['horns', { name: 'Тар', gender: 1, race: 2, face: 1, skin: 3, eyes: 3, cut: 2, circlet: 0 }],
+            ];
   for (const [name, look] of samples) {
     if ((thumbnails || tailoring) && process.argv[4] && !process.argv.slice(4).includes(name)) continue;
     if (gallery && name !== 'man') continue;
@@ -119,6 +140,14 @@ try {
       await page.locator('#skeleton').click();
       await page.waitForTimeout(300);
       await page.screenshot({ path: folder + '/' + name + '-rig.png' });
+      await page.locator('#pose').click();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: folder + '/' + name + '-guard-rig.png', clip });
+      await page.locator('#skeleton').click();
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: folder + '/' + name + '-guard.png', clip });
+      await page.locator('#pose').click();
+      await page.locator('#skeleton').click();
       await page.locator('#skeleton').click();
       await page.locator('#stride').click();
       await page.waitForTimeout(620);
@@ -188,6 +217,18 @@ try {
       await page.close();
       continue;
     }
+    if (builds) {
+      const b = await canvas.boundingBox();
+      await page.waitForTimeout(300);
+      await page.screenshot({
+        path: folder + '/' + name + '.png',
+        clip: { x: Math.round(b.x + b.width / 2) - 234, y: 88, width: 468, height: 794 },
+      });
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(name, 'captured');
+      continue;
+    }
     if (tailoring) {
       const b = await canvas.boundingBox();
       await page.waitForTimeout(500);
@@ -216,6 +257,65 @@ try {
     const b = await canvas.boundingBox();
     const x = Math.round(b.x + b.width / 2);
     const clip = { x: x - 242, y: 120, width: 484, height: 560 };
+    if (faces) {
+      const click = async (key, i) =>
+        page
+          .locator('[data-key="' + key + '"][data-i="' + i + '"]')
+          .first()
+          .click();
+      await click('detail', 1);
+      const portraits = [];
+      for (let f = 0; f < 6; f++) {
+        await click('face', f);
+        const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('everdoor.player-design.1')));
+        assert.equal(draft.face, f);
+        await page.waitForTimeout(210);
+        const id = 'face-' + look.race + '-' + look.gender + '-' + f;
+        const pic = await page.screenshot({
+          path: folder + '/' + id + '.jpg',
+          quality: 94,
+          clip: { x: x - 182, y: look.race === 3 ? 230 : 267, width: 364, height: 364 },
+        });
+        assert(!portraits.some((p) => p.equals(pic)), id + ' duplicated another portrait');
+        portraits.push(pic);
+        assert.deepEqual(errors, []);
+        console.log(id);
+      }
+      if (look.race === 1) {
+        await page.screenshot({ path: folder + '/panel-' + look.gender + '.png' });
+        await click('detail', 2);
+        for (const key of ['Home', 'End']) {
+          for (const input of await page.locator('[data-axis]').all()) await input.press(key);
+          await page.waitForTimeout(230);
+          await page.screenshot({ path: folder + '/limits-' + look.gender + '-' + key + '.png', clip });
+        }
+        await page.reload();
+        await expect(canvas).toHaveAttribute('data-framing', 'full', { timeout: 60000 });
+        assert.equal(
+          await page.evaluate(() => JSON.parse(localStorage.getItem('everdoor.player-design.1')).face),
+          5,
+        );
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
+    }
+    if (haircuts || matching) {
+      const portrait = { x: x - 285, y: 102, width: 570, height: 630 };
+      await page.screenshot({ path: folder + '/' + name + '.png', clip: portrait });
+      if (haircuts) {
+        await page.mouse.move(x, 410);
+        await page.mouse.down();
+        await page.mouse.move(x - 123, 410, { steps: 5 });
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: folder + '/' + name + '-side.png', clip: portrait });
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(name, 'captured');
+      continue;
+    }
     if (thumbnails) {
       await page.screenshot({
         path: folder + '/' + name + '.jpg',

@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R9.4 · Faces and hair](docs/releases/R94_LINEAGES.md) gives each of six ancestries six faces per sex. Body proportions now vary by ancestry. Braids, curls and a guard stance are available. Open the [3D editor gallery](docs/releases/R94_GALLERY.html) in a local checkout.
+
 [R9.3 · Hero skeleton](docs/releases/R93_FIGURES.md) adds skeleton and walking previews. Both figures share the same rig design on the table. A linen outfit and two GLB models with a walk cycle are available.
 
 [R9.2 · Hero looks](docs/releases/R92_HEROES.md) expands the selection to six ancestry appearances and six outfits with face and body controls. Compare [12 class looks on the same hero](docs/releases/R92_CLASSES.html).

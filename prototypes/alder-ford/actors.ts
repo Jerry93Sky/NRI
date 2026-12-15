@@ -662,6 +662,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         thigh.rotation.x = -0.52 * stride - bend * 0.42 + side * 0.105 * (1 - walk);
         thigh.rotation.z = side * 0.095 * (1 - walk);
         shin.rotation.x = bend;
+        if(motion)arm.rotation.y=0;
         arm.rotation.x = motion
           ? side*(.41*motion.arm+.09*idle)+.04*breath+.055*walk
           : .48*stride+.04*breath+side*.105*(1-walk);
@@ -729,7 +730,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       }
       const effort=Math.max(block,swing,windup,ranged);
       articulation?.fingers(time,walk,phase,effort,cast,down);
-      articulation?.pose(walk,phase,breath,Math.max(effort,cast),down);
+      articulation?.pose(walk,phase,breath,Math.max(effort,cast),down,cast,block);
     },
   };
 }

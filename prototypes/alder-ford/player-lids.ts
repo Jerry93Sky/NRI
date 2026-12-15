@@ -1,9 +1,12 @@
+import { faceProfile } from './player-faces';
+import { lineage } from './player-lineage';
 import * as T from 'three';
 import { anatomy } from './anatomy';
 
 // Both margins slide over the same cornea, meeting below its centre.
 // Parameterise from inner to outer canthus so the two eyes mirror each other.
-export function eyelids(male: boolean) {
+export function eyelids(male: boolean, race = 1, face = 0) {
+  const profile = faceProfile(race, face, male);
   const { orbit } = anatomy(male);
   const g = new T.BufferGeometry(),
     indices: number[] = [],
@@ -39,10 +42,14 @@ export function eyelids(male: boolean) {
           }
           const x = (2 * k) / n - 1,
             r = Math.sqrt(1 - x * x);
-          const slant = 0.068 * x - 0.009;
+          const slant = (0.068 + lineage[race].cant + profile.slant) * x - 0.009;
           const edge =
             slant +
-            (top ? (male ? 0.253 : 0.229) * (1 - 0.48 * x * x) - 0.024 * x : -0.232 * (1 - 0.55 * x * x));
+            (top
+              ? ((male ? 0.253 : 0.229) + profile.arch * 4 + (profile.sheet === 2 ? -0.031 : 0)) *
+                  (1 - 0.48 * x * x) -
+                0.024 * x
+              : -0.232 * (1 - 0.55 * x * x));
           samples.push({ x, r, side, edge, end: top ? 1.32 : -1.32, t, closed: slant - 0.105 });
           const v = top
             ? [0.022, 0.052, 0.32, 0.44, 0.28, 0.46, 0.54, 0.6, 0.6][row]

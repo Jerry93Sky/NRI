@@ -1,3 +1,4 @@
+import { faceNames } from '../alder-ford/player-faces';
 import { styles } from '../alder-ford/player-class';
 import { tones, hairs } from '../alder-ford/player-appearance';
 import { preview } from '../alder-ford/player-preview';
@@ -202,6 +203,7 @@ function options(k: string, current: number, list: string[], style = '', visual?
 }
 function thumb(type: string, i: number) {
   const url = paths['./' + type + '-' + s.gender + '-' + i + '.jpg'];
+  if (!url) return '';
   return '<div class="thumb" style="background-image:url(' + url + ')"></div>';
 }
 function swatch(k: string, current: number, names: string[], colors: string[]) {
@@ -303,7 +305,7 @@ function panel() {
       if (details === 2)
         return (
           row('Основа лица') +
-          options('face', s.face, ['Обычные', 'Широкие', 'Узкие'], 'races') +
+          options('face', s.face, faceNames(s.race), 'races faces', (i) => thumb('face-' + s.race, i)) +
           Object.entries(features)
             .map(([k, label]) => slider(k as Axis, label))
             .join('') +
@@ -312,9 +314,14 @@ function panel() {
       if (details === 1)
         return (
           row('Черты лица') +
-          options('face', s.face, ['Обычные', 'Широкие', 'Узкие'], 'races') +
+          options('face', s.face, faceNames(s.race), 'races faces', (i) => thumb('face-' + s.race, i)) +
           row('Причёска') +
-          options('cut', s.cut, ['Волны', 'Короткая', 'Капюшон', 'Бритая', 'Пучок'], 'cuts') +
+          options(
+            'cut',
+            s.cut,
+            ['Волны', 'Короткая', 'Капюшон', 'Бритая', 'Пучок', 'Косы', 'Кудри'],
+            'cuts',
+          ) +
           row('Цвет волос', hairNames[s.hair]) +
           swatch('hair', s.hair, hairNames, hairs) +
           row('Оттенок кожи') +
@@ -613,7 +620,20 @@ document.addEventListener('click', (e) => {
       model.joints(active);
       return;
     }
+    case 'pose': {
+      const active = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(active));
+      if (active) {
+        el('#stride').setAttribute('aria-pressed', 'false');
+        el('#stride').textContent = 'Шаг';
+        model.stride(false);
+      }
+      model.pose(active);
+      return;
+    }
     case 'stride': {
+      el('#pose').setAttribute('aria-pressed', 'false');
+      model.pose(false);
       const walking = btn.getAttribute('aria-pressed') !== 'true';
       btn.setAttribute('aria-pressed', String(walking));
       btn.textContent = walking ? 'Стоп' : 'Шаг';
@@ -641,13 +661,13 @@ document.addEventListener('click', (e) => {
       const pick = (count: number) => Math.floor(Math.random() * count);
       Object.assign(s, {
         custom: 15,
-        cut: pick(5),
+        cut: pick(7),
         stature: pick(11),
         build: pick(11),
         trim: pick(5),
         ...Object.fromEntries(Object.keys(neutral).map((k) => [k, pick(11)])),
         eyes: pick(5),
-        face: pick(3),
+        face: pick(faceNames(s.race).length),
         skin: pick(5),
         circlet: pick(2),
         gender: pick(2),

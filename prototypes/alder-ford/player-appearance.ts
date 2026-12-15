@@ -1,3 +1,6 @@
+import { faceProfile } from './player-faces';
+import { readFlexion } from './player-reach';
+import { lineage, fitBuild } from './player-lineage';
 import { bindAnatomy } from './player-skeleton';
 import { bindHands } from './player-hands';
 import { insignia, styles } from './player-class';
@@ -8,7 +11,7 @@ import * as T from 'three';
 import { anatomy } from './anatomy';
 import { traveller } from './actors';
 import { tailor } from './player-costume';
-import { groom } from './player-hair';
+import { groom, hasHair, swayHair, hairMaterial } from './player-hair';
 import type { HeroLook } from '../../packages/contracts/src/spatial';
 export const tones = ['#23616a', '#324988', '#704987', '#8b3042', '#b5622e', '#516435', '#404445'];
 export const hairs = ['#928272', '#e5bc7b', '#73442e', '#be562d', '#292329', '#dce1e8', '#773957'];
@@ -18,25 +21,27 @@ const restScale = new WeakMap<T.Group, T.Vector3>();
 function silhouette(actor: ReturnType<typeof traveller>, s: Look) {
   const scale = restScale.get(actor.root) ?? actor.root.scale.clone();
   restScale.set(actor.root, scale);
-  const height = [1, 1, 1, 0.79, 0.98, 1.055][s.race] * (1 + ((s.stature ?? 5) - 5) * 0.014);
+  const proportions = lineage[s.race];
+  const height = proportions.height * (1 + ((s.stature ?? 5) - 5) * 0.014);
   const width =
-    (styles[(s.style ?? 0) - 1]?.width ?? 1) *
-    [1, 1, 1, 1.13, 0.97, 1.12][s.race] *
-    (1 + ((s.build ?? 5) - 5) * 0.028);
+    (styles[(s.style ?? 0) - 1]?.width ?? 1) * proportions.width * (1 + ((s.build ?? 5) - 5) * 0.028);
   actor.head.position.y =
     actor.head.userData.bindHeight + (s.gender ? 0.014 : 0.002) + (s.race === 3 ? 0.029 : 0);
-  actor.root.scale.set(scale.x * width, scale.y * height, scale.z * (0.5 + 0.5 * width));
-  fitHead(
-    actor.head,
-    actor.root,
-    !!s.gender,
-    [0.957, 0.947, 0.957, 0.997, 0.956, 1.02][s.race] * (1 + ((s.stature ?? 5) - 5) * 0.006),
+  actor.root.scale.set(
+    scale.x * width,
+    scale.y * height,
+    scale.z * proportions.depth * (0.5 + (0.5 * width) / proportions.width),
   );
+  fitHead(actor.head, actor.root, !!s.gender, proportions.head * (1 + ((s.stature ?? 5) - 5) * 0.006));
+  const face = faceProfile(s.race, s.face, !!s.gender);
+  actor.head.scale.y *= face.height;
+  actor.head.scale.x *= face.width * [0.978, 1, 0.989, 1.091, 0.955, 1.1][s.race];
+  actor.head.scale.z *= [1, 1, 1.035, 1.04, 1.018, 1.08][s.race];
 }
 export const robeCut = (n: number) => n === 1 || n === 4;
 
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
-function ancestry(head: T.Bone, race: number, male: boolean, circlet: number) {
+function ancestry(head: T.Bone, race: number, male: boolean, circlet: number, geometry: T.BufferGeometry) {
   const accents = new T.Group();
   head.add(accents);
   const gold = new T.MeshStandardMaterial({ color: '#e4b66b', roughness: 0.36, metalness: 0.48 });
@@ -48,17 +53,47 @@ function ancestry(head: T.Bone, race: number, male: boolean, circlet: number) {
       accents.add(hoop);
     }
     if (race === 5) {
-      const ivory = new T.MeshStandardMaterial({ color: '#e4cd9d', roughness: 0.43 });
-      const tusk = new T.ConeGeometry(0.0068, 0.025, 16);
-      const points = tusk.attributes.position;
-      for (let j = 0; j < points.count; j++) {
-        const tip = (points.getY(j) + 0.0125) / 0.025;
-        points.setZ(j, points.getZ(j) + 0.011 * tip - 0.005 * tip * tip);
+      // Register each tusk against the sculpted lower lip. Embed its root
+      // behind the lip and curve it forward before it turns upwards.
+      const surface = geometry.attributes.position;
+      let distance = Infinity,
+        touch = new T.Vector3();
+      const p = new T.Vector3();
+      for (let j = 0; j < anatomy(male).body.visible.length; j++) {
+        p.fromBufferAttribute(surface, j);
+        const x = p.x / 0.88,
+          y = (p.y - 1.438) / 0.7,
+          z = (p.z - 0.009) / 0.779;
+        if (z < 0.085) continue;
+        // A vertex inside the mouth can be closer in XY than the outer lip.
+        // Prefer the frontmost surface within a narrow band at the lip line.
+        const d = (x - 0.029 * s) ** 2 + (y + (male ? 0.067 : 0.056)) ** 2 - 0.003 * z;
+        if (d < distance) {
+          distance = d;
+          touch.set(0.029 * s, male ? -0.067 : -0.056, z);
+        }
       }
+      const guide = new T.CatmullRomCurve3([
+        v(-0.002 * s, -0.006, -0.013),
+        v(0, -0.002, 0.002),
+        v(0.002 * s, 0.005, 0.009),
+        v(0.004 * s, 0.012, 0.011),
+        v(0.007 * s, 0.02, 0.009),
+      ]);
+      const tusk = new T.TubeGeometry(guide, 20, 0.006, 12, false);
+      const points = tusk.attributes.position;
+      const tones: number[] = [];
+      for (let j = 0; j < points.count; j++) {
+        const f = Math.floor(j / 13) / 20;
+        p.fromBufferAttribute(points, j).lerp(guide.getPointAt(f), Math.pow(f, 1.56));
+        points.setXYZ(j, p.x, p.y, p.z);
+        const c = new T.Color('#795847').lerp(new T.Color('#ebd6a5'), T.MathUtils.smoothstep(f, 0.15, 0.9));
+        tones.push(c.r, c.g, c.b);
+      }
+      tusk.setAttribute('color', new T.Float32BufferAttribute(tones, 3));
       tusk.computeVertexNormals();
-      const fang = new T.Mesh(tusk, ivory);
-      fang.position.set(0.03 * s, male ? -0.062 : -0.049, male ? 0.13 : 0.128);
-      fang.rotation.z = -s * 0.18;
+      const fang = new T.Mesh(tusk, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }));
+      fang.position.copy(touch);
       accents.add(fang);
     }
     if (race === 2) {
@@ -163,16 +198,27 @@ export function pigmentHero(
 ) {
   silhouette(actor, s);
   const skin = new T.Color(['#f6d5bd', '#c59078', '#bd4750', '#d2996f', '#736291', '#7c9a63'][s.race]);
-  const pigment = new T.Color(['#fff5ee', '#dfb59d', '#d77686', '#edc7a6', '#9a9cdb', '#a5d19e'][s.race]);
+  const pigment = new T.Color(['#f5edec', '#d0ae9c', '#cb727f', '#d7bdad', '#939ada', '#9dc8a1'][s.race]);
   const shade = new T.Color(['#ffeadb', '#ffffff', '#e9b18f', '#b77f63', '#83523e'][s.skin]);
   skin.multiply(shade).multiplyScalar(0.64);
 
   pigment.multiply(shade);
+  const family = faceProfile(s.race, s.face, !!s.gender).sheet;
+  if (family === 2 && s.race === 1) {
+    const tan = new T.Color('#d7baad');
+    pigment.multiply(tan);
+    skin.multiply(tan);
+  } else if (family === 1 && s.race === 0) {
+    const sun = new T.Color('#fce9e0');
+    pigment.multiply(sun);
+    skin.multiply(sun);
+  }
   // Preserve cool fill in deeper complexions, particularly in the shadow of the hood.
   pigment.g = Math.max(pigment.g, pigment.r * (s.race === 2 ? 0.205 : 0.45));
   pigment.b = Math.max(pigment.b, pigment.r * (s.race === 2 ? 0.26 : 0.315));
-  const details = ancestry(actor.head, s.race, !!s.gender, s.circlet);
   shapeFace(mesh.geometry, s);
+  const details = ancestry(actor.head, s.race, !!s.gender, s.circlet, mesh.geometry);
+  fitBuild(mesh, s.race, anatomy(!!s.gender).body.visible.length, !!s.gender);
   const iris = new T.Color(['#477961', '#4891ac', '#875b35', '#bc8938', '#865ba7'][s.eyes]);
 
   const attrs = mesh.geometry.attributes,
@@ -223,7 +269,8 @@ export function heroRig(s: HeroLook) {
   mesh.userData.unique = true;
   const { details, locks, iris, skin } = pigmentHero(s, rig, mesh, original, tones[s.cloth], hairs[s.hair]);
   // Match the creation portrait, retaining the shared skinned base and its visibility shader.
-  const finish = playerMaterial(mesh.material as T.MeshStandardMaterial);
+  const finish = playerMaterial(mesh.material as T.MeshStandardMaterial, s.race, s.face, !!s.gender, s.cut);
+  finish.hairRoot.copy(locks);
   finish.pigment.set(tones[s.cloth]);
   const regalia = s.outfit === 6 ? undefined : insignia(s.style ?? 0);
   if (regalia) {
@@ -232,15 +279,18 @@ export function heroRig(s: HeroLook) {
   }
   finish.iris.copy(iris);
   finish.trim.set(trims[s.trim ?? 0]);
-  const lids = eyelids(!!s.gender);
+  const lids = eyelids(!!s.gender, s.race, s.face);
   lids.mesh.userData.unique = lids.mesh.userData.ownMaterial = true;
   lids.mesh.material.color.copy(skin);
   rig.head.add(lids.mesh);
   const update = rig.update;
+  let movingHair: T.MeshStandardMaterial | undefined;
   let lastBlink = 0;
   const phase = s.race * 0.93 + s.eyes * 0.38 + s.face * 1.14;
   rig.update = (time, dt, distance, dir) => {
     update(time, dt, distance, dir);
+    readFlexion(rig.limbs, finish.flexion, finish.hipBend);
+    if (movingHair) swayHair(movingHair, time, dt, distance > 0.001);
     const alive = 1 - (rig.root.userData.down ?? 0);
     const t = time + phase;
     const blink = expression(finish.gaze, t, 0, alive);
@@ -263,16 +313,15 @@ export function heroRig(s: HeroLook) {
       n.userData.ownMaterial = true;
     }
   });
-  if (s.cut < 2 || s.cut === 4) {
+  if (hasHair(s.cut)) {
     let template = hairTemplates.get(s.cut);
     if (!template) {
-      template = groom(s.cut !== 0, true, s.cut === 4);
+      template = groom(s.cut, true);
       hairTemplates.set(s.cut, template);
     }
     const hair = template.clone();
-    hair.material = template.material.clone();
-    hair.material.onBeforeCompile = template.material.onBeforeCompile;
-    hair.material.customProgramCacheKey = template.material.customProgramCacheKey;
+    hair.material = hairMaterial();
+    movingHair = hair.material;
     hair.material.color.copy(locks);
     hair.userData.ownMaterial = true;
     hair.castShadow = true;

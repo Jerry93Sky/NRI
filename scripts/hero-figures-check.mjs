@@ -66,7 +66,7 @@ try{
  assert.equal(first.data.look.race,3);
  const updated=(await get(p)).heroes.find(h=>h.id===first.id);
  assert.deepEqual(updated.look,first.data.look);
- for(const bad of [{style:13},{outfit:7},{cut:5},{race:6},{jaw:-1},{stature:11},{custom:16}]){
+ for(const bad of [{style:13},{outfit:7},{cut:7},{face:6},{race:6},{jaw:-1},{stature:11},{custom:16}]){
    assert.equal((await post(p,{...first.data,look:{...first.data.look,...bad}})).status(),400);
  }
  assert.equal(first.id,list.heroes[0].id);
