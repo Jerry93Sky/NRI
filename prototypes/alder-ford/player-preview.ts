@@ -7,8 +7,10 @@ import * as T from 'three';
 import { traveller } from './actors';
 import { frameClock } from './frame-clock';
 export function preview(canvas: HTMLCanvasElement) {
+  const quiet=matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(2, Math.max(1.4, devicePixelRatio)));
+  const density=()=>renderer.setPixelRatio(Math.min(2, Math.max(quiet.matches?1:1.4, devicePixelRatio)));
+  density();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
@@ -49,7 +51,10 @@ export function preview(canvas: HTMLCanvasElement) {
   };
   canvas.onpointermove = (e) => {
     if (pressed && Math.abs(e.clientX - start) > 3) drag = true;
-    if (pressed && drag) yaw = base + (e.clientX - start) * 0.014;
+    if (pressed && drag) {
+      yaw = base + (e.clientX - start) * 0.014;
+      schedule();
+    }
   };
   canvas.onlostpointercapture = () => {
     pressed = false;
@@ -68,12 +73,22 @@ export function preview(canvas: HTMLCanvasElement) {
     time = 0,
     lastLook = '',
     zoom = 0;
-  function frame(now: number) {
+  let pending=false;
+  function schedule(){
+    if(pending||document.hidden)return;
+    pending=true;
     requestAnimationFrame(frame);
-    if (!actor || document.hidden || !clock.tick(now, 30)) return;
+  }
+  function frame(now: number) {
+    pending=false;
+    if (!actor || document.hidden) return;
+    if (!quiet.matches) {
+      schedule();
+      if (!clock.tick(now,30)) return;
+    }
     const dt = Math.min(0.09, (now - previous) / 1000);
     previous = now;
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) time += dt;
+    if (!quiet.matches) time += dt;
     actor.update(time, dt, 0, 0);
     actor.root.rotation.y = 0;
     for (const limb of actor.limbs) {
@@ -90,7 +105,7 @@ export function preview(canvas: HTMLCanvasElement) {
     }
     gaze.set(-0.0016 * Math.sin(yaw) + 0.00085 * Math.sin(time * 0.91), 0.00031 * Math.sin(time * 1.35));
     pivot.rotation.y = yaw;
-    zoom = matchMedia('(prefers-reduced-motion: reduce)').matches
+    zoom = quiet.matches
       ? Number(portrait)
       : T.MathUtils.damp(zoom, Number(portrait), 12, dt);
     paint(zoom);
@@ -112,11 +127,17 @@ export function preview(canvas: HTMLCanvasElement) {
     camera.lookAt(0, y, 0);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
+    const mode=close>.99?'portrait':close<.01?'full':'transition';
+    if(canvas.dataset.framing!==mode)canvas.dataset.framing=mode;
   }
-  requestAnimationFrame(frame);
+  new ResizeObserver(schedule).observe(canvas);
+  document.addEventListener('visibilitychange',schedule);
+  quiet.addEventListener('change',()=>{density();schedule()});
+  schedule();
   return {
     turn(n: number) {
       yaw += n;
+      schedule();
     },
     dragged() {
       return drag;
@@ -142,6 +163,7 @@ export function preview(canvas: HTMLCanvasElement) {
     show(s: Look, dye: string, hair: string, close: boolean) {
       if (close !== portrait) yaw = -0.31;
       portrait = close;
+      schedule();
       const state = [
         s.race,
         s.gender,
@@ -205,7 +227,6 @@ export function preview(canvas: HTMLCanvasElement) {
       lids.mesh.material.color.copy(palette.skin);
       eyeColor.copy(palette.iris);
       styles.get(s.cut)?.material.color.copy(palette.locks);
-      paint(zoom);
     },
   };
 }
