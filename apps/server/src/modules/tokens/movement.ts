@@ -17,6 +17,16 @@ import { movementBlockers, movementIsBlocked } from '../../domain/movementCollis
 import { commandSessionIsActive, lockCampaign, lockCampaignRoles, lockCommandSession } from '../../security/commandAccess.js';
 import { readGeometrySettings, readMovementObstacles } from '../geometry/service.js';
 
+const innPixel=(x:number,y:number)=>({x:x*32,y:y*32});
+const upperEdges=(()=>{
+  const walls=roomWalls.map(([x,y,a,b])=>({start:innPixel(x,y),end:innPixel(a,b)}));
+  for(const {x,y,halfX:w,halfY:h} of upstairsFurniture){
+    const corners=[innPixel(x-w,y-h),innPixel(x+w,y-h),innPixel(x+w,y+h),innPixel(x-w,y+h)];
+    corners.forEach((start,i)=>walls.push({start,end:corners[(i+1)%4]!}));
+  }
+  return movementBlockers(walls.map(w=>({...w,kind:'WALL',doorState:null,blocksMovement:true})));
+})();
+
 type Projection = ReturnType<typeof publicToken>;
 type TokenUpdate = { tokenId: string; expectedVersion: number; patch: z.infer<typeof tokenGroupPatchSchema> };
 
@@ -132,16 +142,9 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
           if(!stays.upper.has(previous.id))continue;
           const route=[previous,...(movement.kind==='single'?movement.waypoints:[]),{x:patch.x??previous.x,y:patch.y??previous.y}];
           if(route.some(p=>!inInn(p)))return {error:'MOVE_BLOCKED'};
-          const pixel=(x:number,y:number)=>({x:x*32,y:y*32});
-          const walls=roomWalls.map(([x,y,a,b])=>({start:pixel(x,y),end:pixel(a,b)}));
-          for(const {x,y,halfX:w,halfY:h} of upstairsFurniture){
-            const corners=[pixel(x-w,y-h),pixel(x+w,y-h),pixel(x+w,y+h),pixel(x-w,y+h)];
-            corners.forEach((start,i)=>walls.push({start,end:corners[(i+1)%4]!}));
-          }
-          const edges=movementBlockers(walls.map(w=>({...w,kind:'WALL',doorState:null,blocksMovement:true})));
           for(let i=1;i<route.length;i++){
             const a=route[i-1]!,b=route[i]!;
-            if(movementIsBlocked({start:pixel(a.x,a.y),end:pixel(b.x,b.y)},scene,edges))return {error:'MOVE_BLOCKED'};
+            if(movementIsBlocked({start:innPixel(a.x,a.y),end:innPixel(b.x,b.y)},scene,upperEdges))return {error:'MOVE_BLOCKED'};
           }
         }
         for(const {previous,patch} of paths){
@@ -150,7 +153,7 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
             {x:patch.x??previous.x,y:patch.y??previous.y}]))return {error:'MOVE_BLOCKED'};
         }
       }
-      if (settings.obstacleMovementEnabled && paths.length) {
+      if (settings.obstacleMovementEnabled && paths.some(({previous})=>!stays?.upper.has(previous.id))) {
         const obstacles=await readMovementObstacles(tx, sceneId);
         const blockers = movementBlockers(obstacles);
         const interiors=campaignId===spatialDemoCampaignId&&isFordScene(scene)&&scene.gridSize===32&&scene.width===1920&&scene.height===1920

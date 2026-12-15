@@ -56,10 +56,10 @@ try {
  try{
   await gm.locator('.ws-library').click();
   await gm.locator('.ford-open').click();
-  await expect(gm.locator('.ford-tray img')).toHaveCount(66);
+  await expect(gm.locator('.ford-tray img')).toHaveCount(81);
   await gm.waitForFunction(()=>[...document.querySelectorAll('.ford-tray img')].every(i=>i.naturalWidth));
   await gm.screenshot({path:home+'ford-catalog.png'});
-  for (const [tab,count,asset] of [['Кухня',15,'Stew'],['Декор',10,'Carpet']]) {
+  for (const [tab,count,asset] of [['Кухня',15,'Stew'],['Декор',10,'Carpet'],['Кабинет',15,'Desk']]) {
     await button(tab).click();
     await expect(gm.locator('.ford-tray img')).toHaveCount(count);
     await gm.screenshot({path:home+asset+'.png'});

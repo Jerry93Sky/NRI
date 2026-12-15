@@ -496,7 +496,7 @@ export default function Village(props: Props) {
           )}
           {panel==='interior' && <FurnitureTray close={clear} place={asset=>{
             const elevation=asset==='Wheel'?2.1:asset==='ShelfStock'?.834:asset==='Sconce'?1.5:
-              ['Rack','Links','Garlic','Herbs','Stag','Crossing','Antlers','Mirror'].includes(asset)?1.25:0;
+              ['Rack','Links','Garlic','Herbs','Stag','Crossing','Antlers','Mirror','Chart'].includes(asset)?1.25:0;
             choose([{...pieces(6,scene.segments.length?home:{x:990,y:980})[0]!,kind:'crates',asset,elevation}],true);
           }}/>}
           {panel === 'library' && (
@@ -504,7 +504,7 @@ export default function Village(props: Props) {
               <h2>
                 Библиотека <button onClick={clear}>×</button>
               </h2>
-              <button className="ford-open" onClick={()=>setPanel("interior")}>Интерьер · {Object.keys(furnitureBounds).length} предметов</button>
+              <button className="ford-open" onClick={()=>setPanel("interior")}>Интерьер · {Object.keys(furnitureBounds).length}</button>
               <input placeholder="Поиск" value={search} onChange={(e) => query(e.target.value)} />
               <div className="ws-row">
                 <button aria-pressed={!favorites} onClick={() => fav(false)}>

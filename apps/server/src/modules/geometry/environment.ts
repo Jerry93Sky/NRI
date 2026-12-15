@@ -215,6 +215,7 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
     if(!plan)reject('FORBIDDEN',403);
     const ctx:CampaignContext={tx,userId,manager,campaignId,tokenHash,members:actor.roles};
     const d=await load(tx,sceneId),changes=effects(sceneId);
+    let arrival:Figure|undefined;
     delete d.flight;
     // Pose and floor commands advance the token version and recheck availability
     // under the scene lock. Unrelated guests may stand or climb concurrently.
@@ -291,7 +292,7 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
         }
         const [next]=await tx.update(tokens).set({...landing,version:t.version+1}).where(eq(tokens.id,t.id)).returning();
         changes.tokens.push({id:t.id,version:next!.version,publication:'update'});
-        if(landing)await noticeMovement(tx,sceneId,[{previous:t,token:next!}],[]);
+        if(landing)arrival=next;
       }else{
       if(cmd.op==='inn'&&(!plan.some(innDoor)||!inInn(t)))reject('ENV_BLOCKED');
       const point=cmd.op==='loot'?innFixtures.chest:cmd.op==='inn'?innFixtures[cmd.fixture]:'point' in cmd?cmd.point:o;
@@ -367,6 +368,8 @@ export async function interact(tokenHash:string,sceneId:string,cmd:EnvironmentCo
         await tx.execute(sql`UPDATE token_stealth SET data=data-'roll'-'total'-'spotted'-'ready',version=version+1 WHERE token_id=${t.id} AND data ? 'total'`);
     }
     await save(tx,sceneId,d);
+    // Observe the landing on the new floor, never a 2D path through the ceiling.
+    if(arrival)await noticeMovement(tx,sceneId,[{previous:arrival,token:arrival}],[]);
     await tx.insert(auditEvents).values({campaignId,actorId:userId,action:'environment.'+op,targetId:'id' in cmd?cmd.id:sceneId});
     if(!await commandSessionIsActive(tx,tokenHash))reject('FORBIDDEN',403);
     return {campaignId,changes};
