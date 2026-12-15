@@ -554,7 +554,9 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       root.rotation.y +=
         Math.atan2(Math.sin(heading - root.rotation.y), Math.cos(heading - root.rotation.y)) *
         (1 - Math.exp(-dt * 17));
-      const cadence = look === 'bell' ? 3.69 : look === 'reed' ? 4.15 : 4.02;
+      // Angular advance per metre. At cruising speed the enlarged rigs
+      // take just over four steps a second, with a short running flight.
+      const cadence = root.userData.strideScale ? 2.06 : look === 'bell' ? 3.69 : look === 'reed' ? 4.15 : 4.02;
       phase += distance * cadence;
       walk = T.MathUtils.damp(walk, distance > 0 ? 1 : 0, 15, dt);
       const breath = (1 - down) * Math.sin(time * (2.35 + style * 0.45) + i * 2 + style * 4);
@@ -629,6 +631,17 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       body.rotation.y += 0.21 * roll * bendKnee;
       const support =
         1 - T.MathUtils.smoothstep(Math.max(down * 2, block, windup, lunge, recoil, evade), 0, 0.76);
+      const gaze=(root.userData.glance??0)*idle*support*(combat?0:1);
+      body.rotation.y+=.36*gaze;
+      head.rotation.y+=.63*gaze;
+      head.rotation.x+=.048*Math.abs(gaze)*Math.sin(3.1*time+i);
+      if(root.userData.strideScale){
+        const air=1-down;
+        cape.rotation.z+=air*(.045*Math.sin(time*2.35+i)+.022*Math.cos(4.3*time));
+        cape.rotation.x+=air*(.055+.033*Math.sin(time*2.12+i));
+        body.rotation.x+=.087*walk*support;
+        head.rotation.x-=.06*walk*support;
+      }
       const motion=balance?.(dt,phase,walk,support,breath);
       // Transfer weight over one planted foot. Fade out before locomotion,
       // impact, sitting, casting and the combat stance take over.
@@ -686,6 +699,10 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         arm.rotation.x -= cast * 1.52 + block * 0.76 + swing * (side > 0 ? 1.91 : -0.45);
         arm.rotation.z += side * (cast * 0.54 + recoil * 0.35);
         fore.rotation.x -= block * 1.31 + cast * 0.42;
+        if(root.userData.strideScale&&motion){
+          fore.rotation.x-=.54*walk*support;
+          arm.rotation.x+=.12*side*motion.arm*support;
+        }
         if(ease && motion){
           if(side===leadSide){
             const strap=stance==='trail';

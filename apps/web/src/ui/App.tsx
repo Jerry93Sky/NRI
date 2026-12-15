@@ -213,6 +213,7 @@ export function App() {
   const armHotbar = useCallback((pick:((id:string)=>void)|null)=>setAimAt(()=>pick),[]);
   // null outside an interactive 3D surface, empty while waiting for an explicit choice.
   const [walkId,setWalkId]=useState<string|null>(null);
+  const [walkFeet,setWalkFeet]=useState<number>();
   const [walkError,setWalkError]=useState('');
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
@@ -2093,7 +2094,7 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas walkId={walkId} setWalkId={setWalkId} walkError={walkError} spatialCampaignId={campaign.campaign.id} combatAim={combatAim} stealthZones={connected&&stealthZones?.id===actor?.id?stealthZones?.zones:undefined} aimAt={aimAt} studioControls={studioBindings(scene)}
+                <TableCanvas walkId={walkId} setWalkId={setWalkId} walkError={walkError} walkFeet={walkFeet} spatialCampaignId={campaign.campaign.id} combatAim={combatAim} stealthZones={connected&&stealthZones?.id===actor?.id?stealthZones?.zones:undefined} aimAt={aimAt} studioControls={studioBindings(scene)}
                   village={scene.title.startsWith('Ольховый брод · 3D · ') && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
@@ -2151,6 +2152,7 @@ export function App() {
               boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
                 ...(walkId!==null && { walk:{
                   active:walkId===actor.id,
+                  budget:setWalkFeet,
                   locked:actor.locked,
                   toggle:()=>{
                     const cancel=walkId===actor.id;

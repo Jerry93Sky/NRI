@@ -25,6 +25,7 @@ export type TableCanvasProps = {
   walkId?:string|null;
   setWalkId?:(value:string|null)=>void;
   walkError?:string;
+  walkFeet?:number|undefined;
   combatAim?:import('@nri/contracts/spatial').CombatPreview|null;
   combatCue?:import('@nri/contracts/spatial').CombatCue|undefined;
   combatFocus?:boolean;

@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Alder Ford · from the inn to the bridge](docs/releases/ALDER_PASSAGE.md). Follow-camera footage, a lighting comparison and movement cost preview. The street is awaiting manual review.
+
 [Moving in 3D](docs/releases/ALDER_MOVEMENT.md) · Select Move on the bottom bar and click the ground. In combat the button shows remaining movement. Esc cancels destination selection.
 
 [Alder Ford in play](docs/releases/ALDER_VISUAL_REVIEW.md) · Compare the street and heroes before and after the inn material update. Visual work continues.

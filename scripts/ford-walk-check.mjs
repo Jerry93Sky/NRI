@@ -68,10 +68,18 @@ try {
     assert.ok(pos);
     const x=pos.x+pos.width/2, y=pos.y+pos.height;
     console.log('origin',x,y);
+    const trace=p.locator('.walk-trace');
+    await p.mouse.move(x-485,y+135);
+    await expect(trace).toHaveAttribute('data-over','true');
     await p.mouse.click(x-485,y+135);
     await expect(status).toContainText(/не хватает|путь|препятств|пройти|недоступ|перемещен/i,{timeout:8000});
     console.log('denied',await status.innerText());
     assert.deepEqual(await current(),before);
+    await p.mouse.move(x+94,y-30);
+    await expect(trace).toHaveAttribute('data-over','false');
+    const cost=Number(await trace.getAttribute('data-cost'));
+    assert.ok(cost>0&&cost<=30);
+    await p.screenshot({path:home+'step-range.png'});
     const start=Date.now();
     await p.mouse.click(x+94,y-30);
     await expect(status).toHaveCount(0,{timeout:7000});
@@ -83,6 +91,9 @@ try {
       await expect(hero(peer)).toHaveAttribute('data-y',String(after.y));
     }
     await expect(button(p).locator('progress')).not.toHaveAttribute('value','30');
+    assert.ok(Math.abs(Number(await button(p).locator('progress').getAttribute('value'))+cost-30)<1e-6);
+    await expect(trace).toHaveCount(0);
+    console.log('preview matches actual',cost);
     console.log('both see move',Date.now()-start,'ms,',await button(p).innerText());
     await p.waitForTimeout(700);
     await p.screenshot({path:home+'step-moved.png'});

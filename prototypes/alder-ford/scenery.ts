@@ -498,10 +498,19 @@ material.onBeforeCompile = (shader, renderer) => {
     // Laid stone courses. Offset each row and round the chipped corners.
     // Use the scanned atlas for mineral grain rather than baking highlights
     // into the joints. The bevel receives the same moving light as the inn.
-    vec2 course=metres*vec2(2.46,3.98);
+    // An apron of irregular granite, scuffed along the two wheel tracks.
+    // Fade back into the existing map material outside the public ford.
+    vec2 bounds=abs(g-vec2(-2.87,2.38));
+    float apron=villageScene*(1.-smoothstep(3.4,4.7,bounds.x))*(1.-smoothstep(1.33,2.15,bounds.y));
+    float cart=g.y+.10*sin(g.x*1.63)+.086*cos(g.x*3.1)+grit*.17;
+    float wheel=apron*(1.-smoothstep(.025,.16,abs(abs(cart-2.37)-.49)))*smoothstep(.27,.75,variation+.31*grit);
+    float streetStone=step(.02,apron);
+    vec2 course=metres*mix(vec2(2.46,3.98),vec2(1.74,2.72),streetStone);
+    course+=.16*apron*vec2(sin(g.x*5.+g.y*1.32),sin(g.x*2.7+g.y*6.4));
     course+=.036*vec2(sin(6.7*g.y)+sin(11.*g.x+3.*g.y),cos(7.*g.x)+sin(9.*g.y));
     course+=.061*(earth.rg-.17)+.039*(scree.gb-.2);
     float row=floor(course.y);
+    course.x*=1.+streetStone*.16*sin(1.91*row);
     course.x+=.5*mod(row,2.)+.21*sin(row*8.15);
     vec2 brick=floor(course);
     vec3 hash3=fract(brick.xyx*vec3(.1031,.103,.0973));
@@ -511,6 +520,7 @@ material.onBeforeCompile = (shader, renderer) => {
     paver.y+=paver.x*(die.y-.5)*.069;
     vec2 corner=max(abs(paver)-vec2(.356,.301),0.)*vec2(1.5,1.);
     float d=length(corner)+.073*grit+.017*sin(73.*g.x+93.*g.y)+.045*(die.x-.5);
+    d+=apron*(.063*(die.y-.46)+.039*(scree.g-.21)+.026*sin(51.*g.x-17.*g.y));
     float seams=smoothstep(.143,.208,d);
     vec2 bevel=sign(paver)*corner/max(.015,length(corner))*smoothstep(.076,.199,d)*(1.-seams);
     vec3 mineral=mix(vec3(.092,.092,.084),vec3(.224,.192,.155),die.x)*(.77+.40*die.y);
@@ -521,12 +531,19 @@ material.onBeforeCompile = (shader, renderer) => {
     slabs=mix(mineral,grout,seams);
     slabs=mix(slabs,vec3(.11,.076,.044)*(.54+2.7*earth.g),.65*erosion);
     slabs=mix(slabs,vec3(.082,.107,.041)*(.51+grassScan.g*4.),weeds*.84);
-    float wet=pool(g*.73+.08*grit)*damp*cobbles;
+    float hollow=pool(g*.73+.08*grit);
+    float eroded=apron*smoothstep(.43,.88,.57*die.y+.44*variation+.27*wheel+.25*grit);
+    slabs=mix(slabs,grout*vec3(2.1,1.98,1.34),eroded*.64);
+    slabs*=1.+apron*(.44*(die.x-.45)-.61*seams+.11*wheel);
+    float runnel=smoothstep(.28,.64,hollow+.09*wheel+.16*eroded+.19*seams+.23*(die.y-.42));
+    float wet=mix(hollow,runnel,apron)*damp*cobbles;
     float moss=cobbles*seams*smoothstep(.12,.81,variation+.41*verge+grassScan.g*.75);
     groundTex.rgb=mix(groundTex.rgb,slabs*vec3(.86,.99,1.14)*(.78+.53*variation),cobbles);
     groundTex.rgb*=mix(vec3(1.),vec3(.57,.91,.86),lawn)* (1.-.24*damp);
     groundTex.rgb=mix(groundTex.rgb,vec3(.083,.102,.042)*(.67+grassScan.g),.64*moss);
     groundTex.rgb*=1.-.33*wet;
+    groundTex.rgb*=1.-.42*cover.b*apron;
+    groundTex.rgb*=1.-apron*.19*cobbles;
     groundTex.rgb=mix(groundTex.rgb,vec3(.72,.79,.87),frost*(.72+.26*grit-.42*cobbles));
     vec2 curl=vec2(sin(29.*g.x+5.*wobble.x),cos(31.*g.y+4.*wobble.y));
     float foamRim=1.-smoothstep(.0,.11,abs(cover.r-.59+.083*curl.y+.03*curl.x));
@@ -537,7 +554,7 @@ material.onBeforeCompile = (shader, renderer) => {
     current+=vec3(.19,.28,.26)*smoothstep(.85,1.,rapid)*smoothstep(.18,.37,length(eddy-ripple))*shoal;
     float froth=0.;
     if(piers.z>.5 && water>.0){
-      vec2 relative=g-piers.xy;
+      vec2 relative=bridgeSpace(g);
       float bay=clamp(floor((relative.x+1.9)/.76+.5),0.,5.);
       vec2 column=vec2(relative.x+1.9-bay*.76,abs(relative.y)-1.41);
       float downstream=max(column.y,0.);
@@ -586,6 +603,17 @@ material.onBeforeCompile = (shader, renderer) => {
  float windowBand=pow(.5+.5*cos(g.x*6.86+grit*.65),7.);
  float amber=exp(-dot(nearInn,nearInn)*.67)*step(-.05,g.y);
  outgoingLight+=vec3(.68,.27,.059)*amber*(.12+windowBand)*cobbles*damp*(wet+.13)*(.65+.37*seams);
+ if(apron>.001 && water<.5){
+    float chipped=clamp(3.*(fine-.15)+grit+.64*(die.x-.52),-.69,.69);
+    float film=clamp(.24+wet+.33*runnel-.15*seams,0.,1.);
+    vec3 gleam=lantern(g-vec2(-4.52,.38),.82,film,chipped)
+             +lantern(g-vec2(-2.87,.42),.72,film,chipped)
+             +lantern(g-vec2(-2.04,1.03),.66,film,chipped)
+             +lantern(g-vec2(-.42,1.04),.66,film,chipped);
+    outgoingLight+=apron*gleam*(1.-.58*seams)*(.45+.72*cobbles);
+    outgoingLight+=apron*wet*(1.-seams)*skylight*max(.0,.071+.22*chipped);
+    outgoingLight+=vec3(.32,.23,.093)*sunMod*apron*max(.0,bevel.x*-1.2+bevel.y*.55)*(.28+film);
+ }
  if(water>.01){
     vec3 skySpec=skylight*(.008+.035*crest);
     if(hasMirror>.5) {

@@ -2,7 +2,7 @@ import { readDndLevelOneProfile } from '@nri/contracts/dnd-level-one';
 import { playerSheetControl } from '../tokens/control.js';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { dndEditionForPackage } from '@nri/contracts/dnd';
-import { turnPrice, spellLimit, combatBudgetSchema, dndTurnCost, type CombatEdit, type CombatBudget, type Economy, type RuleCommand } from '@nri/contracts/rule-http';
+import { movementFeet, turnPrice, spellLimit, combatBudgetSchema, dndTurnCost, type CombatEdit, type CombatBudget, type Economy, type RuleCommand } from '@nri/contracts/rule-http';
 import { auditEvents, campaignRulesLocks, characters, initiativeEntries, initiatives, tokens } from '../../db/schema.js';
 import type { Transaction } from '../../security/commandAccess.js';
 import { effectiveRuleValues } from '../inventory/effective.js';
@@ -178,7 +178,7 @@ export async function payMovement(tx:Transaction,campaignId:string,scene:{unitLa
     feet??=(await readSceneLighting(tx,previous.sceneId)).vision?.feetPerCell??(scene.unitLabel.toLowerCase()==='ft'?scene.unitsPerCell:5);
     let from:Point=previous;
     for(const to of [...via,{x:patch.x??previous.x,y:patch.y??previous.y}]){
-      s.moved+=feet*Math.max(Math.abs(from.x-to.x),Math.abs(from.y-to.y));
+      s.moved+=movementFeet(from,to,feet);
       from=to;
     }
     s.moved=Math.round(s.moved*1e6)/1e6;

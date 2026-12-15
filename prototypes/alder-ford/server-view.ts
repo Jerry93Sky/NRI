@@ -2,6 +2,7 @@ import { contact } from './furniture';
 import { riverbank } from './riverbank';
 import {finishPass} from './finish-pass';
 import {understory} from './understory';
+import {crossing} from './crossing';
 import {daylight} from './daylight';
 import {riverReflection} from './rainlight';
 import { environmentLayer } from './environment';
@@ -194,6 +195,10 @@ function raider(root:T.Group,fallback:Motion,refresh:()=>void):Motion{
   return (...args)=>tick(...args);
 }
 
+// Restrict the authored street behaviour to the inn apron and crossing.
+function onCrossing(x:number,z:number){
+  return x>=-6.3&&x<=6.3&&z>=.25&&z<=4.55;
+}
 function actor(marker: string,player:boolean,refresh:()=>void,appearance?:HeroLook) {
   const look = lookKeys.find((k) => 'ford:' + k === marker);
   const form = look
@@ -208,8 +213,9 @@ function actor(marker: string,player:boolean,refresh:()=>void,appearance?:HeroLo
   const update = rig?.update ?? wolfRig(root, look);
   root.scale.multiplyScalar(metre*(rig?1.57:1.39));
   const dest = new T.Vector3();
-  if(marker==='ford:raider') return {root,update:raider(root,update,refresh),marker,player,dest,down:false,heading:0,hit:0,hp:undefined as number|undefined};
-  return { root, update, marker, player, dest, down: false, heading: 0, hit: 0, hp: undefined as number | undefined };
+  const stride={speed:0,walking:false,human:Boolean(rig)&&marker!=='ford:raider'};
+  if(marker==='ford:raider') return {stride,root,update:raider(root,update,refresh),marker,player,dest,down:false,heading:0,hit:0,hp:undefined as number|undefined};
+  return { stride, root, update, marker, player, dest, down: false, heading: 0, hit: 0, hp: undefined as number | undefined };
 }
 function release(root: T.Object3D) {
   root.removeFromParent();
@@ -277,6 +283,8 @@ export function startVillage(
     return {fill,line,kind};
   });
   const recent=new Set<string>();
+  let tracking:string|undefined;
+  const frameTarget=new T.Vector3();
   let follow:T.Vector3|undefined,innFocus:T.Vector3|undefined,atInn=false;
   const sight=visionMesh(scene,toWorld,land.floor);
   const layer = studioLayer(scene, land.props.floor, sun, schedule, !blank,canvas);
@@ -301,6 +309,7 @@ export function startVillage(
     elapsed = 0,
     selected: string | undefined;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lane=blank?undefined:crossing(scene,land.floor);
   const light=daylight(scene,sun,rim,land.objects,land.floor,reduced);
   const reflect=riverReflection(blank?0:q==='ultra'?1024:q==='high'?640:0);
   let desiredSpan=span,desiredAngle=angle;
@@ -475,7 +484,15 @@ export function startVillage(
       }
       const seat=innSeats[dynamic?.seated?.[t.id]??-1];
       a.root.userData.seat=seat;
-      a.dest.set((seat??t).x/2-15,0,(seat??t).y/2-15);
+      const x=(seat??t).x/2-15,z=(seat??t).y/2-15;
+      const at=a.root.position;
+      if(a.dest.x!==x||a.dest.z!==z){
+        a.stride.walking=!blank&&!seat&&onCrossing(at.x,at.z)&&onCrossing(x,z);
+        const mine=t.ownerUserId&&t.ownerUserId===board.viewAsUserId;
+        if(a.stride.walking&&mine&&playing&&board.combatFocus&&!instant&&!reduced
+          &&(span<9.5||Math.hypot(x-focus.x,z-focus.z)>span*.32))tracking=t.id;
+      }
+      a.dest.set(x,0,z);
       const stats=projection.combat?.find(unit=>unit.id===t.id);
       const hp = stats?.hp??t.resources.find((r) => r && r.maximum > 0 && /^(hp|оз|хиты)$/i.test(r.label))?.current;
       if(hp!==undefined&&a.hp!==undefined&&hp>a.hp&&!instant&&!reduced&&!fx.busy)
@@ -483,7 +500,11 @@ export function startVillage(
       if (hp !== undefined && a.hp !== undefined && hp < a.hp) a.hit = 0.33;
       a.hp = hp;
       a.down = hp === 0;
-      if (instant || reduced || a.dest.distanceTo(a.root.position) > 4) a.root.position.copy(a.dest);
+      if (instant || reduced || (!a.stride.walking && a.dest.distanceTo(at)>4)) {
+        at.copy(a.dest);
+        a.stride.speed=0;
+        if(tracking===t.id)tracking=undefined;
+      }
     }
     for (const [id, a] of figures)
       if (!alive.has(id)) {
@@ -492,6 +513,7 @@ export function startVillage(
       }
     const cue=board.combatCue;
     if(!board.combatFocus)follow=undefined;
+    if(!board.combatFocus||!playing||board.innUpper||!tracking||!alive.has(tracking)||board.combatCue&&!recent.has(board.combatCue.id))tracking=undefined;
     if(cue&&cue.sceneId===board.sceneId&&!recent.has(cue.id)){
       recent.add(cue.id);
       if(recent.size>80)recent.delete(recent.values().next().value!);
@@ -546,6 +568,17 @@ export function startVillage(
       view();
     }
     light.frame(elapsed,focus);
+    lane?.frame(reduced?0:elapsed);
+    if(tracking&&!follow&&!innFocus){
+      const moving=figures.get(tracking)!;
+      const at=moving.root.position;
+      frameTarget.copy(at).lerp(moving.dest,.14);
+      frameTarget.y=at.y*.52;
+      frameTarget.z+=.28;
+      focus.lerp(frameTarget,1-Math.exp(-dt*4.8));
+      positionLens();camera.updateMatrixWorld();
+      if(focus.distanceTo(frameTarget)<.012&&Math.hypot(at.x-moving.dest.x,at.z-moving.dest.z)<.001)tracking=undefined;
+    }
     if(innFocus){
       focus.lerp(innFocus,reduced?1:1-Math.exp(-dt*7));view();
       if(focus.distanceTo(innFocus)<.01)innFocus=undefined;
@@ -565,7 +598,11 @@ export function startVillage(
         dx = a.dest.x - p.x,
         dz = a.dest.z - p.z,
         d = Math.hypot(dx, dz);
-      const distance = Math.min(d, dt * 2.15);
+      // Accelerate out of the turn, then brake over the last half stride.
+      const stride=a.stride;
+      const speed=stride.walking?Math.min(stride.human?1.87:2.15,stride.speed+dt*10.4,Math.sqrt(19*d)):2.15;
+      stride.speed=d>.00001?speed:0;
+      const distance = Math.min(d, dt * speed);
       if (d > 0.00001) {
         p.x += (dx * distance) / d;
         p.z += (dz * distance) / d;
@@ -601,6 +638,24 @@ export function startVillage(
       root.userData.recoil=reduced?0:Math.max(root.userData.recoil,a.hit/.33);
       a.hit = Math.max(0, a.hit - dt);
       root.userData.sitting=T.MathUtils.damp(root.userData.sitting??0,root.userData.seat&&!a.down&&d<.15?1:0,11,reduced?1:dt);
+      const street=!blank&&!reduced&&stride.human&&onCrossing(p.x,p.z);
+      root.userData.strideScale=street?root.scale.z/metre:undefined;
+      // Only already projected figures can attract a glance. No change to
+      // authoritative facing, attack arcs or stealth visibility.
+      let glance=0,nearest=2.15;
+      if(street&&!a.down&&!root.userData.combat&&!root.userData.seat&&d<.01){
+        for(const other of figures.values()){
+          if(other===a||other.down||!other.player)continue;
+          const vx=other.root.position.x-p.x,vz=other.root.position.z-p.z;
+          const range=Math.hypot(vx,vz);
+          if(range<.24||range>=nearest)continue;
+          const delta=Math.atan2(vx,vz)-a.heading;
+          if(Math.cos(delta)<-.46)continue;
+          nearest=range;
+          glance=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1.05,1.05);
+        }
+      }
+      root.userData.glance=T.MathUtils.damp(root.userData.glance??0,glance,5.6,dt);
       a.update(elapsed, dt, distance / metre, root.userData.seat?.angle??root.userData.face??a.heading);
       points.set(id, screen({ x: toPixel(p.x), y: toPixel(p.z) }));
       if(id===selected)visible.unshift(root);
@@ -659,7 +714,7 @@ export function startVillage(
     projection,
     update,
     pan(dx: number, dy: number) {
-      innFocus=follow=undefined;
+      tracking=undefined;innFocus=follow=undefined;
       const f = span / canvas.clientWidth;
       focus.x = T.MathUtils.clamp(
         focus.x - f * (dx * Math.cos(angle) + dy * Math.sin(angle) / Math.sin(elevation())),
@@ -675,13 +730,13 @@ export function startVillage(
       schedule();
     },
     orbit(delta:number) {
-      follow=undefined;
+      tracking=undefined;follow=undefined;
       desiredAngle+=delta;
       angle=desiredAngle;
       view();schedule();
     },
     camera(action: string) {
-      innFocus=undefined;
+      tracking=undefined;innFocus=undefined;
       if (action === 'fit') {
         desiredSpan = 18;
         desiredAngle = 0.46;
@@ -699,7 +754,7 @@ export function startVillage(
       canvas.removeEventListener('webglcontextlost', lost);
       for(const {fill,line} of shapes){fill.geometry.dispose();line.geometry.dispose()}
       template.removeFromParent();surface.dispose();border.dispose();
-      finish.dispose();fx.dispose();light.dispose();reflect.dispose();
+      lane?.dispose();finish.dispose();fx.dispose();light.dispose();reflect.dispose();
       land.removeBank?.();delete canvas.dataset.riverbank;land.inn?.dispose();land.props.clear();land.air.dispose();
       arc.geometry.dispose();arc.material.dispose();
       area.geometry.dispose();area.material.dispose();

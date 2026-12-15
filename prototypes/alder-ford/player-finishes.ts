@@ -126,6 +126,7 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
   }
   selectFace(face);
   const mat = base.clone();
+  const streetKey=new T.Vector4();
   const flexion = new T.Vector4(0, 0, 0, 0),
     hipBend = new T.Vector2();
   const hairRoot = new T.Color();
@@ -142,6 +143,7 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
         'restPoint=portraitRest;sculptPoint=position;' + muscleDeformation,
       );
     Object.assign(shader.uniforms, {
+      streetKey: {value:streetKey},
       flexion: { value: flexion },
       hipBend: { value: hipBend },
       faceData: { value: data },
@@ -160,7 +162,7 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
       gaze: { value: gaze },
     });
     shader.fragmentShader =
-      'varying vec3 sculptPoint;uniform vec2 faceData;uniform vec4 marks;uniform vec3 compensate,hairRoot;uniform float groomed;uniform float ancestryIndex;uniform sampler2D skinAtlas,tailor,regalia,tailoring; uniform vec3 clothPigment;uniform vec3 trimTint,irisTone;uniform vec2 gaze;\n' +
+      'uniform vec4 streetKey;varying vec3 sculptPoint;uniform vec2 faceData;uniform vec4 marks;uniform vec3 compensate,hairRoot;uniform float groomed;uniform float ancestryIndex;uniform sampler2D skinAtlas,tailor,regalia,tailoring; uniform vec3 clothPigment;uniform vec3 trimTint,irisTone;uniform vec2 gaze;\n' +
       shader.fragmentShader
         .replace(
           'diffuseColor.rgb*=mix(vec3(1.),albedo,skin);',
@@ -313,10 +315,20 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
         .replace('brow*.49', 'brow*.23')
         .replace(
           'outgoingLight+=skin*edgeGlow',
-          'outgoingLight+=skin*(.068*diffuseColor.rgb+.009*vec3(1.,.62,.49)); outgoingLight+=skin*edgeGlow',
+          `outgoingLight+=skin*(.068*diffuseColor.rgb+.009*vec3(1.,.62,.49));
+          if(streetKey.w>.0){
+            vec3 wn=inverseTransformDirection(normal,viewMatrix);
+            float wrap=max(0.,dot(wn,normalize(streetKey.xyz))*.72+.28);
+            float top=smoothstep(.15,1.34,restPoint.y);
+            vec3 warm=vec3(1.,.59,.23)*wrap;
+            vec3 sky=vec3(.16,.27,.39)*max(.0,wn.y+.37);
+            outgoingLight+=streetKey.w*(.33+.67*top)*(
+               diffuseColor.rgb*(warm*1.35+sky)+(.024+.37*edgeGlow+.09*plate)*(warm+sky));
+          }
+          outgoingLight+=skin*edgeGlow`,
         )
         .replace('.86-.33*skin-.41*hair-.68*eye', '.8-.46*plate-.27*skin-.43*hair-.42*eye');
   };
-  mat.customProgramCacheKey = () => 'player-atelier-v6';
-  return { mat, selectFace, iris, gaze, trim, pigment, hairRoot, flexion, hipBend };
+  mat.customProgramCacheKey = () => 'player-atelier-v7';
+  return { mat, streetKey, selectFace, iris, gaze, trim, pigment, hairRoot, flexion, hipBend };
 }

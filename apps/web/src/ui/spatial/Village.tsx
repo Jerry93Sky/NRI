@@ -455,7 +455,7 @@ export default function Village(props: Props) {
             onClick={()=>privateEdit({shareNpcDefence:!secret?.shareNpcDefence})}>
             {secret?.shareNpcDefence?'ОЗ и КЗ NPC видны':'Скрыты ОЗ и КЗ NPC'}
           </button>}
-          <button aria-pressed={follow} title="Переводить камеру к участникам атаки"
+          <button aria-pressed={follow} title="Следить за атакой и за своим героем на пути от трактира к мосту"
             onClick={()=>{localStorage.setItem('everdoor.camera.follow',follow?'off':'on');setFollow(!follow)}}>
             <Glyph id="focus"/> Автофокус
           </button>

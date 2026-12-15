@@ -1,3 +1,4 @@
+import { WalkTrace, walkCell } from './WalkTrace';
 import {CombatTag} from './CombatTag';
 import { useEnvironment } from './Environment';
 import { useMemo,useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
@@ -187,6 +188,7 @@ export default function SpatialBoard({
   }
   function move(e: PointerEvent<HTMLElement>) {
     const d = drag.current;
+    if(walking&&failure&&e.currentTarget===canvas.current)setFailure(false);
     if(!d&&template&&!cursor?.locked&&engine.current&&canvas.current){
       const b=canvas.current.getBoundingClientRect();
       const p=engine.current.projection.world({x:e.clientX-b.left,y:e.clientY-b.top});
@@ -241,8 +243,7 @@ export default function SpatialBoard({
     setPick(null);
     setBusy(true);
     setFailure(false);
-    const cell = (n: number) =>
-      board.snapToGrid ? Math.round(n / board.gridSize) : Number((n / board.gridSize).toFixed(2));
+    const cell = (n: number) => walkCell(n,board);
     try {
       const x = cell(p.x),
         y = cell(p.y);
@@ -368,6 +369,9 @@ export default function SpatialBoard({
           {ru ? 'Мгновенно' : 'Instant'}
         </button>
       </div>
+      {walking&&board.village&&scene.segments.length>0&&selected&&!busy&&engine.current&&canvas.current&&
+        <WalkTrace canvas={canvas.current} projection={engine.current.projection} token={selected} board={board}
+          scale={scene.combat?.find(unit=>unit.id===selected.id)?.feetPerCell} ru={ru}/>}
       {walking && <div className="walk-guide" role="status">
         <span>{busy ? (ru?'Ожидаем сервер…':'Awaiting server…')
           : failure ? (board.walkError || (ru?'Путь недоступен. Выберите другую точку.':'Path unavailable. Choose another destination.'))

@@ -291,6 +291,12 @@ export function heroRig(s: HeroLook) {
   const phase = s.race * 0.93 + s.eyes * 0.38 + s.face * 1.14;
   rig.update = (time, dt, distance, dir) => {
     update(time, dt, distance, dir);
+    // Blend in light reflected off the porch while crossing the street.
+    // The independent appearance preview has no street exposure.
+    const {x,z}=rig.root.position;
+    const edge=Math.min(x+6.3,6.3-x,z-.25,4.55-z);
+    const strength=rig.root.userData.strideScale?T.MathUtils.smoothstep(edge,0,.62):0;
+    finish.streetKey.set(-.8+.61*Math.sin(1.72*x),.78,-.91,strength);
     readFlexion(rig.limbs, finish.flexion, finish.hipBend);
     if (movingHair) swayHair(movingHair, time, dt, distance > 0.001);
     const alive = 1 - (rig.root.userData.down ?? 0);

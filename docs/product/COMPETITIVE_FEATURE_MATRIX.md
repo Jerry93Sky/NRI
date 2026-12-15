@@ -1,5 +1,7 @@
 # EVERDOOR · матрица функций и зрелости
 
+[От трактира до моста](../releases/ALDER_PASSAGE.md) · L1 · MANUAL_ACCEPTANCE_PENDING (движение), IN_PROGRESS (художественная оценка)
+
 [Перемещение героя с панели](../releases/ALDER_MOVEMENT.md) · L1 · MANUAL_ACCEPTANCE_PENDING
 
 [Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · Ultra (повышенное разрешение и освещение), [материалы и кадры](../releases/ALDER_VISUAL_REVIEW.md) IN_PROGRESS, шесть схем, сборка с нуля, серверная дверь и восемь лавок.

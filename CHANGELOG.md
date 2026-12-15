@@ -1,5 +1,9 @@
 # Changelog
 
+## 15.12.2026 · [От трактира до моста](docs/releases/ALDER_PASSAGE.md)
+
+Добавлены свет на мостовой, фонари и трава у переправы, сопровождение героя и предварительная цена шага. Изменены походка и остановка. Сервер по-прежнему проверяет движение.
+
 ## Alder Ford · Move from the hotbar · 2026-12-15
 
 [Player controls](docs/releases/ALDER_MOVEMENT.md) · Pick a destination directly from the movement budget or the exploration bar. Show server refusals in fullscreen and cancel targeting on turn handoff.

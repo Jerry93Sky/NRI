@@ -121,6 +121,13 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
     return ()=>window.removeEventListener('keydown',keys);
   });
   const walk=controls.walk;
+  const budget=walk?.budget;
+  const economyState=controls.turn?.state;
+  const available=economyState?Math.max(0,economyState.speed+economyState.dash-economyState.moved):undefined;
+  useEffect(()=>{
+    budget?.(available);
+    return ()=>budget?.(undefined);
+  },[budget,available]);
   function selectAction(slot:Slot){
     if(walk?.active)walk.toggle();
     choose(slot);

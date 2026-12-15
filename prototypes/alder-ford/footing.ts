@@ -29,7 +29,9 @@ export function footTarget(
 ) {
   const cycle = (phase / (Math.PI * 2) + (side > 0 ? 0 : 0.5)) % 1;
   // The feet cover the same distance as the body during ground contact.
-  const stance = (0.56 * 0.822 * cadence) / (2 * Math.PI);
+  // Match backward ankle speed to the rendered body scale. In the ford
+  // distance is measured in world metres but figures are enlarged for play.
+  const stance = (0.56 * (root.userData.strideScale??0.822) * cadence) / (2 * Math.PI);
   const swing = cycle > stance;
   const f = swing ? (cycle - stance) / (1 - stance) : cycle / stance;
   const depth = lerp(

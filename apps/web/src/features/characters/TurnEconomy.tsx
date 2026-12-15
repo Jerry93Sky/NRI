@@ -86,7 +86,7 @@ export function turnInfo(s:Economy|null,ru:boolean,id:string,spell?:string,melee
   const restriction=reason==='COMBAT_SPELL'?(s.edition==='2024'?t('В этот ход уже потрачена ячейка заклинания','One spell slot per turn'):t('С бонусным заклинанием совместим только заговор за действие','Only an action cantrip may accompany a bonus spell')):combatError(reason,ru);
   return {key,label,opportunity,reason:restriction};
 }
-export type WalkControl={active:boolean;locked:boolean;toggle:()=>void};
+export type WalkControl={active:boolean;locked:boolean;budget:(feet:number|undefined)=>void;toggle:()=>void};
 export function TurnEconomy({turn,ru,busy,filter,choose,walk,onWalk}:{
   walk:WalkControl|undefined;onWalk:()=>void;turn:TurnControls;ru:boolean;busy:boolean;filter:string;choose:(key:string)=>void}){
   const [menu,setMenu]=useState(false);

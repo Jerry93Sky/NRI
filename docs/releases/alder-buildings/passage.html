@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ольховый брод · EVERDOOR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101513;color:#efe9d8;font:16px/1.45 system-ui,sans-serif}
+main{width:min(96vw,1600px,151vh);margin:2vh auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+small{font-size:.72rem;color:#dbb985;letter-spacing:.22em}h1{font:normal clamp(1.35rem,3vw,2.4rem) Georgia,serif;margin:0}
+button{color:inherit;background:transparent;padding:.6em 1em;border:1px solid #49564c;border-radius:4px;cursor:pointer;font:inherit}
+button[aria-pressed=true]{background:#e2c190;color:#14201b}button:hover{border-color:#e2c190}
+section{margin-top:1rem}video,img{width:100%;display:block;max-height:76vh;object-fit:contain}
+figure{margin:0;position:relative}figure img{max-height:none}#after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+figure:after{content:"";position:absolute;inset:0 auto 0 var(--split);width:2px;background:#ffe4ad}
+input{flex:1;accent-color:#e2c190;cursor:ew-resize}footer,p{color:#c6ccbd;margin:.7rem 0}strong{color:#f0d7b4}
+</style>
+<main>
+<header><div><small>EVERDOOR · ОЛЬХОВЫЙ БРОД</small><h1>От трактира до моста</h1></div>
+<nav aria-label="Режим просмотра">
+<button aria-pressed="true">Проход</button><button aria-pressed="false">Сравнение</button><button aria-pressed="false">Управление</button>
+</nav></header>
+<section><video controls muted loop playsinline preload="metadata" poster="passage-ultra-done-bridge.png" src="passage-ultra-final.webm"></video>
+<p>Мира выходит к мосту. Запись игрового мира с автофокусом, без панелей управления · Ultra · 1600 × 900.</p></section>
+<section hidden>
+<figure style="--split:50%"><img alt="Мост в прежней сборке" src="passage-ultra-before-bridge.png"><img alt="Мост в новой сборке" id="after" src="passage-ultra-done-bridge.png"></figure>
+<footer>Было · db718b4<input type="range" min="0" max="100" value="50" aria-label="Граница сравнения">Стало</footer>
+</section>
+<section hidden><img alt="Мира выбрала точку в десяти футах от себя" src="step-range.png">
+<p><strong>Игра → Идти</strong> · Наведите мышь на землю и щёлкните для движения. Пунктир показывает расстояние по прямой. Проход проверяет сервер. Esc отменяет выбор.</p></section>
+</main>
+<script>
+const buttons=document.querySelectorAll('button'),sections=document.querySelectorAll('section');
+buttons.forEach((b,i)=>b.onclick=()=>{
+  if(i)document.querySelector('video').pause();
+  buttons.forEach((v,j)=>{v.setAttribute('aria-pressed',String(i===j));sections[j].hidden=i!==j});
+});
+document.querySelector('input').oninput=e=>document.querySelector('figure').style.setProperty('--split',e.target.value+'%');
+</script>
+</html>
