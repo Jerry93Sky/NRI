@@ -1,0 +1,221 @@
+// Run on a local production build. Uses a disposable, offline hero draft, no account.
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const web = resolve('apps/web'),
+  local = createRequire(resolve(web, 'package.json'));
+const { chromium, expect } = local('@playwright/test');
+const { preview } = local('vite');
+const label = process.argv[2] ?? 'current';
+assert.match(label, /^[a-z0-9-]+$/);
+const folder = '.data/portraits/' + label;
+mkdirSync(folder, { recursive: true });
+const server = await preview({
+  root: web,
+  build: { outDir: 'dist' },
+  preview: { host: '127.0.0.1', port: 0 },
+});
+let browser;
+try {
+  browser = await chromium.launch({
+    args:
+      process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : ['--enable-unsafe-swiftshader'],
+  });
+  const errors = [];
+  const gallery = process.argv[3] === '--classes';
+  const thumbnails = process.argv[3] === '--thumbs';
+  const tailoring = process.argv[3] === '--wardrobe';
+  const samples = tailoring
+    ? Array.from({ length: 12 }, (_, i) => {
+        const gender = Math.floor(i / 6),
+          outfit = i % 6;
+        return ['coat-' + gender + '-' + outfit, { gender, outfit, race: 1, cut: gender, circlet: 0 }];
+      })
+    : thumbnails
+      ? Array.from({ length: 12 }, (_, i) => {
+          const gender = Math.floor(i / 6),
+            race = i % 6;
+          return ['race-' + gender + '-' + race, { gender, race, cut: gender, circlet: Number(race === 0) }];
+        })
+      : [
+          ['elf', {}],
+          ['man', { name: 'Рен', gender: 1, race: 1, cut: 1, hair: 2, eyes: 2, circlet: 0 }],
+          ['human', { name: 'Ива', race: 1, face: 2, skin: 2, hair: 4, cut: 1, circlet: 0 }],
+          ['horns', { name: 'Тар', gender: 1, race: 2, face: 1, skin: 3, eyes: 3, cut: 2, circlet: 0 }],
+        ];
+  for (const [name, look] of samples) {
+    if ((thumbnails || tailoring) && process.argv[4] && !process.argv.slice(4).includes(name)) continue;
+    if (gallery && name !== 'man') continue;
+    if (!gallery && !thumbnails && !tailoring && process.argv[3] && !process.argv.slice(3).includes(name))
+      continue;
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1040 }, reducedMotion: 'reduce' });
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 600));
+    });
+    await page.addInitScript(
+      (s) =>
+        localStorage.getItem('everdoor.player-design.1') ??
+        localStorage.setItem(
+          'everdoor.player-design.1',
+          JSON.stringify({ style: 0, cloth: 0, outfit: 0, ...s }),
+        ),
+      look,
+    );
+    await page.goto(server.resolvedUrls.local[0] + 'hero.html');
+    const canvas = page.locator('#figure canvas');
+    await expect(canvas).toHaveAttribute('data-framing', 'full', { timeout: 60000 });
+    if (gallery) {
+      page.setDefaultTimeout(75000);
+      const click = async (key, i) =>
+        page
+          .locator('[data-key="' + key + '"][data-i="' + i + '"]')
+          .first()
+          .click();
+      const draft = async () =>
+        page.evaluate(() => JSON.parse(localStorage.getItem('everdoor.player-design.1')));
+      const frame = async () =>
+        page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+        );
+      const b = await canvas.boundingBox();
+      const clip = { x: Math.round(b.x + b.width / 2) - 260, y: 88, width: 520, height: 795 };
+      await frame();
+      await page.screenshot({ path: folder + '/species.png' });
+      await page.locator('#next').click();
+      for (const i of [3, 8, 1, 0, 6, 4, 2, 5, 7, 9, 10, 11]) {
+        await click('job', i);
+        await frame();
+        const d = await draft();
+        assert.equal(d.style, i + 1);
+        assert.equal(d.race, 1);
+        assert.equal(d.gender, 1);
+        await page.screenshot({ path: folder + '/job-' + i + '.png', clip });
+        assert.deepEqual(errors, []);
+        console.log('style', d.style, d.outfit);
+      }
+      await click('step', 0);
+      await click('detail', 2);
+      const axis = page.locator('[data-axis=jaw]');
+      await axis.press('End');
+      assert.equal((await draft()).jaw, 10);
+      await frame();
+      await page.screenshot({ path: folder + '/sculpt.png' });
+      await click('detail', 3);
+      await frame();
+      await page.screenshot({ path: folder + '/wardrobe.png' });
+      await click('outfit', 0);
+      await click('detail', 1);
+      await click('cut', 1);
+      await page.locator('#next').click();
+      await click('job', 3);
+      assert.equal((await draft()).outfit, 0);
+      assert.equal((await draft()).cut, 1);
+      await page.locator('#classLook').click();
+      const d = await draft();
+      assert.equal(d.outfit, 3);
+      assert.equal(d.cut, 2);
+      assert.equal(d.jaw, 10);
+      await page.reload();
+      await expect(canvas).toHaveAttribute('data-framing', 'full', { timeout: 60000 });
+      assert.deepEqual(await draft(), d);
+      assert.deepEqual(errors, []);
+      console.log('Manual overrides, restore, morph and reload OK');
+      await page.close();
+      continue;
+    }
+    if (tailoring) {
+      const b = await canvas.boundingBox();
+      await page.waitForTimeout(500);
+      await page.screenshot({
+        path: folder + '/' + name + '.jpg',
+        quality: 94,
+        clip: {
+          x: Math.round(b.x + b.width / 2) - 155,
+          y: Math.round(b.y + b.height * 0.19),
+          width: 310,
+          height: 189,
+        },
+      });
+      if (name === 'coat-0-2' || name === 'coat-1-5') {
+        await page.locator('[data-key="detail"][data-i="3"]').first().click();
+        await page.screenshot({ path: folder + '/' + name + '.png' });
+      }
+      assert.deepEqual(errors, []);
+      console.log(name, 'captured');
+      await page.close();
+      continue;
+    }
+    await page.locator('#zoom').click();
+    await expect(canvas).toHaveAttribute('data-framing', 'portrait', { timeout: 60000 });
+    await page.waitForTimeout(500);
+    const b = await canvas.boundingBox();
+    const x = Math.round(b.x + b.width / 2);
+    const clip = { x: x - 242, y: 120, width: 484, height: 560 };
+    if (thumbnails) {
+      await page.screenshot({
+        path: folder + '/' + name + '.jpg',
+        quality: 94,
+        clip: { x: x - 215, y: 197, width: 430, height: 430 },
+      });
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(name, 'captured');
+      continue;
+    }
+    const shot = async (view) => {
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: folder + '/' + name + '-' + view + '.png', clip });
+      assert.deepEqual(errors, []);
+    };
+    await shot('studio');
+    for (const [view, dx] of [
+      ['front', 22],
+      ['three', -55],
+      ['side', -57],
+    ]) {
+      await page.mouse.move(x, 410);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, 410, { steps: 5 });
+      await page.mouse.up();
+      await shot(view);
+    }
+    if (name === 'elf') {
+      const change = async (key, i) => {
+        await page.locator('[data-key="' + key + '"][data-i="' + i + '"]').click();
+        await page.waitForTimeout(380);
+        const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('everdoor.player-design.1')));
+        assert.equal(draft[key], i);
+      };
+      const view = async () => {
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+        );
+        return page.screenshot({ clip });
+      };
+      const original = await view();
+      await change('face', 1);
+      const broad = await view();
+      assert(!original.equals(broad));
+      await change('face', 2);
+      const fine = await view();
+      assert(!fine.equals(original) && !fine.equals(broad));
+      await change('face', 0);
+      const restored = await view();
+      assert(original.equals(restored), 'Restoring the neutral face changed the portrait');
+      await page.locator('#zoom').click();
+      await change('race', 1);
+      await change('race', 0);
+      await page.locator('#zoom').click();
+      await page.waitForTimeout(450);
+      await shot('restored');
+      assert.deepEqual(errors, []);
+    }
+    await page.close();
+    console.log(name, 'captured');
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

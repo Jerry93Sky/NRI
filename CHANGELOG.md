@@ -1,5 +1,9 @@
 # Changelog
 
+## R9.2 · 2026-12-15
+
+[Class-specific hero looks](docs/releases/R92_HEROES.md) in the creator and on the 3D table. Six outfit choices, six ancestry looks, face sculpting and height and build controls. Stored appearance offsets and class styling are optional for earlier records.
+
 ## R9.1 · 2026-12-15
 
 [Alder Ford after the rain](docs/releases/R91_AFTER_RAIN.md) brings five original Blender meshes, shared visual and walkable deck geometry, updated hero finishes, revised light and water, and reproducible visual checks.

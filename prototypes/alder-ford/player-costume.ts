@@ -49,7 +49,21 @@ function band(k: Kit, h: number, w: number, d: number, depth: number, thickness:
   g.computeVertexNormals();
   k.add(0, 0, 0, 1, 1, 1, gold, g);
 }
-export function tailor(parts: Map<T.Bone, Kit>, body: T.Bone, limbs: Limb[], male: boolean, robe: boolean) {
+function steel(k: Kit, rings: Ring[], bronze: boolean) {
+  const g = form(rings, 0, 48),
+    coords: number[] = [];
+  for (let i = 0; i < g.attributes.position.count; i++) coords.push(bronze ? 8 : 7, 0);
+  g.setAttribute('uv', new T.Float32BufferAttribute(coords, 2));
+  k.add(0, 0, 0, 1, 1, 1, bronze ? '#a16a38' : '#728798', g);
+}
+export function tailor(
+  parts: Map<T.Bone, Kit>,
+  body: T.Bone,
+  limbs: Limb[],
+  male: boolean,
+  robe: boolean,
+  outfit = 0,
+) {
   const k = new Kit(),
     waist = male ? 0.183 : 0.163,
     chest = male ? 0.226 : 0.199;
@@ -205,15 +219,29 @@ export function tailor(parts: Map<T.Bone, Kit>, body: T.Bone, limbs: Limb[], mal
       );
   }
   for (let j = 0; j < 4; j++) k.add(0, 0.177 + 0.044 * j, 0.145 + j * 0.01, 0.008, 0.008, 0.008, gold, bead);
-  // Sunburst brooch
-  k.add(0, 0.373, 0.196, 0.044, 0.044, 0.014, dark, bead);
-  k.add(0, 0.373, 0.21, 0.03, 0.035, 0.012, gold, bead);
-  k.add(0, 0.373, 0.218, 0.019, 0.027, 0.014, '#278a88', gem);
-  for (let j = 0; j < 16; j++) {
-    const a = (j * Math.PI) / 8;
-    k.add(0.036 * Math.sin(a), 0.373 + 0.036 * Math.cos(a), 0.208, 0.005, 0.009, 0.006, gold, gem, 0, 0, -a);
+  if (outfit !== 2 && outfit !== 5) {
+    // Sunburst brooch
+    k.add(0, 0.373, 0.196, 0.044, 0.044, 0.014, dark, bead);
+    k.add(0, 0.373, 0.21, 0.03, 0.035, 0.012, gold, bead);
+    k.add(0, 0.373, 0.218, 0.019, 0.027, 0.014, '#278a88', gem);
+    for (let j = 0; j < 16; j++) {
+      const a = (j * Math.PI) / 8;
+      k.add(
+        0.036 * Math.sin(a),
+        0.373 + 0.036 * Math.cos(a),
+        0.208,
+        0.005,
+        0.009,
+        0.006,
+        gold,
+        gem,
+        0,
+        0,
+        -a,
+      );
+    }
+    k.add(0, 0.305, 0.191, 0.012, 0.026, 0.014, gold, gem);
   }
-  k.add(0, 0.305, 0.191, 0.012, 0.026, 0.014, gold, gem);
   // Waist belt, inset clasp and secondary hip chain.
   shape(k, dark, [
     [0.063, 0.21, 0.153, 0.01],
@@ -236,6 +264,138 @@ export function tailor(parts: Map<T.Bone, Kit>, body: T.Bone, limbs: Limb[], mal
     ],
     0.006,
   );
+  if (outfit === 2 || outfit === 5) {
+    // Fluted plate with a raised gorget or overlapping lamellar rows.
+    const count = outfit === 2 ? 2 : 6;
+    for (let i = 0; i < count; i++) {
+      const u = i / count,
+        h = 0.142 + 0.275 * u,
+        w = waist + 0.032 + 0.06 * u;
+      const d = 0.151 + 0.047 * u,
+        top = h + 0.275 / count;
+      steel(
+        k,
+        [
+          [h - 0.009, w + 0.009, d + 0.012, 0.018],
+          [h, w + 0.01, d + 0.012, 0.018],
+          [top, w + 0.029, d + 0.029, 0.017],
+        ],
+        outfit === 5,
+      );
+      band(k, h - 0.009, w + 0.016, d + 0.016, 0.019, 0.009);
+      for (let j = -4; j <= 4; j++) {
+        const a = j * 0.31;
+        k.add(
+          (w + 0.014) * Math.sin(a),
+          h + 0.009,
+          0.018 + (d + 0.014) * Math.cos(a),
+          0.004,
+          0.004,
+          0.004,
+          gold,
+          bead,
+        );
+      }
+    }
+    steel(
+      k,
+      [
+        [0.324, 0.257, 0.206, 0.014],
+        [0.388, 0.278, 0.212, 0.016],
+        [0.434, 0.286, 0.196, 0.016],
+        [0.494, 0.218, 0.153],
+        [0.527, 0.162, 0.116],
+      ],
+      outfit === 5,
+    );
+    band(k, 0.489, 0.233, 0.169, 0, 0.017, 0.024);
+    for (let j = 0; j < 3; j++) {
+      const h = 0.053 - j * 0.079,
+        w = 0.225 + j * 0.017;
+      steel(
+        k,
+        [
+          [h - 0.085, w + 0.021, 0.2],
+          [h - 0.069, w + 0.018, 0.196],
+          [h, w, 0.183],
+        ],
+        outfit === 5,
+      );
+      band(k, h - 0.084, w + 0.023, 0.202, 0, 0.012);
+    }
+  }
+  if (outfit === 3) {
+    // Wrapped scarf, cross-body harness and two hip satchels.
+    for (let j = 0; j < 4; j++) {
+      const h = 0.373 + 0.029 * j,
+        w = 0.285 - 0.033 * j;
+      shape(
+        k,
+        cloth,
+        [
+          [h, w, 0.206 - 0.022 * j, 0.018],
+          [h + 0.026, w + 0.01, 0.215 - 0.022 * j, 0.018],
+          [h + 0.061, w - 0.031, 0.192 - 0.022 * j, 0.016],
+        ],
+        0.013,
+      );
+    }
+    for (let j = -3; j <= 3; j++)
+      cord(
+        k,
+        [
+          [0.202 + j * 0.006, 0.46, 0.181],
+          [0.092 + j * 0.006, 0.353, 0.229],
+          [-0.037 + j * 0.006, 0.239, 0.181],
+          [-0.174 + j * 0.006, 0.099, 0.149],
+        ],
+        0.005,
+        Math.abs(j) === 3 ? gold : leather,
+      );
+    for (const side of [-1, 1]) {
+      k.add(0.19 * side, 0.043, 0.115, 0.076, 0.085, 0.043, leather, bead);
+      k.add(0.19 * side, 0.071, 0.133, 0.079, 0.047, 0.03, dark, bead);
+      k.add(0.19 * side, 0.052, 0.166, 0.012, 0.013, 0.005, gold, bead);
+    }
+  }
+  if (outfit === 4) {
+    // High embroidered stole with a split front and jewelled shoulder chains.
+    shape(
+      k,
+      cloth,
+      [
+        [0.414, 0.296, 0.18, 0.015],
+        [0.485, 0.268, 0.147],
+        [0.525, 0.167, 0.119],
+        [0.539, 0.152, 0.108],
+      ],
+      0.009,
+    );
+    band(k, 0.522, 0.165, 0.129, 0, 0.018);
+    for (const side of [-1, 1]) {
+      const path = (x: number): Pt[] => [
+        [side * (0.139 + x), 0.482, 0.151],
+        [side * (0.128 + x), 0.32, 0.19],
+        [side * (0.114 + x), 0.09, 0.191],
+        [side * (0.12 + x), -0.21, 0.239],
+        [side * (0.136 + x), -0.62, 0.273],
+      ];
+      for (let i = -5; i <= 5; i++) cord(k, path(i * 0.0075), 0.006, Math.abs(i) === 5 ? gold : cloth);
+      for (let j = 0; j < 11; j++) {
+        const f = j / 10;
+        k.add(
+          side * (0.035 + 0.202 * f),
+          0.434 - 0.059 * Math.sin(f * Math.PI),
+          0.228 - 0.103 * f * f,
+          0.012,
+          0.013,
+          0.01,
+          j % 2 ? gold : '#367c89',
+          gem,
+        );
+      }
+    }
+  }
   for (const l of limbs) {
     const { side } = l;
     const c = new Kit(),
@@ -313,6 +473,67 @@ export function tailor(parts: Map<T.Bone, Kit>, body: T.Bone, limbs: Limb[], mal
       [0.062, 0.062, 0.076],
     ]);
     band(shoe, 0.003, 0.072, 0.1, 0.014, 0.027);
+    if (outfit === 2 || outfit === 5) {
+      const layers = outfit === 2 ? 3 : 5;
+      for (let j = 0; j < layers; j++) {
+        const h = 0.023 - (0.166 * j) / layers,
+          w = 0.149 - (0.044 * j) / layers;
+        steel(
+          c,
+          [
+            [h - 0.028, w, 0.143],
+            [h, w, 0.151],
+            [h + 0.067, w * 0.76, 0.122],
+            [h + 0.094, w * 0.43, 0.069],
+          ],
+          outfit === 5,
+        );
+        band(c, h - 0.027, w + 0.003, 0.148, 0, 0.012);
+      }
+      steel(
+        f,
+        [
+          [-0.247, 0.058, 0.063],
+          [-0.194, 0.062, 0.067],
+          [-0.103, 0.079, 0.091],
+          [-0.043, 0.08, 0.094],
+          [0.007, 0.072, 0.077],
+        ],
+        outfit === 5,
+      );
+      steel(
+        b,
+        [
+          [-0.322, 0.071, 0.089],
+          [-0.268, 0.065, 0.081],
+          [-0.151, 0.089, 0.101],
+          [-0.078, 0.097, 0.109],
+          [0.017, 0.09, 0.115],
+          [0.066, 0.062, 0.09],
+        ],
+        outfit === 5,
+      );
+      band(b, -0.261, 0.072, 0.087, 0, 0.018);
+      band(b, -0.09, 0.1, 0.115, 0, 0.015);
+      band(f, -0.235, 0.066, 0.071, 0, 0.014);
+      band(f, -0.062, 0.085, 0.098, 0, 0.018);
+      b.add(0, 0.01, 0.111, 0.066, 0.072, 0.022, gold, gem);
+      b.add(0, 0.01, 0.128, 0.045, 0.054, 0.016, dark, gem);
+    }
+    if (outfit === 4) {
+      shape(
+        f,
+        cloth,
+        [
+          [-0.25, 0.126, 0.119],
+          [-0.204, 0.121, 0.133],
+          [-0.083, 0.085, 0.092],
+          [0.03, 0.089, 0.092],
+        ],
+        0.018,
+      );
+      band(f, -0.252, 0.132, 0.126, 0, 0.033);
+    }
     parts.set(l.arm, c);
     parts.set(l.fore, f);
     parts.set(l.shin, b);

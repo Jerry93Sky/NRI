@@ -614,3 +614,15 @@ dialog::backdrop {
 .hero-edit nav button:not(:first-child), .hero-edit #summary {display:none}
 .hero-server #status {display:block;text-align:center;max-width:45vw;font-size:.9rem}
 @media(max-width:900px){.hero-server .headerTitle {display:block}.hero-server header .brand {font-size:0}.hero-server header a {font-size:.76rem}.hero-server #status {font-size:.75rem;max-width:38vw}}
+
+#panel h2:has(button){justify-content:space-between;font-size:clamp(17px,1.58vw,29px);gap:.25em}
+.axis{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:1.04em;gap:.22em}
+.axis output{font-variant-numeric:tabular-nums;color:var(--g)}
+.axis input{grid-column:1/-1;accent-color:#d6aa60;cursor:ew-resize;height:20px;padding:0;margin:0}
+.paths,#resetShape{margin-top:1.1em}
+#panel .races .thumb{height:clamp(52px,8.5vh,116px);background-position:50% 49%}
+#panel .outfits button{font-size:.87em}
+#panel .outfits .thumb{height:clamp(54px,9vh,132px);background-position:50% 36%}
+
+.wardrobe{border-top:1px solid var(--line);margin:.92em 0}
+.wardrobe button{font-size:.87em;width:100%}

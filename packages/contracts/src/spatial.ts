@@ -192,8 +192,13 @@ export type CombatAim={
 };
 const choice = (max:number) => z.int().min(0).max(max);
 export const heroLookSchema = z.strictObject({
-  gender:choice(1),race:choice(2),skin:choice(4),eyes:choice(4),face:choice(2),cut:choice(2),
-  hair:choice(6),cloth:choice(6),outfit:choice(1),circlet:choice(1),
+  gender:choice(1),race:choice(5),skin:choice(4),eyes:choice(4),face:choice(2),cut:choice(3),
+  hair:choice(6),cloth:choice(6),outfit:choice(5),circlet:choice(1),
+  // Older character_looks records have no sculpt or body offsets.
+  stature:choice(10).optional(), build:choice(10).optional(),
+  cheeks:choice(10).optional(),jaw:choice(10).optional(),chin:choice(10).optional(),
+  nose:choice(10).optional(),lips:choice(10).optional(),brows:choice(10).optional(),
+  trim:choice(4).optional(),style:choice(12).optional(),custom:choice(15).optional(),
 });
 export type HeroLook = z.infer<typeof heroLookSchema>;
 export const heroCommandSchema = z.discriminatedUnion('action',[

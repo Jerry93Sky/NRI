@@ -1,3 +1,4 @@
+import { fitHead } from './player-sculpt';
 import { footTarget, angles, groundDelta } from './footing';
 import { cloth, robes } from './creature-finery';
 import type { CreatureLook } from './powers';
@@ -42,7 +43,7 @@ function travellingHood(face:Kit, dye:string) {
   geo.setIndex(indices);geo.computeVertexNormals();
   face.add(0,0,0,1,1,1,'#ffffff',geo);
 }
-export function traveller(i:number,look?:CreatureLook,player=false,preview?:{male:boolean;cut:number;costume:typeof import('./player-costume').tailor}){
+export function traveller(i:number,look?:CreatureLook,player=false,preview?:{male:boolean;cut:number;outfit?:number;costume:typeof import('./player-costume').tailor}){
   const playerMale=preview?.male,cut=preview?.cut,costume=preview?.costume;
   const male=playerMale??(i===1);
   const dyes:Record<string,string>={bell:'#185344',witch:'#543058',dew:'#286571',reed:'#575737',yan:'#344b61',ruta:'#873d2c',mira:'#503054'};
@@ -483,7 +484,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
     parts.set(fore, d);
     return { thigh, shin, foot, arm, fore, side };
   });
-  costume?.(parts, body, limbs, male, i === 2);
+  costume?.(parts, body, limbs, male, i === 2,preview?.outfit);
   bindFigure(
     root,
     parts,
@@ -502,9 +503,10 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
     i +
       ':' +
       (look ?? 'base') +
-      (player?':traveller':playerMale === undefined ? '' : ':player:' + Number(!!costume) + ':' + male + ':' + cut),
+      (player?':traveller':playerMale === undefined ? '' : ':player:' + Number(!!costume) + ':' + male + ':' + cut + ':' + preview?.outfit),
   );
   root.scale.set(male ? 0.815 : 0.721, male ? 1.134 : 1.069, 0.822);
+  if (player || playerMale !== undefined) fitHead(head,root,male);
   if (!player && look === 'bell') {
     root.scale.x *= 1.13;
     root.scale.z *= 1.07;

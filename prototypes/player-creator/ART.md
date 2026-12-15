@@ -1,10 +1,16 @@
 # Character creator · portrait materials
 
-The local Three.js preview adds a groom, eyelids and costume geometry to the [Alder Ford rig](../alder-ford/materials/README.md). These changes are specific to the creator. No third-party model was downloaded for this pass. The thumbnails are screenshots of that preview.
+The local Three.js preview adds a groom, eyelids and costume geometry to the [Alder Ford rig](../alder-ford/materials/README.md). R9.2 shares its appearance with heroRig on the 3D table. The thumbnails are WebGL captures. No third-party head from the separate evaluation is bundled.
 
-Two original ImageGen texture sources are used at their native resolution. The face map supplies skin and brow detail in head bind space. Eye colour, gaze, blink, lights, the character silhouette and the camera remain live in Three.js. The fabric atlas supplies the repeating material and trim samples. The files are specific to this prototype. No project-wide license is assigned here.
+Original ImageGen texture sources are used at their native resolution. The face map supplies skin and brow detail in head bind space. Eye colour, gaze, blink, lights, the character silhouette and the camera remain live in Three.js. The fabric atlas supplies the repeating material and trim samples. The files are specific to this prototype. No project-wide license is assigned here.
 
-## complexion.png
+## R9.2 · Original ImageGen materials
+- skin-r92.png · SHA-256 5BC0BFDEB6528F0BBB995536DEEDEDA0F045A44D74945814B7B0C46DEA07FB71. Two fictional adult diffuse face studies, mapped by orbital line and lip seam. The renderer masks their eye regions and draws the eyes and eyelids in 3D.
+- regalia.png · SHA-256 D688A068185E7E723A255D85E7BA2DA9600CA5A57B51DF78F3CD4F23E8433C14. Four original tiles depicting engraved steel, bronze scales, embroidered velvet and quilted leather.
+
+Both textures were generated from text alone. The class ornaments, hair ribbons, fibre texture, lashes and face offsets are procedural. The base meshes retain their existing [source notices](../alder-ford/materials/README.md).
+
+## complexion.png · historical R9.1
 
 1774 × 887 · SHA-256 E3B969B54A2654A4C12122376E8B31511FE693B7DF2A149932A147E7ADB85DFA
 

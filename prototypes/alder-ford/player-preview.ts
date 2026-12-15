@@ -1,5 +1,6 @@
-import { fitBoots,pigmentHero,type Look } from './player-appearance';
-import { eyelids } from './player-lids';
+import { insignia } from './player-class';
+import { trims, robeCut, fitBoots, pigmentHero, type Look } from './player-appearance';
+import { eyelids, expression } from './player-lids';
 import { tailor } from './player-costume';
 import { playerMaterial } from './player-finishes';
 import { groom } from './player-hair';
@@ -7,9 +8,11 @@ import * as T from 'three';
 import { traveller } from './actors';
 import { frameClock } from './frame-clock';
 export function preview(canvas: HTMLCanvasElement) {
-  const quiet=matchMedia('(prefers-reduced-motion: reduce)');
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  const density=()=>renderer.setPixelRatio(Math.min(2, Math.max(quiet.matches?1:1.4, devicePixelRatio)));
+  let portrait = false;
+  const density = () =>
+    renderer.setPixelRatio(Math.min(2, Math.max(quiet.matches && !portrait ? 1 : 1.5, devicePixelRatio)));
   density();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -17,11 +20,11 @@ export function preview(canvas: HTMLCanvasElement) {
     camera = new T.PerspectiveCamera(26, 1, 0.02, 16);
   const pivot = new T.Group();
   scene.add(pivot);
-  scene.add(new T.HemisphereLight('#fff0d9', '#c4b8af', 1.24));
+  scene.add(new T.HemisphereLight('#fff0d9', '#c4b8af', 1.05));
   for (const [color, power, x, y, z] of [
-    ['#fff2e5', 2.65, 4, 3, 5],
-    ['#ffcf91', 4.2, 1, 2, -3],
-    ['#acd6ff', 1.58, -3, 1, 1.35],
+    ['#fff1e0', 2.75, 4, 5, 4],
+    ['#ffdbab', 3.1, 1, 2, -3],
+    ['#b4d6ff', 1.82, -3, 1, 1.35],
   ] as const) {
     const l = new T.DirectionalLight(color, power);
     l.position.set(x, y, z);
@@ -62,10 +65,11 @@ export function preview(canvas: HTMLCanvasElement) {
   let actor: ReturnType<typeof traveller> | undefined,
     mesh: T.SkinnedMesh,
     original: T.BufferAttribute | T.InterleavedBufferAttribute,
-    signature = '',
-    portrait = false;
+    signature = '';
+  let ornaments: ReturnType<typeof insignia>,
+    lastStyle = -1;
   let details: T.Group | undefined;
-  let eyeColor: T.Color, gaze: T.Vector2, lids: ReturnType<typeof eyelids>;
+  let trim: T.Color, eyeColor: T.Color, gaze: T.Vector2, lids: ReturnType<typeof eyelids>;
   let shut = -1;
   const styles = new Map<number, ReturnType<typeof groom>>();
   const clock = frameClock();
@@ -73,18 +77,18 @@ export function preview(canvas: HTMLCanvasElement) {
     time = 0,
     lastLook = '',
     zoom = 0;
-  let pending=false;
-  function schedule(){
-    if(pending||document.hidden)return;
-    pending=true;
+  let pending = false;
+  function schedule() {
+    if (pending || document.hidden) return;
+    pending = true;
     requestAnimationFrame(frame);
   }
   function frame(now: number) {
-    pending=false;
+    pending = false;
     if (!actor || document.hidden) return;
     if (!quiet.matches) {
       schedule();
-      if (!clock.tick(now,30)) return;
+      if (!clock.tick(now, 30)) return;
     }
     const dt = Math.min(0.09, (now - previous) / 1000);
     previous = now;
@@ -95,19 +99,15 @@ export function preview(canvas: HTMLCanvasElement) {
       limb.foot.rotation.y = limb.side * 0.24;
       limb.arm.rotation.z += limb.side * 0.063;
     }
-    actor.head.rotation.x = -0.045;
+    actor.head.rotation.x = -0.02 + 0.012 * Math.sin(time * 0.96);
     actor.head.rotation.y = 0.04 * Math.sin(time * 0.73);
-    const phase = time % 4.73;
-    const blink = Math.max(0, 1 - Math.abs(phase - 3.3) / 0.115);
+    const blink = expression(gaze, time, yaw + actor.head.rotation.y);
     if (blink !== shut) {
       lids.blink(blink);
       shut = blink;
     }
-    gaze.set(-0.0016 * Math.sin(yaw) + 0.00085 * Math.sin(time * 0.91), 0.00031 * Math.sin(time * 1.35));
     pivot.rotation.y = yaw;
-    zoom = quiet.matches
-      ? Number(portrait)
-      : T.MathUtils.damp(zoom, Number(portrait), 12, dt);
+    zoom = quiet.matches ? Number(portrait) : T.MathUtils.damp(zoom, Number(portrait), 12, dt);
     paint(zoom);
   }
   function paint(close: number) {
@@ -122,17 +122,27 @@ export function preview(canvas: HTMLCanvasElement) {
       renderer.setSize(w, h, false);
     const size = actor.root.scale.y;
     camera.aspect = w / h;
-    const y = (0.82 + 0.61 * close) * size;
-    camera.position.set(0, y + 0.13 - 0.09 * close, (3.98 - 2.77 * close) * size);
+    // Anchor feet to the plinth. Changing height must change the size on
+    // screen rather than having the camera exactly cancel the adjustment.
+    const framing = Math.max(1.125, size * 0.963);
+    const y = T.MathUtils.lerp(0.82 * framing, 1.43 * size, close);
+    camera.position.set(
+      0,
+      y + 0.13 - 0.09 * close,
+      T.MathUtils.lerp(3.98 * framing, 1.21 * Math.max(size, 1.055), close),
+    );
     camera.lookAt(0, y, 0);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
-    const mode=close>.99?'portrait':close<.01?'full':'transition';
-    if(canvas.dataset.framing!==mode)canvas.dataset.framing=mode;
+    const mode = close > 0.99 ? 'portrait' : close < 0.01 ? 'full' : 'transition';
+    if (canvas.dataset.framing !== mode) canvas.dataset.framing = mode;
   }
   new ResizeObserver(schedule).observe(canvas);
-  document.addEventListener('visibilitychange',schedule);
-  quiet.addEventListener('change',()=>{density();schedule()});
+  document.addEventListener('visibilitychange', schedule);
+  quiet.addEventListener('change', () => {
+    density();
+    schedule();
+  });
   schedule();
   return {
     turn(n: number) {
@@ -161,8 +171,11 @@ export function preview(canvas: HTMLCanvasElement) {
       paint(zoom);
     },
     show(s: Look, dye: string, hair: string, close: boolean) {
-      if (close !== portrait) yaw = -0.31;
-      portrait = close;
+      if (close !== portrait) {
+        yaw = -0.31;
+        portrait = close;
+        density();
+      }
       schedule();
       const state = [
         s.race,
@@ -175,7 +188,17 @@ export function preview(canvas: HTMLCanvasElement) {
         s.circlet,
         dye,
         hair,
+        s.style,
         s.hair,
+        s.stature,
+        s.build,
+        s.cheeks,
+        s.jaw,
+        s.chin,
+        s.nose,
+        s.brows,
+        s.lips,
+        s.trim,
       ].join('/');
       if (state === lastLook) return;
       lastLook = state;
@@ -189,21 +212,28 @@ export function preview(canvas: HTMLCanvasElement) {
           lids.mesh.geometry.dispose();
           lids.mesh.material.dispose();
         }
-        actor = traveller(s.outfit ? 2 : s.gender, undefined, false, {male:!!s.gender,cut:s.cut,costume:tailor});
+        actor = traveller(robeCut(s.outfit) ? 2 : s.gender, undefined, false, {
+          male: !!s.gender,
+          cut: s.cut,
+          outfit: s.outfit,
+          costume: tailor,
+        });
         signature = id;
         pivot.add(actor.root);
         mesh = actor.root.children.find((n) => n instanceof T.SkinnedMesh) as T.SkinnedMesh;
         original = mesh.geometry.attributes.color;
-        fitBoots(mesh,s);
+        fitBoots(mesh, s);
         const base = mesh.material as T.MeshStandardMaterial;
         const finish = playerMaterial(base);
         mesh.material = finish.mat;
+        finish.outfit.value = s.outfit;
         eyeColor = finish.iris;
+        trim = finish.trim;
         gaze = finish.gaze;
         lids = eyelids(!!s.gender);
         actor.head.add(lids.mesh);
         shut = -1;
-        if (s.cut !== 2) {
+        if (s.cut < 2) {
           let hair = styles.get(s.cut);
           if (!hair) {
             hair = groom(s.cut === 1);
@@ -213,6 +243,14 @@ export function preview(canvas: HTMLCanvasElement) {
           actor.head.add(hair);
         }
       }
+      if (lastStyle !== (s.style ?? 0)) {
+        ornaments?.removeFromParent();
+        ornaments?.geometry.dispose();
+        ornaments?.material.dispose();
+        lastStyle = s.style ?? 0;
+        ornaments = insignia(lastStyle);
+      }
+      if (ornaments && ornaments.parent !== actor.head.parent) actor.head.parent!.add(ornaments);
       if (details) {
         details.removeFromParent();
         details.traverse((n) => {
@@ -222,10 +260,11 @@ export function preview(canvas: HTMLCanvasElement) {
           }
         });
       }
-      const palette=pigmentHero(s,actor,mesh,original,dye,hair);
-      details=palette.details;
+      const palette = pigmentHero(s, actor, mesh, original, dye, hair);
+      details = palette.details;
       lids.mesh.material.color.copy(palette.skin);
       eyeColor.copy(palette.iris);
+      trim.set(trims[s.trim ?? 0]);
       styles.get(s.cut)?.material.color.copy(palette.locks);
     },
   };
