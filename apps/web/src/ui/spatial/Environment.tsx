@@ -116,7 +116,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
         </div>:<>
           <div className="r73-list">{env.objects.map(o=><button key={o.id} data-object={o.kind} aria-pressed={o===obj} onClick={()=>choose(o.id)}>
             <Glyph id={o.kind}/> {name(o)} <small>{structure(o)?o.hp+'/'+durability(o.kind):''}</small></button>)}</div>
-          {!env.objects.length&&<p>На сцене пока нет интерактивных предметов.</p>}
+          {!guest&&!env.objects.length&&<p>На сцене пока нет интерактивных предметов.</p>}
           {obj&&<div className="r73-detail">
             <h4>{environmentNames[obj.kind]} {actor&&' · '+Math.ceil(range*5)+' фт'}</h4>
             {obj.hp>0&&actor&&<>
@@ -133,7 +133,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
             </>}
             {gm&&<div className="r73-row">{action('restore','Восстановить')}{action('remove','Убрать')}</div>}
           </div>}
-          <h4>В рюкзаке · {held.length}</h4>
+          <h4>Предметы окружения в рюкзаке · {held.length}</h4>
           {held.map(item=><div key={item.id} className="r73-row"><span>{environmentNames[item.kind]}</span>
             <button onClick={()=>start({op:'throw',item})}>Бросить</button><button onClick={()=>start({op:'drop',item})}>Положить</button></div>)}
           {gm&&<details><summary>Разместить объект</summary><div className="r73-row">

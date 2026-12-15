@@ -255,7 +255,7 @@ export function furnitureFootprints(props: Prop[], hasInn:boolean) {
   const fixtures=hasInn?[...Object.values(innFixtures),...innTables,stairWell].map(f=>
     footprint(f.x,f.y,f.halfX,f.halfY)):[];
   for(const p of props){
-    if(!p.asset || (p.elevation??0)>=1.9) continue;
+    if(!p.asset || ['Carpet','Runner','Hide'].includes(p.asset) || (p.elevation??0)>=1.9) continue;
     const size=furnitureBounds[p.asset], scale=p.scale*furnishingScale(p,hasInn);
     fixtures.push(footprint(p.x/32,p.y/32,size.width*scale/2,size.depth*scale/2,p.angle));
   }

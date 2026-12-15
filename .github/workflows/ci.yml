@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first', 'codex/r9-integration', 'codex/r9-1-after-rain', 'codex/r9-2-portrait', 'codex/r9-3-figures', 'codex/r9-4-ancestry']
+    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first', 'codex/r9-integration', 'codex/r9-1-after-rain', 'codex/r9-2-portrait', 'codex/r9-3-figures', 'codex/r9-4-ancestry', 'codex/unified-build']
   pull_request:
   workflow_dispatch:
 
@@ -60,6 +60,8 @@ jobs:
           NRI_TLS_DIR: .
       - run: pnpm typecheck
       - run: pnpm db:migrate
+      - name: Check inn floors, seating and board targeting
+        run: node scripts/inn-floor-check.mjs
       - run: pnpm test
         env:
           NODE_ENV: test

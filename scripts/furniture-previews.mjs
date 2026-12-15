@@ -1,7 +1,7 @@
 // Render orthographic thumbnails from the same GLBs as the game, using local Three.js.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 const { chromium }=createRequire(process.cwd()+'/apps/web/package.json')('@playwright/test');
 const out='apps/web/public/ford';
@@ -51,6 +51,7 @@ try {
   };
  });
  for(const name of readdirSync(out).filter(f=>f.endsWith('.glb'))){
+  if(process.argv.includes('--missing')&&existsSync(out+'/'+name.replace('.glb','.webp')))continue;
   const uri=await page.evaluate(n=>window.draw(n),name);
   writeFileSync(out+'/'+name.replace('.glb','.webp'),Buffer.from(uri.split(',')[1],'base64'));
  }

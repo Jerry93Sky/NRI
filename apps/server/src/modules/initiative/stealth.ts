@@ -1,3 +1,4 @@
+import { floorMatch } from '../geometry/floor.js';
 import { playerSheetControl } from '../tokens/control.js';
 import { and,eq,isNull,sql } from 'drizzle-orm';
 import { dndEditionForPackage } from '@nri/contracts/dnd';
@@ -109,7 +110,8 @@ export async function stealthView(ctx:Context,tokenId:string,command?:StealthCom
   if(!scene||(!ctx.manager&&!await isPlayerScene(tx,{id:scene.map.id,campaignId},ctx.userId)))return null;
   const map=scene.map;
   const projection=ctx.manager?null:await readPlayerSceneProjection(tx,map,ctx.userId);
-  const all=await units(tx,map.id);
+  const sameFloor=await floorMatch(tx,campaignId,map.id);
+  const all=(await units(tx,map.id)).filter(u=>sameFloor(tokenId,u.t.id));
   const actor=all.find(u=>u.t.id===tokenId);
   if(!actor||(!ctx.manager&&projection&&!projection.tokenIds.has(tokenId)))return null;
   if(!ctx.manager&&!await playerSheetControl(tx,campaignId,actor.t.characterId,ctx.userId))return null;
@@ -169,12 +171,13 @@ export async function noticeMovement(tx:Transaction,sceneId:string,paths:{previo
   if(!present)return;
   const [scene]=await tx.select().from(scenes).where(eq(scenes.id,sceneId));
   if(!scene)return;
+  const sameFloor=await floorMatch(tx,scene.campaignId,sceneId);
   const all=await units(tx,sceneId);
   const blocks=await readVisionBlockers(tx,sceneId);
   for(const hero of all.filter(u=>u.t.ownerUserId&&!u.t.hidden&&u.d.total!==undefined)){
     let changed=false;
     for(const guard of all.filter(watching)){
-      if(hero.d.spotted?.includes(guard.t.id))continue;
+      if(!sameFloor(hero.t.id,guard.t.id)||hero.d.spotted?.includes(guard.t.id))continue;
       const path=paths.find(p=>p.token.id===hero.t.id||p.token.id===guard.t.id);
       if(!path){
         if(!paths.length&&await detects(tx,scene,hero,guard,vision(scene,blocks,guard).zone(hero.t))){

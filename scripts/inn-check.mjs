@@ -40,8 +40,9 @@ try {
   try{
    s.connect();await once(s,'connect',{signal:AbortSignal.timeout(6000)});
    assert.ok((await s.timeout(5000).emitWithAck('campaign:join',campaignId)).ok);
+   const start=performance.now();
    const result=await s.timeout(6000).emitWithAck('token:move',{tokenId:t.id,expectedVersion:t.version,x,y});
-   console.log(t.name,x,y,result.error??'ok');
+   console.log(t.name,x,y,result.error??'ok',Math.round(performance.now()-start),'ms');
    if(blocked)assert.equal(result.error,'MOVE_BLOCKED');else assert.ok(result.ok);
   }finally{s.disconnect()}
  }
@@ -100,6 +101,7 @@ try {
      const inv=await p.request.get(base+'/api/campaigns/'+campaignId+'/characters/'+pc.id+'/inventory');
      assert.ok(inv.ok());assert.ok((await inv.text()).includes(id));
    };
+   await expect(m.getByText('На сцене пока нет интерактивных предметов.')).toHaveCount(0);
    await m.screenshot({path:home+'rooms-loot.png'});
    await click(m,'[data-loot=book]');
    await expect.poll(async()=> (await state(m)).loot).toEqual(['bottle']);

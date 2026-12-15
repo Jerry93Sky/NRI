@@ -86,12 +86,14 @@ export function makeInn(scene:T.Scene,canvas:HTMLCanvasElement,refresh:()=>void)
  decorate('ShelfStock',17.6,18.94,.834);
  decorate('Keg',19,19);
  for(const x of [15.15,16.85])decorate('Counter',x,23).scale.x=.95;
+ decorate('Jug',15.48,23.04,1.038);
+ decorate('Stew',16.81,23.04,1.038);
  decorate('Wheel',18.9,25.1,2.1);
  decorate('Sconce',22,18.55,1.58);
  decorate('Sconce',24.35,18.55,1.58);
  add('rug',21,27,1.06).scale.z*=2.38;
  add('rug',21,22.7,1.06).scale.z*=1.83;
- add('rug',16,21.5,.75).scale.x*=1.8;
+ decorate('Carpet',16,21.5,.005);
  const lamps=[new T.PointLight(0xff9a47,1.3,3.8),new T.PointLight(0xffc06d,.6,3)];
  lamps[0].position.set(-3.5,.62,-5.1);lamps[1].position.set(-7,.99,-3.5);room.add(...lamps);
  const pairs=Object.entries(innFixtures).map(([key,{x,y}])=>{

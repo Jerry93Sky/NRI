@@ -1,3 +1,4 @@
+import { floorMatch } from '../geometry/floor.js';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { evaluateRuleFields } from '@nri/contracts/rules';
 import type { RuleCommand } from '@nri/contracts/rule-http';
@@ -50,6 +51,8 @@ export async function resolveBoardParticipants(ctx: CampaignContext, actorCharac
   const target = placements.find(token => token.id === input.targetTokenId);
   if (!source || source.characterId !== actorCharacterId || !target?.characterId || target.characterId === actorCharacterId ||
       (!ctx.manager && (source.ownerUserId !== ctx.userId || source.hidden || target.hidden))) fail(404, 'NOT_FOUND');
+  const sameFloor=await floorMatch(ctx.tx,ctx.campaignId,scene.id);
+  if (!sameFloor(source.id,target.id)) fail(404, 'NOT_FOUND');
   if (!ctx.manager) {
     const current = await readPlayerSceneProjection(ctx.tx, scene, ctx.userId);
     if (current && !current.tokenIds.has(target.id)) fail(404, 'NOT_FOUND');

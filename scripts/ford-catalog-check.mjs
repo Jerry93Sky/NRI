@@ -56,9 +56,21 @@ try {
  try{
   await gm.locator('.ws-library').click();
   await gm.locator('.ford-open').click();
-  await expect(gm.locator('.ford-tray img')).toHaveCount(41);
+  await expect(gm.locator('.ford-tray img')).toHaveCount(66);
   await gm.waitForFunction(()=>[...document.querySelectorAll('.ford-tray img')].every(i=>i.naturalWidth));
   await gm.screenshot({path:home+'ford-catalog.png'});
+  for (const [tab,count,asset] of [['Кухня',15,'Stew'],['Декор',10,'Carpet']]) {
+    await button(tab).click();
+    await expect(gm.locator('.ford-tray img')).toHaveCount(count);
+    await gm.screenshot({path:home+asset+'.png'});
+    await gm.locator('.ford-tray button').filter({has:gm.locator('img[src="/ford/'+asset+'.webp"]')}).click();
+    await save(gm.locator('.ws-gold').filter({hasText:/Готово|Поставить/}).first());
+    assert.equal((await read(y,'/spatial')).studio.props.at(-1).asset,asset);
+    if(asset==='Carpet'){await move(y,27,39);await move(y,27,34)}
+    await save(gm.getByTitle('Отменить правку карты'));
+    await gm.locator('.ws-library').click();
+    await gm.locator('.ford-open').click();
+  }
   await button('Зал').click();
   await gm.getByPlaceholder('Найти предмет').fill('стойка');
   await gm.locator('.ford-tray .ws-grid button').click();
