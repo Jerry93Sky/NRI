@@ -80,6 +80,37 @@ export default function SpatialBoard({
     token?: PublicToken | undefined;
   } | null>(null);
   const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
+  const interactive=Boolean(board.connected&&!photo&&!editingWorld&&!placeWorld&&!board.onPlaceAt);
+  const walking=Boolean(board.walkId && selected?.id===board.walkId && selected && access(selected));
+  const setWalkId=board.setWalkId;
+  const walkSession=useRef(0);
+  useLayoutEffect(()=>{
+    if(!interactive||!setWalkId)return;
+    setWalkId('');
+    return ()=>setWalkId(null);
+  },[interactive,setWalkId,board.sceneId]);
+  useLayoutEffect(()=>{
+    walkSession.current++;
+    if(!board.walkId)return;
+    setPick(null);
+    setFailure(false);
+    if(!walking){
+      setWalkId?.('');
+      return;
+    }
+    const cancel=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){
+        setWalkId?.('');
+        board.onSelectTokens([]);
+      }
+    };
+    window.addEventListener('keydown',cancel);
+    return ()=>{
+      walkSession.current++;
+      setFailure(false);
+      window.removeEventListener('keydown',cancel);
+    };
+  },[board.walkId,walking,board.onSelectTokens,setWalkId]);
   const entrance=!upper&&board.village&&!photo&&!editingWorld&&!placeWorld&&!board.aimAt&&!board.onPlaceAt&&
     scene.segments.some(s=>innDoor(s)&&s.open);
   const walker=entrance&&(selected??board.tokens.find(t=>t.sceneId===board.sceneId&&t.ownerUserId===board.viewAsUserId&&access(t)&&!t.hidden&&Math.hypot(t.x-21,t.y-30)<=2));
@@ -181,6 +212,7 @@ export default function SpatialBoard({
       setCursor({x:d.token?.x??p.x/board.gridSize,y:d.token?.y??p.y/board.gridSize,locked:!cursor?.locked});
       return;
     }
+    if (walking && d.token) return;
     if (d.token && d.distance <= 4) {
       if(world.pick({x:d.token.x*32,y:d.token.y*32}))return;
       select(d.token, d.token.id === selected?.id);
@@ -214,7 +246,16 @@ export default function SpatialBoard({
     try {
       const x = cell(p.x),
         y = cell(p.y);
-      if ((x !== t.x || y !== t.y) && (await board.onMove(t, x, y)) !== true) setFailure(true);
+      if (x === t.x && y === t.y) return;
+      // A late acknowledgement must not clear a new turn or a different selection.
+      const session=walkSession.current;
+      const moved=await board.onMove(t,x,y);
+      if(session!==walkSession.current)return;
+      if (moved !== true) setFailure(true);
+      else if (walking) {
+        setWalkId?.('');
+        board.onSelectTokens([]);
+      }
     } catch {
       setFailure(true);
     } finally {
@@ -251,6 +292,7 @@ export default function SpatialBoard({
       <canvas
         key={quality}
         data-testid="spatial-board"
+        data-walking={walking?selected?.id:undefined}
         ref={canvas}
         aria-label={ru ? 'Открытая сцена 3D' : 'Open 3D scene'}
         onPointerDown={(e) => {if(e.button===1)e.preventDefault();down(e)}}
@@ -326,7 +368,15 @@ export default function SpatialBoard({
           {ru ? 'Мгновенно' : 'Instant'}
         </button>
       </div>
-      {!pick && (!overlay || failure) && (
+      {walking && <div className="walk-guide" role="status">
+        <span>{busy ? (ru?'Ожидаем сервер…':'Awaiting server…')
+          : failure ? (board.walkError || (ru?'Путь недоступен. Выберите другую точку.':'Path unavailable. Choose another destination.'))
+          : selected?.name+(ru?' · Щёлкните по земле':' · Click the ground')}</span>
+        <button type="button" disabled={busy} onClick={()=>{setWalkId?.('');board.onSelectTokens([]);setFailure(false)}}>
+          {ru?'Отмена':'Cancel'} · Esc
+        </button>
+      </div>}
+      {!walking && !pick && (!overlay || failure) && (
         <div className="spatial-hint" role="status">
           {failure
             ? ru

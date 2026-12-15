@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Moving in 3D](docs/releases/ALDER_MOVEMENT.md) · Select Move on the bottom bar and click the ground. In combat the button shows remaining movement. Esc cancels destination selection.
+
 [Alder Ford in play](docs/releases/ALDER_VISUAL_REVIEW.md) · Compare the street and heroes before and after the inn material update. Visual work continues.
 
 [Rendering and heroes](docs/releases/ALDER_BUILDINGS.md) · Select 3D Ultra and zoom in during play. Mira and Yan use the character creator rigs on first entry. Saved appearance takes precedence.

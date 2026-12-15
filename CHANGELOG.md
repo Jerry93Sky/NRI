@@ -1,5 +1,9 @@
 # Changelog
 
+## Alder Ford · Move from the hotbar · 2026-12-15
+
+[Player controls](docs/releases/ALDER_MOVEMENT.md) · Pick a destination directly from the movement budget or the exploration bar. Show server refusals in fullscreen and cancel targeting on turn handoff.
+
 ## Alder Ford · Materials and poses · 2026-12-15
 
 [In-game comparison](docs/releases/ALDER_VISUAL_REVIEW.md) · Preserve Blender textures and tints on the inn, refine idle poses, clothing and local lighting. Visual review remains open.

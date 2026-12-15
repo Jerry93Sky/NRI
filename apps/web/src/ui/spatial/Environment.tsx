@@ -33,6 +33,7 @@ export function useEnvironment(board:TableCanvasProps,env:Environment|undefined,
     choose('');setAim(next);
     if(next.op==='place'&&next.kind==='bridge'&&ford)target({x:36,y:35});
   }
+  useEffect(()=>{if(board.walkId)close()},[board.walkId]);
   useEffect(()=>{setAim(null);target(null)},[actor?.id,board.sceneId,board.aimAt,env?.version]);
   useEffect(()=>{
     if(!open)return;

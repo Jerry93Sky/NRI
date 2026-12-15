@@ -126,3 +126,24 @@
   cursor: grab;
 }
 .spatial-switch .ws-direct{font:16px Georgia;color:#ffdfa3;border:1px solid #b79956;border-radius:6px;padding:6px 12px;background:#10291e;cursor:pointer}
+
+.spatial-surface canvas[data-walking] {cursor:crosshair}
+.spatial-surface .walk-guide {
+  position:absolute;z-index:8;top:18%;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:14px;max-width:90%;width:max-content;
+  padding:6px 8px 6px 16px;border:1px solid #70c4b8;border-radius:12px 3px;
+  color:#edfff8;background:#071821f5;box-shadow:0 6px 18px #0007;
+  font:600 14px/1.35 system-ui;pointer-events:none;
+}
+.walk-guide button {
+  pointer-events:auto;cursor:pointer;white-space:nowrap;color:#fce5b3;
+  background:#273438;border:1px solid #997d49;border-radius:6px;padding:6px 10px;
+}
+.studio-full .walk-guide {top:clamp(150px,18%,180px)}
+.table-main .r7-bar :is(.r7-tabs,.r71-row) button.r7-walk:enabled {
+  background:linear-gradient(#143f43,#0c2127);border:1px solid #5eb4a8;color:#adfcee;
+  padding:4px 9px;margin:0;white-space:nowrap;border-radius:10px 3px;cursor:pointer;
+}
+.table-main .r7-bar :is(.r7-tabs,.r71-row) button.r7-walk:enabled:is(:hover,[aria-pressed=true]){
+  color:#fff3cb;background:#295655;border-color:#ffc976;
+}

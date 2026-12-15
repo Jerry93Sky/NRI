@@ -22,6 +22,9 @@ import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geome
 export type TableCanvasProps = {
   stealthZones?:import('@nri/contracts/rule-http').StealthView['observers']|undefined;
   aimAt?: ((id:string)=>void)|null;
+  walkId?:string|null;
+  setWalkId?:(value:string|null)=>void;
+  walkError?:string;
   combatAim?:import('@nri/contracts/spatial').CombatPreview|null;
   combatCue?:import('@nri/contracts/spatial').CombatCue|undefined;
   combatFocus?:boolean;
