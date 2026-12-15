@@ -626,3 +626,12 @@ dialog::backdrop {
 
 .wardrobe{border-top:1px solid var(--line);margin:.92em 0}
 .wardrobe button{font-size:.87em;width:100%}
+
+#panel .base-figure{display:block;width:100%;margin:12px 0;color:#ead2a2;border:1px solid #8e7547;background:linear-gradient(180deg,#302b24,#1a1b1b);padding:11px 6px;cursor:pointer}
+#panel .base-figure:hover,#panel .base-figure:focus-visible{border-color:#f1ce85;color:#fff4d8}
+
+.tools #stride[aria-pressed=true]{color:#ffe1a3;background:#443322}
+@media(max-width:1300px){.tools button{padding-inline:.48em}.tools{gap:.22em}}
+
+#skeleton{position:absolute;top:3%;right:5%;color:#e2c893;background:#091518df;font-size:.86em;padding:.52em 1em;border:1px solid #977749}
+#skeleton[aria-pressed=true]{color:#a7f2e3;border-color:#76ccbd;background:#152f33}

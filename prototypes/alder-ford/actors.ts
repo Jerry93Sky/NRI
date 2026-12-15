@@ -1,3 +1,4 @@
+import { weightTransfer } from './player-motion';
 import { fitHead } from './player-sculpt';
 import { footTarget, angles, groundDelta } from './footing';
 import { cloth, robes } from './creature-finery';
@@ -339,11 +340,15 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
     dress.add(.097,.345,.265,.054,.054,.022,'#408578',oval);
   }
   parts.set(head, faceKit);
-  if (i !== 2 || player || costume) parts.set(cape, mantle(costume?'#742338':cloak, player||costume?'#ffcd70':trim,!!costume||player));
+  if (preview?.outfit !== 6 && (i !== 2 || player || costume)) parts.set(cape, mantle(costume?'#742338':cloak, player||costume?'#ffcd70':trim,!!costume||player));
+  // Place the knee at the sculpted patella, preserving ankle height and IK reach.
+  const hipOffset = costume ? .065 : 0;
+  const reach = .697 + hipOffset;
+  const upperLeg = costume ? hipOffset + (male ? .318 : .309) : .365;
   const limbs = [-1, 1].map((side) => {
-    const thigh = joint(pelvis, 0.107 * side, 0, 0),
-      shin = joint(thigh, 0, -0.365, 0),
-      foot = joint(shin, 0, -0.332, 0);
+    const thigh = joint(pelvis, 0.107 * side, hipOffset, 0),
+      shin = joint(thigh, 0, -upperLeg, 0),
+      foot = joint(shin, 0, upperLeg - reach, 0);
     const arm = joint(body, side * (male ? 0.238 : 0.217), 0.434, 0),
       fore = joint(arm, 0, -0.312, 0);
     const a = new Kit(),
@@ -484,7 +489,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
     parts.set(fore, d);
     return { thigh, shin, foot, arm, fore, side };
   });
-  costume?.(parts, body, limbs, male, i === 2,preview?.outfit);
+  const articulation=costume?.(parts, body, limbs, male, i === 2,preview?.outfit,cut===2);
   bindFigure(
     root,
     parts,
@@ -519,6 +524,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
     root.add(shade);
     return shade;
   });
+  const balance = costume ? weightTransfer() : undefined;
   let drape=0, twist=0;
   let phase = 0,
     walk = 0,
@@ -526,6 +532,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
   return {
     root,
     head,
+    chest: articulation?.chest ?? body,
     limbs,
     update(time: number, dt: number, distance: number, dir: number | undefined) {
       const {
@@ -622,10 +629,24 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       body.rotation.y += 0.21 * roll * bendKnee;
       const support =
         1 - T.MathUtils.smoothstep(Math.max(down * 2, block, windup, lunge, recoil, evade), 0, 0.76);
+      const motion=balance?.(dt,phase,walk,support,breath);
+      if(motion){
+        pelvis.position.x+=motion.shift;
+        body.rotation.z+=motion.lean;
+        body.rotation.y=body.rotation.y-.097*Math.sin(phase)*walk+motion.turn;
+        body.rotation.x+=motion.tilt;
+        head.rotation.x-=.62*motion.tilt;
+        head.rotation.y-=.53*motion.turn;
+      }
       const targets = limbs.map(({ side }) => footTarget(root, side, phase, walk, brace, cadence));
       for(let j=0;j<targets.length;j++){
         const sole=soles[j], target=targets[j];
         const x=limbs[j].side*.107+target.lateral,z=target.depth+.044;
+        if(motion){
+          // Keep the planted ankle at its sampled world point as weight transfers.
+          target.lateral-=motion.shift;
+          target.maxY=target.y-hipOffset+Math.sqrt(Math.max(0,(reach-.003)**2-target.depth**2-target.lateral**2));
+        }
         sole.visible=down<.5;
         sole.position.set(x,groundDelta(root,x,z)+.011,z);
         sole.rotation.x=-Math.PI*.5+target.pitch;
@@ -641,9 +662,11 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         thigh.rotation.x = -0.52 * stride - bend * 0.42 + side * 0.105 * (1 - walk);
         thigh.rotation.z = side * 0.095 * (1 - walk);
         shin.rotation.x = bend;
-        arm.rotation.x = 0.48 * stride + 0.04 * breath + side * 0.105 * (1 - walk);
-        arm.rotation.z = side * (0.081 + 0.019 * breath);
-        fore.rotation.x = -0.33 - 0.22 * walk - 0.15 * side;
+        arm.rotation.x = motion
+          ? side*(.41*motion.arm+.09*idle)+.04*breath+.055*walk
+          : .48*stride+.04*breath+side*.105*(1-walk);
+        arm.rotation.z = side * ((costume ? .136 : .081) + 0.019 * breath);
+        fore.rotation.x = motion ? -.27 - .14*walk -.09*side - .11*side*motion.arm : -.33-.22*walk-.15*side;
         arm.rotation.x -= ranged * (side > 0 ? 1.38 : 0.76);
         fore.rotation.x -= side < 0 ? ranged * 1.6 : 0;
         arm.rotation.x -= cast * 1.52 + block * 0.76 + swing * (side > 0 ? 1.91 : -0.45);
@@ -681,7 +704,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
           arm.rotation.x += side * (0.28 * idle + 0.52 * cast);
           fore.rotation.x -= lead ? 0.78 * idle : 0.12 * idle;
         }
-        const ik = angles(targets[lead ? 1 : 0], pelvis.position.y);
+        const ik = angles(targets[lead ? 1 : 0], pelvis.position.y + hipOffset, upperLeg, reach);
         thigh.rotation.x = T.MathUtils.lerp(
           thigh.rotation.x - 0.22 * down * (side === roll ? 1 : 0.13),
           ik.thigh,
@@ -696,7 +719,7 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         foot.rotation.x = T.MathUtils.lerp(0.27 * down, ik.ankle, support);
         foot.rotation.z = -ik.roll * support;
         if (down) {
-          const idealKick = Math.acos(T.MathUtils.clamp((pelvis.position.y - 0.085) / 0.697, 0, 1));
+          const idealKick = Math.acos(T.MathUtils.clamp((pelvis.position.y + hipOffset - 0.085) / reach, 0, 1));
           const bend = Math.max(0, idealKick + pelvis.rotation.x);
           thigh.rotation.x = Math.min(thigh.rotation.x, -bend - shin.rotation.x * 0.53 - 0.06 * bendKnee);
           arm.rotation.x += 0.45 * fall;
@@ -704,6 +727,9 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         arm.rotation.x += side * 0.46 * bendKnee;
         arm.rotation.z += side * (0.54 * bendKnee + 0.31 * down * (side === roll ? 1 : 0.25));
       }
+      const effort=Math.max(block,swing,windup,ranged);
+      articulation?.fingers(time,walk,phase,effort,cast,down);
+      articulation?.pose(walk,phase,breath,Math.max(effort,cast),down);
     },
   };
 }

@@ -54,7 +54,7 @@ let sharedMap: T.DataTexture | undefined;
 
 // Curved ribbons with a comb tangent, smoothed scalp normal and variable curl.
 // Root, mid-length and tip widths are independent of screen resolution.
-export function groom(short: boolean, tabletop = false) {
+export function groom(short: boolean, tabletop = false, bun = false) {
   const rand = seeded(short ? 571 : 931);
   const position: number[] = [],
     normal: number[] = [],
@@ -93,12 +93,12 @@ export function groom(short: boolean, tabletop = false) {
           .addScaledVector(radial, -u * u * radius * 0.32);
         // Keep the crest close to the fitted scalp. Compress stray card edges
         // progressively, retaining a soft irregular silhouette around the part.
-        if (short) {
+        if (short && !bun) {
           const y = point.y - 0.064,
             z = point.z - 0.007;
           const shell = Math.hypot(point.x / 0.123, y / 0.167, z / 0.155);
-          const limit = 1.012 + 0.027 * sin(seed * 3 + t * 4) + (width < 0.002 ? 0.04 : 0);
-          const ratio = 1 - (0.83 * Math.max(0, shell - limit)) / Math.max(shell, 0.01);
+          const limit = 1.108 + 0.027 * sin(seed * 3 + t * 4) + (width < 0.002 ? 0.04 : 0);
+          const ratio = 1 - (0.55 * Math.max(0, shell - limit)) / Math.max(shell, 0.01);
           point.set(point.x * ratio, 0.064 + y * ratio, 0.007 + z * ratio);
         }
         position.push(...point.toArray());
@@ -132,9 +132,9 @@ export function groom(short: boolean, tabletop = false) {
       const edge =
         0.046 + 0.105 * f - 0.018 * s * s + 0.004 * sin(7 * a) + 0.038 * Math.exp(-((f + 0.12) ** 2) / 0.049);
       const angle = T.MathUtils.lerp(Math.asin((edge - 0.064) / 0.163), PI / 2, u);
-      const rx = (short ? 0.121 : 0.13) * cos(angle);
-      const rz = (f > 0 ? 0.136 : 0.164) * cos(angle);
-      position.push(rx * s, 0.064 + 0.163 * sin(angle), 0.007 + rz * f);
+      const rx = (short ? 0.126 : 0.13) * cos(angle);
+      const rz = (f > 0 ? 0.136 : 0.174) * cos(angle);
+      position.push(rx * s, 0.064 + 0.176 * sin(angle), 0.007 + rz * f);
       normal.push(s * cos(angle), sin(angle), f * cos(angle));
       flow.push(-s * sin(angle), cos(angle), -f * sin(angle));
       const value = (0.19 + 0.23 * u) * (0.9 + 0.12 * sin(43 * a));
@@ -170,7 +170,98 @@ export function groom(short: boolean, tabletop = false) {
       true,
     );
   }
-  if (short) {
+  if (bun) {
+    // Underlying mass remains opaque between the fine curved fibres.
+    const ball = new T.SphereGeometry(1, 28, 20);
+    const start = position.length / 3;
+    for (let i = 0; i < ball.attributes.position.count; i++) {
+      const n = v(0, 0, 0).fromBufferAttribute(ball.attributes.position, i);
+      position.push(0.073 * n.x, 0.003 + 0.069 * n.y, -0.186 + 0.057 * n.z);
+      normal.push(...n.toArray());
+      flow.push(-n.y, n.x, 0.1);
+      colors.push(0.23, 0.23, 0.23);
+      uv.push(0.5, -1);
+    }
+    for (const i of ball.index!.array) ix.push(start + i);
+    ball.dispose();
+    // Brush hair back from a central part. Each twist loops around the
+    // low bun with a varying minor radius so its silhouette is braided.
+    for (const sign of [-1, 1]) {
+      for (let j = 0; j < 52; j++) {
+        const f = j / 51,
+          a = f * Math.PI * 0.85;
+        const x = sign * (0.128 + 0.006 * sin(18 * f) + 0.006 * rand());
+        const z = 0.129 * cos(a);
+        card(
+          [
+            v(0, 0.162 + 0.055 * sin(a), 0.84 * z),
+            v(sign * 0.035, 0.195 + 0.038 * sin(a), z),
+            v(sign * 0.084, 0.173 + 0.032 * sin(a), z * 0.89),
+            v(x * 0.93, 0.128 + 0.027 * sin(a), z * 0.63),
+            v(x, 0.085 + 0.015 * sin(19 * f), 0.057 - 0.149 * f),
+            v(x * 0.93, 0.055 - 0.049 * f, -0.098),
+            v(x * 0.57, 0.031 - 0.075 * f, -0.161),
+            v(sign * 0.027, 0.012, -0.184),
+          ],
+          0.023,
+          0.39 + 0.55 * rand(),
+          0.35,
+        );
+      }
+      for (let j = 0; j < 9; j++) {
+        const x = sign * (0.115 + rand() * 0.015);
+        card(
+          [
+            v(x * 0.76, 0.134, 0.082),
+            v(x, 0.081, 0.071),
+            v(x + 0.004, 0.016, 0.079),
+            v(x * 0.99, -0.036, 0.082),
+            v(x * 1.08, -0.077, 0.066),
+            v(x * 0.96, -0.131 + j * 0.008, 0.061),
+          ],
+          0.003,
+          0.46 + 0.43 * rand(),
+          0.19,
+        );
+      }
+    }
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      const path = Array.from({ length: 11 }, (_, n) => {
+        const t = n / 10,
+          turn = a + t * 2.35;
+        const d = 0.089 * Math.sin(t * PI) ** 0.68 * (0.94 + 0.076 * cos(6 * a));
+        return v(
+          d * cos(turn),
+          0.002 + d * 0.89 * sin(turn),
+          -0.129 - 0.122 * t - 0.011 * cos(turn * 5) * sin(t * PI),
+        );
+      });
+      card(path, 0.021, 0.42 + 0.45 * rand(), 0.48);
+    }
+  } else if (short) {
+    for (const side of [-1, 1])
+      for (let i = 0; i < 40; i++) {
+        const f = i / 40,
+          q = rand(),
+          x = side * (0.018 + f * 0.092);
+        const h = 0.022 * Math.cos(8 * f + side * 0.58) + 0.014 * q;
+        card(
+          [
+            v(x * 0.6, 0.115, 0.077),
+            v(x * 0.77, 0.15 - 0.035 * f, 0.122 - 0.034 * f),
+            v(x * 0.91, 0.216 - 0.05 * f + 0.41 * h, 0.138 - 0.046 * f),
+            v(x * 1.24, 0.246 - 0.06 * f + h, 0.081 - 0.043 * f),
+            v(x * 1.27, 0.232 - 0.071 * f + 0.63 * h, -0.006),
+            v(x * 1.24, 0.186 - 0.063 * f, -0.096),
+            v(x * 1.1, 0.105 - 0.051 * f, -0.142 + 0.035 * f),
+            v(x, 0.012, -0.135 + 0.021 * f),
+          ],
+          0.017 + 0.008 * q,
+          0.44 + 0.49 * rand(),
+          0.39,
+        );
+      }
     // Temple hairs sweep in front of the ear and converge beneath the occiput.
     for (const side of [-1, 1])
       for (let i = 0; i < 42; i++) {

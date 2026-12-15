@@ -26,13 +26,17 @@ try {
   const gallery = process.argv[3] === '--classes';
   const thumbnails = process.argv[3] === '--thumbs';
   const tailoring = process.argv[3] === '--wardrobe';
-  const figures = process.argv[3] === '--figures';
+  const hood = process.argv[3] === '--hood';
+  const figures = hood || process.argv[3] === '--figures';
   const samples = figures
-    ? [0, 1].map((gender) => ['body-' + gender, { gender, race: 1, cut: gender, circlet: 0 }])
+    ? [0, 1].map((gender) => [
+        'body-' + gender,
+        { gender, race: 1, cut: hood ? 2 : gender ? 1 : 4, circlet: 0, outfit: 6, skin: 1, hair: 0 },
+      ])
     : tailoring
-      ? Array.from({ length: 12 }, (_, i) => {
-          const gender = Math.floor(i / 6),
-            outfit = i % 6;
+      ? Array.from({ length: 14 }, (_, i) => {
+          const gender = Math.floor(i / 7),
+            outfit = i % 7;
           return ['coat-' + gender + '-' + outfit, { gender, outfit, race: 1, cut: gender, circlet: 0 }];
         })
       : thumbnails
@@ -80,9 +84,15 @@ try {
     const canvas = page.locator('#figure canvas');
     await expect(canvas).toHaveAttribute('data-framing', 'full', { timeout: 60000 });
     if (figures) {
+      if (!hood) {
+        await page.locator('#linenLook').click();
+        const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('everdoor.player-design.1')));
+        assert.equal(draft.outfit, 6);
+        assert.equal(draft.cut, look.gender ? 1 : 4);
+      }
       const b = await canvas.boundingBox();
       const x = Math.round(b.x + b.width / 2);
-      const clip = { x: x - 260, y: 88, width: 520, height: 795 };
+      const clip = { x: x - 230, y: 88, width: 460, height: 795 };
       for (const [view, dx] of [
         ['studio', 0],
         ['front', 22],
@@ -102,6 +112,19 @@ try {
         await page.screenshot({ path: folder + '/' + name + '-' + view + '.png', clip });
         assert.deepEqual(errors, []);
       }
+      await page.mouse.move(x, 410);
+      await page.mouse.down();
+      await page.mouse.move(x - 112, 410, { steps: 5 });
+      await page.mouse.up();
+      await page.locator('#skeleton').click();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: folder + '/' + name + '-rig.png' });
+      await page.locator('#skeleton').click();
+      await page.locator('#stride').click();
+      await page.waitForTimeout(620);
+      await page.screenshot({ path: folder + '/' + name + '-walk.png', clip });
+      await page.locator('#stride').click();
+      assert.deepEqual(errors, []);
       console.log(name, 'captured');
       await page.close();
       continue;

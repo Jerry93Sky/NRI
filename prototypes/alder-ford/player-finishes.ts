@@ -3,18 +3,22 @@ const loader =
   typeof document === 'undefined'
     ? { loadAsync: async (_url: string) => new T.Texture() }
     : new T.TextureLoader();
-export const [faceAtlas, textile, regalia] = await Promise.all([
+export const [faceAtlas, textile, regalia, maleSheet, femaleSheet] = await Promise.all([
   loader.loadAsync(new URL('../player-creator/skin-r92.png', import.meta.url).href),
-  loader.loadAsync(new URL('../player-creator/costume.png', import.meta.url).href),
+  loader.loadAsync(
+    new URL('../../docs/art/character-reference/r93/material-study.png', import.meta.url).href,
+  ),
   loader.loadAsync(new URL('../player-creator/regalia.png', import.meta.url).href),
+  loader.loadAsync(new URL('../../docs/art/character-reference/r93/human-male.png', import.meta.url).href),
+  loader.loadAsync(new URL('../../docs/art/character-reference/r93/human-female.png', import.meta.url).href),
 ]);
-for (const t of [faceAtlas, textile, regalia]) {
+for (const t of [faceAtlas, textile, regalia, maleSheet, femaleSheet]) {
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 4;
 }
 export function playerMaterial(base: T.MeshStandardMaterial) {
   const mat = base.clone();
-  const outfit = { value: 0 };
+  const pigment = new T.Color();
   const trim = new T.Color(0xffffff),
     iris = new T.Color(),
     gaze = new T.Vector2();
@@ -26,14 +30,15 @@ export function playerMaterial(base: T.MeshStandardMaterial) {
     Object.assign(shader.uniforms, {
       skinAtlas: { value: faceAtlas },
       tailor: { value: textile },
+      tailoring: { value: shader.uniforms.beard.value ? maleSheet : femaleSheet },
+      clothPigment: { value: pigment },
       regalia: { value: regalia },
-      outfit,
       trimTint: { value: trim },
       irisTone: { value: iris },
       gaze: { value: gaze },
     });
     shader.fragmentShader =
-      'uniform float outfit;uniform sampler2D skinAtlas,tailor,regalia;uniform vec3 trimTint,irisTone;uniform vec2 gaze;\n' +
+      'uniform sampler2D skinAtlas,tailor,regalia,tailoring; uniform vec3 clothPigment;uniform vec3 trimTint,irisTone;uniform vec2 gaze;\n' +
       shader.fragmentShader
         .replace(
           'diffuseColor.rgb*=mix(vec3(1.),albedo,skin);',
@@ -58,6 +63,8 @@ export function playerMaterial(base: T.MeshStandardMaterial) {
     vec3 detailFace=texture2D(skinAtlas,vec2(tx/1774.,1.-ty/887.)).rgb;
     float occlusion=1.-.16*smoothstep(.05,.105,ax)-.17*smoothstep(.09,.152,h);
     vec3 socketTone=vec3(.135,.052,.035);
+    float chinHair=beard*smoothstep(-.124,-.098,h)*smoothstep(.03,.095,ax+max(0.,-.017-h))*(1.-smoothstep(-.05,.011,h));
+    detailFace*=1.-.56*chinHair;
     float lip=1.-smoothstep(.52,1.,length(vec2(ax/.042,(h-mouthY)/.014)));
     detailFace*=mix(vec3(1.),vec3(.97,.91,.94),lip);
     detailFace*=1.-.27*(1.-smoothstep(.72,1.52,length(eyelid/vec2(.026,.015))));
@@ -94,41 +101,29 @@ export function playerMaterial(base: T.MeshStandardMaterial) {
         .replace(
           'float fade=1.-smoothstep',
           `
-      // Use cloth coordinates tied to the unposed body and keep the whole atlas in one sampler.
-      float plate=step(6.9,uvDetail.x);
-      if(wool>.5 && plate<.5){
-        vec2 st=vec2(restPoint.x+.75*restPoint.z,restPoint.y-.38*restPoint.z);
-        vec2 tile=abs(fract(st*1.83)*2.-1.)*.482+.009;
-        vec3 col=diffuseColor.rgb;
-        vec3 emboss=texture2D(tailor,tile+vec2(0.,.5)).rgb;
-        float hide=texture2D(tailor,tile).r;
-        float silk=texture2D(tailor,tile+.5).g;
-        bool leather=col.r>col.g*1.65 && col.g>col.b*1.1;
-        if(leather&&restPoint.y>.61&&restPoint.y<1.22 && col.r>.065)
-          diffuseColor.rgb=mix(col,emboss*1.55,.76);
-        else diffuseColor.rgb*=leather?clamp(.24+hide*5.2,.35,1.55):clamp(.48+silk*2.7,.45,1.82);
-        diffuseColor.rgb*=.78+.22*smoothstep(.89,.99,restPoint.y);
-      }
-      vec2 threadTile=.011+.477*abs(fract(vec2(restPoint.x+.6*restPoint.z,restPoint.y)*1.76)*2.-1.);
-      if(wool>.5 && outfit==4. && uvDetail.x<2.9 && restPoint.y>.09 && restPoint.y<1.28)
-        diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(regalia,threadTile).rgb*1.52,.68);
-      if(wool>.5 && outfit==3. && uvDetail.x<2.9 && restPoint.y>.63 && restPoint.y<1.236)
-        diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(regalia,threadTile+vec2(.5,0.)).rgb*1.52,.72);
-      if(uvDetail.x>2.9 && uvDetail.x<4.1){
-        vec2 brocade=vec2(.565+(uvDetail.x-3.)*.076,.014+.47*fract(uvDetail.y));
-        diffuseColor.rgb=texture2D(tailor,brocade).rgb*1.6*trimTint;
-        } else if(plate>.5){
-        vec2 facePlate=vec2(.5+restPoint.x*1.94,(restPoint.y-.948)*2.59);
-        vec2 scales=fract(vec2(restPoint.x+.46*restPoint.z,restPoint.y)*vec2(2.4,2.1));
-        vec3 metal=texture2D(regalia,.51+.48*scales).rgb;
-        if(uvDetail.x<7.5){
-          vec3 scroll=texture2D(regalia,vec2(.01,.51)+.48*clamp(facePlate,.0,1.)).rgb;
-          float emblem=smoothstep(.112,.19,restPoint.z)*smoothstep(.93,.99,restPoint.y)*(1.-smoothstep(1.285,1.34,restPoint.y));
-          metal=mix(texture2D(regalia,vec2(.01,.51)+.48*scales).rgb*.42+vec3(.048,.075,.112),scroll*2.,emblem);
-        }
-        diffuseColor.rgb=metal*1.42*mix(vec3(1.),trimTint,smoothstep(.038,.2,metal.r-metal.b));
-      } else if(uvDetail.x>4.9){
-        diffuseColor.rgb=vec3(.69,.49,.28)*(.52+texture2D(tailor,vec2(.52,.52)+abs(fract(restPoint.xy*1.65)*2.-1.)*.46).g);
+
+      // Each garment has its own UV island. The two sides of the base
+      // garments are registered separately and move with the skin.
+      float panelId=floor(uvDetail.x);
+      float plate=panelId==11. || panelId==14.?1.:0.;
+      if(panelId>=20.){
+        vec2 st=vec2(fract(uvDetail.x),uvDetail.y);
+        vec3 sampleCloth=texture2D(tailoring,st).rgb;
+        bool shirt=panelId==20.;
+        float luma=dot(sampleCloth,vec3(.24,.62,.14));
+        float clean=min(luma,shirt?.117:.096);
+        // Keep skin, buckle and background outside the painted fabric.
+        float value=mix(clean,shirt?.051:.038,smoothstep(.115,.24,luma));
+        vec3 cotton=mix(vec3(.67,.66,.61),clothPigment*5.2,.53);
+        diffuseColor.rgb=value*(shirt?cotton:vec3(1.,.88,.84));
+      }else if(panelId>=10.){
+        vec2 uvPanel=vec2(fract(uvDetail.x),uvDetail.y)*.474+.013;
+        vec3 front=texture2D(tailor,uvPanel+vec2(panelId==11.? .5:0.,panelId==12.||panelId==18.?0.:.5)).rgb;
+        if(panelId==14.)front=texture2D(regalia,uvPanel+.5).rgb;
+        if(panelId==15.)front=texture2D(regalia,uvPanel).rgb;
+        if(panelId==13.)front=clothPigment*(.31+2.6*texture2D(tailor,uvPanel+vec2(.5,0.)).g);
+        if(panelId==18.)front*=.52;
+        diffuseColor.rgb=front*(plate>.5?1.72:1.19)*mix(vec3(1.),trimTint,smoothstep(.04,.18,front.r-front.b));
       }
       float fade=1.-smoothstep`,
         )
@@ -142,7 +137,7 @@ export function playerMaterial(base: T.MeshStandardMaterial) {
           'beard*stubble*(1.-mouth)',
           'beard*stubble*(1.-mouth)*smoothstep(.0,.072,restPoint.z)*(1.-smoothstep(.08,.106,face.x))',
         )
-        .replace('(.59+.25*grain*closeup)', '(.47+.11*grain*closeup)')
+        .replace('(.59+.25*grain*closeup)', '(.56+.20*grain*closeup)')
         .replace('brow*.49', 'brow*.23')
         .replace(
           'outgoingLight+=skin*edgeGlow',
@@ -150,6 +145,6 @@ export function playerMaterial(base: T.MeshStandardMaterial) {
         )
         .replace('.86-.33*skin-.41*hair-.68*eye', '.8-.46*plate-.27*skin-.43*hair-.42*eye');
   };
-  mat.customProgramCacheKey = () => 'player-atelier-v4';
-  return { mat, iris, gaze, trim, outfit };
+  mat.customProgramCacheKey = () => 'player-atelier-v5';
+  return { mat, iris, gaze, trim, pigment };
 }

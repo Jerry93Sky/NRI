@@ -1,5 +1,6 @@
+import { jointView } from './player-joint-view';
 import { insignia } from './player-class';
-import { trims, robeCut, fitBoots, pigmentHero, type Look } from './player-appearance';
+import { trims, robeCut, fitFigure, pigmentHero, type Look } from './player-appearance';
 import { eyelids, expression } from './player-lids';
 import { tailor } from './player-costume';
 import { playerMaterial } from './player-finishes';
@@ -10,7 +11,8 @@ import { frameClock } from './frame-clock';
 export function preview(canvas: HTMLCanvasElement) {
   const quiet = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  let portrait = false;
+  let portrait = false,
+    linen = false;
   const density = () =>
     renderer.setPixelRatio(Math.min(2, Math.max(quiet.matches && !portrait ? 1 : 1.5, devicePixelRatio)));
   density();
@@ -19,7 +21,8 @@ export function preview(canvas: HTMLCanvasElement) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(26, 1, 0.02, 16);
   const pivot = new T.Group();
-  scene.add(pivot);
+  const overlay = jointView();
+  scene.add(pivot, overlay.group);
   scene.add(new T.HemisphereLight('#fff0d9', '#c4b8af', 1.05));
   for (const [color, power, x, y, z] of [
     ['#fff1e0', 2.75, 4, 5, 4],
@@ -69,7 +72,7 @@ export function preview(canvas: HTMLCanvasElement) {
   let ornaments: ReturnType<typeof insignia>,
     lastStyle = -1;
   let details: T.Group | undefined;
-  let trim: T.Color, eyeColor: T.Color, gaze: T.Vector2, lids: ReturnType<typeof eyelids>;
+  let pigment: T.Color, trim: T.Color, eyeColor: T.Color, gaze: T.Vector2, lids: ReturnType<typeof eyelids>;
   let shut = -1;
   const styles = new Map<number, ReturnType<typeof groom>>();
   const clock = frameClock();
@@ -77,7 +80,9 @@ export function preview(canvas: HTMLCanvasElement) {
     time = 0,
     lastLook = '',
     zoom = 0;
-  let pending = false;
+  let pending = false,
+    walking = false,
+    settling = 0;
   function schedule() {
     if (pending || document.hidden) return;
     pending = true;
@@ -86,18 +91,23 @@ export function preview(canvas: HTMLCanvasElement) {
   function frame(now: number) {
     pending = false;
     if (!actor || document.hidden) return;
-    if (!quiet.matches) {
+    if (!quiet.matches || walking || settling > 0) {
       schedule();
       if (!clock.tick(now, 30)) return;
     }
     const dt = Math.min(0.09, (now - previous) / 1000);
     previous = now;
-    if (!quiet.matches) time += dt;
-    actor.update(time, dt, 0, 0);
+    if (!quiet.matches || walking) time += dt;
+    settling = Math.max(0, settling - dt);
+    actor.update(time, dt, walking ? dt * 1.35 : 0, 0);
     actor.root.rotation.y = 0;
     for (const limb of actor.limbs) {
       limb.foot.rotation.y = limb.side * 0.24;
-      limb.arm.rotation.z += limb.side * 0.063;
+      if (linen && !walking) {
+        limb.arm.rotation.set(0.014, 0, limb.side * 0.321);
+        limb.fore.rotation.set(-0.05, 0, limb.side * 0.04);
+        limb.foot.rotation.y = limb.side * 0.075;
+      }
     }
     actor.head.rotation.x = -0.02 + 0.012 * Math.sin(time * 0.96);
     actor.head.rotation.y = 0.04 * Math.sin(time * 0.73);
@@ -125,7 +135,7 @@ export function preview(canvas: HTMLCanvasElement) {
     // Anchor feet to the plinth. Changing height must change the size on
     // screen rather than having the camera exactly cancel the adjustment.
     const framing = Math.max(1.125, size * 0.963);
-    const y = T.MathUtils.lerp(0.82 * framing, 1.43 * size, close);
+    const y = T.MathUtils.lerp(0.82 * framing, 1.47 * size, close);
     camera.position.set(
       0,
       y + 0.13 - 0.09 * close,
@@ -133,6 +143,10 @@ export function preview(canvas: HTMLCanvasElement) {
     );
     camera.lookAt(0, y, 0);
     camera.updateProjectionMatrix();
+    if (overlay.group.visible) {
+      pivot.updateMatrixWorld(true);
+      overlay.update(mesh.skeleton);
+    }
     renderer.render(scene, camera);
     const mode = close > 0.99 ? 'portrait' : close < 0.01 ? 'full' : 'transition';
     if (canvas.dataset.framing !== mode) canvas.dataset.framing = mode;
@@ -145,6 +159,15 @@ export function preview(canvas: HTMLCanvasElement) {
   });
   schedule();
   return {
+    joints(active: boolean) {
+      overlay.group.visible = active;
+      schedule();
+    },
+    stride(active: boolean) {
+      walking = active;
+      settling = active ? 0 : 0.55;
+      schedule();
+    },
     turn(n: number) {
       yaw += n;
       schedule();
@@ -153,6 +176,8 @@ export function preview(canvas: HTMLCanvasElement) {
       return drag;
     },
     portrait(ctx: CanvasRenderingContext2D) {
+      const visible = overlay.group.visible;
+      overlay.group.visible = false;
       pivot.rotation.y = -0.12;
       paint(1);
       const side = Math.min(canvas.width, canvas.height);
@@ -167,6 +192,7 @@ export function preview(canvas: HTMLCanvasElement) {
         480,
         480,
       );
+      overlay.group.visible = visible;
       pivot.rotation.y = yaw;
       paint(zoom);
     },
@@ -219,38 +245,43 @@ export function preview(canvas: HTMLCanvasElement) {
           costume: tailor,
         });
         signature = id;
+        linen = s.outfit === 6;
         pivot.add(actor.root);
         mesh = actor.root.children.find((n) => n instanceof T.SkinnedMesh) as T.SkinnedMesh;
         original = mesh.geometry.attributes.color;
-        fitBoots(mesh, s);
+        fitFigure(mesh, s);
         const base = mesh.material as T.MeshStandardMaterial;
         const finish = playerMaterial(base);
         mesh.material = finish.mat;
-        finish.outfit.value = s.outfit;
         eyeColor = finish.iris;
         trim = finish.trim;
+        pigment = finish.pigment;
         gaze = finish.gaze;
         lids = eyelids(!!s.gender);
         actor.head.add(lids.mesh);
         shut = -1;
-        if (s.cut < 2) {
+        if (s.cut < 2 || s.cut === 4) {
           let hair = styles.get(s.cut);
           if (!hair) {
-            hair = groom(s.cut === 1);
+            hair = groom(s.cut !== 0, false, s.cut === 4);
             styles.set(s.cut, hair);
           }
           hair.castShadow = true;
           actor.head.add(hair);
         }
       }
-      if (lastStyle !== (s.style ?? 0)) {
+      const style = s.outfit === 6 ? 0 : (s.style ?? 0);
+      if (lastStyle !== style) {
         ornaments?.removeFromParent();
         ornaments?.geometry.dispose();
         ornaments?.material.dispose();
-        lastStyle = s.style ?? 0;
+        lastStyle = style;
         ornaments = insignia(lastStyle);
       }
-      if (ornaments && ornaments.parent !== actor.head.parent) actor.head.parent!.add(ornaments);
+      if (ornaments && ornaments.parent !== actor.chest) {
+        actor.chest.add(ornaments);
+        ornaments.position.set(0, -0.406, 0);
+      }
       if (details) {
         details.removeFromParent();
         details.traverse((n) => {
@@ -264,6 +295,7 @@ export function preview(canvas: HTMLCanvasElement) {
       details = palette.details;
       lids.mesh.material.color.copy(palette.skin);
       eyeColor.copy(palette.iris);
+      pigment.set(dye);
       trim.set(trims[s.trim ?? 0]);
       styles.get(s.cut)?.material.color.copy(palette.locks);
     },

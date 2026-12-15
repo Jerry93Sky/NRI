@@ -1,3 +1,5 @@
+import { bindAnatomy } from './player-skeleton';
+import { bindHands } from './player-hands';
 import { insignia, styles } from './player-class';
 import { fitHead, shapeFace } from './player-sculpt';
 import { eyelids, expression } from './player-lids';
@@ -21,13 +23,14 @@ function silhouette(actor: ReturnType<typeof traveller>, s: Look) {
     (styles[(s.style ?? 0) - 1]?.width ?? 1) *
     [1, 1, 1, 1.13, 0.97, 1.12][s.race] *
     (1 + ((s.build ?? 5) - 5) * 0.028);
-  actor.head.position.y = 0.648 + (s.race === 3 ? 0.029 : 0);
+  actor.head.position.y =
+    actor.head.userData.bindHeight + (s.gender ? 0.014 : 0.002) + (s.race === 3 ? 0.029 : 0);
   actor.root.scale.set(scale.x * width, scale.y * height, scale.z * (0.5 + 0.5 * width));
   fitHead(
     actor.head,
     actor.root,
     !!s.gender,
-    [1, 1, 1, 1.01, 0.99, 1.06][s.race] * (1 + ((s.stature ?? 5) - 5) * 0.006),
+    [0.957, 0.947, 0.957, 0.997, 0.956, 1.02][s.race] * (1 + ((s.stature ?? 5) - 5) * 0.006),
   );
 }
 export const robeCut = (n: number) => n === 1 || n === 4;
@@ -114,22 +117,41 @@ function ancestry(head: T.Bone, race: number, male: boolean, circlet: number) {
   }
   return accents;
 }
-export function fitBoots(mesh: T.SkinnedMesh, s: Look) {
+export function fitFigure(mesh: T.SkinnedMesh, s: Look) {
   mesh.geometry = mesh.geometry.clone();
-  // Remove covered feet below the boot cuffs. Retain the ankles and the separate garment.
-  const triangles = mesh.geometry.index!.array,
-    pos = mesh.geometry.attributes.position;
-  const keep: number[] = [],
-    bodyCount = anatomy(!!s.gender).body.triangles.length;
-  for (let j = 0; j < triangles.length; j += 3) {
-    if (
-      j < bodyCount &&
-      Math.max(pos.getY(triangles[j]), pos.getY(triangles[j + 1]), pos.getY(triangles[j + 2])) < 0.22
-    )
-      continue;
-    keep.push(triangles[j], triangles[j + 1], triangles[j + 2]);
+  // Retain the registered hands and facial landmarks. The continuous clothing
+  // mesh now supplies the entire torso and legs, including the bending joints.
+  const source = anatomy(!!s.gender).body;
+  const triangles = mesh.geometry.index!.array;
+  const keep: number[] = [];
+  for (let i = 0; i < triangles.length; i += 3) {
+    const a = triangles[i],
+      b = triangles[i + 1],
+      c = triangles[i + 2];
+    if (i < source.triangles.length) {
+      if (!source.visible[a] && !source.visible[b] && !source.visible[c]) continue;
+    }
+    keep.push(a, b, c);
   }
   mesh.geometry.setIndex(keep);
+  const { position, skinWeight, skinIndex } = mesh.geometry.attributes;
+  const joint = (slot: number) =>
+    skinIndex.getX(source.visible.findIndex((_, i) => source.slots[i * 4] === slot));
+  const skull = joint(2),
+    spine = joint(1);
+  for (let i = 0; i < source.visible.length; i++) {
+    const y = position.getY(i);
+    if (y > 1.27 && y < 1.385) {
+      const blend = Math.max(
+        T.MathUtils.smoothstep(y, 1.304, 1.382),
+        T.MathUtils.smoothstep(position.getZ(i), 0.045, 0.067),
+      );
+      skinIndex.setXYZW(i, skull, spine, 0, 0);
+      skinWeight.setXYZW(i, blend, 1 - blend, 0, 0);
+    }
+  }
+  bindHands(mesh, !!s.gender);
+  bindAnatomy(mesh, !!s.gender);
 }
 export function pigmentHero(
   s: Look,
@@ -165,7 +187,10 @@ export function pigmentHero(
   for (let i = 0; i < colors.count; i++) {
     c.setRGB(original.getX(i), original.getY(i), original.getZ(i));
     const mask = attrs.complexion.getX(i);
-    if (mask === 1) c.multiply(pigment);
+    if (mask === 1) {
+      c.multiply(pigment);
+      if (attrs.position.getY(i) < 1) c.multiplyScalar(0.82);
+    }
     if (mask === 2 && c.r < 0.24 && c.r + c.g + c.b > 0.035) c.copy(iris).multiplyScalar(0.5 + 2 * c.g);
     if (mask === -1) c.copy(locks).multiplyScalar(0.15 + Math.min(1, c.r * 5));
     if (
@@ -194,14 +219,17 @@ export function heroRig(s: HeroLook) {
   });
   const mesh = rig.root.children.find((n) => n instanceof T.SkinnedMesh) as T.SkinnedMesh;
   const original = mesh.geometry.attributes.color;
-  fitBoots(mesh, s);
+  fitFigure(mesh, s);
   mesh.userData.unique = true;
   const { details, locks, iris, skin } = pigmentHero(s, rig, mesh, original, tones[s.cloth], hairs[s.hair]);
   // Match the creation portrait, retaining the shared skinned base and its visibility shader.
   const finish = playerMaterial(mesh.material as T.MeshStandardMaterial);
-  finish.outfit.value = s.outfit;
-  const regalia = insignia(s.style ?? 0);
-  if (regalia) rig.head.parent!.add(regalia);
+  finish.pigment.set(tones[s.cloth]);
+  const regalia = s.outfit === 6 ? undefined : insignia(s.style ?? 0);
+  if (regalia) {
+    rig.chest.add(regalia);
+    regalia.position.set(0, -0.406, 0);
+  }
   finish.iris.copy(iris);
   finish.trim.set(trims[s.trim ?? 0]);
   const lids = eyelids(!!s.gender);
@@ -220,6 +248,7 @@ export function heroRig(s: HeroLook) {
       lids.blink(blink);
       lastBlink = blink;
     }
+    rig.head.rotation.x += 0.285 * alive;
     rig.head.rotation.z = 0;
     if (!rig.root.userData.combat && distance < 0.001) {
       rig.head.rotation.y += alive * 0.073 * Math.sin(t * 0.92);
@@ -234,10 +263,10 @@ export function heroRig(s: HeroLook) {
       n.userData.ownMaterial = true;
     }
   });
-  if (s.cut < 2) {
+  if (s.cut < 2 || s.cut === 4) {
     let template = hairTemplates.get(s.cut);
     if (!template) {
-      template = groom(s.cut === 1, true);
+      template = groom(s.cut !== 0, true, s.cut === 4);
       hairTemplates.set(s.cut, template);
     }
     const hair = template.clone();

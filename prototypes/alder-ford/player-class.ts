@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { Kit } from './art';
-import { form } from './skin';
 import { attachSight } from './sight';
 
 // Order follows the creator. Style zero retains an unadorned manual outfit.
@@ -106,45 +105,16 @@ export function insignia(style: number) {
   if (style === 2 || style === 7) {
     const oath = style === 7;
     for (const sign of [-1, 1]) {
-      const x = sign * 0.293;
-      for (let i = 0; i < (oath ? 4 : 3); i++) {
-        const h = 0.432 + i * 0.016;
-        k.add(
-          x + sign * i * 0.009,
-          h,
-          0,
-          0.122 - i * 0.008,
-          0.061 + i * 0.006,
-          0.16 - i * 0.012,
-          oath ? gold : steel,
-          bead,
-          0,
-          0,
-          sign * (oath ? 0.54 : -0.23),
-        );
-        k.add(
-          x + sign * i * 0.012,
-          h - 0.021,
-          0,
-          0.126 - i * 0.008,
-          0.057 + i * 0.006,
-          0.161 - i * 0.012,
-          ink,
-          bead,
-          0,
-          0,
-          sign * (oath ? 0.54 : -0.23),
-        );
-      }
+      const x = sign * 0.219;
       if (oath)
         for (let i = 0; i < 4; i++)
           k.add(
             x + sign * 0.026 * i,
-            0.551 - i * 0.012,
+            0.49 - i * 0.012,
             0.102,
             0.03,
-            0.089,
-            0.024,
+            0.06,
+            0.019,
             gold,
             crystal,
             0,
@@ -194,45 +164,37 @@ export function insignia(style: number) {
   }
   if (style === 3 || style === 4) {
     const stealth = style === 4;
-    if (stealth) {
-      k.add(
-        0,
-        0,
-        0,
-        1,
-        1,
-        1,
-        ink,
-        form(
-          [
-            [0.349, 0.274, 0.228],
-            [0.414, 0.312, 0.229],
-            [0.502, 0.238, 0.181],
-            [0.534, 0.124, 0.139],
-          ],
-          0.021,
-          36,
-        ),
-      );
-      for (let j = 0; j < 4; j++)
-        cord(
-          [
-            [-0.22, 0.434 + 0.017 * j, 0.101],
-            [0.018, 0.344 + 0.017 * j, 0.233],
-            [0.219, 0.473 + 0.012 * j, 0.116],
-          ],
-          0.011,
-          j === 0 ? steel : '#3a3038',
-        );
-    } else {
+    if (!stealth) {
       k.add(0, 0.466, -0.218, 0.441, 0.104, 0.097, '#81724b', bead);
       for (const s of [-1, 1])
         k.add(s * 0.294, 0.467, -0.219, 0.102, 0.102, 0.102, hide, ring, 0, Math.PI / 2);
     }
+    const path: P[] = [
+      [-0.17, 0.1, 0.132],
+      [-0.064, 0.218, 0.173],
+      [0.056, 0.337, 0.192],
+      [0.171, 0.459, 0.113],
+    ];
+    cord(path, 0.024, hide);
     for (let i = 0; i < 4; i++) {
-      const x = 0.153 - 0.076 * i;
-      k.add(x, 0.296 - 0.046 * i, 0.199, 0.063, 0.071, 0.053, stealth ? ink : hide, bead, 0, 0, -0.61);
-      k.add(x, 0.311 - 0.046 * i, 0.251, 0.012, 0.014, 0.006, stealth ? steel : gold, bead);
+      const x = 0.117 - 0.063 * i,
+        y = 0.389 - 0.068 * i,
+        z = 0.187 - 0.007 * (i - 1) ** 2;
+      k.add(x, y, z, 0.063, 0.078, 0.036, stealth ? ink : hide, undefined, 0, 0, -0.71);
+      k.add(
+        x + 0.012,
+        y + 0.014,
+        z + 0.017,
+        0.069,
+        0.042,
+        0.016,
+        stealth ? '#452e25' : '#805031',
+        undefined,
+        0,
+        0,
+        -0.71,
+      );
+      k.add(x, y, z + 0.03, 0.007, 0.007, 0.004, stealth ? steel : gold, bead);
     }
   }
   if (style === 5) {
@@ -289,9 +251,9 @@ export function insignia(style: number) {
       const a = k.rand() * Math.PI * 2,
         f = k.rand(),
         side = Math.cos(a);
-      const x = (0.188 + 0.187 * f) * side;
+      const x = (0.143 + 0.172 * f) * side;
       const y = 0.505 - 0.107 * f - 0.044 * Math.sin(a);
-      const z = (0.174 + 0.073 * f) * Math.sin(a);
+      const z = (0.132 + 0.072 * f) * Math.sin(a);
       k.add(
         x,
         y,
@@ -343,6 +305,10 @@ export function insignia(style: number) {
           pos = geo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
           point.fromBufferAttribute(pos, i).applyMatrix4(m);
+          if (style !== 3 && style !== 4 && style !== 8 && style !== 9) {
+            point.z *= 0.81;
+            if (style !== 5 && style !== 7 && style !== 6) point.x *= 0.94;
+          }
           positions.push(point.x, point.y, point.z);
           colors.push(c.r, c.g, c.b);
         }

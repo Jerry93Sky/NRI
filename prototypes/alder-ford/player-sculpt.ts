@@ -33,6 +33,27 @@ function sculpt(s: HeroLook) {
   const points = new T.Float32BufferAttribute(body.pos, 3);
   const selected: number[] = [];
   for (let i = 0; i < points.count; i++) {
+    const baseY = points.getY(i);
+    const jawLift = male
+      ? 0.016 *
+        T.MathUtils.smoothstep(points.getZ(i), 0.043, 0.081) *
+        (1 - T.MathUtils.smoothstep(baseY, 1.35, 1.395)) *
+        T.MathUtils.smoothstep(baseY, 1.318, 1.335)
+      : 0;
+    // Keep the entire anatomical throat connected to the jaw, including
+    // the original UV seams. Ease its lower edge under the shirt.
+    if (baseY > 1.27 && baseY < 1.355) {
+      const chin = T.MathUtils.smoothstep(points.getZ(i), 0.04, 0.081);
+      const t = (1 - T.MathUtils.smoothstep(baseY, 1.304, 1.355)) * (1 - chin);
+      points.setXYZ(
+        i,
+        points.getX(i) * (1 + 0.12 * t),
+        baseY - 0.043 * t + jawLift,
+        points.getZ(i) * (1 + 0.15 * t) - 0.008 * t,
+      );
+      selected.push(i);
+      continue;
+    }
     if (body.slots[4 * i] !== 2 || !body.visible[i]) continue;
     const x = points.getX(i) / 0.88,
       u = Math.abs(x);
@@ -44,31 +65,39 @@ function sculpt(s: HeroLook) {
       (1 - T.MathUtils.smoothstep(y, 0.092, 0.134));
     // Ease the nape into the collar as the neck turns. Avoid widening its seam
     // when the skull regains its depth.
-    const nape = (1 - T.MathUtils.smoothstep(y, -0.16, -0.052)) * (1 - T.MathUtils.smoothstep(z, 0, 0.065));
+    const nape =
+      (1 - T.MathUtils.smoothstep(y, -0.16, -0.052)) * 0.32 * (1 - T.MathUtils.smoothstep(z, 0, 0.065));
     // Stretch the existing helix, retaining the ear canal and lobule.
     // Always include the same vertices so switching ancestry restores the base.
     const helix =
       T.MathUtils.smoothstep(u, male ? 0.111 : 0.105, male ? 0.133 : 0.126) *
       bell((y - 0.037) / 0.034, (z + (male ? 0.027 : 0.012)) / 0.036);
     const ear = pointed ? helix * (s.race === 5 ? 0.42 : 1) : 0;
-    if (!mask && !nape && !helix) continue;
+    if (!mask && !nape && !helix && !jawLift) continue;
     const cheek = bell((u - 0.073) / 0.043, (y + 0.011) / 0.036);
     const jaw = bell((u - 0.081) / 0.046, (y + 0.062) / 0.041);
     const chin = bell(u / 0.055, (y + 0.105) / 0.032);
     const nose = bell(u / 0.021, (y + 0.008) / 0.034);
     const brow = bell((u - 0.034) / 0.034, (y - 0.075) / 0.016);
     const mouth = bell((u - 0.035) / 0.021, (y + (male ? 0.064 : 0.051)) / 0.024);
-    const dx = p.cheek * cheek + p.jaw * jaw + p.lips * mouth + p.nose * 0.52 * nose;
+    const dx =
+      p.cheek * cheek + (p.jaw + (male ? 0.009 : -0.002)) * jaw + p.lips * mouth + p.nose * 0.52 * nose;
     const dy =
       (p.chin + (male ? 0.005 : 0)) * chin +
       p.arch * brow +
       (0.003 + x * 0.018) * mouth +
       (male ? 0.004 : 0.002) * nose;
-    const dz = (male ? 0.003 : 0.005) * cheek + 0.002 * jaw + p.nose * nose - 0.002 * brow + 0.001 * mouth;
+    const dz =
+      (male ? 0.007 : 0.005) * cheek +
+      0.008 * chin +
+      0.002 * jaw +
+      p.nose * nose -
+      0.002 * brow +
+      0.001 * mouth;
     points.setXYZ(
       i,
       points.getX(i) * (1 - 0.19 * nape) + Math.sign(x) * 0.067 * ear + 0.88 * mask * dx * Math.tanh(x * 60),
-      points.getY(i) + 0.039 * ear + 0.7 * mask * dy,
+      points.getY(i) + jawLift + 0.039 * ear + 0.7 * mask * dy,
       points.getZ(i) * (1 - 0.32 * nape) + 0.026 * ear + 0.779 * mask * dz,
     );
     selected.push(i);

@@ -79,7 +79,15 @@ const allowed = [
 ];
 const abilities = ['Сила', 'Ловкость', 'Телосложение', 'Интеллект', 'Мудрость', 'Харизма'];
 const short = ['СИЛ', 'ЛОВ', 'ТЕЛ', 'ИНТ', 'МДР', 'ХАР'];
-const outfits = ['Дорожный плащ', 'Мантия', 'Рыцарские латы', 'Разведчик', 'Архимаг', 'Чешуйчатый доспех'];
+const outfits = [
+  'Дорожный плащ',
+  'Мантия',
+  'Рыцарские латы',
+  'Разведчик',
+  'Архимаг',
+  'Чешуйчатый доспех',
+  'Льняная рубашка',
+];
 const fabrics = ['Морская волна', 'Сапфир', 'Аметист', 'Бордо', 'Медь', 'Мох', 'Графит'];
 const hairNames = ['Исходный', 'Лён', 'Каштан', 'Рыжий', 'Вороной', 'Серебро', 'Слива'];
 const priorities = [
@@ -306,7 +314,7 @@ function panel() {
           row('Черты лица') +
           options('face', s.face, ['Обычные', 'Широкие', 'Узкие'], 'races') +
           row('Причёска') +
-          options('cut', s.cut, ['Волны', 'Короткая', 'Капюшон', 'Бритая'], 'cuts') +
+          options('cut', s.cut, ['Волны', 'Короткая', 'Капюшон', 'Бритая', 'Пучок'], 'cuts') +
           row('Цвет волос', hairNames[s.hair]) +
           swatch('hair', s.hair, hairNames, hairs) +
           row('Оттенок кожи') +
@@ -333,6 +341,7 @@ function panel() {
         options('gender', s.gender, sex) +
         slider('stature', 'Рост') +
         slider('build', 'Телосложение') +
+        '<button id="linenLook" class="base-figure">Примерить льняной комплект</button>' +
         '<div class="grid paths">' +
         button('detail', 2, -1, 'Изменить черты') +
         button('detail', 3, -1, 'Выбрать одежду') +
@@ -546,6 +555,16 @@ document.addEventListener('click', (e) => {
     return;
   }
   switch (btn.id) {
+    case 'linenLook':
+      Object.assign(s, {
+        outfit: 6,
+        cut: s.gender ? 1 : 4,
+        circlet: 0,
+        cloth: 0,
+        style: 0,
+        custom: s.custom | slots.outfit | slots.cloth | slots.cut,
+      });
+      break;
     case 'classLook':
       dress(s.style || s.job + 1, true);
       break;
@@ -588,6 +607,24 @@ document.addEventListener('click', (e) => {
     case 'suggest':
       Array.from(priorities[s.job]).forEach((a, i) => (s.scores[Number(a)] = [15, 14, 13, 12, 10, 8][i]));
       break;
+    case 'skeleton': {
+      const active = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(active));
+      model.joints(active);
+      return;
+    }
+    case 'stride': {
+      const walking = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(walking));
+      btn.textContent = walking ? 'Стоп' : 'Шаг';
+      model.stride(walking);
+      if (zoom) {
+        zoom = false;
+        details = 0;
+        render();
+      }
+      return;
+    }
     case 'left':
       model.turn(-0.6);
       return;
@@ -604,7 +641,7 @@ document.addEventListener('click', (e) => {
       const pick = (count: number) => Math.floor(Math.random() * count);
       Object.assign(s, {
         custom: 15,
-        cut: pick(4),
+        cut: pick(5),
         stature: pick(11),
         build: pick(11),
         trim: pick(5),

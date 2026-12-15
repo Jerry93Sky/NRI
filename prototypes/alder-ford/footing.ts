@@ -41,17 +41,16 @@ export function footTarget(
   const width = side * (0.163 + brace * 0.071);
   const heel = groundDelta(root, width, depth - 0.075),
     toe = groundDelta(root, width, depth + 0.19);
-  const step=Math.abs(heel-toe)>.12;
+  const step = Math.abs(heel - toe) > 0.12;
   const pitch = step ? 0 : clamp(Math.atan2(heel - toe, 0.265), -0.43, 0.43);
-  const y = (step?Math.max(heel,toe):lerp(heel, toe, 0.075 / 0.265)) + 0.092 + lift;
+  const y = (step ? Math.max(heel, toe) : lerp(heel, toe, 0.075 / 0.265)) + 0.092 + lift;
   const lateral = width - side * 0.107;
   const maxY = y + Math.sqrt(Math.max(0, 0.694 ** 2 - depth ** 2 - lateral ** 2));
   return { depth, y, pitch, lateral, maxY };
 }
-export function angles(target: ReturnType<typeof footTarget>, hip: number) {
+export function angles(target: ReturnType<typeof footTarget>, hip: number, upper = 0.365, reach = 0.697) {
   const { depth, y, lateral, pitch } = target;
-  const upper = 0.365,
-    lower = 0.332;
+  const lower = reach - upper;
   const dy = Math.max(0.12, hip - y);
   const len = clamp(Math.hypot(dy, lateral, depth), 0.19, upper + lower - 0.0001);
   const knee = Math.acos(clamp((len ** 2 - upper ** 2 - lower ** 2) / (2 * upper * lower), -1, 1));

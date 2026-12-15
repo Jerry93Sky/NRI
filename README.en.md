@@ -1,5 +1,7 @@
 # NRI Platform
 
+[R9.3 · Hero skeleton](docs/releases/R93_FIGURES.md) adds skeleton and walking previews. Both figures share the same rig design on the table. A linen outfit and two GLB models with a walk cycle are available.
+
 [R9.2 · Hero looks](docs/releases/R92_HEROES.md) expands the selection to six ancestry appearances and six outfits with face and body controls. Compare [12 class looks on the same hero](docs/releases/R92_CLASSES.html).
 
 [R9.1 · After the rain](docs/releases/R91_AFTER_RAIN.md) updates the timber bridge, banks, hero materials and light in Alder Ford. The report includes before and after frames and a video of the crossing.

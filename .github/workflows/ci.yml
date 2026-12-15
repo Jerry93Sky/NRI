@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first', 'codex/r9-integration', 'codex/r9-1-after-rain', 'codex/r9-2-portrait']
+    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first', 'codex/r9-integration', 'codex/r9-1-after-rain', 'codex/r9-2-portrait', 'codex/r9-3-figures']
   pull_request:
   workflow_dispatch:
 

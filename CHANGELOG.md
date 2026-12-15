@@ -1,5 +1,9 @@
 # Changelog
 
+## R9.3 · 2026-12-15
+
+[Articulated player figures](docs/releases/R93_FIGURES.md) share a segmented spine, wrist and finger chains, shoulder and leg controls, and a live skeleton overlay. Added fitted clothing, linen and tied hair options, gait export, and a Blender import check. Older appearance indices keep their meanings.
+
 ## R9.2 · 2026-12-15
 
 [Class-specific hero looks](docs/releases/R92_HEROES.md) in the creator and on the 3D table. Six outfit choices, six ancestry looks, face sculpting and height and build controls. Stored appearance offsets and class styling are optional for earlier records.
