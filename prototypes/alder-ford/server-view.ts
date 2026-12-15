@@ -6,6 +6,7 @@ import {daylight} from './daylight';
 import {riverReflection} from './rainlight';
 import { environmentLayer } from './environment';
 import { heroRig } from './player-appearance';
+import { buildingScale,housePoint } from '../../packages/contracts/src/spatial';
 import type { Environment,HeroLook } from '../../packages/contracts/src/spatial';
 import { visionMesh, type SightZones } from './vision-mesh';
 import { frameClock } from './frame-clock';
@@ -75,7 +76,28 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
   const bridge=new T.Group();
   const props=environmentLayer(scene,blank?groundHeight:(x,z)=>innHeight(x,z)??groundHeight(x,z),bridge,blank);
   let upstairs=false;
-  const floor=(x:number,z:number)=>upstairs&&x>=-9&&x<=-2&&z>=-6&&z<=0?upperDeck:props.floor(x,z);
+  let floors:{x:number;z:number;top:number;c:number;s:number;extent:number}[]=[];
+  function support(doc:Layout|undefined){
+    floors=[];
+    for(const p of doc?.props??[]){
+      if(!p.house)continue;
+      const base=props.floor(p.x/64-15,p.y/64-15)+.008;
+      for(const tile of p.house.parts){
+        if(tile.module!=='Floor'||tile.layer!=='Ground')continue;
+        const center=housePoint(p,tile.xyz[0],tile.xyz[1]),a=(p.angle-tile.yaw)*Math.PI/180;
+        const extent=buildingScale*p.scale/2;
+        floors.push({x:center.x/2-15,z:center.y/2-15,top:base+extent*(tile.xyz[2]+.45),c:Math.cos(a),s:Math.sin(a),extent});
+      }
+    }
+  }
+  function floor(x:number,z:number){
+    if(upstairs&&x>=-9&&x<=-2&&z>=-6&&z<=0)return upperDeck;
+    for(const t of floors){
+      const dx=x-t.x,dz=z-t.z;
+      if(Math.abs(dx*t.c+dz*t.s)<=t.extent+.001&&Math.abs(dz*t.c-dx*t.s)<=t.extent+.001)return t.top;
+    }
+    return props.floor(x,z);
+  }
   setFootSurface(floor);
   const geo = field.geometry,
     v = geo.attributes.position;
@@ -109,7 +131,7 @@ function village(scene: T.Scene, blank: boolean,canvas:HTMLCanvasElement,schedul
   tint(false, 0, false);
   return {
     air,objects,inn,removeBank,
-    props,
+    props,support,
     floor,
     change(board: Board, snapshot: Snapshot) {
       if (blank) return;
@@ -257,7 +279,7 @@ export function startVillage(
   const recent=new Set<string>();
   let follow:T.Vector3|undefined,innFocus:T.Vector3|undefined,atInn=false;
   const sight=visionMesh(scene,toWorld,land.floor);
-  const layer = studioLayer(scene, land.floor, sun, schedule, !blank);
+  const layer = studioLayer(scene, land.props.floor, sun, schedule, !blank,canvas);
   const figures = new Map<string, ReturnType<typeof actor>>();
   const ring = new T.Mesh(
     new T.RingGeometry(0.22, 0.24, 48),
@@ -324,6 +346,8 @@ export function startVillage(
   }
 
   let previousUpper=false;
+  let framed:string|undefined;
+  let overview:{focus:T.Vector3;span:number;angle:number}|undefined;
   let studioMode = false,
     playing = false;
   let dynamic:Environment|undefined;
@@ -366,6 +390,7 @@ export function startVillage(
     }
     dynamic=board.innUpper?undefined:projection.environment;
     land.props.sync(dynamic);
+    land.support(projection.studio);
     const zone=board.spellArea;
     template.visible=!!zone;
     if(zone){
@@ -392,7 +417,25 @@ export function startVillage(
       area.position.set(x,land.floor(x,z)+.045,z);
       area.scale.setScalar(preview.radius/2);
     }
-    layer.sync(projection.studio);
+    const layout=projection.studio;
+    const editing=studioMode&&layout?.highlight?.length===1
+      ?layout.props.find(o=>o.house&&o.id===layout.highlight![0]):undefined;
+    if(editing&&framed!==editing.id){
+      overview??={focus:focus.clone(),span:desiredSpan,angle:desiredAngle};
+      framed=editing.id;
+      const x=editing.x/64-15,z=editing.y/64-15;
+      focus.set(x,land.floor(x,z)+.72,z);
+      span=desiredSpan=Math.max(8,4.7*canvas.clientWidth/Math.max(1,canvas.clientHeight));
+      angle=desiredAngle=-.48;
+      innFocus=follow=undefined;
+      view();
+    }else if(!editing&&overview){
+      if(studioMode){
+        focus.copy(overview.focus);span=desiredSpan=overview.span;angle=desiredAngle=overview.angle;view();
+      }
+      overview=undefined;framed=undefined;
+    }
+    layer.sync(layout);
     light.change(projection.studio);
     canvas.dataset.fordTime=projection.studio?.atmosphere?.time??'day';
     canvas.dataset.fordWeather=projection.studio?.atmosphere?.weather??'clearing';

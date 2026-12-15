@@ -1,3 +1,4 @@
+import { Architect, Buildings } from './Buildings';
 import { Thumbnail, FurnitureTray, furnitureLabels } from './Furniture';
 import { furnitureBounds } from '@nri/contracts/spatial';
 import { Glyph } from '../../features/tabletop/regalia/Glyph';
@@ -44,6 +45,8 @@ type Panel =
   | 'interior'
   | 'library'
   | 'objects'
+  | 'houses'
+  | 'shops'
   | 'nature'
   | 'spawn'
   | 'ground'
@@ -82,6 +85,11 @@ export default function Village(props: Props) {
   const [snap, setSnap] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, msg] = useState('');
+  useEffect(()=>{
+    const failed=()=>msg('Не удалось загрузить модули. Проверьте подключение и откройте карту снова.');
+    document.addEventListener('kit-error',failed);
+    return ()=>document.removeEventListener('kit-error',failed);
+  },[]);
   const [imported, loadKits] = useState<NonNullable<Studio['private']>['kits']>();
   const [search, query] = useState('');
   const [favorites, fav] = useState(false);
@@ -196,7 +204,7 @@ export default function Village(props: Props) {
   async function write(next: Studio, history = 'edit') {
     if (!gm || !secret) return;
     const data = studioSchema.safeParse({ ...next, revision: doc.revision });
-    if (!data.success) throw Error('Проверьте границы карты, число объектов и длину названия');
+    if (!data.success) throw Error('Проверьте границы карты, название, лимит 256 объектов и 640 деталей зданий');
     const saved = spatialSceneSchema.parse(
       await api(path, { method: 'PUT', body: JSON.stringify(data.data) }),
     ).studio!;
@@ -288,8 +296,13 @@ export default function Village(props: Props) {
       return;
     }
     if (!editing) return;
+    if(prop?.house&&selected.length===1){select(transform(selected,p));return}
     if (snap) p = { x: Math.round(p.x / 16) * 16, y: Math.round(p.y / 16) * 16 };
     const hit = visible.map((o) => ({ o, d: Math.hypot(o.x - p.x, o.y - p.y) })).sort((a, b) => a.d - b.d)[0];
+    if(!prop){
+      const built=visible.find(o=>o.house&&Math.hypot(o.x-p.x,o.y-p.y)<38);
+      if(built){choose([built],true);return}
+    }
     if (add && hit && hit.d < 38 && persisted) {
       const parts = ids.has(hit.o.id) ? selected.filter((s) => s.id !== hit.o.id) : [...selected, hit.o];
       choose(parts);
@@ -319,7 +332,7 @@ export default function Village(props: Props) {
     if (i === 4) {
       setMode(1);
       setPanel('spawn');
-    } else setPanel((['ground', 'objects', 'nature', 'light', 'spawn', 'wheel'] as const)[i]!);
+    } else setPanel((['ground', 'houses', 'nature', 'light', 'spawn', 'wheel'] as const)[i]!);
   }
   async function savePreparation() {
     if (!secret || conflict) throw Error('CONFLICT');
@@ -394,12 +407,13 @@ export default function Village(props: Props) {
             : zone
               ? 'Укажите центр засады'
               : prop && editing
-                ? persisted
+                ? prop.house ? '' : persisted
                   ? 'Щелчок — перенос · Shift — выбор нескольких · Двойной — свойства'
                   : 'Щёлкните на карте, чтобы переместить'
                 : trigger && mode === 1
                   ? 'Герой вошёл в область засады'
                   : '');
+  const building=editing&&selected.length===1&&prop?.house;
   const controls = (
     <div className="ws" data-photo={photo} data-mode={mode} data-revision={doc.revision}>
       {photo&&<button className="ed-return" onClick={()=>setPhoto(false)}>Вернуть интерфейс · H</button>}
@@ -482,8 +496,8 @@ export default function Village(props: Props) {
       )}
       {editing && (
         <>
-          {!single && dock(tools, tool)}
-          {!single && (
+          {!single && !building && dock(tools, tool)}
+          {!single && !building && (
             <button className="ws-library" onClick={() => setPanel(panel === 'library' ? '' : 'library')}>
               ▤　Библиотека
             </button>
@@ -494,7 +508,13 @@ export default function Village(props: Props) {
               <button onClick={() => setPanel('library')}>Наборы</button>
             </div>
           )}
-          {panel==='interior' && <FurnitureTray close={clear} place={asset=>{
+          {panel==='houses'&&<Buildings close={clear} objects={()=>setPanel('objects')} shops={()=>setPanel('shops')}
+            items={doc.props.filter(o=>o.house)} edit={o=>choose([o],true)}
+            create={house=>choose([{...pieces(6,scene.segments.length?home:{x:990,y:980})[0]!,kind:'house',house}],true)}/>}
+          {building&&prop&&<Architect key={prop.id} prop={{...prop,house:building}} persisted={persisted} set={next=>select([next])}
+            close={clear} busy={busy} save={()=>commit(selected)} remove={()=>commit([])}
+            copy={()=>choose(transform(selected,{x:Math.min(1900,prop.x+160),y:prop.y},0,true),true)}/>}
+          {(panel==='interior'||panel==='shops') && <FurnitureTray initial={panel==='shops'?'Лавки':'Все'} close={clear} place={asset=>{
             const elevation=asset==='Wheel'?2.1:asset==='ShelfStock'?.834:asset==='Sconce'?1.5:
               ['Rack','Links','Garlic','Herbs','Stag','Crossing','Antlers','Mirror','Chart'].includes(asset)?1.25:0;
             choose([{...pieces(6,scene.segments.length?home:{x:990,y:980})[0]!,kind:'crates',asset,elevation}],true);
@@ -504,6 +524,7 @@ export default function Village(props: Props) {
               <h2>
                 Библиотека <button onClick={clear}>×</button>
               </h2>
+              <button className="ed-house-open" onClick={()=>setPanel('houses')}>Дома и строительство · 49 модулей</button>
               <button className="ford-open" onClick={()=>setPanel("interior")}>Интерьер · {Object.keys(furnitureBounds).length}</button>
               <input placeholder="Поиск" value={search} onChange={(e) => query(e.target.value)} />
               <div className="ws-row">
@@ -568,7 +589,7 @@ export default function Village(props: Props) {
               <button onClick={() => setPanel('objects')}>Отдельные предметы →</button>
             </aside>
           )}
-          {(single || panel === 'objects') && (
+          {!building&&(single || panel === 'objects') && (
             <div className="ws-shelf">{labels.slice(6).map((_, i) => artButton(i + 6))}</div>
           )}
           {panel === 'nature' && (
@@ -602,7 +623,7 @@ export default function Village(props: Props) {
               <p>Поставьте участок на землю. Соседние участки соединятся.</p>
             </aside>
           )}
-          {prop && panel !== 'save' && (
+          {prop && !building && panel !== 'save' && (
             <>
               {single && (
                 <div className="ws-rail">

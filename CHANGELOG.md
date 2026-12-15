@@ -1,5 +1,11 @@
 # Changelog
 
+## Alder Ford · Modular buildings · 2026-12-15
+
+- Integrate both owner house libraries, six editable recipes and eight multi-node market stalls.
+- Add a floor plan, wall and gable tools, roof cutaway, door hinges, undo and multiplayer persistence. Validate parts and resolve ground-floor collisions on the server.
+- [Evidence, limits and manual checks](docs/releases/ALDER_BUILDINGS.md) · MANUAL_ACCEPTANCE_PENDING.
+
 ## Unified R9.4 · 2026-12-15
 
 - Integrate R9.4 and 56 original kitchen, decor, study and market models with the shared village. Include 97 catalogue entries and 107 model variants.

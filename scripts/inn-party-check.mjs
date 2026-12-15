@@ -31,9 +31,31 @@ async function post(p,path,data){
   assert.ok(res.ok(),path.split('/')[0]+' '+res.status());
   return res.status()===204?{}:res.json();
 }
+const street=process.argv.includes('--street');
+let original;
+async function layout(p,objects){
+  const url=base+'/api/scenes/'+scene+'/spatial';
+  const doc=(await (await p.request.get(url)).json()).studio;
+  original??=doc.props;
+  const r=await p.request.put(url,{headers:{Origin:base},data:{...doc,props:[...original,...objects]}});
+  assert.equal(r.status(),200);
+}
+let gm;
 try{
   const pages=await Promise.all(creds.map(async c=>{const p=await page();await signIn(p,base,c);return enter(p)}));
-  const gm=pages[0];
+  gm=pages[0];
+  const loaded=(p,stalls,parts)=>Promise.all([
+    expect(p.locator('[data-inn-model=dusk]')).toHaveAttribute('data-loaded-stalls',String(stalls),{timeout:55000}),
+    expect(p.locator('[data-inn-model=dusk]')).toHaveAttribute('data-kit-parts',String(parts),{timeout:55000})
+  ]);
+  if(street){
+    const place=(x,y)=>({id:randomUUID(),group:randomUUID(),scale:1,angle:0,material:0,x:32*x,y:32*y});
+    const recipe=JSON.parse(readFileSync('docs/design/alder-houses/recipes.json')).Cottage;
+    await layout(gm,[{...place(26,39),kind:'house',house:{title:'Коттедж',parts:recipe,view:'full'}},
+      {...place(22,37),kind:'crates',asset:'Smith'}]);
+    await Promise.all(pages.map(p=>loaded(p,1,39)));
+    console.log('street: house + smith loaded by three clients');
+  }
   const measure=async()=>{
     await gm.waitForTimeout(4500);
     const results=await Promise.all(pages.map(async p=>p.evaluate(async()=>{
@@ -59,7 +81,11 @@ try{
       look:{gender:pages.length%2,race:5,skin:3,eyes:1,face:2,cut:2,hair:1,cloth:3,outfit:2,circlet:0,stature:5}});
     await expect.poll(async()=> (await (await gm.request.get(base+'/api/scenes/'+scene+'/tokens')).json()).some(t=>t.name===name)).toBe(true);
     pages.push(await enter(p));
+    if(street)await loaded(p,1,39);
   }
   await measure();
   assert.deepEqual(errors,[]);
-}finally{await browser.close()}
+}finally{
+  try{if(original&&gm)await layout(gm,[])}
+  finally{await browser.close()}
+}

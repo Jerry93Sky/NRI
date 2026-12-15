@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Building in Alder Ford](docs/releases/ALDER_BUILDINGS.md) · Open Build → Buildings. The GM can design a house from scratch or edit six plans. There are 49 architectural modules and 105 catalogue entries including eight furnished stalls. MANUAL_ACCEPTANCE_PENDING.
+
 [Unified R9.4 · Alder Ford](docs/releases/INN_ROOMS.md) combines the hero editor, 97 interior items and a two-storey inn. On the review server, take a seat, climb the stairs and move chest loot into a hero’s inventory. MANUAL_ACCEPTANCE_PENDING.
 
 [R9.4 · Faces and hair](docs/releases/R94_LINEAGES.md) gives each of six ancestries six faces per sex. Body proportions now vary by ancestry. Braids, curls and a guard stance are available. Open the [3D editor gallery](docs/releases/R94_GALLERY.html) in a local checkout.

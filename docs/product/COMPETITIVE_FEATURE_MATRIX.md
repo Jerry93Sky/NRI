@@ -1,5 +1,7 @@
 # EVERDOOR · матрица функций и зрелости
 
+[Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · шесть схем, сборка с нуля, серверная дверь и восемь лавок.
+
 [Комнаты, места и добыча](../releases/INN_ROOMS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · R9.4, 97 предметов интерьера и рынка, две группы проверок на копии.
 
 [Трактир Dusk](../releases/ALDER_INN.md) · L1 · MANUAL_ACCEPTANCE_PENDING

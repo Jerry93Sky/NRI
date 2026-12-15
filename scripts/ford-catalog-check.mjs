@@ -26,6 +26,7 @@ try {
  await signIn(y,base,creds[2]);
  gm.on('pageerror',err=>errors.push(err.message));
  gm.on('response',response=>{if(response.url().includes('/ford/')&&!response.ok()) errors.push(response.status())});
+ await gm.addInitScript(()=>performance.setResourceTimingBufferSize(4000));
  await gm.goto(base+'/#campaigns/'+campaignId+'/table');
  await gm.getByTestId('spatial-profile').selectOption('low');
  await gm.locator('[data-inn-model="dusk"]').waitFor({timeout:60000});
@@ -56,10 +57,10 @@ try {
  try{
   await gm.locator('.ws-library').click();
   await gm.locator('.ford-open').click();
-  await expect(gm.locator('.ford-tray img')).toHaveCount(97);
+  await expect(gm.locator('.ford-tray img')).toHaveCount(105);
   await gm.waitForFunction(()=>[...document.querySelectorAll('.ford-tray img')].every(i=>i.naturalWidth));
   await gm.screenshot({path:home+'ford-catalog.png'});
-  for (const [tab,count,asset] of [['Кухня',15,'Stew'],['Декор',10,'Carpet'],['Кабинет',15,'Desk'],['Рынок',16,'Balance']]) {
+  for (const [tab,count,asset] of [['Кухня',15,'Stew'],['Декор',10,'Carpet'],['Кабинет',15,'Desk'],['Рынок',16,'Balance'],['Лавки',8,'Baker']]) {
     await button(tab).click();
     await expect(gm.locator('.ford-tray img')).toHaveCount(count);
     await gm.screenshot({path:home+asset+'.png'});
@@ -71,6 +72,31 @@ try {
     await gm.locator('.ws-library').click();
     await gm.locator('.ford-open').click();
   }
+  await gm.locator('.ford-tray button[aria-label="Закрыть"]').click();
+  await gm.locator('.ws-dock button').filter({hasText:'Здания'}).click();
+  await gm.getByRole('button',{name:/Торговые лавки/}).click();
+  const canvas=gm.locator('canvas[data-inn-model=dusk]');
+  const timings=[];
+  for(const key of ['Smith','Merchant','Apothecary','Armourer','Orchard','Fisher','Butcher','Baker']){
+    const start=performance.now();
+    await gm.locator('.ford-tray button').filter({has:gm.locator('img[src="/ford/'+key+'.webp"]')}).click();
+    await expect(canvas).toHaveAttribute('data-loaded-stalls','1',{timeout:35000});
+    await gm.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    timings.push([key,Math.round(performance.now()-start)]);
+    if(key==='Apothecary')await gm.screenshot({path:home+'stall.png'});
+    await save(gm.locator('.ws-right .ws-gold'));
+    assert.equal((await read(y,'/spatial')).studio.props.at(-1).asset,key);
+    await save(gm.getByTitle('Отменить правку карты'));
+    await expect(canvas).toHaveAttribute('data-loaded-stalls','0');
+    await gm.locator('.ws-library').click();
+    await gm.locator('.ford-open').click();
+    await button('Лавки').click();
+  }
+  console.log('Eight assembled stalls, click to +2 RAF in ms',timings);
+  const resources=await gm.evaluate(()=>performance.getEntriesByType('resource').map(e=>e.name).filter(s=>/\/ford\/[a-f0-9]{20}\.(png|jpg)$/.test(s)));
+  console.log('catalog texture requests / unique',resources.length,new Set(resources).size);
+  assert.ok(resources.length>50);
+  assert.equal(resources.length,new Set(resources).size);
   await button('Зал').click();
   await gm.getByPlaceholder('Найти предмет').fill('стойка');
   await gm.locator('.ford-tray .ws-grid button').click();

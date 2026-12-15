@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { furnitureBounds, type Furniture } from '@nri/contracts/spatial';
 
 export const furnitureLabels: Record<Furniture,string> = {
+  Smith:'Кузница',Apothecary:'Лавка алхимика',Armourer:'Лавка доспехов',Merchant:'Лавка купца',
+  Baker:'Пекарня',Butcher:'Мясная лавка',Fisher:'Рыбная лавка',Orchard:'Лавка зеленщика',
   PlankCounter:'Дощатый прилавок',OpenCounter:'Прилавок с полкой',Easel:'Торговая вывеска',MadderAwning:'Красный навес',SpruceAwning:'Зелёный навес',
   Balance:'Весы',Weights:'Гири',Crowns:'Монеты',Purse:'Кошель',DucatBag:'Мешочек с монетами',Apples:'Яблоки',Pears:'Груши',
   Steps:'Подставка для товаров',Bolt:'Рулон ткани',Silks:'Шёлк',Linen:'Полотно',
@@ -26,6 +28,7 @@ const groups: Record<string,Furniture[]> = {
   'Зал':['Trestle','Chair','Settle','Stool','Counter','Corner','Barstool','Backbar','ShelfStock'],
   'Свет':['Hearth','Hall','Brazier','Wheel','Sconce','Lamp','Lantern','Vigil','Twin','Trio'],
   'Комнаты':['Canopy','InnBed','Pallet','Armoire','Press','Screen','Stand','Coffer','Dowry','Drawers'],
+  'Лавки':['Smith','Apothecary','Armourer','Merchant','Baker','Butcher','Fisher','Orchard'],
   'Рынок':['PlankCounter','OpenCounter','Easel','MadderAwning','SpruceAwning','Balance','Weights','Crowns','Purse','DucatBag','Apples','Pears','Steps','Bolt','Silks','Linen'],
   'Кабинет':['Desk','Quill','Scrolls','Shelf','Library','Volumes','Stack','Herbal','Grimoire','Globe','Chart','Mortar','Elixir','Tincture','Phial'],
   'Кухня':['Kettle','Stew','Skillet','Copper','Jug','Pitcher','Block','Paddle','Loaf','WheelCheese','Wedge','Rack','Links','Garlic','Herbs'],
@@ -35,8 +38,8 @@ const groups: Record<string,Furniture[]> = {
 export function Thumbnail({asset,lit=true}:{asset:Furniture;lit?:boolean|undefined}){
   return <img className="ford-item" alt="" src={'/ford/'+asset+(furnitureBounds[asset].light?(lit?'On':'Off'):'')+'.webp'}/>;
 }
-export function FurnitureTray({place,close}:{place:(asset:Furniture)=>void; close:()=>void}){
-  const [category,setCategory]=useState('Все');
+export function FurnitureTray({place,close,initial='Все'}:{initial?:string;place:(asset:Furniture)=>void; close:()=>void}){
+  const [category,setCategory]=useState(initial);
   const [text,setText]=useState('');
   const items=(groups[category]??Object.values(groups).flat()).filter(key=>
     (furnitureLabels[key]+' '+key).toLowerCase().includes(text.toLowerCase().trim()));

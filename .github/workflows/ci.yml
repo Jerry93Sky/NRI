@@ -43,6 +43,7 @@ jobs:
       - run: node scripts/frame-clock-check.mjs
       - run: node scripts/ford-art-check.mjs
       - run: node scripts/ford-deck-check.mjs
+      - run: node scripts/ford-kit-check.mjs
       - run: pnpm audit
       - name: Check tracked files for secrets
         run: node scripts/check-tracked-secrets.mjs

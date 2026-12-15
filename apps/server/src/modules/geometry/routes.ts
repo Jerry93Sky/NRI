@@ -66,7 +66,7 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
       throw error;
     }
   });
-  app.put('/api/scenes/:sceneId/spatial', async (request, reply) => {
+  app.put('/api/scenes/:sceneId/spatial', {bodyLimit:320*1024}, async (request, reply) => {
     reply.header('Cache-Control','private, no-store');
     const cookie=request.cookies[cookieName];
     if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});
