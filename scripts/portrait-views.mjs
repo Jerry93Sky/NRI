@@ -26,28 +26,41 @@ try {
   const gallery = process.argv[3] === '--classes';
   const thumbnails = process.argv[3] === '--thumbs';
   const tailoring = process.argv[3] === '--wardrobe';
-  const samples = tailoring
-    ? Array.from({ length: 12 }, (_, i) => {
-        const gender = Math.floor(i / 6),
-          outfit = i % 6;
-        return ['coat-' + gender + '-' + outfit, { gender, outfit, race: 1, cut: gender, circlet: 0 }];
-      })
-    : thumbnails
+  const figures = process.argv[3] === '--figures';
+  const samples = figures
+    ? [0, 1].map((gender) => ['body-' + gender, { gender, race: 1, cut: gender, circlet: 0 }])
+    : tailoring
       ? Array.from({ length: 12 }, (_, i) => {
           const gender = Math.floor(i / 6),
-            race = i % 6;
-          return ['race-' + gender + '-' + race, { gender, race, cut: gender, circlet: Number(race === 0) }];
+            outfit = i % 6;
+          return ['coat-' + gender + '-' + outfit, { gender, outfit, race: 1, cut: gender, circlet: 0 }];
         })
-      : [
-          ['elf', {}],
-          ['man', { name: 'Рен', gender: 1, race: 1, cut: 1, hair: 2, eyes: 2, circlet: 0 }],
-          ['human', { name: 'Ива', race: 1, face: 2, skin: 2, hair: 4, cut: 1, circlet: 0 }],
-          ['horns', { name: 'Тар', gender: 1, race: 2, face: 1, skin: 3, eyes: 3, cut: 2, circlet: 0 }],
-        ];
+      : thumbnails
+        ? Array.from({ length: 12 }, (_, i) => {
+            const gender = Math.floor(i / 6),
+              race = i % 6;
+            return [
+              'race-' + gender + '-' + race,
+              { gender, race, cut: gender, circlet: Number(race === 0) },
+            ];
+          })
+        : [
+            ['elf', {}],
+            ['man', { name: 'Рен', gender: 1, race: 1, cut: 1, hair: 2, eyes: 2, circlet: 0 }],
+            ['human', { name: 'Ива', race: 1, face: 2, skin: 2, hair: 4, cut: 1, circlet: 0 }],
+            ['horns', { name: 'Тар', gender: 1, race: 2, face: 1, skin: 3, eyes: 3, cut: 2, circlet: 0 }],
+          ];
   for (const [name, look] of samples) {
     if ((thumbnails || tailoring) && process.argv[4] && !process.argv.slice(4).includes(name)) continue;
     if (gallery && name !== 'man') continue;
-    if (!gallery && !thumbnails && !tailoring && process.argv[3] && !process.argv.slice(3).includes(name))
+    if (
+      !figures &&
+      !gallery &&
+      !thumbnails &&
+      !tailoring &&
+      process.argv[3] &&
+      !process.argv.slice(3).includes(name)
+    )
       continue;
     const page = await browser.newPage({ viewport: { width: 1600, height: 1040 }, reducedMotion: 'reduce' });
     page.on('pageerror', (err) => errors.push(err.message));
@@ -66,6 +79,33 @@ try {
     await page.goto(server.resolvedUrls.local[0] + 'hero.html');
     const canvas = page.locator('#figure canvas');
     await expect(canvas).toHaveAttribute('data-framing', 'full', { timeout: 60000 });
+    if (figures) {
+      const b = await canvas.boundingBox();
+      const x = Math.round(b.x + b.width / 2);
+      const clip = { x: x - 260, y: 88, width: 520, height: 795 };
+      for (const [view, dx] of [
+        ['studio', 0],
+        ['front', 22],
+        ['three', -55],
+        ['side', -57],
+        ['rear-three', -56],
+        ['back', -56],
+        ['opposite', -112],
+      ]) {
+        if (dx) {
+          await page.mouse.move(x, 410);
+          await page.mouse.down();
+          await page.mouse.move(x + dx, 410, { steps: 5 });
+          await page.mouse.up();
+        }
+        await page.waitForTimeout(350);
+        await page.screenshot({ path: folder + '/' + name + '-' + view + '.png', clip });
+        assert.deepEqual(errors, []);
+      }
+      console.log(name, 'captured');
+      await page.close();
+      continue;
+    }
     if (gallery) {
       page.setDefaultTimeout(75000);
       const click = async (key, i) =>
