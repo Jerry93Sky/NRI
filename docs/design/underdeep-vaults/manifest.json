@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "db00c1420e61d31e6534abc4d492473bce10e1330f2d00931be2bb2b6f7f2e85",
+    "bytes": 23347268,
+    "nodes": 41,
+    "meshes": 41,
+    "normalMaps": 6,
+    "triangles": 149708
+  },
+  "Orrery": {
+    "sha256": "6f2c5a70ad4e93656f7023ed5f7358601c8c681bd60527f97922108831fad0a4",
+    "bytes": 13831464,
+    "nodes": 51,
+    "meshes": 12,
+    "normalMaps": 3,
+    "triangles": 243500
+  },
+  "Mausoleum": {
+    "sha256": "959a18da4ca378c4e4863829226acdbfe9a4ff8cf4d74e101b7bea1968b233aa",
+    "bytes": 18300924,
+    "nodes": 107,
+    "meshes": 22,
+    "normalMaps": 6,
+    "triangles": 281884
+  },
+  "Archive": {
+    "sha256": "069112facdb78aa8e43ad6b3e3e2d44076038438ffdc8e7464e1de751b95d4b3",
+    "bytes": 18075376,
+    "nodes": 107,
+    "meshes": 22,
+    "normalMaps": 6,
+    "triangles": 212728
+  }
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "scene": "Mausoleum",
+    "index": 59,
+    "channel": "yaw",
+    "delta": -88
+  },
+  {
+    "scene": "Mausoleum",
+    "index": 94,
+    "channel": "y",
+    "delta": 0.92
+  },
+  {
+    "scene": "Mausoleum",
+    "index": 97,
+    "channel": "y",
+    "delta": 0.92
+  },
+  {
+    "scene": "Mausoleum",
+    "index": 100,
+    "channel": "y",
+    "delta": -0.92
+  },
+  {
+    "scene": "Mausoleum",
+    "index": 103,
+    "channel": "y",
+    "delta": -0.92
+  }
+]
