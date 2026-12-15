@@ -53,6 +53,10 @@ for obj in hands:
         t = min(1,max(0,mask))
         colors.data[i].color = tuple((1-t)*skin + t*channel for skin,channel in zip((.215,.26,.092),tone))+(1,)
     mesh.color_attributes.active_color = colors
+    mesh.color_attributes.render_color_index = 0
+    pigment = mat.node_tree.nodes.new('ShaderNodeVertexColor')
+    pigment.layer_name = colors.name
+    mat.node_tree.links.new(pigment.outputs['Color'],shader.inputs['Base Color'])
     mod = obj.modifiers.new('Game mesh','DECIMATE')
     mod.ratio = .037
     mod.use_collapse_triangulate = True
@@ -66,5 +70,5 @@ for obj in parts:
     obj.select_set(True)
 bpy.context.view_layer.objects.active = rig
 bpy.ops.export_scene.gltf(filepath=os.path.abspath('prototypes/alder-ford/raider-v8.glb'),
-    export_format='GLB',use_selection=True,export_animations=False,export_all_vertex_colors=True,
-    export_active_vertex_color_when_no_material=True,export_vertex_color='ACTIVE',export_skins=True)
+    export_format='GLB',use_selection=True,export_animations=False,export_all_vertex_colors=False,
+    export_active_vertex_color_when_no_material=True,export_vertex_color='MATERIAL',export_skins=True)

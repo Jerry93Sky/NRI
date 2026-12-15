@@ -1,5 +1,9 @@
 # Changelog
 
+## R9 · 2026-12-15
+
+[Integrated Alder Ford catalog](docs/releases/R9_INTEGRATION.md), 51 runtime model variants, shared movement footprints, Dusk cutaway for building, Raider with V8 hands, embroidered cloaks and creature motion.
+
 ## Alder Ford · 2026-12-14
 
 [Interactive Dusk inn](docs/releases/ALDER_INN.md) with shared room state, furniture collision and four owner-created dining models.

@@ -122,7 +122,9 @@ function raider(root:T.Group,fallback:Motion,refresh:()=>void):Motion{
   (raiderSource??=loadRaider()).then(make=>{
     if(!root.parent)return;
     const figure=make();
-    figure.scale.setScalar(1.28/1.169/1.57);
+    // The fallback traveller has anisotropic proportions. The authored Raider already
+    // has its own build and is 1.17 units tall against a 1.7-unit traveller.
+    root.scale.setScalar(metre*1.57);
     figure.traverse(n=>{if(n instanceof T.Mesh){n.castShadow=true;n.receiveShadow=true}});
     const joints=['ThighL','ThighR','UpperArmL','UpperArmR','CalfL','CalfR','Spine','Head'].map(name=>{
       const joint=figure.getObjectByName(name)!;

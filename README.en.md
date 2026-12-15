@@ -1,5 +1,7 @@
 # NRI Platform
 
+In the Alder Ford 3D editor, choose Build → Library → Interior (Строить → Библиотека → Интерьер) for [41 furnishings including ten lights and fireplaces](docs/releases/R9_INTEGRATION.md). The village also features an updated inn, cloaks and playable Raider mesh.
+
 Alder Ford village now includes the [Dusk inn](docs/releases/ALDER_INN.md). Open the door near a hero and enter together on the same board.
 
 On the active Alder Ford 3D map, open My heroes (Мои герои) to dress an owned character or create a freeform sheet and figure. [Checks and limits](docs/releases/HERO_FIGURES.md).
