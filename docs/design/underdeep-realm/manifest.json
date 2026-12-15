@@ -1,0 +1,34 @@
+{
+  "Modules": {
+    "sha256": "ab8e36993abca9bd1df7a0cab56815528c57f80490023e0c6bef28461ebfa14a",
+    "bytes": 41133832,
+    "nodes": 37,
+    "meshes": 37,
+    "normalMaps": 14,
+    "triangles": 296048
+  },
+  "Grove": {
+    "sha256": "c5a94a7134cef86c6cc220090837f553e77c9cf06958522e9a67f8bc29dc94ac",
+    "bytes": 26827248,
+    "nodes": 97,
+    "meshes": 19,
+    "normalMaps": 12,
+    "triangles": 519304
+  },
+  "Cascade": {
+    "sha256": "c15178fe50867f0625621be26be4e155daf5e0e9c6945822b4996bdf5bf25267",
+    "bytes": 27065388,
+    "nodes": 124,
+    "meshes": 18,
+    "normalMaps": 11,
+    "triangles": 549012
+  },
+  "Haven": {
+    "sha256": "25ad5a65ca4173e25f275a175f6c2bf8211869a9b8d118e6100bb01eacb6970c",
+    "bytes": 37441984,
+    "nodes": 129,
+    "meshes": 29,
+    "normalMaps": 14,
+    "triangles": 675264
+  }
+}
