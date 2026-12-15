@@ -1,0 +1,167 @@
+{
+  "Chart": {
+    "file": "Chart.glb",
+    "sha256": "8b376677b12ee1dc9192d6d1c6d49ca25fc3eaa76ba6170cfd54f70d87f15442",
+    "triangles": 6376,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      1.271,
+      0.082,
+      0.7777
+    ]
+  },
+  "Desk": {
+    "file": "Desk.glb",
+    "sha256": "3d395dfeb9171e923e6363f373b1482383ecced89cbcf338451de67f20dd0a4f",
+    "triangles": 9588,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      1.64,
+      0.844,
+      0.8219
+    ]
+  },
+  "Elixir": {
+    "file": "Elixir.glb",
+    "sha256": "395e5124ab955d981b867990ddd9b04d51b7c4b33128f888db3980581c883bd8",
+    "triangles": 7148,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.1372,
+      0.1477,
+      0.3056
+    ]
+  },
+  "Globe": {
+    "file": "Globe.glb",
+    "sha256": "ea19b9f63486cc10fc25959bc8e10900b4e802b863a162b7d0f7ed67d8922ca4",
+    "triangles": 10740,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.464,
+      0.436,
+      0.5839
+    ]
+  },
+  "Grimoire": {
+    "file": "Grimoire.glb",
+    "sha256": "0538e452f1b49a585572b5a32c328c81be1fb4483dff7ba79d2854ad21c13f5c",
+    "triangles": 1300,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.25,
+      0.292,
+      0.072
+    ]
+  },
+  "Herbal": {
+    "file": "Herbal.glb",
+    "sha256": "922403e75f256b5d7c1be55a17a6c4d06fac240d25f5d39b632ed71e906e323f",
+    "triangles": 8108,
+    "normalMaps": 3,
+    "dimensionsXYZ_m": [
+      0.475,
+      0.3414,
+      0.0718
+    ]
+  },
+  "Library": {
+    "file": "Library.glb",
+    "sha256": "556a7b69cc4b8a879cab515d7fc00a4d7c90ca86b84818616b700027b70f80a5",
+    "triangles": 4484,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      1.203,
+      0.3895,
+      2.148
+    ]
+  },
+  "Mortar": {
+    "file": "Mortar.glb",
+    "sha256": "666f4332dc599f41b3f23b246a237f13c168f271304d130d46895114e093fbef",
+    "triangles": 2040,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.2338,
+      0.218,
+      0.2787
+    ]
+  },
+  "Phial": {
+    "file": "Phial.glb",
+    "sha256": "a057484fc5308a5e15f2a8c9c91e8e290f58fe1db3cb42a261a5300992b8ffbe",
+    "triangles": 7148,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.0889,
+      0.0991,
+      0.2621
+    ]
+  },
+  "Quill": {
+    "file": "Quill.glb",
+    "sha256": "f3c886ba262b8a15b48f912ec1c6596120d14303c1b5cd1e2f115f7385e7632c",
+    "triangles": 5352,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.2118,
+      0.12,
+      0.4272
+    ]
+  },
+  "Scrolls": {
+    "file": "Scrolls.glb",
+    "sha256": "f9029fab77145eaf09e3f570fb8ea96588341bc8791b864f7ff37b43e2670c2c",
+    "triangles": 5400,
+    "normalMaps": 3,
+    "dimensionsXYZ_m": [
+      0.34,
+      0.14,
+      0.127
+    ]
+  },
+  "Shelf": {
+    "file": "Shelf.glb",
+    "sha256": "0d77369f58011c10f3d5bd9b4608d4692f8d14fab200be2a269a21acd004b3a8",
+    "triangles": 2996,
+    "normalMaps": 1,
+    "dimensionsXYZ_m": [
+      0.736,
+      0.3895,
+      1.63
+    ]
+  },
+  "Stack": {
+    "file": "Stack.glb",
+    "sha256": "3907c9a4ef4ce2b53e764e18d44ae7ac43be777ef5ec60159d4ad6d9dbf37d32",
+    "triangles": 3900,
+    "normalMaps": 4,
+    "dimensionsXYZ_m": [
+      0.2856,
+      0.3148,
+      0.214
+    ]
+  },
+  "Tincture": {
+    "file": "Tincture.glb",
+    "sha256": "747db287f9130e21199f65b72fb110f7a3cf0046e6e25bb26e78de99b68499b8",
+    "triangles": 7148,
+    "normalMaps": 2,
+    "dimensionsXYZ_m": [
+      0.1121,
+      0.1224,
+      0.2076
+    ]
+  },
+  "Volumes": {
+    "file": "Volumes.glb",
+    "sha256": "b287876b308648b08e154d51dd0fa6cbbf9cd0b7f234f0d5b79552613830447d",
+    "triangles": 4544,
+    "normalMaps": 4,
+    "dimensionsXYZ_m": [
+      0.462,
+      0.2145,
+      0.2844
+    ]
+  }
+}
