@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Unified R9.4 · Alder Ford](docs/releases/INN_ROOMS.md) combines the hero editor, 97 interior items and a two-storey inn. On the review server, take a seat, climb the stairs and move chest loot into a hero’s inventory. MANUAL_ACCEPTANCE_PENDING.
+
 [R9.4 · Faces and hair](docs/releases/R94_LINEAGES.md) gives each of six ancestries six faces per sex. Body proportions now vary by ancestry. Braids, curls and a guard stance are available. Open the [3D editor gallery](docs/releases/R94_GALLERY.html) in a local checkout.
 
 [December 15 materials](docs/releases/GITHUB_PUBLICATION_MANIFEST.md) include the initial audit, an inventory of 54 models, editable Blender scenes and walking previews.

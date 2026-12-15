@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { furnitureBounds, type Furniture } from '@nri/contracts/spatial';
 
 export const furnitureLabels: Record<Furniture,string> = {
+  PlankCounter:'Дощатый прилавок',OpenCounter:'Прилавок с полкой',Easel:'Торговая вывеска',MadderAwning:'Красный навес',SpruceAwning:'Зелёный навес',
+  Balance:'Весы',Weights:'Гири',Crowns:'Монеты',Purse:'Кошель',DucatBag:'Мешочек с монетами',Apples:'Яблоки',Pears:'Груши',
+  Steps:'Подставка для товаров',Bolt:'Рулон ткани',Silks:'Шёлк',Linen:'Полотно',
   Desk:'Письменный стол',Quill:'Чернильница с пером',Scrolls:'Свитки',Shelf:'Книжная полка',Library:'Книжный шкаф',
   Volumes:'Ряд книг',Stack:'Стопка книг',Herbal:'Травник',Grimoire:'Гримуар',Globe:'Глобус',Chart:'Настенная карта',
   Mortar:'Ступка',Elixir:'Эликсир',Tincture:'Настойка',Phial:'Флакон',
@@ -23,6 +26,7 @@ const groups: Record<string,Furniture[]> = {
   'Зал':['Trestle','Chair','Settle','Stool','Counter','Corner','Barstool','Backbar','ShelfStock'],
   'Свет':['Hearth','Hall','Brazier','Wheel','Sconce','Lamp','Lantern','Vigil','Twin','Trio'],
   'Комнаты':['Canopy','InnBed','Pallet','Armoire','Press','Screen','Stand','Coffer','Dowry','Drawers'],
+  'Рынок':['PlankCounter','OpenCounter','Easel','MadderAwning','SpruceAwning','Balance','Weights','Crowns','Purse','DucatBag','Apples','Pears','Steps','Bolt','Silks','Linen'],
   'Кабинет':['Desk','Quill','Scrolls','Shelf','Library','Volumes','Stack','Herbal','Grimoire','Globe','Chart','Mortar','Elixir','Tincture','Phial'],
   'Кухня':['Kettle','Stew','Skillet','Copper','Jug','Pitcher','Block','Paddle','Loaf','WheelCheese','Wedge','Rack','Links','Garlic','Herbs'],
   'Декор':['Stag','Crossing','Antlers','Drapes','Mirror','Celadon','Ochre','Carpet','Runner','Hide'],

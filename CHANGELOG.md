@@ -1,5 +1,11 @@
 # Changelog
 
+## Unified R9.4 · 2026-12-15
+
+- Integrate R9.4 and 56 original kitchen, decor, study and market models with the shared village. Include 97 catalogue entries and 107 model variants.
+- Add upstairs rooms, eight seats, transactional loot, floor-aware targeting and observation. Avoid loading ground-floor geometry for upstairs-only moves.
+- [Verification, limitations and rollback](docs/releases/INN_ROOMS.md) · MANUAL_ACCEPTANCE_PENDING.
+
 ## R9.4 · 2026-12-15
 
 [Ancestry faces and hair](docs/releases/R94_LINEAGES.md) adds six face profiles per ancestry, sex-specific material atlases, body and ear shaping, sculpted locks, braids and curls. The editor and table share the updated looks. Added a guard preview, arm IK and pose corrections. Existing appearance indices remain valid with revised rendering.
