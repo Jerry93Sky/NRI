@@ -1,0 +1,58 @@
+{
+  "Modules": {
+    "sha256": "06f4d05ec5e2e09218e2bf4de78307cb08df93a3d383ecca52644c403e5a340d",
+    "bytes": 19645132,
+    "nodes": 57,
+    "meshes": 57,
+    "normalMaps": 11,
+    "triangles": 224100
+  },
+  "Barn": {
+    "sha256": "cad5af674fd85392bdbf253bc8ed4bcb56d81c89d21dd62fba61dc49e277acb7",
+    "bytes": 13903728,
+    "nodes": 64,
+    "meshes": 22,
+    "normalMaps": 11,
+    "triangles": 398182
+  },
+  "Stable": {
+    "sha256": "5acad7865929917ccd00aedb989932452ff6816f56b7d4d1028b72f64e5e34cd",
+    "bytes": 11541712,
+    "nodes": 55,
+    "meshes": 17,
+    "normalMaps": 6,
+    "triangles": 312510
+  },
+  "Hayloft": {
+    "sha256": "b8637326e0eb967df8684bb6c5508cb8b99b8a10c2b6463beb84dcc0a8c9a197",
+    "bytes": 10652232,
+    "nodes": 63,
+    "meshes": 11,
+    "normalMaps": 6,
+    "triangles": 382600
+  },
+  "Shed": {
+    "sha256": "928cf12304ea8b9f3e5c956f2014a82284780e2d70ef0be297c097477afd3dfc",
+    "bytes": 5874756,
+    "nodes": 16,
+    "meshes": 8,
+    "normalMaps": 4,
+    "triangles": 46984
+  },
+  "Coop": {
+    "sha256": "6c48e1637c6359545b1afc604d7974a913748e510cebe48b9d8592f1fd1f1278",
+    "bytes": 8898224,
+    "nodes": 13,
+    "meshes": 8,
+    "normalMaps": 4,
+    "triangles": 35088
+  },
+  "Well": {
+    "sha256": "e96a589bcc782fa1a365961c7dacb30b098344db8f5df29cbfd27d6f9a835c43",
+    "bytes": 6747380,
+    "nodes": 6,
+    "meshes": 5,
+    "normalMaps": 8,
+    "triangles": 37796
+  }
+}
