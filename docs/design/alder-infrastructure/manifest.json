@@ -1,0 +1,82 @@
+{
+  "Modules": {
+    "sha256": "1ae1c92b3ad78e1e85c87910a7d62a61f6fc6e9cd487ed4e64913d8ee82db48c",
+    "bytes": 28284552,
+    "nodes": 58,
+    "meshes": 58,
+    "normalMaps": 11,
+    "triangles": 373982
+  },
+  "Windmill": {
+    "sha256": "f8fe6fc5f5fa589c4b91090c27b49e0fd0dca2953ed6a0b07e526c9e9d4ba1a4",
+    "bytes": 14678072,
+    "nodes": 10,
+    "meshes": 9,
+    "normalMaps": 10,
+    "triangles": 130794
+  },
+  "Watermill": {
+    "sha256": "a35d3ba5aba7c29563553acc0be3f9d3d967fe5ec68490b52b437abff67bb0d4",
+    "bytes": 13962348,
+    "nodes": 48,
+    "meshes": 19,
+    "normalMaps": 11,
+    "triangles": 304082
+  },
+  "Sawmill": {
+    "sha256": "64f21f839bd17d3894de2e380f3dd326d024479525dd774ee2cd4a57b808cfca",
+    "bytes": 7287004,
+    "nodes": 26,
+    "meshes": 10,
+    "normalMaps": 5,
+    "triangles": 71108
+  },
+  "Smithy": {
+    "sha256": "7ce239e2d713660a46b9fb20504afa0f3d8b9b254fef9ee8c01333411a38f5ff",
+    "bytes": 9178124,
+    "nodes": 29,
+    "meshes": 13,
+    "normalMaps": 10,
+    "triangles": 90688
+  },
+  "Apiary": {
+    "sha256": "7c934cf9a000430496c6a324586d84cfe3c8dcf14225918c861f2be9defbd867",
+    "bytes": 10453156,
+    "nodes": 19,
+    "meshes": 7,
+    "normalMaps": 5,
+    "triangles": 226984
+  },
+  "Paddock": {
+    "sha256": "c2b823e87753a2833fcdf237b8edf797d941bae875824c0ca38e83bcf211e532",
+    "bytes": 11244384,
+    "nodes": 27,
+    "meshes": 11,
+    "normalMaps": 5,
+    "triangles": 165492
+  },
+  "CartBridge": {
+    "sha256": "6b3d42702ba0367e1f24730250fd1fa79a90c1bc9265eadb88ec8a5d4bae3019",
+    "bytes": 5153512,
+    "nodes": 7,
+    "meshes": 4,
+    "normalMaps": 7,
+    "triangles": 12852
+  },
+  "Footbridge": {
+    "sha256": "83c574990d9e769facd4759abfd4204de31ad0b7bfb1c66b47a76e907257342e",
+    "bytes": 4279880,
+    "nodes": 9,
+    "meshes": 3,
+    "normalMaps": 3,
+    "triangles": 49372
+  },
+  "Fences": {
+    "sha256": "d405976d5d836e28af25f8a43bb96c326ea9c3bc8e16790046b0d69eb631614c",
+    "bytes": 4590760,
+    "nodes": 12,
+    "meshes": 4,
+    "normalMaps": 3,
+    "triangles": 74412
+  }
+}
