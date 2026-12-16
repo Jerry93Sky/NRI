@@ -1,6 +1,6 @@
-# Everdoor Engine 0.3 · Ольховый брод
+# Everdoor Engine 0.4 · Ольховый брод
 
-Отдельный локальный прототип Windows x64 на Rust, winit и wgpu. Откройте everdoor.exe рядом с папкой data. На первом запуске дождитесь декодирования моделей и подготовки карты теней. Нужны видеодрайвер с поддержкой Vulkan или DX12 и системный шрифт Segoe UI. При ошибке загрузки проверьте %LOCALAPPDATA%\EverdoorEngine\Prototype03\error.log.
+Отдельный локальный прототип Windows x64 на Rust, winit и wgpu. Откройте everdoor.exe рядом с папкой data. На первом запуске дождитесь декодирования моделей и подготовки карты теней. Нужны видеодрайвер с поддержкой Vulkan или DX12 и системный шрифт Segoe UI. При ошибке загрузки проверьте %LOCALAPPDATA%\EverdoorEngine\Prototype04\error.log.
 
 ## Первые минуты
 
@@ -8,7 +8,7 @@
 2. Выберите Миру или Яна клавишей Tab. Идите клавишами WASD относительно камеры или щёлкните на земле. Попробуйте пересечь мост слева направо. Передвижение прямое, препятствия нужно обходить самостоятельно.
 3. F переключает следование. Shift + WASD двигает камеру. N переключает сумерки, ночь и день. T меняет деревянный мост на каменный и обратно. V переключает ортографическую и перспективную камеры. H скрывает подсказки и счётчик кадров.
 4. B открывает или закрывает строительство. Можно сразу выбрать объект цифрой. Зелёный цвет разрешает размещение, красный предупреждает о пересечении или лимите. R поворачивает на 45°, левая кнопка ставит копию. Подведите мышь к основанию добавленного предмета и нажмите Delete. Z убирает последний из оставшихся добавленных объектов. Esc отменяет выбор или движение.
-5. F5 записывает один локальный слот, F9 восстанавливает позиции, выбранного героя, освещение, тип моста и добавленные объекты. Путь — %LOCALAPPDATA%\EverdoorEngine\Prototype03\ford.json. Автоматического сохранения нет.
+5. F5 записывает один локальный слот, F9 восстанавливает позиции, выбранного героя, освещение, тип моста и добавленные объекты. Путь — %LOCALAPPDATA%\EverdoorEngine\Prototype04\ford.json. Автоматического сохранения нет.
 
 | Клавиша | Объект |
 |---|---|
@@ -21,6 +21,14 @@
 | 7 | Каменная стена с окном |
 | 8 | Входная арка |
 | 9 | Скамья |
+
+## Погода и река в 0.4
+
+Клавиша P последовательно включает облачность, дождь, прояснение и ясную погоду. Синяя полоса под названием погоды показывает запас воды на поверхности. Дождь постепенно усиливается и заполняет низины примерно за 9 секунд. После дождя покрытие сохнет около 32 секунд и возвращается ясная погода. F5 и F9 сохраняют и восстанавливают режим, облачность, интенсивность дождя и запас воды.
+
+[Сухая дорога](gallery/Dry.png) · [Облачность](gallery/Cloud.png) · [Ливень](gallery/Rain.png) · [После дождя](gallery/After.png) · [Ива](gallery/Foliage.png) · [Мелководье](gallery/Shallows.png) · [Опоры](gallery/Rapids.png)
+
+Применены два плоских отражения, одно на уровне реки, другое для влажной улицы. Дождевые полосы рисуются в экранном пространстве. Лужи используют процедурную маску, без расчёта стока и укрытий под навесами. Листья и травы отклоняются на ветру. Глубина меняется по поперечному профилю русла. Следы за опорами и пена задаются аналитически. Туман интегрируется вдоль луча с выборками из карты теней. Свет от земли и воды приближённый. Столкновения остаются двумерными, высота персонажа и выбор точки учитывают рельеф. Здания предназначены для ровных площадок.
 
 ## Состав и ограничения
 
@@ -38,7 +46,7 @@ cargo run --locked --release -- --capture ./captures
 python package.py ../EverdoorPortable
 ```
 
-Режим --capture записывает 13 PNG через тот же конвейер wgpu и завершается. Пакет копирует исходные ресурсы, список зависимостей Cargo и доступные лицензионные файлы. Сборка рассчитана на локальную разработку. Перед распространением требуется отдельная проверка прав.
+Режим --capture записывает 21 PNG через тот же конвейер wgpu и завершается. Пакет копирует исходные ресурсы, список зависимостей Cargo и доступные лицензионные файлы. Сборка рассчитана на локальную разработку. Перед распространением требуется отдельная проверка прав.
 
 ## Материалы и ракурсы 0.3
 
@@ -48,10 +56,32 @@ python package.py ../EverdoorPortable
 
 [Общий план](gallery/Ford.png) · [Сумерки](gallery/Dusk.png) · [Опоры и настил](gallery/Oak.png) · [Берег](gallery/Bank.png) · [Брусчатка](gallery/Street.png) · [Герои](gallery/Walk.png)
 
-## Версия 0.3 · MANUAL_ACCEPTANCE_PENDING
+## Проверки 0.4
 
-Сценарий просмотра — откройте брод, скройте интерфейс через H, сравните три режима N и оба моста T, затем проведите героев по мосту и проверьте восстановление сцены через F5 и F9. Сохранения 0.1 и 0.2 изолированы. Рендеры доступны в gallery. Ветка codex/everdoor-engine содержит автономный эксперимент. Веб-клиент, сервер и кампании NRI в этом эксперименте не участвуют.
+Из engine после сборки выполните команды ниже. Проверка окна использует отдельный временный профиль. Замер открывает окно и завершается после записи 360 интервалов. Ключи --river и --weather выводят последовательности PNG для кодирования при 24 кадрах/с.
+
+```powershell
+cargo test --release --locked
+python window_check.py ./target/release/everdoor.exe
+cargo run --release --locked -- --benchmark ./intervals.csv
+cargo run --release --locked -- --capture ./river --river
+cargo run --release --locked -- --capture ./weather --weather
+```
+
+При внешнем CARGO_TARGET_DIR укажите путь к EXE из него. Восемь проверок Rust прошли, включая пересечение обоих мостов, девять инструментов строительства, восстановление сохранения и ошибочные данные. Отдельная автоматизация окна проверила перемещение, выбор героя, смену погоды и времени суток, мост, размещение, F5, выход, повторный запуск, F9 и отмену. Варианты камеры, освещения и отражений доступны в галерее.
+
+Windows x64, Vulkan, RTX 4070 Ti, драйвер 610.88, 1728×1000. По 30 кадров прогрева и 120 измеренных интервалов между перерисовками на режим. Один короткий запуск с интерфейсом, без изоляции фоновых процессов. Длинные сеансы, другие видеокарты и DX12 не проверены.
+
+| Режим | Средние кадры/с | Медиана, мс | P95, мс |
+|---|---:|---:|---:|
+| Сухо | 106,6 | 8,29 | 15,14 |
+| Дождь | 89,1 | 10,08 | 15,88 |
+| Ночная ходьба под дождём | 83,2 | 10,87 | 18,53 |
+
+## Версия 0.4 · MANUAL_ACCEPTANCE_PENDING
+
+Сценарий просмотра — откройте брод, скройте интерфейс через H, сравните три режима N и оба моста T, затем проведите героев по мосту и проверьте восстановление сцены через F5 и F9. Сохранения 0.1–0.3 изолированы. Рендеры доступны в gallery. Ветка codex/everdoor-engine содержит автономный эксперимент. Веб-клиент, сервер и кампании NRI в этом эксперименте не участвуют.
 
 ## English
 
-Version 0.3 adds bevelled paving, weathered oak and ironwork, riverside plant clusters and R93 costume shading. Its local save slot is separate from previous versions. The capture command writes 13 PNGs. Standalone Windows x64 Rust/wgpu vertical slice. Start everdoor.exe next to data. WASD or left click moves the selected character, Tab switches characters, right drag orbits, wheel zooms, Shift + WASD pans, F follows, Home resets the view. N cycles dusk, night and day, T switches bridge, V changes projection, H toggles the HUD. B or 1–9 selects a prop. R rotates, left click places, Delete removes a user prop, Z removes the last one. F5 saves, F9 loads. Offline only, simplified materials and collision, no campaign access. Build from engine with cargo run --locked --release.
+Version 0.4 adds sculpted riverbanks, moving foliage, shallow water, pier wakes, low mist and planar puddle reflections. Press P to cycle clear skies, clouds, rain and clearing. Rain wets the road gradually. F5 and F9 preserve the weather. Rain is screen-space and water flow is approximate. Eight Rust tests and a Windows restart smoke check passed on the RTX 4070 Ti Vulkan build. Its local save slot is separate from previous versions. The capture command writes 21 PNGs. Standalone Windows x64 Rust/wgpu vertical slice. Start everdoor.exe next to data. WASD or left click moves the selected character, Tab switches characters, right drag orbits, wheel zooms, Shift + WASD pans, F follows, Home resets the view. N cycles dusk, night and day, T switches bridge, V changes projection, H toggles the HUD. B or 1–9 selects a prop. R rotates, left click places, Delete removes a user prop, Z removes the last one. F5 saves, F9 loads. Offline only, simplified materials and collision, no campaign access. Build from engine with cargo run --locked --release.

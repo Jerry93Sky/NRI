@@ -24,6 +24,58 @@ fn item(id: usize, x: f32, z: f32, scale: f32, angle: f32) -> Item {
         brightness: 1.,
     }
 }
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub enum Weather {
+    #[default]
+    Clear,
+    Cloud,
+    Rain,
+    Clearing,
+}
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+pub struct Climate {
+    pub mode: Weather,
+    pub rain: f32,
+    pub water: f32,
+    pub cloud: f32,
+}
+impl Climate {
+    pub fn cycle(&mut self) {
+        use Weather::*;
+        self.mode = match self.mode {
+            Clear => Cloud,
+            Cloud => Rain,
+            Rain => Clearing,
+            Clearing => Clear,
+        };
+    }
+    pub fn step(&mut self, dt: f32) {
+        use Weather::*;
+        let rain = if self.mode == Rain { 1. } else { 0. };
+        let cloud = match self.mode {
+            Rain => 1.,
+            Cloud => 0.8,
+            Clearing => 0.27,
+            Clear => 0.,
+        };
+        self.cloud += (cloud - self.cloud) * (dt * 0.94).min(1.);
+        self.rain += (rain - self.rain) * (dt * 1.72).min(1.);
+        let dry = match self.mode {
+            Cloud => 0.014,
+            Clear => 0.106,
+            _ => 0.032,
+        };
+        self.water = (self.water + dt * (self.rain * 0.128 - dry * (1. - self.rain))).clamp(0., 1.);
+        if self.mode == Clearing && self.water == 0. && self.rain < 0.01 {
+            self.mode = Clear;
+        }
+    }
+    pub fn valid(&self) -> bool {
+        [self.rain, self.cloud, self.water]
+            .into_iter()
+            .all(|v| (0.0..=1.0).contains(&v))
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Save {
     pub heroes: [Vec2; 2],
@@ -32,6 +84,8 @@ pub struct Save {
     pub day: bool,
     pub night: bool,
     pub stone: bool,
+    #[serde(default)]
+    pub climate: Climate,
     pub props: Vec<Item>,
 }
 pub struct World {
@@ -150,7 +204,7 @@ fn props() -> Vec<Item> {
             } else {
                 2.5
             };
-            t.p.y = 0.;
+            t.p.y = if t.id == 1 { 0. } else { height(t.p.x, t.p.z) };
         }
     }
     out
@@ -218,6 +272,7 @@ impl World {
                 night: false,
                 day: false,
                 stone: false,
+                climate: Climate::default(),
             },
             time: 0.,
             dark: 0.665,
@@ -271,7 +326,11 @@ impl World {
         if d.y >= -0.00001 {
             return Vec2::splat(100.);
         }
-        (eye - d * (eye.y / d.y)).xz()
+        let mut point = eye - d * (eye.y / d.y);
+        for _ in 0..5 {
+            point = eye + d * ((height(point.x, point.z) - eye.y) / d.y);
+        }
+        point.xz()
     }
     fn preview(&self) -> Option<Item> {
         let k = self.tool?;
@@ -302,6 +361,7 @@ impl World {
     }
     pub fn instances(&self) -> Vec<Item> {
         let mut list = self.scenery.clone();
+        list.push(item(22, 0., 0., 1., 0.));
         if self.save.stone {
             list[1].id = 19;
         }
@@ -357,6 +417,7 @@ impl World {
     pub fn step(&mut self, dt: f32, input: Vec2, pan: bool) {
         self.walking = false;
         self.time += dt;
+        self.save.climate.step(dt);
         self.dark += ((if self.save.night {
             1.
         } else if self.save.day {
@@ -411,16 +472,27 @@ impl World {
         }
         if self.follow {
             let p = self.save.heroes[j];
-            self.focus = self.focus.lerp(vec3(p.x, 0.633, p.y), (dt * 8.).min(1.))
+            self.focus = self
+                .focus
+                .lerp(vec3(p.x, height(p.x, p.y) + 0.633, p.y), (dt * 8.).min(1.))
         }
     }
     pub fn slot(&mut self, load: bool) -> Result<(), Box<dyn std::error::Error>> {
         let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA")?)
-            .join("EverdoorEngine/Prototype03");
+            .join("EverdoorEngine/Prototype04");
+        self.slot_in(load, &dir)
+    }
+    fn slot_in(
+        &mut self,
+        load: bool,
+        dir: &std::path::Path,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let path = dir.join("ford.json");
         if load {
             let mut s: Save = serde_json::from_slice(&std::fs::read(path)?)?;
-            if s.active > 1
+            if !s.climate.valid()
+                || (s.day && s.night)
+                || s.active > 1
                 || s.heroes[0].distance(s.heroes[1]) < 0.42
                 || !s
                     .heroes
@@ -434,7 +506,8 @@ impl World {
                 if !self.allowed(t.p.xz(), k, &s)
                     || !t.angle.is_finite()
                     || t.flag != 0.
-                    || t.p.y != 0.
+                    || !t.p.y.is_finite()
+                    || (t.p.y - height(t.p.x, t.p.z)).abs() > 0.0001
                     || t.brightness != 1.
                     || t.scale != SCALES[k]
                 {
@@ -455,7 +528,7 @@ impl World {
             self.follow = true;
             self.say("Сцена загружена");
         } else {
-            std::fs::create_dir_all(&dir)?;
+            std::fs::create_dir_all(dir)?;
             let tmp = dir.join(format!("ford-{}.tmp", std::process::id()));
             std::fs::write(&tmp, serde_json::to_vec_pretty(&self.save)?)?;
             std::fs::rename(tmp, path)?;
@@ -464,3 +537,6 @@ impl World {
         Ok(())
     }
 }
+#[cfg(test)]
+#[path = "checks.rs"]
+mod checks;

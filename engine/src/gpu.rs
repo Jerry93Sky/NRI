@@ -16,6 +16,9 @@ pub struct Gpu {
     actors: [Actor; 2],
     params: [Vec4; 128],
     mirror: TextureView,
+    road: TextureView,
+    road_uniform: Buffer,
+    roadglobal: BindGroup,
     mirror_depth: TextureView,
     reflection: RenderPipeline,
     refmap: BindGroup,
@@ -108,7 +111,8 @@ impl Gpu {
             })
             .await
             .unwrap();
-        println!("{:?}", adapter.get_info());
+        use std::io::Write;
+        let _ = writeln!(std::io::stdout(), "{:?}", adapter.get_info());
         let (d, q) = adapter
             .request_device(&DeviceDescriptor::default(), None)
             .await
@@ -140,7 +144,7 @@ impl Gpu {
                 mapped_at_creation: false,
             })
         };
-        let uniform = make(2400, BufferUsages::UNIFORM);
+        let uniform = make(2480, BufferUsages::UNIFORM);
         let inst = make(32 * 512, BufferUsages::VERTEX);
         let mut params = [vec4(0., 0.77, 0., 0.); 128];
         for (id, val) in atlas.params {
@@ -253,6 +257,15 @@ impl Gpu {
             1,
             1,
         ));
+        let road = view(&tex(
+            &d,
+            1152,
+            768,
+            config.format,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT,
+            1,
+            1,
+        ));
         let placeholder = view(&tex(
             &d,
             1,
@@ -263,7 +276,8 @@ impl Gpu {
             1,
         ));
         let mirror_depth = depth(&d, 1152, 768);
-        let group = |p: &RenderPipeline| {
+        let road_uniform = make(2480, BufferUsages::UNIFORM);
+        let group = |p: &RenderPipeline, uniform: &Buffer| {
             d.create_bind_group(&BindGroupDescriptor {
                 label: None,
                 layout: &p.get_bind_group_layout(0),
@@ -273,8 +287,9 @@ impl Gpu {
                 }],
             })
         };
-        let refglobal = group(&reflection);
-        let global = [group(&shadow), group(&lit)];
+        let roadglobal = group(&reflection, &road_uniform);
+        let refglobal = group(&reflection, &uniform);
+        let global = [group(&shadow, &uniform), group(&lit, &uniform)];
         let sample = d.create_sampler(&SamplerDescriptor {
             address_mode_u: AddressMode::Repeat,
             address_mode_v: AddressMode::Repeat,
@@ -289,7 +304,7 @@ impl Gpu {
             mag_filter: FilterMode::Linear,
             ..Default::default()
         });
-        let make_maps = |pipeline: &RenderPipeline, mirror: &TextureView| {
+        let make_maps = |pipeline: &RenderPipeline, mirror: &TextureView, road: &TextureView| {
             d.create_bind_group(&BindGroupDescriptor {
                 label: None,
                 layout: &pipeline.get_bind_group_layout(1),
@@ -314,11 +329,15 @@ impl Gpu {
                         binding: 4,
                         resource: BindingResource::TextureView(mirror),
                     },
+                    BindGroupEntry {
+                        binding: 5,
+                        resource: BindingResource::TextureView(road),
+                    },
                 ],
             })
         };
-        let maps = make_maps(&lit, &mirror);
-        let refmap = make_maps(&reflection, &placeholder);
+        let maps = make_maps(&lit, &mirror, &road);
+        let refmap = make_maps(&reflection, &placeholder, &placeholder);
         let module=d.create_shader_module(ShaderModuleDescriptor{label:None,source:ShaderSource::Wgsl("@group(0) @binding(0) var t:texture_2d<f32>; @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {return vec4f(f32((i<<1u)&2u)*2.-1.,f32(i&2u)*2.-1.,0.,1.);} @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f{return textureLoad(t,vec2i(p.xy),0);}".into())});
         let ui = d.create_render_pipeline(&RenderPipelineDescriptor {
             label: None,
@@ -388,6 +407,9 @@ impl Gpu {
             actors,
             params,
             mirror,
+            road,
+            road_uniform,
+            roadglobal,
             mirror_depth,
             reflection,
             refmap,
@@ -447,9 +469,12 @@ impl Gpu {
         }
         let (vp, eye) = world.camera();
         let sun = Mat4::orthographic_rh(-22., 22., -22., 22., 0.1, 100.)
-            * Mat4::look_at_rh(vec3(-0.56, 0.86, 0.47) * 41., Vec3::ZERO, Vec3::Y);
-        let mut data = [Vec4::ZERO; 150];
-        data[22..].copy_from_slice(&self.params);
+            * Mat4::look_at_rh(vec3(-0.63, 0.69, -0.46) * 41., Vec3::ZERO, Vec3::Y);
+        let mut data = [Vec4::ZERO; 155];
+        data[22..150].copy_from_slice(&self.params);
+        let weather = world.save.climate;
+        data[154] = vec4(weather.rain, weather.water, weather.cloud, 0.);
+        data[150..154].copy_from_slice(&vp.inverse().to_cols_array_2d().map(Vec4::from));
         data[..4].copy_from_slice(&vp.to_cols_array_2d().map(Vec4::from));
         data[4..8].copy_from_slice(&sun.to_cols_array_2d().map(Vec4::from));
         data[8] = eye.extend(if world.ortho { 1. } else { 0. });
@@ -471,7 +496,7 @@ impl Gpu {
         });
         for (l, item) in data[10..22].iter_mut().zip(lamps) {
             *l = (item.p + vec3(0.386 * item.angle.cos(), 1.465, -0.386 * item.angle.sin()))
-                .extend(6.8);
+                .extend(5.5);
         }
         let mut v = vec![];
         for item in &list {
@@ -486,6 +511,11 @@ impl Gpu {
         self.q.write_buffer(&self.inst, 0, bytemuck::cast_slice(&v));
         self.q
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&data));
+        if weather.water > 0.001 {
+            data[154].w = 1.;
+            self.q
+                .write_buffer(&self.road_uniform, 0, bytemuck::cast_slice(&data));
+        }
         let frame = if capture.is_none() {
             match self.surface.get_current_texture() {
                 Ok(f) => Some(f),
@@ -526,9 +556,18 @@ impl Gpu {
                 },
             })
         };
-        for j in 0..3 {
+        for j in [0, 1, 3, 2] {
+            if j == 3 && weather.water <= 0.001 {
+                continue;
+            }
             let colors = [Some(RenderPassColorAttachment {
-                view: if j == 1 { &self.mirror } else { &self.scene },
+                view: if j == 3 {
+                    &self.road
+                } else if j == 1 {
+                    &self.mirror
+                } else {
+                    &self.scene
+                },
                 resolve_target: None,
                 ops: Operations {
                     load: LoadOp::Clear(Color {
@@ -546,7 +585,7 @@ impl Gpu {
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                     view: if j == 0 {
                         &self.shadowmap
-                    } else if j == 1 {
+                    } else if j == 1 || j == 3 {
                         &self.mirror_depth
                     } else {
                         &self.depth
@@ -562,14 +601,16 @@ impl Gpu {
             });
             pass.set_pipeline(if j == 0 {
                 &self.shadow
-            } else if j == 1 {
+            } else if j == 1 || j == 3 {
                 &self.reflection
             } else {
                 &self.lit
             });
             pass.set_bind_group(
                 0,
-                if j == 1 {
+                if j == 3 {
+                    &self.roadglobal
+                } else if j == 1 {
                     &self.refglobal
                 } else {
                     &self.global[j / 2]
@@ -577,10 +618,21 @@ impl Gpu {
                 &[],
             );
             if j != 0 {
-                pass.set_bind_group(1, if j == 1 { &self.refmap } else { &self.maps }, &[]);
+                pass.set_bind_group(
+                    1,
+                    if j == 1 || j == 3 {
+                        &self.refmap
+                    } else {
+                        &self.maps
+                    },
+                    &[],
+                );
             }
             pass.set_vertex_buffer(1, self.inst.slice(..));
             for (i, item) in list.iter().enumerate() {
+                if j == 3 && (item.id == 22 || item.id == 0) {
+                    continue;
+                }
                 if j == 0 && (item.id == 0 || item.flag > 0.) {
                     continue;
                 }
@@ -605,6 +657,10 @@ impl Gpu {
                     BindGroupEntry {
                         binding: 2,
                         resource: self.uniform.as_entire_binding(),
+                    },
+                    BindGroupEntry {
+                        binding: 3,
+                        resource: BindingResource::TextureView(&self.shadowmap),
                     },
                 ],
             });

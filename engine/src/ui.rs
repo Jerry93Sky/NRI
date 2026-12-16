@@ -49,10 +49,10 @@ pub fn paint(font: &Font, w: i32, h: i32, g: &World, fps: u32) -> Vec<u8> {
     let fg = [248, 242, 219, 255];
     a.rect(22, 22, 244, 104, ink);
     a.rect(22, 22, 3, 104, gold);
-    a.text(43, 48, 13., "E V E R D O O R    /    0.3", gold);
+    a.text(43, 48, 13., "E V E R D O O R    /    0.4", gold);
     a.text(42, 80, 24., "Ольховый брод", fg);
     a.text(43, 110, 14., "T   Мост      V   Проекция", gold);
-    a.rect(w - 215, 22, 193, 44, ink);
+    a.rect(w - 215, 22, 193, 81, ink);
     a.text(
         w - 198,
         50,
@@ -76,6 +76,23 @@ pub fn paint(font: &Font, w: i32, h: i32, g: &World, fps: u32) -> Vec<u8> {
             format!("{fps} FPS")
         },
         fg,
+    );
+    let climate = g.save.climate;
+    use crate::world::Weather::*;
+    let label = match climate.mode {
+        Clear => "Ясно",
+        Cloud => "Облачно",
+        Rain => "Дождь",
+        Clearing => "После дождя",
+    };
+    a.text(w - 198, 81, 15., &format!("P   {label}"), fg);
+    a.rect(w - 198, 91, 157, 3, [75, 81, 80, 255]);
+    a.rect(
+        w - 198,
+        91,
+        (157. * climate.water) as i32,
+        3,
+        [117, 196, 233, 255],
     );
     let x = (w - 868) / 2;
     a.rect(x, h - 78, 868, 56, ink);

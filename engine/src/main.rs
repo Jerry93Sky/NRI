@@ -23,7 +23,7 @@ fn main() {
     let event_loop = EventLoop::new().unwrap();
     let win = Arc::new(
         WindowBuilder::new()
-            .with_title("Everdoor Engine 0.3   /   Ольховый брод")
+            .with_title("Everdoor Engine 0.4   /   Ольховый брод")
             .with_visible(false)
             .with_inner_size(winit::dpi::PhysicalSize::new(1728, 1000))
             .with_min_inner_size(winit::dpi::PhysicalSize::new(920, 580))
@@ -32,11 +32,12 @@ fn main() {
     );
     std::panic::set_hook(Box::new(|info| {
         if let Some(home) = std::env::var_os("LOCALAPPDATA") {
-            let p = PathBuf::from(home).join("EverdoorEngine/Prototype03");
+            let p = PathBuf::from(home).join("EverdoorEngine/Prototype04");
             let _ = std::fs::create_dir_all(&p);
             let _ = std::fs::write(p.join("error.log"), info.to_string());
         }
-        eprintln!("{info}");
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "{info}");
     }));
     let mut root = std::env::current_exe().unwrap();
     root.pop();
@@ -80,7 +81,12 @@ fn main() {
             Some(name),
         ));
     }
-    meshes.extend([land::crossing(true), land::tree(true), land::marker()]);
+    meshes.extend([
+        land::crossing(true),
+        land::tree(true),
+        land::marker(),
+        land::shore::banks(),
+    ]);
     let mut actors = ["woman", "man"].map(|s| {
         actor::Actor::read(
             &mut atlas,
@@ -102,13 +108,79 @@ fn main() {
     world.aspect = size.width as f32 / size.height as f32;
     if let Some(dir) = shots {
         std::fs::create_dir_all(&dir).unwrap();
+        if args.iter().any(|a| a == "--weather") {
+            world.show = false;
+            world.ortho = false;
+            world.focus = vec3(-6.14, 0.49, 1.52);
+            world.zoom = 4.63;
+            world.yaw = 0.37;
+            world.pitch = 0.242;
+            for frame in 0..336 {
+                if frame == 12 {
+                    world.save.climate.cycle();
+                }
+                if frame == 48 {
+                    world.save.climate.cycle();
+                }
+                if frame == 240 {
+                    world.save.climate.cycle();
+                }
+                world.step(1. / 24., Vec2::ZERO, false);
+                gpu.draw(
+                    &world,
+                    None,
+                    dir.join(format!("Weather{frame:03}.png")).to_str(),
+                );
+            }
+            return;
+        }
+        if args.iter().any(|a| a == "--river") {
+            world.show = false;
+            for frame in 0..168 {
+                let u = frame as f32 / 167.;
+                let blend = u * u * (3. - 2. * u);
+                world.time = frame as f32 / 24.;
+                world.focus = vec3(2.14, 0.47, 2.83).lerp(vec3(3., -0.56, 3.79), blend);
+                world.yaw = 0.592 - 0.426 * blend;
+                world.pitch = 0.51 - 0.126 * blend;
+                world.zoom = 16.45 - 10.14 * blend;
+                let file = dir.join(format!("River{frame:03}.png"));
+                gpu.draw(&world, None, file.to_str());
+            }
+            return;
+        }
         for name in [
-            "Ford", "Stone", "Day", "Inn", "Night", "Market", "Plan", "Dusk", "Bank", "Street",
-            "Oak", "Walk", "Build",
+            "Ford", "Stone", "Day", "Inn", "Night", "Market", "Plan", "Dusk", "Rapids", "Shallows",
+            "Bank", "Street", "Oak", "Dry", "Cloud", "Rain", "After", "RainFord", "Foliage",
+            "Walk", "Build",
         ] {
+            use world::{Climate, Weather};
+            world.save.climate = match name {
+                "Cloud" => Climate {
+                    mode: Weather::Cloud,
+                    cloud: 0.8,
+                    ..Default::default()
+                },
+                "Rain" | "RainFord" => Climate {
+                    mode: Weather::Rain,
+                    water: 1.,
+                    rain: 1.,
+                    cloud: 1.,
+                },
+                "After" => Climate {
+                    mode: Weather::Clearing,
+                    water: 0.83,
+                    rain: 0.,
+                    cloud: 0.27,
+                },
+                _ => Climate::default(),
+            };
             world.show = name == "Build";
             world.save.stone = name == "Stone";
-            world.ortho = matches!(name, "Ford" | "Stone" | "Day" | "Night" | "Plan" | "Dusk");
+            world.ortho = matches!(
+                name,
+                "Ford" | "Stone" | "Day" | "Night" | "Plan" | "Dusk" | "RainFord"
+            );
             world.save.night = name == "Night";
             world.dark = if name == "Day" {
                 0.
@@ -123,6 +195,11 @@ fn main() {
                 "Market" => (vec3(13.38, 0.8, 0.414), 9.44, -0.68, 0.431),
                 "Build" => (vec3(-7.5, 0.612, 2.1), 8.42, 0.19, 0.562),
                 "Dusk" => (vec3(2.14, 0.47, 2.83), 16.45, 0.592, 0.51),
+                "Rapids" => (vec3(3., -0.63, 3.78), 5.81, 0.31, 0.511),
+                "Shallows" => (vec3(-0.35, -0.64, 6.6), 4.3, 1.82, 0.51),
+                "RainFord" => (vec3(2.14, 0.47, 2.83), 16.45, 0.592, 0.51),
+                "Dry" | "Cloud" | "Rain" | "After" => (vec3(-6.14, 0.49, 1.52), 4.63, 0.37, 0.242),
+                "Foliage" => (vec3(-2.51, 0.91, -1.58), 4.4, 1.3, 0.22),
                 "Bank" => (vec3(-2.81, 1.05, -1.47), 6.12, 1.17, 0.23),
                 "Street" => (vec3(-5.63, 0.26, 1.78), 3.29, -0.27, 0.46),
                 "Oak" => (vec3(2.94, -0.08, 2.54), 6.45, 0.78, 0.31),
@@ -148,6 +225,13 @@ fn main() {
         }
         return;
     }
+    // Windowed frame intervals include presentation, simulation and HUD refresh.
+    let benchmark = args
+        .windows(2)
+        .find(|a| a[0] == "--benchmark")
+        .map(|a| PathBuf::from(&a[1]));
+    let mut samples = String::from("phase,width,height,frame_ms\n");
+    let mut index = 0usize;
     win.set_visible(true);
     let mut last = Instant::now();
     let mut metric = last;
@@ -192,6 +276,7 @@ fn main() {
                                                 world.save.night,
                                             )
                                         }
+                                        KeyP => world.save.climate.cycle(),
                                         KeyT => world.save.stone = !world.save.stone,
                                         KeyV => world.ortho = !world.ortho,
                                         Tab => {
@@ -282,7 +367,46 @@ fn main() {
                             return;
                         }
                         let now = Instant::now();
-                        let dt = (now - last).as_secs_f32().min(0.041);
+                        let elapsed = (now - last).as_secs_f32();
+                        if let Some(path) = &benchmark {
+                            use std::fmt::Write;
+                            let phase = index / 150;
+                            if phase == 3 {
+                                std::fs::write(path, &samples).unwrap();
+                                target.exit();
+                                return;
+                            }
+                            if index % 150 == 0 {
+                                if phase == 1 {
+                                    world.save.climate = world::Climate {
+                                        mode: world::Weather::Rain,
+                                        water: 1.,
+                                        rain: 1.,
+                                        cloud: 1.,
+                                    };
+                                }
+                                if phase == 2 {
+                                    world.save.night = true;
+                                    world.save.heroes[0] = vec2(-1.92, 2.4);
+                                    world.goal = Some(vec2(9., 2.4));
+                                    world.follow = true;
+                                }
+                                dirty = true;
+                            }
+                            if index % 150 >= 30 {
+                                writeln!(
+                                    samples,
+                                    "{},{},{},{:0.4}",
+                                    ["dry", "rain", "night_walk"][phase],
+                                    size.width,
+                                    size.height,
+                                    elapsed * 1000.
+                                )
+                                .unwrap();
+                            }
+                            index += 1;
+                        }
+                        let dt = elapsed.min(0.041);
                         last = now;
                         let key = |k| keys.contains(&k) as i32 as f32;
                         let pan = keys.contains(&ShiftLeft) || keys.contains(&ShiftRight);

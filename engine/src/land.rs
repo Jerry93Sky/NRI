@@ -1,4 +1,6 @@
 use crate::assets::*;
+#[path = "shore.rs"]
+pub mod shore;
 use glam::*;
 use std::f32::consts::TAU;
 pub fn rgb(c: u32) -> Vec3 {
@@ -17,7 +19,7 @@ pub fn height(x: f32, z: f32) -> f32 {
     if (z - 2.5).abs() < 1.28 && (x - 3.).abs() < 4.94 {
         0.194 * (1. - ((x - 3.) / 4.94).powi(2))
     } else {
-        0.
+        shore::ground(x, z)
     }
 }
 impl Mesh {
@@ -237,7 +239,23 @@ pub fn tree(willow: bool) -> Mesh {
             } else {
                 [0xa04d19, 0xa36b1e, 0x7d6624, 0xb47c2d][(j + k) % 4]
             };
-            m.leaves(p, 0.675, col, &mut rng, if willow { 49 } else { 88 });
+            m.leaves(p, 0.63, col, &mut rng, if willow { 52 } else { 58 });
+            if !willow {
+                for _ in 0..4 {
+                    let root = p + vec3(
+                        rng.diff() * 0.37,
+                        -0.26 + rng.diff() * 0.29,
+                        rng.diff() * 0.44,
+                    );
+                    let size = 0.44 + rng.f() * 0.52;
+                    let first = m.0.len();
+                    m.spray(root, size, 0, &mut rng);
+                    for v in &mut m.0[first..] {
+                        v.mat = -16.;
+                        v.tint *= vec3(2.46, 0.65, 0.33);
+                    }
+                }
+            }
             if willow {
                 for _ in 0..8 {
                     let q = p
@@ -349,69 +367,7 @@ pub fn lamp() -> Mesh {
 pub fn ford() -> Mesh {
     let mut m = Mesh::default();
     let mut rng = Rng(947814);
-    for j in -120..120 {
-        let z = j as f32 * 0.25;
-        let p = |i: f32, f: f32, h: f32| vec3(i + bank(z + f), h, z + f);
-        m.quad(
-            p(-1.72, 0., -1.071),
-            p(-1.72, 0.25, -1.071),
-            p(7.72, 0.25, -1.071),
-            p(7.72, 0., -1.071),
-            Vec3::ONE,
-            -2.,
-        );
-        for (x, s) in [(-1.5, -1.), (7.5, 1.)] {
-            m.quad(
-                p(x, 0., 0.),
-                p(x, 0.25, 0.),
-                p(x + 35. * s, 0.25, 0.),
-                p(x + 35. * s, 0., 0.),
-                Vec3::ONE,
-                -3.,
-            );
-            m.quad(
-                p(x, 0., 0.),
-                p(x, 0.25, 0.),
-                p(x - s * 0.134, 0.25, -1.45),
-                p(x - s * 0.134, 0., -1.45),
-                rgb(0x483e30),
-                -8.,
-            );
-            for k in 0..3 {
-                let r = 0.103 + rng.f().powi(2) * 0.461;
-                let mut h = -1.094 + k as f32 * 0.392;
-                if (z - 2.5).abs() < 1.9 {
-                    h = h.min(-0.16 - r * 0.86);
-                }
-                let pos = p(
-                    x - s * (0.21 - 0.28 * h + rng.diff() * 0.247),
-                    rng.f() * 0.25,
-                    h,
-                );
-                m.oval(
-                    pos,
-                    vec3(r * 1.07, r * 0.86, r),
-                    [0x776b59, 0x554e46, 0x56514c, 0x625e55][(rng.f() * 4.) as usize],
-                    -8.,
-                    8,
-                );
-            }
-            if (z - 2.5).abs() > 1.39 {
-                let r = 0.137 + rng.f() * 0.356;
-                m.oval(p(x, 0.128, -0.216), vec3(r * 1.45, r, r), 0x514f47, -8., 8);
-                if rng.f() < 0.52 {
-                    let b = p(x + s * 0.36, 0.027, 0.093);
-                    m.leaves(
-                        b,
-                        0.34,
-                        if j % 3 == 0 { 0x9c461d } else { 0x596323 },
-                        &mut rng,
-                        92,
-                    );
-                }
-            }
-        }
-    }
+    shore::water(&mut m);
     // Staggered courses of hand-cut, chamfered stones. Joints expose the darker bed.
     let mut paving = Rng(7003);
     for row in -42..54 {
@@ -468,20 +424,31 @@ pub fn ford() -> Mesh {
         {
             continue;
         }
-        let p = vec3(x, -0.011, z);
+        let p = vec3(x, shore::surface(x, z) - 0.011, z);
         let c = rgb([0x626e2b, 0x525722, 0x8c873c, 0x6a6129][(rng.f() * 4.) as usize]);
-        for _ in 0..4 {
-            m.tri(
-                p,
-                p + vec3(0.018, 0., 0.012),
-                p + vec3(
-                    rng.diff() * 0.081,
-                    0.046 + rng.f() * 0.122,
-                    rng.diff() * 0.099,
-                ),
+        let patch = (x * 2.83 + z * 0.74).sin() * (z * 3.48 - x).sin();
+        for _ in 0..5 {
+            let angle = rng.f() * TAU;
+            let d = vec3(angle.cos(), 0., angle.sin());
+            let stem = p + d * 0.014;
+            let width = d.cross(Vec3::Y) * (0.005 + rng.f() * 0.009);
+            let h = (0.072 + rng.f() * 0.115) * (1. + patch * 0.42);
+            let tip = stem + Vec3::Y * h + d * h * 0.57;
+            let middle = stem + Vec3::Y * h * 0.65 + d * h * 0.16;
+            let start = m.0.len();
+            m.quad(
+                stem - width,
+                stem + width,
+                middle + width * 0.62,
+                middle - width * 0.62,
                 c,
-                -4.,
-            )
+                -17.,
+            );
+            m.tri(middle - width * 0.62, middle + width * 0.62, tip, c, -17.);
+            for v in &mut m.0[start..] {
+                v.uv.y = (v.pos.y - p.y) / h;
+                v.tint *= 0.36 + v.uv.y * 0.97;
+            }
         }
         if rng.f() < 0.068 {
             m.oval(
@@ -503,7 +470,8 @@ pub fn ford() -> Mesh {
             let x = 3. + bank(z) + side * (4.59 + rng.f().powi(2) * 2.65);
             let tile = [4, 5, 5, 6, 7, 2, 4, 5][(rng.f() * 8.) as usize];
             for _ in 0..(2 + (rng.f() * 6.) as i32) {
-                let base = vec3(x + rng.diff() * 0.24, -0.014, z + rng.diff() * 0.27);
+                let mut base = vec3(x + rng.diff() * 0.24, -0.014, z + rng.diff() * 0.27);
+                base.y += shore::surface(base.x, base.z);
                 let scale = 0.13 + rng.f().powi(2) * 0.49;
                 m.spray(base, scale, tile, &mut rng);
             }
@@ -557,7 +525,7 @@ pub fn ford() -> Mesh {
         if (x - bank(z) - 3.).abs() < 4.5 && (z - 2.5).abs() > 1.13 {
             continue;
         }
-        if h > 0. && (z - 2.5).abs() < 0.863 && rng.f() > 0.077 {
+        if (z - 2.5).abs() < 0.863 && rng.f() > 0.077 {
             continue;
         }
         let p = vec3(x, h + if h > 0. { 0.012 } else { 0.016 }, z);

@@ -1,6 +1,10 @@
 use bytemuck::{Pod, Zeroable};
 use glam::*;
-use std::{collections::HashMap, io::Read, path::Path};
+use std::{
+    collections::HashMap,
+    io::{Read, Write},
+    path::Path,
+};
 pub const TEX: u32 = 512;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -237,7 +241,7 @@ impl Atlas {
             .0
             .iter()
             .fold(Vec3::splat(f32::NEG_INFINITY), |a, v| a.max(v.pos));
-        println!("{} {:?}", file.display(), hi - lo);
+        let _ = writeln!(std::io::stdout(), "{} {:?}", file.display(), hi - lo);
         for v in &mut mesh.0 {
             v.pos -= vec3((lo.x + hi.x) / 2., lo.y, (lo.z + hi.z) / 2.)
         }
