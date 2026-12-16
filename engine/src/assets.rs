@@ -20,6 +20,41 @@ pub struct Atlas {
     ids: HashMap<u64, f32>,
 }
 impl Atlas {
+    // Fixed array layers 0..6 for the landscape and cloth samples in ford.wgsl.
+    pub fn environment(&mut self, dir: &Path) {
+        assert!(self.maps.is_empty());
+        let sheet = image::open(dir.join("ford-stone-oak.png")).unwrap();
+        let half = sheet.height() / 2;
+        for row in 0..2 {
+            self.maps.push(
+                sheet
+                    .crop_imm(0, row * half, sheet.width(), half)
+                    .resize_exact(TEX, TEX, image::imageops::FilterType::Lanczos3)
+                    .into_rgba8(),
+            );
+        }
+        for file in [
+            "grass_ground-Diffuse.jpg",
+            "rough_linen-Diffuse.jpg",
+            "rough_linen-nor_gl.jpg",
+            "bark_brown_02-Diffuse.jpg",
+        ] {
+            self.texture(&std::fs::read(dir.join(file)).unwrap());
+        }
+        let mut sprays = image::open(dir.join("riparian.png"))
+            .unwrap()
+            .resize_exact(TEX, TEX, image::imageops::FilterType::Triangle)
+            .into_rgba8();
+        for p in sprays.pixels_mut() {
+            let floor = p[0].min(p[1]).min(p[2]);
+            p[3] = ((230. - floor as f32) * 5.).clamp(0., 255.) as u8;
+            if p[3] < 100 {
+                *p = image::Rgba([72, 76, 37, 0]);
+            }
+        }
+        self.maps.push(sprays);
+        assert_eq!(self.maps.len(), 7);
+    }
     pub fn texture(&mut self, data: &[u8]) -> f32 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();

@@ -82,11 +82,22 @@ impl Actor {
                 let reader = p.reader(|_| Some(data));
                 let start = verts.len();
                 let m = p.material().pbr_metallic_roughness();
-                let mut mat = 0.;
+                let mut mat = if p.material().index() == Some(1) {
+                    -10.
+                } else {
+                    0.
+                };
                 if let Some(t) = m.base_color_texture() {
                     if let gltf::image::Source::View { view, .. } = t.texture().source().source() {
                         mat = atlas.texture(&data[view.offset()..view.offset() + view.length()]);
                     }
+                }
+                // The two R93 rigs share a costume atlas layout. Preserve each palette on upload.
+                if mat > 0. {
+                    let style = if path.ends_with("woman.glb") { 1. } else { 2. };
+                    atlas
+                        .params
+                        .insert(mat as i32, vec4(0., m.roughness_factor(), 0., style));
                 }
                 let bind = inverse.len() as u16;
                 inverse.push((node.index(), Mat4::IDENTITY));

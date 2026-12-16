@@ -1,6 +1,6 @@
-# Everdoor Engine 0.2 · Ольховый брод
+# Everdoor Engine 0.3 · Ольховый брод
 
-Отдельный локальный прототип Windows x64 на Rust, winit и wgpu. Откройте everdoor.exe рядом с папкой data. На первом запуске дождитесь декодирования моделей и подготовки карты теней. Нужны видеодрайвер с поддержкой Vulkan или DX12 и системный шрифт Segoe UI. При ошибке загрузки проверьте %LOCALAPPDATA%\EverdoorEngine\Prototype02\error.log.
+Отдельный локальный прототип Windows x64 на Rust, winit и wgpu. Откройте everdoor.exe рядом с папкой data. На первом запуске дождитесь декодирования моделей и подготовки карты теней. Нужны видеодрайвер с поддержкой Vulkan или DX12 и системный шрифт Segoe UI. При ошибке загрузки проверьте %LOCALAPPDATA%\EverdoorEngine\Prototype03\error.log.
 
 ## Первые минуты
 
@@ -8,7 +8,7 @@
 2. Выберите Миру или Яна клавишей Tab. Идите клавишами WASD относительно камеры или щёлкните на земле. Попробуйте пересечь мост слева направо. Передвижение прямое, препятствия нужно обходить самостоятельно.
 3. F переключает следование. Shift + WASD двигает камеру. N переключает сумерки, ночь и день. T меняет деревянный мост на каменный и обратно. V переключает ортографическую и перспективную камеры. H скрывает подсказки и счётчик кадров.
 4. B открывает или закрывает строительство. Можно сразу выбрать объект цифрой. Зелёный цвет разрешает размещение, красный предупреждает о пересечении или лимите. R поворачивает на 45°, левая кнопка ставит копию. Подведите мышь к основанию добавленного предмета и нажмите Delete. Z убирает последний из оставшихся добавленных объектов. Esc отменяет выбор или движение.
-5. F5 записывает один локальный слот, F9 восстанавливает позиции, выбранного героя, освещение, тип моста и добавленные объекты. Путь — %LOCALAPPDATA%\EverdoorEngine\Prototype02\ford.json. Автоматического сохранения нет.
+5. F5 записывает один локальный слот, F9 восстанавливает позиции, выбранного героя, освещение, тип моста и добавленные объекты. Путь — %LOCALAPPDATA%\EverdoorEngine\Prototype03\ford.json. Автоматического сохранения нет.
 
 | Клавиша | Объект |
 |---|---|
@@ -38,12 +38,20 @@ cargo run --locked --release -- --capture ./captures
 python package.py ../EverdoorPortable
 ```
 
-Режим --capture записывает девять PNG через тот же конвейер wgpu и завершается. Пакет копирует исходные ресурсы, список зависимостей Cargo и доступные лицензионные файлы. Сборка рассчитана на локальную разработку. Перед распространением требуется отдельная проверка прав.
+Режим --capture записывает 13 PNG через тот же конвейер wgpu и завершается. Пакет копирует исходные ресурсы, список зависимостей Cargo и доступные лицензионные файлы. Сборка рассчитана на локальную разработку. Перед распространением требуется отдельная проверка прав.
 
-## Версия 0.2 · MANUAL_ACCEPTANCE_PENDING
+## Материалы и ракурсы 0.3
 
-Сценарий просмотра — откройте брод, скройте интерфейс через H, сравните три режима N и оба моста T, затем проведите героев по мосту и проверьте восстановление сцены через F5 и F9. Сохранения 0.1 изолированы. Рендеры доступны в gallery. Ветка codex/everdoor-engine содержит автономный эксперимент. Веб-клиент, сервер и кампании NRI в этом эксперименте не участвуют.
+Эта версия добавляет камни с фасками на подходах к мосту, дубовые балки с продольными волокнами, крепёж и подкосы. У воды растут папоротники, луговые травы и цветы на пересекающихся плоскостях с отсечением прозрачных пикселей. Ива использует отдельные пряди листьев. В шейдере героев окраска и рельеф ткани привязаны к UV-развёртке R93. Другой костюм потребует своей разметки. Силуэты героев сохранены.
+
+Исходники и сведения о правах находятся в [материалах Ольхового брода](../prototypes/alder-ford/materials/README.md). При упаковке сведения копируются в licenses/AlderFord.md. Иллюстрация служит ориентиром для композиции. Кадры выводит wgpu.
+
+[Общий план](gallery/Ford.png) · [Сумерки](gallery/Dusk.png) · [Опоры и настил](gallery/Oak.png) · [Берег](gallery/Bank.png) · [Брусчатка](gallery/Street.png) · [Герои](gallery/Walk.png)
+
+## Версия 0.3 · MANUAL_ACCEPTANCE_PENDING
+
+Сценарий просмотра — откройте брод, скройте интерфейс через H, сравните три режима N и оба моста T, затем проведите героев по мосту и проверьте восстановление сцены через F5 и F9. Сохранения 0.1 и 0.2 изолированы. Рендеры доступны в gallery. Ветка codex/everdoor-engine содержит автономный эксперимент. Веб-клиент, сервер и кампании NRI в этом эксперименте не участвуют.
 
 ## English
 
-Standalone Windows x64 Rust/wgpu vertical slice. Start everdoor.exe next to data. WASD or left click moves the selected character, Tab switches characters, right drag orbits, wheel zooms, Shift + WASD pans, F follows, Home resets the view. N cycles dusk, night and day, T switches bridge, V changes projection, H toggles the HUD. B or 1–9 selects a prop. R rotates, left click places, Delete removes a user prop, Z removes the last one. F5 saves, F9 loads. Offline only, simplified materials and collision, no campaign access. Build from engine with cargo run --locked --release.
+Version 0.3 adds bevelled paving, weathered oak and ironwork, riverside plant clusters and R93 costume shading. Its local save slot is separate from previous versions. The capture command writes 13 PNGs. Standalone Windows x64 Rust/wgpu vertical slice. Start everdoor.exe next to data. WASD or left click moves the selected character, Tab switches characters, right drag orbits, wheel zooms, Shift + WASD pans, F follows, Home resets the view. N cycles dusk, night and day, T switches bridge, V changes projection, H toggles the HUD. B or 1–9 selects a prop. R rotates, left click places, Delete removes a user prop, Z removes the last one. F5 saves, F9 loads. Offline only, simplified materials and collision, no campaign access. Build from engine with cargo run --locked --release.

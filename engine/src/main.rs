@@ -23,7 +23,7 @@ fn main() {
     let event_loop = EventLoop::new().unwrap();
     let win = Arc::new(
         WindowBuilder::new()
-            .with_title("Everdoor Engine 0.2   /   Ольховый брод")
+            .with_title("Everdoor Engine 0.3   /   Ольховый брод")
             .with_visible(false)
             .with_inner_size(winit::dpi::PhysicalSize::new(1728, 1000))
             .with_min_inner_size(winit::dpi::PhysicalSize::new(920, 580))
@@ -32,7 +32,7 @@ fn main() {
     );
     std::panic::set_hook(Box::new(|info| {
         if let Some(home) = std::env::var_os("LOCALAPPDATA") {
-            let p = PathBuf::from(home).join("EverdoorEngine/Prototype02");
+            let p = PathBuf::from(home).join("EverdoorEngine/Prototype03");
             let _ = std::fs::create_dir_all(&p);
             let _ = std::fs::write(p.join("error.log"), info.to_string());
         }
@@ -45,6 +45,7 @@ fn main() {
         root = PathBuf::from("..");
     }
     let mut atlas = Atlas::default();
+    atlas.environment(&root.join("prototypes/alder-ford/materials"));
     let mut meshes = vec![
         land::ford(),
         atlas.inn(&root.join("prototypes/alder-ford/inn")),
@@ -102,25 +103,30 @@ fn main() {
     if let Some(dir) = shots {
         std::fs::create_dir_all(&dir).unwrap();
         for name in [
-            "Ford", "Stone", "Day", "Inn", "Night", "Market", "Plan", "Walk", "Build",
+            "Ford", "Stone", "Day", "Inn", "Night", "Market", "Plan", "Dusk", "Bank", "Street",
+            "Oak", "Walk", "Build",
         ] {
             world.show = name == "Build";
             world.save.stone = name == "Stone";
-            world.ortho = matches!(name, "Ford" | "Stone" | "Day" | "Night" | "Plan");
+            world.ortho = matches!(name, "Ford" | "Stone" | "Day" | "Night" | "Plan" | "Dusk");
             world.save.night = name == "Night";
             world.dark = if name == "Day" {
                 0.
             } else if name == "Night" {
                 1.
             } else {
-                0.56
+                0.665
             };
             (world.focus, world.zoom, world.yaw, world.pitch) = match name {
                 "Inn" => (vec3(-7.9, 1.87, -1.55), 11.5, 0.45, 0.36),
                 "Night" => (vec3(0., 0.8, 1.2), 20., 0.707, 0.56),
                 "Market" => (vec3(13.38, 0.8, 0.414), 9.44, -0.68, 0.431),
                 "Build" => (vec3(-7.5, 0.612, 2.1), 8.42, 0.19, 0.562),
-                "Walk" => (vec3(2.96, 0.78, 2.58), 2.67, 0.66, 0.255),
+                "Dusk" => (vec3(2.14, 0.47, 2.83), 16.45, 0.592, 0.51),
+                "Bank" => (vec3(-2.81, 1.05, -1.47), 6.12, 1.17, 0.23),
+                "Street" => (vec3(-5.63, 0.26, 1.78), 3.29, -0.27, 0.46),
+                "Oak" => (vec3(2.94, -0.08, 2.54), 6.45, 0.78, 0.31),
+                "Walk" => (vec3(2.96, 0.78, 2.58), 1.92, 0.66, 0.255),
                 "Plan" => (Vec3::ZERO, 48., 0., 1.431),
                 _ => (world.focus, world.zoom, world.yaw, world.pitch),
             };

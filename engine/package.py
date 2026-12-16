@@ -48,6 +48,9 @@ for name in ["Baker","Merchant","Orchard","Cask","Sack"]:
         if "uri" in tex:
             assert tex["uri"].endswith(".png")
             asset(path.with_name(tex["uri"]))
+for filename in ["ford-stone-oak.png", "riparian.png", "grass_ground-Diffuse.jpg",
+                 "rough_linen-Diffuse.jpg", "rough_linen-nor_gl.jpg", "bark_brown_02-Diffuse.jpg"]:
+    asset(repo/"prototypes/alder-ford/materials"/filename)
 for name in ["woman", "man"]:
     asset(repo/"docs/art/character-reference/r93/models"/(name+".glb"))
 shutil.copyfile(repo/"docs/art/character-reference/r93/README.md", notices/"HumanFigures.md")

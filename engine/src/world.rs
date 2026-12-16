@@ -128,7 +128,7 @@ fn props() -> Vec<Item> {
         t.brightness = 0.64 + (j % 4) as f32 * 0.18;
         out.push(t)
     }
-    out.push(item(20, -0.473, -2.21, 0.96, 0.34));
+    out.push(item(20, -0.06, -2.43, 0.93, 0.34));
     for i in 0..84 {
         let a = i as f32 * 2.4;
         let r = 15.5 + (i % 6) as f32 * 1.16;
@@ -220,7 +220,7 @@ impl World {
                 stone: false,
             },
             time: 0.,
-            dark: 0.56,
+            dark: 0.665,
             yaw: 0.636,
             pitch: 0.523,
             zoom: 17.35,
@@ -362,7 +362,7 @@ impl World {
         } else if self.save.day {
             0.
         } else {
-            0.56
+            0.665
         }) - self.dark)
             * (dt * 4.).min(1.);
         let j = self.save.active;
@@ -416,7 +416,7 @@ impl World {
     }
     pub fn slot(&mut self, load: bool) -> Result<(), Box<dyn std::error::Error>> {
         let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA")?)
-            .join("EverdoorEngine/Prototype02");
+            .join("EverdoorEngine/Prototype03");
         let path = dir.join("ford.json");
         if load {
             let mut s: Save = serde_json::from_slice(&std::fs::read(path)?)?;
