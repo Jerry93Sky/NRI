@@ -113,9 +113,20 @@ for (const packageVersion of ['0.2.0', '0.3.0'] as const) test(`a linked player 
       }
       expect(hit.hitDamage?.status).toBe('ready');
       const proposal = `${endpoint}/${hit.id}/hit-damage`;
+      const damageButton = actions.locator('article').filter({ hasText: hit.summary }).first()
+        .getByRole('button', { name: 'Roll and propose damage', exact: true });
+      // With the journal scrolled to its last row the quick bar must not intercept this action.
+      for (const viewport of [{width:1280,height:720},{width:1366,height:768}]) {
+        await player.setViewportSize(viewport);
+        await damageButton.evaluate(button => button.scrollIntoView({block:'end'}));
+        await expect.poll(() => damageButton.evaluate(button => {
+          const box = button.getBoundingClientRect();
+          const top = document.elementFromPoint(box.x + box.width/2, box.y + box.height/2);
+          return button.contains(top) ? 'button' : top?.closest('.r7-bar') ? 'quick bar' : top?.tagName;
+        }), {timeout:3000}).toBe('button');
+      }
       const proposed = player.waitForResponse(item => item.url().endsWith(proposal) && item.request().method() === 'POST');
-      await actions.locator('article').filter({ hasText: hit.summary }).first()
-        .getByRole('button', { name: 'Roll and propose damage', exact: true }).click();
+      await damageButton.click();
       const proposedResponse = await proposed;
       const planned = ruleRunResponseSchema.parse(await proposedResponse.json()).run;
       expect(planned.hitDamage?.status).toBe('proposed');

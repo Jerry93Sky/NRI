@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const { chromium, expect } = createRequire(process.cwd() + '/apps/web/package.json')('@playwright/test');
 const home = '.data/spatial-lab/',
-  origin = 'http://127.0.0.1:35513';
+  origin = (process.env.NRI_LAB_CLONE === '1' ? 'http://127.0.0.1:35613' : 'http://127.0.0.1:35513');
 const { creds, campaignId } = JSON.parse(readFileSync(home + 'demo.json', 'utf8'));
 assert.ok(creds.every((u) => u.email.endsWith('@example.test')));
 const browser = await chromium.launch({ args: ['--enable-gpu', '--use-angle=d3d11'] });
@@ -119,7 +119,7 @@ try {
   const canvas = g.getByTestId('spatial-board');
   await g.locator('.ws-library').click();
   await click('Мои наборы');
-  await g.locator('.ws select').selectOption(original.id);
+  await g.getByLabel('Наборы карты').selectOption(original.id);
   await click(kitName);
   await expect(g.locator('.ws-actions')).toBeVisible();
   await g.keyboard.press('Escape');
@@ -222,7 +222,8 @@ try {
   await click('Поставить');
   await rev(5);
   await g.locator('.ws nav button').nth(3).click();
-  await click('Включить сумерки');
+  await g.locator('[data-time="sunset"]').click();
+  await click('Применить для всех');
   await rev(6);
   await shot(g, 'glade');
   await g.locator('.ws header button').nth(2).click();
@@ -273,15 +274,16 @@ try {
   const actors = async (path) => await (await g.request.get(path + '/tokens')).json();
   const heroes = (await actors(originalPath)).filter((t) => t.ownerUserId);
   assert.equal(heroes.length, 2);
-  const restore = async () => {
+  const restore = async (completed) => {
     const api = async (path, data, method = 'POST') => {
       const r = await g.request.fetch(origin + '/api/' + path, { method, headers: { Origin: origin }, data });
       assert.ok(r.ok(), path + ' ' + r.status());
     };
-    const tracker = (
-      await (await g.request.get(origin + '/api/campaigns/' + campaignId + '/initiative')).json()
-    ).tracker;
-    if (tracker?.active && tracker.sceneId === draft.id)
+    const {tracker,entries} = await (await g.request.get(origin + '/api/campaigns/' + campaignId + '/initiative')).json();
+    // The projected tracker has no sceneId. Only stop a fight on our own temporary map.
+    const roster = new Set((await actors(url)).map(t => t.id));
+    if (tracker?.active && entries.length && entries.every(e => roster.has(e.tokenId)) &&
+        (await scenes()).some(scene => scene.id === draft.id && scene.isActive))
       await api('campaigns/' + campaignId + '/initiative/stop', { expectedVersion: tracker.version });
     for (const t of await actors(url)) {
       const old = heroes.find((o) => o.id === t.id);
@@ -297,6 +299,13 @@ try {
     const prev = (await scenes()).find((s) => s.id === original.id);
     if (!prev.isActive)
       await api('scenes/' + original.id + '/activate', { expectedVersion: prev.version }, 'PUT');
+    // Let both clients switch their live view before archiving the previous map.
+    if (completed && !prev.isActive) {
+      for (const peer of [a,b]) {
+        const figures = await (await peer.request.get(originalPath + '/tokens')).json();
+        await expect(peer.locator('[data-ford-figures="' + figures.length + '"]')).toHaveCount(1, {timeout:30000});
+      }
+    }
     const current = (await scenes()).find((s) => s.id === draft.id);
     if (current && !current.isActive)
       await api('scenes/' + current.id + '/archive', { expectedVersion: current.version }, 'PUT');
@@ -308,6 +317,7 @@ try {
       assert.ok(aborted > 0);
     }
   };
+  let completed = false;
   try {
     for (const [i, t] of heroes.entries()) {
       await click('Перенести героя');
@@ -334,29 +344,93 @@ try {
     await rev(10);
     assert.equal((await read(g)).private.note, 'Сигнал у тропы');
     assert.equal((await read(a)).private, undefined);
+    const headers = { Origin:origin };
+    const field = g.getByPlaceholder('Заметка мастера');
+    await field.fill('Личный черновик');
+    const remote = await read(g);
+    remote.private.note = 'Подготовка второго мастера';
+    assert.ok((await g.request.put(url+'/spatial',{headers,data:remote})).ok());
+    await rev(11);
+    await expect(field).toHaveValue('Личный черновик');
+    await expect(g.getByText('Начать встречу',{exact:true})).toBeDisabled();
+    await click('Загрузить с сервера');
+    await expect(field).toHaveValue(remote.private.note);
+    const stale = await g.request.post(origin+'/api/tokens',{headers,data:{
+      sceneId:draft.id,studioRevision:remote.revision,name:'Отменён',x:10,y:12,hidden:true,
+    }});
+    assert.equal(stale.status(),409);
+    assert.equal((await actors(url)).length,4);
+    console.log('concurrent prep, stale NPC rollback OK');
+    const layout = await read(g);
+    const all = await actors(url);
+    const reveal = all.filter(t => t.hidden).map(t => ({id:t.id,expectedVersion:t.version}));
+    assert.equal(reveal.length,2);
+    reveal[1].expectedVersion++;
+    const bad = await g.request.post(origin+'/api/campaigns/'+campaignId+'/initiative/start',{
+      headers, data:{ sceneId:draft.id, studio:{revision:layout.revision,reveal},
+        entries:all.map(t => ({tokenId:t.id,label:t.name,score:7})) },
+    });
+    assert.equal(bad.status(),409);
+    assert.equal((await (await a.request.get(url+'/tokens')).json()).length,2);
+    assert.deepEqual(await actors(url),all);
+    const copy = await g.request.post(url+'/duplicate',{headers});
+    assert.equal(copy.status(),201);
+    const {scene} = await copy.json();
+    const copied = origin+'/api/scenes/'+scene.id;
+    const clone = (await (await g.request.get(copied+'/spatial')).json()).studio;
+    assert.deepEqual(clone.props,layout.props);
+    assert.deepEqual(clone.atmosphere,layout.atmosphere);
+    assert.equal(clone.private.note,layout.private.note);
+    const clonedActors = await actors(copied);
+    assert.equal(clonedActors.length,all.length);
+    for(const t of clonedActors){
+      const src = all.find(o => o.name===t.name);
+      assert.notEqual(src.id,t.id);
+      assert.equal(clone.private.enemies.includes(t.id),layout.private.enemies.includes(src.id));
+      assert.equal(clone.private.scores[t.id],layout.private.scores[src.id]);
+    }
+    assert.ok((await g.request.put(copied+'/archive',{headers,data:{expectedVersion:scene.version}})).ok());
+    console.log('atomic reveal rollback and 3D copy OK');
     await click('Начать встречу');
-    await expect(g.locator('.ws-order button')).toHaveCount(4, { timeout: 8000 });
-    await g.locator('.ws-order button').filter({ hasText: 'Терновый' }).click();
+    await expect(g.locator('.r7-turn > div button')).toHaveCount(4, { timeout: 8000 });
+    await g.locator('.r7-turn > div button').filter({ hasText: 'Терновый' }).click();
     await shot(g, 'battle');
     await g.locator('.ws-card button').filter({ hasText: '−' }).first().click();
     await expect(a.locator('[data-look="ford:thorn"]')).toHaveAttribute('data-hp', '25');
     await g.locator('.ws-card button').filter({ hasText: '+' }).first().click();
     await expect(b.locator('[data-look="ford:thorn"]')).toHaveAttribute('data-hp', '26');
-    const active = g.locator('.ws-order button[aria-pressed=true]');
+    const active = g.locator('.r7-turn > div button[aria-current=true]');
     const first = await active.innerText();
-    await g.locator('.ws-next button').last().click();
+    await g.locator('.r7-advance').click();
     await expect(active).not.toHaveText(first);
     for (const p of [a, b]) await expect(p.locator('[data-ford-figures="4"]')).toHaveCount(1);
+    if (race) {
+      // Keep the outage active until fallback. Reconnect can supersede an in-flight read.
+      const spatialRead = url + '/spatial';
+      await a.route(spatialRead, route => route.fulfill({status:503,json:{error:'TEMPORARY'}}));
+      await a.reload();
+      await expect(a.locator('.spatial-switch [role="alert"]')).toBeVisible({timeout:15000});
+      await expect(a.getByTestId('spatial-profile')).toHaveValue('classic');
+      await expect(a.locator('.r7-turn > div button')).toHaveCount(4);
+      await a.unroute(spatialRead);
+      console.log('temporary 3D failure kept initiative in Classic');
+    }
     await a.reload();
     await expect(a.locator('[data-ford-figures="4"]')).toHaveCount(1, { timeout: 16000 });
     await a.locator('.ws-open').click();
-    await expect(a.locator('.ws-order button')).toHaveCount(4);
+    await expect(a.locator('.r7-turn > div button')).toHaveCount(4);
     await shot(a, 'player');
+    g.once('dialog', d => d.accept());
     await g.locator('.ws-next button').first().click();
     await expect(g.locator('.ws-next')).toHaveCount(0);
+    completed = true;
     console.log('initiative and reload ok');
+  } catch (error) {
+    console.error('Scenario failed before cleanup:', error.message.slice(0,350));
+    await shot(a,'player-error');
+    throw error;
   } finally {
-    await restore();
+    await restore(completed);
   }
 
   assert.deepEqual(errors, []);

@@ -1,3 +1,4 @@
+import { publishTokenState } from '../../realtime/tokenEvents.js';
 import { publishEnvironment } from '../geometry/environment.js';
 import { stealthView } from './stealth.js';
 import { stealthCommandSchema,stealthViewSchema } from '@nri/contracts/rule-http';
@@ -144,6 +145,9 @@ export function registerInitiativeRoutes(app: FastifyInstance, io: Server) {
         : { action, input: parseBody(initiativeVersionSchema, request.body) };
       const result = await changeInitiative(digest(cookie), campaignId, command);
       if ('error' in result) return reply.code(errorStatus[result.error]).send({ error: result.error });
+      if (result.revealed?.length) void publishTokenState(io, campaignId, result.sceneId,
+        result.revealed.map(t => ({...t,publication:'create'})))
+        .catch(() => request.log.error('Committed encounter could not be published'));
       if(result.fire)void publishEnvironment(io,campaignId,result.fire).catch(()=>request.log.warn('Fire refresh failed'));
       void publishInitiative(io, campaignId, result.version).catch(() => request.log.error('Committed initiative could not be published'));
       return result.view;

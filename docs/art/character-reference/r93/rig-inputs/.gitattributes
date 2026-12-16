@@ -1,0 +1,5 @@
+# Keep the pinned upstream bytes on every platform.
+*.obj binary
+*.mhskel binary
+*.json binary
+*.target binary

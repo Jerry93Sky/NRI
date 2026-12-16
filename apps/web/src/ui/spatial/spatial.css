@@ -126,3 +126,46 @@
   cursor: grab;
 }
 .spatial-switch .ws-direct{font:16px Georgia;color:#ffdfa3;border:1px solid #b79956;border-radius:6px;padding:6px 12px;background:#10291e;cursor:pointer}
+
+.spatial-surface canvas[data-walking] {cursor:crosshair}
+.spatial-surface .walk-guide {
+  position:absolute;z-index:8;top:18%;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:14px;max-width:90%;width:max-content;
+  padding:6px 8px 6px 16px;border:1px solid #70c4b8;border-radius:12px 3px;
+  color:#edfff8;background:#071821f5;box-shadow:0 6px 18px #0007;
+  font:600 14px/1.35 system-ui;pointer-events:none;
+}
+.walk-guide button {
+  pointer-events:auto;cursor:pointer;white-space:nowrap;color:#fce5b3;
+  background:#273438;border:1px solid #997d49;border-radius:6px;padding:6px 10px;
+}
+.studio-full .walk-guide {top:clamp(150px,18%,180px)}
+.table-main .r7-bar :is(.r7-tabs,.r71-row) button.r7-walk:enabled {
+  background:linear-gradient(#143f43,#0c2127);border:1px solid #5eb4a8;color:#adfcee;
+  padding:4px 9px;margin:0;white-space:nowrap;border-radius:10px 3px;cursor:pointer;
+}
+.table-main .r7-bar :is(.r7-tabs,.r71-row) button.r7-walk:enabled:is(:hover,[aria-pressed=true]){
+  color:#fff3cb;background:#295655;border-color:#ffc976;
+}
+
+.spatial-surface .walk-trace {
+  position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden;
+  color:#ffe2a1;filter:drop-shadow(0 1px 2px #110c06);
+}
+.walk-trace[data-over=true]{color:#ffac91}
+.walk-trace span {
+  position:absolute;transform:translateX(-50%);white-space:nowrap;
+  border:1px solid currentColor;background:#0a1a20ed;border-radius:8px 3px;
+  padding:4px 9px;font:600 13px/1.35 system-ui;
+}
+
+.ford-preparing {display:none}
+canvas[data-preparing] + .ford-preparing {
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  position:absolute;inset:0;z-index:3;background:radial-gradient(ellipse,#223833,#0c161b);
+  font:17px Georgia,serif;letter-spacing:.025em;color:#e4cc9d;
+}
+.ford-preparing::before {content:'';border:2px solid #735f41;border-top-color:#ffdf98;
+  border-radius:50%;width:18px;height:18px;animation:ford-warming 1.15s linear infinite}
+@keyframes ford-warming {to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.ford-preparing::before{animation:none}}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EVERDOOR · Портреты героев</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1070px;padding:4vh 3vw;background:#101818;color:#f6ead6;font:16px/1.5 system-ui}
+small,figcaption{color:#d2b582;font-size:13px;font-weight:600;letter-spacing:.11em}
+h1{font:normal clamp(31px,5vw,52px)/1.1 Georgia,serif;margin:12px 0 20px}
+header,section,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-top:1px solid #40504d;padding:18px 0}
+nav{gap:4px}button{background:#1b2827;border:1px solid #43524b;border-radius:4px;padding:8px 12px;color:#e3ddcf;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:#111b18;background:#e2c697}button:hover{border-color:#e2c697}
+section{display:grid;grid-template-columns:1fr 1fr}
+figure{margin:0}img{width:100%;display:block;border-radius:5px;border:1px solid #45504a}
+figcaption{padding:10px 0}
+p{color:#b4c1ba;max-width:74ch;font-size:14px}
+a{color:#e2c697}
+@media(max-width:600px){button{padding:6px 8px;font-size:14px}section{gap:5px}figcaption{letter-spacing:0;font-size:12px}}
+</style>
+<small>EVERDOOR &nbsp; / &nbsp; ОЛЬХОВЫЙ БРОД</small>
+<h1>Портреты героев</h1>
+<header><nav aria-label="Персонаж" id="who"></nav><nav aria-label="Поворот" id="angle"></nav></header>
+<section>
+<figure><img alt="Портрет до изменений" id="before" src="r92/before/elf-front.png"><figcaption>R9.1 · До</figcaption></figure>
+<figure><img alt="Текущий портрет" id="after" src="r92/after/elf-front.png"><figcaption>R9.2 · После</figcaption></figure>
+</section>
+<p>Кадры WebGL из редактора. Для каждой пары использованы одинаковые параметры героя и поворот мышью. Обновлены геометрия, освещение, текстура кожи и сглаживание. На игровом столе число прядей уменьшено.</p>
+<a href="r92/party.png">Посмотреть героя на игровом столе</a>
+<script>
+const state={who:'elf',angle:'front'};
+const names={elf:'Эльфийка',man:'Рен',human:'Ива',horns:'Тар'};
+const poses={front:'Анфас',three:'Три четверти',side:'Профиль'};
+for(const [id,labels] of Object.entries({who:names,angle:poses})){
+ const nav=document.getElementById(id);
+ for(const [key,label] of Object.entries(labels)){
+  const button=document.createElement('button');
+  button.textContent=label;
+  button.setAttribute('aria-pressed',String(state[id]===key));
+  button.onclick=()=>{
+   state[id]=key;
+   for(const sib of nav.children)sib.setAttribute('aria-pressed',String(sib===button));
+   for(const phase of ['before','after']){
+    const img=document.getElementById(phase);
+    img.src='r92/'+phase+'/'+state.who+'-'+state.angle+'.png';
+    img.alt=names[state.who]+', '+poses[state.angle]+', '+(phase==='before'?'до':'после');
+   }
+  };
+  nav.append(button);
+ }
+}
+</script>
+</html>

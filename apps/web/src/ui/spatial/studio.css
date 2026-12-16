@@ -21,6 +21,7 @@
 .studio-full .spatial-anchor:not(:hover):not([aria-pressed='true']) span {
   visibility: hidden;
 }
+.ws-hero,
 .ws-open,
 .ws :is(button, input, textarea),
 .ws {
@@ -30,6 +31,7 @@
     serif;
   color: #fff1cf;
 }
+.ws-hero,
 .ws-open,
 .ws header,
 .ws aside,
@@ -56,6 +58,7 @@
     inset 0 0 0 3px #08130db3,
     inset 0 0 0 4px #b58b454d;
 }
+.ws-hero,
 .ws-open {
   left: 122px;
   top: 8px;
@@ -561,3 +564,31 @@
 .ws .ws-list .ws-row button:first-child:hover {
   border-color: #f7d492;
 }
+
+.ws .ed-hero-link{color:#ffe1a0;text-decoration:none;white-space:nowrap;font-size:14px;padding:6px;border:1px solid #977b48;border-radius:5px}
+
+.ws-hero{left:292px;text-decoration:none}@media(max-width:480px){.ws-hero{left:122px;top:56px}}
+
+.ws .ford-tray { width:min(385px,94vw); overflow:auto; }
+.ws .ford-groups {display:flex;flex-wrap:wrap;gap:4px;}
+.ws .ford-groups button {padding:5px 8px;font-size:13px;}
+.ws .ford-item {display:block;width:100%;height:108px;object-fit:contain;filter:drop-shadow(0 5px 4px #210e0040);}
+.ws .ws-right .ford-item {height:86px;}
+.ws .ford-tray .ws-grid button {
+  white-space:normal;
+  background:linear-gradient(180deg,#1d3746,#0b1924);
+  border-color:#90764b;
+  color:#ffe7b2;
+  gap:4px;
+  padding:0 0 9px;
+  overflow:hidden;
+}
+.ws .ford-tray .ws-grid button:hover {box-shadow:inset 0 0 0 2px #e6ba71;}
+.ws .ford-tray .ford-item {
+  background:radial-gradient(ellipse at 50% 35%,#fff1c8,#b79461);
+  border-bottom:1px solid #dcb771;
+  filter:none;
+}
+.ws .ford-tray .ws-grid small {font-size:12px;color:#ebd5ad;}
+.ws .ford-tray small {font-weight:400;font-variant-numeric:tabular-nums;}
+.ws .ws-paper .ford-open {color:#ffe7ac;background:linear-gradient(#52412b,#302417);border:1px solid #977545;min-height:40px;}

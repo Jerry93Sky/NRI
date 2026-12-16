@@ -8,7 +8,7 @@ import { tint } from './scenery';
 
 const sunPath = {
   dawn:   {beam:0xffc48a, sky:0xb1caff, haze:0xd9c7bc, direct:2.1, ambient:1.04, x:-21,y:11,z:-18},
-  day:    {beam:0xffe0b0, sky:0xd0e7ff, haze:0xa3bbbe, direct:4.19,ambient:.91, x:-12,y:18,z:-15},
+  day:    {beam:0xffdfad, sky:0xb5d2ff, haze:0x9cabb6, direct:4.24,ambient:1.02, x:-19,y:13,z:8},
   sunset: {beam:0xffad5c, sky:0x9bafff, haze:0xba8882, direct:2.5,ambient:.91, x:22,y:10,z:-17},
   night:  {beam:0x86b7ff, sky:0x738ddc, haze:0x314866, direct:1.04,ambient:.64, x:9,y:21,z:-20},
 };
@@ -31,7 +31,17 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
       lamps.push(at);
     }
   }
+  // Cast from the village porch and windows into the street. Empty maps
+  // have no baked village objects. Reuse the nearest-light budget.
+  if(objects.children.length)lamps.push(new T.Vector3(-4.5,.87,.38),new T.Vector3(-2.89,.70,.42),new T.Vector3(-6.34,.70,.42));
+  rainLight.villageScene.value=objects.children.length?1:0;
   const lampCount=lamps.length;
+  const pierLights=Array.from({length:4},()=>new T.Vector3());
+  const nearby:T.Vector3[]=[];
+  // Fade a light in place before handing its slot to the next lantern.
+  // Interpolating positions would sweep a bright spot across the road.
+  const fades=lights.map(()=>0);
+  let lastFrame:number|undefined;
   // Loose pollen by day and pools of fireflies at night. Keep individual sprites off the CPU.
   const particles=new T.BufferGeometry();
   const seed=new T.BufferAttribute(new Float32Array(400*3),3);
@@ -83,9 +93,9 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
     sun.color.copy(light);
     sun.intensity=phase.direct*factor;
     dome.color.set(phase.sky);
-    dome.groundColor.set(night?0x695276:0x918597);
+    dome.groundColor.set(night?0x695276:0xab9987);
     dome.intensity=phase.ambient*(w==='storm'?.71:.97);
-    rim.intensity=night?.27:time==='day'?.38:.47;
+    rim.intensity=night?.27:time==='day'?.27:.47;
     rim.color.set(night?0x6ab4ff:0xffe6c1);
     fog.color.set(phase.haze);
     fog.near=w==='mist'?23:w==='storm'?28:35;
@@ -94,12 +104,12 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
     rainLight.skylight.value.copy(dome.color).multiplyScalar(night?.18:time==='sunset'?.52:1);
     rainLight.damp.value=rain?1:w==='clearing'?.75:w==='mist'?.34:.06;
     rainLight.frost.value=w==='snow'?.64*power:0;
-    rainLight.sunMod.value=night||grey?.09:.35*power;
+    rainLight.sunMod.value=night||grey?.09:.61*power;
     beams.visible=!!settings.atmosphere&&!night&&!grey;
     glint.color.copy(sun.color);
-    glint.opacity=.056*power;
+    glint.opacity=(w==='clearing'?.009:.024)*power;
     cloud.color.copy(fog.color);
-    cloud.opacity=(w==='mist'?.34:time==='dawn'?.19:.093)*power;
+    cloud.opacity=(w==='mist'?.34:time==='dawn'?.19:.022)*power;
     mist.visible=w!=='clear'&&w!=='wind';
     dust.visible=!grey;
     dust.material.color.set(night?0xcaef52:0xffebb2);
@@ -110,18 +120,40 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,rim:T.DirectionalL
     const time=reduce?0:t;
     mist.position.x=Math.sin(time*.12)*1.2;
     dust.position.set(Math.sin(time*.23)*.38,.13*Math.sin(time*.86),.25*Math.cos(time*.51));
-    dust.material.opacity=night?.74+.23*Math.sin(time*2.7):.66;
+    dust.material.opacity=night?.74+.23*Math.sin(time*2.7):.28;
     if(sky.weather==='storm'&&!reduce){
       // A slow sheet of distant light instead of strobing the camera.
       const flash=Math.pow(Math.max(0,Math.sin(time*.52)),40);
       sun.intensity=sunPath[sky.time].direct*.28+flash*1.35*power;
     }
-    lamps.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus));
+    const piers=rainLight.piers.value,turn=rainLight.across.value;
+    nearby.length=0;
+    nearby.push(...lamps);
+    if(piers.z>.5){
+      for(let i=0;i<4;i++){
+        const x=i<2?-1.9:1.9, z=i%2?-1.41:1.41;
+        nearby.push(pierLights[i].set(piers.x+(turn?z:x),1.18,piers.y+(turn?-x:z)));
+      }
+    }
+    rainLight.lampPower.value=(night?.78:sky.time==='day'?1.1:.99)*(.98+.02*Math.sin(time*5.6));
+    nearby.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus));
+    nearby.length=Math.min(nearby.length,lights.length);
+    const step=lastFrame===undefined||reduce?1:Math.min(1,Math.max(0,t-lastFrame)*6.8);
+    lastFrame=t;
     lights.forEach((lamp,i)=>{
-      const p=lamps[i];
-      if(!p){lamp.intensity=0;return}
-      lamp.position.copy(p);
-      lamp.intensity=(night?1.95:sky.time==='day'?.7:1.16)*(.96+.04*Math.cos(time*8+i*4));
+      if(!fades[i])return;
+      const match=nearby.findIndex(p=>p.distanceToSquared(lamp.position)<.00001);
+      if(match>=0){
+        nearby.splice(match,1);
+        fades[i]=Math.min(1,fades[i]+step);
+      }else fades[i]=Math.max(0,fades[i]-step);
+    });
+    lights.forEach((lamp,i)=>{
+      if(!fades[i]&&nearby.length){
+        lamp.position.copy(nearby.shift()!);
+        fades[i]=step;
+      }
+      lamp.intensity=fades[i]*(night?1.95:sky.time==='day'?1.26:1.16)*(.96+.04*Math.cos(time*8+i*4));
     });
   }
   return {change,frame,get mode(){return modes[sky.weather]},get night(){return night},

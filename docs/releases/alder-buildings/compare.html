@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ольховый брод · Сравнение кадров</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(96%,1920px);background:#121615;color:#e8e4d7;font:16px/1.5 system-ui,sans-serif}
+header,nav,footer{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
+header{justify-content:space-between;margin:1.2em 0}
+h1{font:normal clamp(23px,3vw,34px) Georgia,serif;margin:0}
+a{color:#ecc384;text-underline-offset:4px}
+button{color:inherit;background:transparent;font:inherit;border:1px solid #73664e;border-radius:4px;padding:.4em .8em;cursor:pointer}
+button[aria-pressed=true]{background:#e5c28c;color:#151c1c}
+figure{margin:0;position:relative;aspect-ratio:16/9;--split:45%}
+img{display:block;width:100%}
+#before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:'';position:absolute;top:0;bottom:0;left:var(--split);width:1px;background:#ffe7c0;pointer-events:none}
+label{display:flex;align-items:center;gap:1em;margin:.75em 0}
+input{flex:1;min-width:45px;accent-color:#e5c28c;cursor:ew-resize}
+footer{padding:1em 0 2em;border-top:1px solid #43413b}
+</style>
+<header><h1>Ольховый брод</h1><nav><button aria-pressed="true" data-view="play">Улица</button><button aria-pressed="false" data-view="rotate2">Персонажи</button></nav></header>
+<figure><img id="after" alt="После изменения материалов и поз" src="mantle-ultra-play.png"><img id="before" alt="До изменения материалов и поз" src="angle-ultra-play.png"></figure>
+<label><a id="left" href="angle-ultra-play.png">До</a><input aria-label="Доля исходного кадра" type="range" min="0" max="100" value="45"><a id="right" href="mantle-ultra-play.png">После</a></label>
+<p id="note">Посмотрите на скат и ступени слева, ширину досок справа и то, как герои теряются на фоне дороги.</p>
+<footer>Chromium · Ultra · 1920 × 1080 <a href="../R8_TARGET.png">Концепт R8</a><a href="../../design/alder-ford-kit/dusk/ford.png">Рендер Blender</a><a href="https://www.rpgfan.com/gallery/divinity-original-sin-ii-screenshots/">Divinity Original Sin II · RPGFan</a></footer>
+<script>
+const find=s=>document.querySelector(s)
+find('input').oninput=e=>find('figure').style.setProperty('--split',e.target.value+'%')
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{
+  const view=button.dataset.view
+  for(const other of document.querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===button))
+  find('#before').src=find('#left').href='angle-ultra-'+view+'.png'
+  find('#after').src=find('#right').href='mantle-ultra-'+view+'.png'
+  find('#note').textContent=view==='play'?'Посмотрите на скат и ступени слева, ширину досок справа и то, как герои теряются на фоне дороги.':'Слева Мира, в центре Ян. Сравните руки, ворот и наплечники. У Звонаря справа осталась старая фигура.'
+}
+</script>
+</html>

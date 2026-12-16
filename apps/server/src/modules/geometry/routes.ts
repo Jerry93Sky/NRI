@@ -28,7 +28,7 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
     void withSceneAudience(io, campaignId, sceneId, async (_tx, { recipients, canSend, tacticalVisibilityEnabled, isActive }) => {
       for (const recipient of recipients) {
         if (!canSend(recipient)) continue;
-        if (campaignId === spatialDemoCampaignId && isActive && !tacticalVisibilityEnabled) {
+        if (campaignId === spatialDemoCampaignId && (isActive || recipient.role !== 'PLAYER') && !tacticalVisibilityEnabled) {
           recipient.socket.emit('spatial:invalidated', { sceneId });
         }
         if (recipient.role !== 'PLAYER') recipient.socket.emit('geometry:changed', { campaignId, sceneId });
@@ -66,7 +66,7 @@ export function registerGeometryRoutes(app: FastifyInstance, io: Server) {
       throw error;
     }
   });
-  app.put('/api/scenes/:sceneId/spatial', async (request, reply) => {
+  app.put('/api/scenes/:sceneId/spatial', {bodyLimit:320*1024}, async (request, reply) => {
     reply.header('Cache-Control','private, no-store');
     const cookie=request.cookies[cookieName];
     if(!cookie)return reply.code(401).send({error:'UNAUTHENTICATED'});

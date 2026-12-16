@@ -1,0 +1,135 @@
+import {signIn,labOrigin as base} from './ford-lab-session.mjs';
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const {chromium,expect}=createRequire(process.cwd()+'/apps/web/package.json')('@playwright/test');
+assert.equal(base,'http://127.0.0.1:35613');
+const home='.data/spatial-lab/';
+const {creds,campaignId}=JSON.parse(readFileSync(home+'demo.json'));
+const browser=await chromium.launch({args:['--enable-gpu','--use-angle=d3d11']});
+const errors=[];
+try {
+  const [gm,p,b]=await Promise.all(creds.slice(0,3).map(async c=>{
+    const a=await browser.newPage({locale:'ru-RU',viewport:{width:1440,height:900}});
+    a.setDefaultTimeout(75000);
+    a.on('pageerror',e=>errors.push(e.name));
+    await signIn(a,base,c);
+    return a;
+  }));
+  const open=async a=>{
+    await a.goto(base+'/#campaigns/'+campaignId+'/table');
+    await a.getByTestId('spatial-profile').selectOption('low');
+    await a.locator('canvas[data-inn-model=dusk][data-spatial-ready=true]').waitFor();
+    await a.locator('.ws-open').click();
+    await a.locator('.ws[data-mode="2"]').waitFor();
+  };
+  await open(p);
+  const free=p.locator('.r7-tabs .r7-walk');
+  await free.click();
+  await p.locator('.walk-guide button').click();
+  await expect(p.locator('.walk-guide')).toHaveCount(0);
+  const sceneId=new URL(await p.locator('.ed-hero-link').first().getAttribute('href'),base).searchParams.get('scene');
+  const read=async()=> (await gm.request.get(base+'/api/scenes/'+sceneId+'/tokens')).json();
+  const tokens=await read();
+  const actors=['Мира','Ян'].map(name=>tokens.find(t=>t.name===name));
+  const command=async (op,data)=>{
+    const res=await gm.request.post(base+'/api/campaigns/'+campaignId+'/initiative/'+op,{data,headers:{Origin:base,'Idempotency-Key':crypto.randomUUID()}});
+    assert.ok(res.ok(),op+' '+res.status());
+    return res.json();
+  };
+  const entry=await command('start',{sceneId,entries:actors.map((t,i)=>({tokenId:t.id,label:t.name,score:18-i}))});
+  let version=entry.tracker.version;
+  try {
+    await p.locator('.r71-move').waitFor();
+    const hero=a=>a.locator('[data-spatial-token="'+actors[0].id+'"]');
+    await p.waitForTimeout(900);
+    console.log('selected',await hero(p).getAttribute('aria-pressed'),'bar',await p.locator('.r71-row').first().innerText());
+    await p.screenshot({path:home+'step-button.png'});
+    const button=a=>a.locator('button.r71-move');
+    await expect(button(p)).toBeEnabled();
+    await expect(hero(p)).toHaveAttribute('aria-pressed','false');
+    await open(b);
+    await expect(button(b)).toBeDisabled();
+    const status=p.locator('.walk-guide');
+    await button(p).click();
+    await expect(status).toBeVisible();
+    await expect(hero(p)).toHaveAttribute('aria-pressed','true');
+    await p.keyboard.press('Escape');
+    await expect(status).toHaveCount(0);
+    await expect(hero(p)).toHaveAttribute('aria-pressed','false');
+    const before=actors[0];
+    const current=async()=> (await read()).find(t=>t.id===before.id);
+    assert.deepEqual(await current(),before);
+    await button(p).click();
+    await expect(status).toBeVisible();
+    await p.waitForTimeout(500);
+    await p.screenshot({path:home+'step-armed.png'});
+    const pos=await hero(p).boundingBox();
+    assert.ok(pos);
+    const x=pos.x+pos.width/2, y=pos.y+pos.height;
+    console.log('origin',x,y);
+    const trace=p.locator('.walk-trace');
+    // The test may start at the inn or mid-bridge. Hover actual ground,
+    // never a token's button, then click the same over-budget destination.
+    const far=await p.evaluate(({x,y})=>{
+      const canvas=document.querySelector('canvas[data-inn-model=dusk]');
+      return [135,95,160,52].map(dy=>({x:x-485,y:y+dy})).find(pt=>document.elementFromPoint(pt.x,pt.y)===canvas);
+    },{x,y});
+    assert.ok(far);
+    console.log('over-budget ground offset',far.x-x,far.y-y);
+    await p.mouse.move(far.x,far.y);
+    await expect(trace).toHaveAttribute('data-over','true');
+    await p.mouse.click(far.x,far.y);
+    await expect(status).toContainText(/не хватает|путь|препятств|пройти|недоступ|перемещен/i,{timeout:8000});
+    console.log('denied',await status.innerText());
+    assert.deepEqual(await current(),before);
+    await p.mouse.move(x+94,y-30);
+    await expect(trace).toHaveAttribute('data-over','false');
+    const cost=Number(await trace.getAttribute('data-cost'));
+    assert.ok(cost>0&&cost<=30);
+    await p.screenshot({path:home+'step-range.png'});
+    const start=Date.now();
+    await p.mouse.click(x+94,y-30);
+    await expect(status).toHaveCount(0,{timeout:7000});
+    await expect.poll(async()=> (await current()).version).toBe(before.version+1);
+    const after=await current();
+    assert.ok(before.x!==after.x || before.y!==after.y);
+    for(const peer of [p,b]){
+      await expect(hero(peer)).toHaveAttribute('data-x',String(after.x));
+      await expect(hero(peer)).toHaveAttribute('data-y',String(after.y));
+    }
+    await expect(button(p).locator('progress')).not.toHaveAttribute('value','30');
+    assert.ok(Math.abs(Number(await button(p).locator('progress').getAttribute('value'))+cost-30)<1e-6);
+    await expect(trace).toHaveCount(0);
+    console.log('preview matches actual',cost);
+    console.log('both see move',Date.now()-start,'ms,',await button(p).innerText());
+    await p.waitForTimeout(700);
+    await p.screenshot({path:home+'step-moved.png'});
+    await button(p).click();
+    version=(await command('advance',{expectedVersion:version})).tracker.version;
+    await expect(status).toHaveCount(0);
+    await expect(button(p)).toBeDisabled();
+    await expect(button(b)).toBeEnabled();
+    await p.reload();
+    await expect(hero(p)).toHaveAttribute('data-x',String(after.x),{timeout:60000});
+    await expect(hero(p)).toHaveAttribute('data-y',String(after.y));
+    console.log('handoff and reload passed');
+  } finally {await command('stop',{expectedVersion:version})}
+  if(await p.locator('.ws-open').isVisible())await p.locator('.ws-open').click();
+  await p.locator('.ws[data-mode="2"]').waitFor();
+  await free.click();
+  await expect(p.locator('.walk-guide')).toBeVisible();
+  const marker=a=>a.locator('[data-spatial-token="'+actors[0].id+'"]');
+  await p.waitForTimeout(1200);
+  await p.screenshot({path:home+'step-free.png'});
+  const box=await marker(p).boundingBox();
+  assert.ok(box);
+  const from=await marker(p).getAttribute('data-x');
+  await p.mouse.click(box.x+box.width/2+84,box.y+box.height-30);
+  await p.waitForTimeout(800);
+  console.log('after free',box,await p.locator('.walk-guide').allTextContents());
+  await expect(marker(p)).not.toHaveAttribute('data-x',from);
+  await expect(marker(b)).toHaveAttribute('data-x',await marker(p).getAttribute('data-x'));
+  console.log('outside combat passed');
+  assert.deepEqual(errors,[]);
+} finally {await browser.close()}

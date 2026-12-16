@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVERDOOR · Лица и причёски</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px clamp(14px,4vw,70px);max-width:1512px;background:radial-gradient(ellipse at 42% top,#233637,transparent 58%),#0b1417;color:#f6ebd0;font:17px/1.5 Georgia,serif;min-height:100vh}
+small{font:600 12px system-ui;letter-spacing:.23em;color:#d9b677}
+header{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:14px;border-bottom:1px solid #806c45;padding-bottom:18px}
+h1{font-size:clamp(28px,3vw,48px);font-weight:400;margin:4px 0;line-height:1.16}
+button{color:#d5d5c7;background:#101b1c;border:1px solid #52605a;cursor:pointer;font:inherit;padding:.45em 1em;border-radius:4px}
+button:hover,button:focus-visible{color:white;border-color:#edcf8b}
+[aria-pressed=true]{color:#ffdc96;background:#32281d;border-color:#bf975c}
+nav,header div{display:flex;flex-wrap:wrap;gap:7px}
+nav{margin:18px 0}
+main{display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(7px,1vw,18px)}
+figure{margin:0;position:relative;overflow:hidden;border:1px solid #856e4a;background:#132224;border-radius:6px}
+figure img{width:100%;display:block;aspect-ratio:1;object-fit:cover}
+figcaption{text-align:center;padding:6px;font-size:clamp(13px,1.3vw,19px)}
+figure a:focus-visible img,figure a:hover img{filter:brightness(1.09)}
+main.set{grid-template-columns:repeat(3,1fr);max-width:1010px;margin:auto}
+main.hair{grid-template-columns:repeat(4,1fr)}
+main.builds img{aspect-ratio:468/794}
+main.hair img{aspect-ratio:1;object-position:50% 63%}
+p{color:#b4c9c4;font:14px/1.5 system-ui}
+@media(max-width:950px){main{grid-template-columns:repeat(3,1fr)}main.hair{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:650px){body{font-size:15px}main,main.set,main.hair{grid-template-columns:repeat(2,1fr)}}
+</style>
+<header><section><small>EVERDOOR · R9.4</small><h1>Лица и причёски</h1></section><div id="gender"></div></header>
+<nav aria-label="Разделы"></nav>
+<main aria-live="polite"></main>
+<p>Кадры 3D-редактора. Нажмите на портрет, чтобы открыть его в исходном размере.</p>
+<script>
+const races=['Эльф','Человек','Тифлинг','Дварф','Дроу','Полуорк'];
+const faces=["Ива","Ясень","Лилия","Сокол","Роса","Терн","Заря","Гранит","Лён","Кремень","Мёд","Буря","Искра","Лава","Игла","Пламя","Пепел","Уголь","Кварц","Базальт","Сланец","Медь","Сталь","Янтарь","Дымка","Оникс","Тень","Затмение","Паук","Иней","Степь","Утёс","Стрела","Гром","Вепрь","Север"];
+const hair=['Волны','Короткая','Капюшон','Бритая','Пучок','Косы','Кудри'];
+let section=0,gender=0;
+const main=document.querySelector('main');
+function buttons(container,labels,current,update){
+ const parent=document.querySelector(container);
+ parent.replaceChildren();
+ labels.forEach((text,i)=>{
+   const button=document.createElement('button');
+   button.textContent=text;button.setAttribute('aria-pressed',String(i===current));
+   button.onclick=()=>{update(i);render();parent.children[i].focus({preventScroll:true})};
+   parent.append(button);
+ });
+}
+function portrait(file,name){
+ const frame=document.createElement('figure'),link=document.createElement('a'),caption=document.createElement('figcaption'),img=new Image();
+ link.href=file;img.src=file;img.alt=name;caption.textContent=name;
+ link.append(img);frame.append(link,caption);main.append(frame);
+}
+function face(r,g,i,label){
+ portrait('../../prototypes/player-creator/face-'+r+'-'+g+'-'+i+'.jpg',label);
+}
+function render(){
+ buttons('nav',['Все расы',...races,'Причёски','В профиль','В полный рост'],section,i=>section=i);
+ buttons('#gender',['Женские','Мужские'],gender,i=>gender=i);
+ main.replaceChildren();
+ main.className=section===0?'':section===9?'builds':section>=7?'hair':'set';
+ if(!section){
+   for(const g of [gender,1-gender])races.forEach((r,i)=>face(i,g,0,r));
+ }else if(section===9){
+   races.forEach((name,i)=>portrait('r94/race-'+gender+'-'+i+'.png',name));
+ }else if(section===8){
+   hair.forEach((name,i)=>portrait('r94/profile-'+gender+'-'+i+'.jpg',name));
+ }else if(section===7){
+   hair.forEach((name,i)=>portrait('r94/hair-'+gender+'-'+i+'.jpg',name));
+ }else{
+   const r=section-1;
+   faces.slice(r*6,r*6+6).forEach((label,i)=>face(r,gender,i,label));
+ }
+}
+render();
+</script>
+</html>

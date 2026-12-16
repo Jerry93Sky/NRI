@@ -422,6 +422,7 @@
       "tag": "0057_stealth",
       "breakpoints": true
     },
-    { "idx": 60, "version": "7", "when": 1796767200058, "tag": "0058_environment", "breakpoints": true }
+    { "idx": 60, "version": "7", "when": 1796767200058, "tag": "0058_environment", "breakpoints": true },
+    { "idx": 61, "version": "7", "when": 1796767200059, "tag": "0059_hero_looks", "breakpoints": true }
   ]
 }

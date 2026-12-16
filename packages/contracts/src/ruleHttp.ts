@@ -216,6 +216,11 @@ export const ruleReplayResponseSchema = z.strictObject({
     original: integer.min(1).max(400), applied: integer.min(0).max(800) })).min(1).max(8) }).optional(),
 });
 
+// A diagonal costs one cell. The server sums these legs before rounding.
+export function movementFeet(from:{x:number;y:number},to:{x:number;y:number},feetPerCell:number) {
+  return feetPerCell*Math.max(Math.abs(from.x-to.x),Math.abs(from.y-to.y));
+}
+
 export const combatBudgetSchema = z.strictObject({
   action: z.boolean(), bonus: z.boolean(), reaction: z.boolean(), surge: z.boolean(),
   slotCast:z.boolean().default(false), bonusCast:z.boolean().default(false),

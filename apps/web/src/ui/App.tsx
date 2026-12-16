@@ -211,6 +211,10 @@ export function App() {
   const [combatAim,setCombatAim]=useState<import('@nri/contracts/spatial').CombatPreview|null>(null);
   const [aimAt, setAimAt] = useState<((id:string)=>void)|null>(null);
   const armHotbar = useCallback((pick:((id:string)=>void)|null)=>setAimAt(()=>pick),[]);
+  // null outside an interactive 3D surface, empty while waiting for an explicit choice.
+  const [walkId,setWalkId]=useState<string|null>(null);
+  const [walkFeet,setWalkFeet]=useState<number>();
+  const [walkError,setWalkError]=useState('');
   const [selectedTokenIds, setSelectedTokenIds] = useState<string[]>([]);
   const [tokenClipboard, setTokenClipboard] = useState<PublicToken[]>([]);
   const [assets, setAssets] = useState<CampaignAsset[]>([]);
@@ -678,8 +682,8 @@ export function App() {
       title: current.title, active: current.isActive, newMap: createStudio, show: () => performActivation(current),
       initiative, roll: () => rollDice(), lastRoll: rolls.slice(-1).map(r => r.expression + ' · ' + r.result).join(''),
       next: advanceInitiative, stop: stopInitiative,
-      start: async entries => {
-        if (!await submitInitiative('start', { sceneId: current.id, entries })) throw Error('Не удалось начать инициативу');
+      start: async (entries,studio) => {
+        if (!await submitInitiative('start', { sceneId: current.id, entries, studio })) throw Error('Не удалось начать инициативу');
       },
       sync: updates => {
         if (!isCurrentScope()) return;
@@ -1238,6 +1242,7 @@ export function App() {
     if (!commandHistory.isCurrent()) return;
     const reason = (error as Error).message;
     setError(movementMessage(reason));
+    setWalkError(movementMessage(reason));
     if (reason === 'CONFLICT' || reason === 'MOVEMENT_OUTCOME_UNKNOWN') void reloadSceneContent(sceneId);
   }
 
@@ -1624,7 +1629,8 @@ export function App() {
   const ownTurn = !!actingToken && !!user && actingToken.ownerUserId===user.id;
   // Reset inspection on handoff without arming click-to-move.
   useEffect(()=>{
-    if(turnToken)setSelectedTokenIds([]);
+    if(turnToken||walkId)setSelectedTokenIds([]);
+    setWalkId(id=>id===null?null:'');
   },[turnToken]);
   if (!user) return <SignIn mode={authMode} busy={busy} error={error}
     onSubmit={(event) => void submitAuth(event)}
@@ -2088,7 +2094,7 @@ export function App() {
           </div>}
           {scene ? (
             <Suspense fallback={<div className="canvas-loading" role="status">{t('loading')}</div>}>
-                <TableCanvas combatAim={combatAim} stealthZones={connected&&stealthZones?.id===actor?.id?stealthZones?.zones:undefined} aimAt={aimAt} studioControls={studioBindings(scene)}
+                <TableCanvas walkId={walkId} setWalkId={setWalkId} walkError={walkError} walkFeet={walkFeet} spatialCampaignId={campaign.campaign.id} combatAim={combatAim} stealthZones={connected&&stealthZones?.id===actor?.id?stealthZones?.zones:undefined} aimAt={aimAt} studioControls={studioBindings(scene)}
                   village={scene.title.startsWith('Ольховый брод · 3D · ') && scene.gridSize===32 && scene.width===1920 && scene.height===1920} changeLook={(token,marker)=>{if(canManage) void updateToken(token,{marker});}} spatialSocket={spatialDemo ? socket : undefined} rememberView cameraTools={layout !== 'classic'} buildingView={buildingView} focusFloorToken={focusFloorToken}
                   cameraTokenId={focusFloorToken ?? (canManage ? tokens.find(token => selectedTokenIds.includes(token.id)) : compactHero)?.id}
                   lockedLayerIds={new Set(layers.filter(l=>l.locked).map(l=>l.id))} selectedObjectIds={selectedObjectIds} onSelectObjects={ids=>{setSelectedObjectIds(ids);setSelectedObjectId(ids.at(-1)??'');}}
@@ -2144,7 +2150,19 @@ export function App() {
             <TokenCharacterActions key={scene.id+actor.id+role} initialToken={actor.id} campaignId={campaign.campaign.id}
               tokens={[actor]} socket={socket} connected={connected} canManage={canManage} viewerId={user.id}
               boardTokens={tokens} onOpenSheet={openTokenSheet} hud={{
-                showZones:setStealthZones,turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
+                ...(walkId!==null && { walk:{
+                  active:walkId===actor.id,
+                  budget:setWalkFeet,
+                  locked:actor.locked,
+                  toggle:()=>{
+                    const cancel=walkId===actor.id;
+                    setWalkError('');
+                    setSelectedObjectIds([]);
+                    setSelectedTokenIds(cancel?[]:[actor.id]);
+                    setWalkId(cancel?'':actor.id);
+                  },
+                }}),
+                spatial:spatialDemo,showZones:setStealthZones,turnVersion:initiative.tracker?.active&&initiative.entries.some(e=>e.tokenId===actor.id)?initiative.tracker.version:0,
                 preview:setCombatAim,aim:armHotbar,rollPending:Boolean(pendingRoll),dice:()=>{rollDice();window.dispatchEvent(new Event('everdoor:show-roll'))},
                 sheet:()=>{openCharacters();setPortraitToken(actor.id)},
                 inventory:()=>{openCharacters('characters','inventory');setPortraitToken(actor.id)}

@@ -5,7 +5,7 @@ import { graphics } from './graphics';
 import { cell, type Kind } from './world';
 import { clock, gust, soft } from './weather';
 import { rainLight } from './rainlight';
-import { attachSight } from './sight';
+import { attachSight, sightline } from './sight';
 
 // A folded lanceolate leaf, shared by fern fronds, rushes and the ivy on walls.
 const leaf=new T.BufferGeometry();
@@ -57,8 +57,21 @@ frond.onBeforeCompile=(shader,renderer)=>{
     'diffuseColor.rgb*=mix(max(vec3(.002),sprig.rgb-.82*paper),vec3(.62,.67,.71),frost*.71);',
   ].join('\n'));
 };
+sightline(canopy);
+sightline(frond);
+const timber=new T.MeshStandardMaterial({roughness:.89,flatShading:true});
+attachSight(timber);
+sightline(timber);
 const rock=new T.IcosahedronGeometry(.5,2);
 const petal=new T.IcosahedronGeometry(.5);
+// Curled leaves and split twigs gather against the outside edges of the street.
+const litter=new T.BufferGeometry();
+litter.setAttribute('position',new T.Float32BufferAttribute([
+  0,.01,-.58, -.32,.08,-.14, 0,.12,-.1, .32,.1,-.12,
+  -.26,.04,.22, 0,.08,.23, .28,.01,.19, .06,.19,.56
+],3));
+litter.setIndex([0,1,2,0,2,3,1,4,2,4,5,2,2,5,6,2,6,3,4,7,5,5,7,6]);
+litter.computeVertexNormals();
 const shade=new T.PlaneGeometry(1,1);
 const shadow=new T.MeshBasicMaterial({map:soft,color:0x1d0f07,transparent:true,opacity:.83,depthWrite:false});
 export function understory(ground:Map<number,Kind>, height:(x:number,z:number)=>number, blank:boolean) {
@@ -135,6 +148,20 @@ export function understory(ground:Map<number,Kind>, height:(x:number,z:number)=>
         attach(px,height(px,pz),pz,r);
       }
     }
+    const verge=['#a36b36','#bf8537','#8d5026','#755e2f','#c4a351','#7c783b'];
+    const bits=new Kit();
+    for(let i=0;i<Math.floor(85*density);i++){
+      const side=i%2===0?-1:1;
+      const x=-6.93+bits.rand()*6.68;
+      const z=2.36+side*(1.23+bits.rand()*.43);
+      for(let j=0;j<7;j++){
+        const px=x+(bits.rand()-.5)*.51,pz=z+(bits.rand()-.5)*.55;
+        const y=height(px,pz);
+        const s=.023+bits.rand()*.058;
+        if(j<5) k.add(px,y+.007,pz,s,s*.59,s,bits.pick(verge),litter,0,bits.rand()*tau);
+        else k.add(px,y-.006,pz,s,s*.37,s*.63,bits.pick(['#9b8a78','#7a7064','#594f4d']),petal,0,bits.rand()*tau);
+      }
+    }
     // Wrought-iron bracket and a tankard in brass relief on the inn's hanging sign.
     const iron='#362e28',brass='#e6ac58',oak='#59321b';
     k.add(-2.08,1.02,.08,.063,.58,.067,iron);
@@ -173,6 +200,7 @@ export function understory(ground:Map<number,Kind>, height:(x:number,z:number)=>
     if(sprays.some(g=>g===n.geometry))n.material=frond;
     if(n.geometry===leaf)n.material=canopy;
     if(n.geometry===shade)n.material=shadow;
+    if(n.geometry===petal||n.geometry instanceof T.BoxGeometry)n.material=timber;
     n.castShadow=!low&&n.geometry===leaf;
   }
   return group;

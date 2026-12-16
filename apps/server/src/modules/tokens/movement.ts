@@ -1,5 +1,7 @@
+import { readStudio } from '../geometry/spatial.js';
+import { inInn,roomWalls,upstairsFurniture,furnitureFootprints,innDoor,isFordScene } from '@nri/contracts/spatial';
 import { playerSheetControl } from '../tokens/control.js';
-import { crossesGap } from '../geometry/environment.js';
+import { innOccupants,crossesGap } from '../geometry/environment.js';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { noticeMovement } from '../initiative/stealth.js';
 import { payMovement } from '../initiative/economy.js';
@@ -14,6 +16,16 @@ import { canReadSceneTokens } from '../../domain/sceneAccess.js';
 import { movementBlockers, movementIsBlocked } from '../../domain/movementCollision.js';
 import { commandSessionIsActive, lockCampaign, lockCampaignRoles, lockCommandSession } from '../../security/commandAccess.js';
 import { readGeometrySettings, readMovementObstacles } from '../geometry/service.js';
+
+const innPixel=(x:number,y:number)=>({x:x*32,y:y*32});
+const upperEdges=(()=>{
+  const walls=roomWalls.map(([x,y,a,b])=>({start:innPixel(x,y),end:innPixel(a,b)}));
+  for(const {x,y,halfX:w,halfY:h} of upstairsFurniture){
+    const corners=[innPixel(x-w,y-h),innPixel(x+w,y-h),innPixel(x+w,y+h),innPixel(x-w,y+h)];
+    corners.forEach((start,i)=>walls.push({start,end:corners[(i+1)%4]!}));
+  }
+  return movementBlockers(walls.map(w=>({...w,kind:'WALL',doorState:null,blocksMovement:true})));
+})();
 
 type Projection = ReturnType<typeof publicToken>;
 type TokenUpdate = { tokenId: string; expectedVersion: number; patch: z.infer<typeof tokenGroupPatchSchema> };
@@ -81,7 +93,7 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
 
     const role = (await lockCampaignRoles(tx, campaignId, [session.userId])).get(session.userId);
     if (!role) return { error: inaccessible };
-    const [scene] = await tx.select({ isActive: scenes.isActive, archivedAt: scenes.archivedAt, width: scenes.width,
+    const [scene] = await tx.select({ title:scenes.title, backgroundAssetId:scenes.backgroundAssetId, gridOffsetX:scenes.gridOffsetX, gridOffsetY:scenes.gridOffsetY, projection:scenes.projection, isActive: scenes.isActive, archivedAt: scenes.archivedAt, width: scenes.width,
       height: scenes.height, unitLabel:scenes.unitLabel, unitsPerCell:scenes.unitsPerCell, gridSize: scenes.gridSize }).from(scenes)
       .where(and(eq(scenes.id, sceneId), eq(scenes.campaignId, campaignId))).for('share').limit(1);
     const viewing = role === 'PLAYER' && scene ? await isPlayerScene(tx, { id: sceneId, campaignId }, session.userId) : scene?.isActive ?? false;
@@ -123,20 +135,43 @@ async function executeMovement(tokenHash:string,parse:ParseMovement,preview=fals
       if (movement.expectedGeometryRevision !== undefined && settings.revision !== movement.expectedGeometryRevision) {
         return { error: 'CONFLICT' };
       }
-      if(campaignId===spatialDemoCampaignId){
+      const stays=campaignId===spatialDemoCampaignId&&paths.length?await innOccupants(tx,sceneId):undefined;
+      if(stays){
         for(const {previous,patch} of paths){
-          if(await crossesGap(tx,sceneId,[previous,...(movement.kind==='single'?movement.waypoints:[]),
+          if(stays.seated[previous.id]!==undefined)return {error:'MOVE_BLOCKED'};
+          if(!stays.upper.has(previous.id))continue;
+          const route=[previous,...(movement.kind==='single'?movement.waypoints:[]),{x:patch.x??previous.x,y:patch.y??previous.y}];
+          if(route.some(p=>!inInn(p)))return {error:'MOVE_BLOCKED'};
+          for(let i=1;i<route.length;i++){
+            const a=route[i-1]!,b=route[i]!;
+            if(movementIsBlocked({start:innPixel(a.x,a.y),end:innPixel(b.x,b.y)},scene,upperEdges))return {error:'MOVE_BLOCKED'};
+          }
+        }
+        for(const {previous,patch} of paths){
+          if(stays.upper.has(previous.id))continue;
+          if(crossesGap(stays.gaps,[previous,...(movement.kind==='single'?movement.waypoints:[]),
             {x:patch.x??previous.x,y:patch.y??previous.y}]))return {error:'MOVE_BLOCKED'};
         }
       }
-      if (settings.obstacleMovementEnabled && paths.length) {
-        const blockers = movementBlockers(await readMovementObstacles(tx, sceneId));
+      if (settings.obstacleMovementEnabled && paths.some(({previous})=>!stays?.upper.has(previous.id))) {
+        const obstacles=await readMovementObstacles(tx, sceneId);
+        const blockers = movementBlockers(obstacles);
+        const interiors=campaignId===spatialDemoCampaignId&&isFordScene(scene)&&scene.gridSize===32&&scene.width===1920&&scene.height===1920
+          ? furnitureFootprints((await readStudio(tx,sceneId)).props,obstacles.some(innDoor)).map(({contains,corners})=>({
+            contains,edges:movementBlockers(corners.map((start,i)=>({kind:'WALL',blocksMovement:true,doorState:null,start,end:corners[(i+1)%4]!})))
+          })) : [];
         for (const { previous, patch } of paths) {
+          if(stays?.upper.has(previous.id))continue;
           let start = { x: previous.x * scene.gridSize, y: previous.y * scene.gridSize };
           const intermediate = movement.kind === 'single' ? movement.waypoints : [];
           for (const point of [...intermediate, { x: patch.x ?? previous.x, y: patch.y ?? previous.y }]) {
             const end = { x: point.x * scene.gridSize, y: point.y * scene.gridSize };
             if (movementIsBlocked({ start, end }, scene, blockers)) return { error: 'MOVE_BLOCKED' };
+            // A legacy placement inside a newly furnished footprint can leave it.
+            for(const f of interiors){
+              if(f.contains(end.x/32,end.y/32) ||
+                (!f.contains(start.x/32,start.y/32)&&movementIsBlocked({start,end},scene,f.edges))) return {error:'MOVE_BLOCKED'};
+            }
             start = end;
           }
         }

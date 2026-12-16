@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first']
+    branches: [main, 'codex/map-studio-foundation', 'codex/alpha-consolidation', 'codex/gameplay-first', 'codex/r9-integration', 'codex/r9-1-after-rain', 'codex/r9-2-portrait', 'codex/r9-3-figures', 'codex/r9-4-ancestry', 'codex/unified-build']
   pull_request:
   workflow_dispatch:
 
@@ -41,6 +41,9 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@12.23.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: node scripts/frame-clock-check.mjs
+      - run: node scripts/ford-art-check.mjs
+      - run: node scripts/ford-deck-check.mjs
+      - run: node scripts/ford-kit-check.mjs
       - run: pnpm audit
       - name: Check tracked files for secrets
         run: node scripts/check-tracked-secrets.mjs
@@ -58,6 +61,8 @@ jobs:
           NRI_TLS_DIR: .
       - run: pnpm typecheck
       - run: pnpm db:migrate
+      - name: Check inn floors, seating and board targeting
+        run: node scripts/inn-floor-check.mjs
       - run: pnpm test
         env:
           NODE_ENV: test
@@ -323,6 +328,8 @@ jobs:
           NRI_OPS_API_CONTAINER: nri-acceptance-ci-api-1
       - name: Install Playwright Chromium
         run: pnpm --filter @nri/web exec playwright install --with-deps chromium
+      - name: Verify the built hero editor
+        run: node scripts/hero-check.mjs
       - name: Smoke-test the built Pixi renderer
         run: |
           (cd apps/server && exec node dist/index.js) > /tmp/nri-browser-pixi.log 2>&1 &

@@ -111,6 +111,7 @@ const masonry = new T.MeshStandardMaterial({
   color: '#c4bcb0',
 });
 attachSight(masonry);
+sightline(masonry);
 const stoneFacade = stonework(masonry);
 const fieldstone = stonework(masonry);
 fieldstone.color.setRGB(1.34, 1.31, 1.23);
@@ -317,6 +318,7 @@ const bankRock = new T.MeshStandardMaterial({
   roughness: 0.72,
 });
 attachSight(bankRock);
+sightline(bankRock);
 const outcrop = new T.MeshStandardMaterial({
   map: mineralMap,
   bumpMap: mineralMap,
@@ -352,6 +354,7 @@ tuft.setAttribute('position', new T.Float32BufferAttribute(blades, 3));
 tuft.computeVertexNormals();
 const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.96 });
 attachSight(grassMat);
+sightline(grassMat,true);
 const unit = 64,
   ctx = surface(30 * unit);
 const map = new T.CanvasTexture(ctx.canvas);
@@ -490,32 +493,82 @@ material.onBeforeCompile = (shader, renderer) => {
     groundTex.rgb*=1.-.52*cover.b;
     groundTex.rgb*=1.-.085*verge;
 
-    vec2 street=(g+vec2(.007*sin(g.y*5.),.013*cos(g.x*4.)))*vec2(.315,.632);
+    vec2 street=(g+vec2(.014*sin(g.y*5.),.016*cos(g.x*4.)))*vec2(.427,.764);
     vec2 atlasUV=vec2(street.x,.004+.489*(1.-abs(mod(street.y,2.)-1.)));
     vec3 slabs=texture2D(fordAtlas,atlasUV).rgb;
     float cobbles=smoothstep(.22,.88,cover.a+grit*.16)*step(.89,panel);
     cobbles=max(cobbles,verge*.86);
-    float wet=pool(g+.07*grit)*damp*cobbles;
-    groundTex.rgb=mix(groundTex.rgb,slabs*vec3(1.,1.05,1.14)*(.91+.42*variation),cobbles);
-    groundTex.rgb*=mix(vec3(1.),vec3(.62,.85,.82),lawn)* (1.-.24*damp);
+    // Laid stone courses. Offset each row and round the chipped corners.
+    // Use the scanned atlas for mineral grain rather than baking highlights
+    // into the joints. The bevel receives the same moving light as the inn.
+    // An apron of irregular granite, scuffed along the two wheel tracks.
+    // Fade back into the existing map material outside the public ford.
+    vec2 bounds=abs(g-vec2(-2.87,2.38));
+    float apron=villageScene*(1.-smoothstep(3.4,4.7,bounds.x))*(1.-smoothstep(1.33,2.15,bounds.y));
+    float cart=g.y+.10*sin(g.x*1.63)+.086*cos(g.x*3.1)+grit*.17;
+    float wheel=apron*(1.-smoothstep(.025,.16,abs(abs(cart-2.37)-.49)))*smoothstep(.27,.75,variation+.31*grit);
+    float streetStone=step(.02,apron);
+    vec2 course=metres*mix(vec2(2.46,3.98),vec2(1.74,2.72),streetStone);
+    course+=.16*apron*vec2(sin(g.x*5.+g.y*1.32),sin(g.x*2.7+g.y*6.4));
+    course+=.036*vec2(sin(6.7*g.y)+sin(11.*g.x+3.*g.y),cos(7.*g.x)+sin(9.*g.y));
+    course+=.061*(earth.rg-.17)+.039*(scree.gb-.2);
+    float row=floor(course.y);
+    course.x*=1.+streetStone*.16*sin(1.91*row);
+    course.x+=.5*mod(row,2.)+.21*sin(row*8.15);
+    vec2 brick=floor(course);
+    vec3 hash3=fract(brick.xyx*vec3(.1031,.103,.0973));
+    hash3+=dot(hash3,hash3.yzx+33.33);
+    vec2 die=fract((hash3.xx+hash3.yz)*hash3.zy);
+    vec2 paver=fract(course)-.5;
+    paver.y+=paver.x*(die.y-.5)*.069;
+    vec2 corner=max(abs(paver)-vec2(.356,.301),0.)*vec2(1.5,1.);
+    float d=length(corner)+.073*grit+.017*sin(73.*g.x+93.*g.y)+.045*(die.x-.5);
+    d+=apron*(.063*(die.y-.46)+.039*(scree.g-.21)+.026*sin(51.*g.x-17.*g.y));
+    float seams=smoothstep(.143,.208,d);
+    vec2 bevel=sign(paver)*corner/max(.015,length(corner))*smoothstep(.076,.199,d)*(1.-seams);
+    vec3 mineral=mix(vec3(.092,.092,.084),vec3(.224,.192,.155),die.x)*(.77+.40*die.y);
+    mineral*=clamp(.65+2.25*slabs.g+.8*(fine-.2),.53,1.66);
+    vec3 grout=vec3(.042,.035,.025)*(.5+2.4*earth.g);
+    float erosion=smoothstep(.55,.95,variation+.30*grit+.22*die.y);
+    float weeds=seams*clamp(variation*1.6-.41+2.*(grassScan.g-.14),0.,1.);
+    slabs=mix(mineral,grout,seams);
+    slabs=mix(slabs,vec3(.11,.076,.044)*(.54+2.7*earth.g),.65*erosion);
+    slabs=mix(slabs,vec3(.082,.107,.041)*(.51+grassScan.g*4.),weeds*.84);
+    float hollow=pool(g*.73+.08*grit);
+    float eroded=apron*smoothstep(.43,.88,.57*die.y+.44*variation+.27*wheel+.25*grit);
+    slabs=mix(slabs,grout*vec3(2.1,1.98,1.34),eroded*.64);
+    slabs*=1.+apron*(.44*(die.x-.45)-.61*seams+.11*wheel);
+    float runnel=smoothstep(.28,.64,hollow+.09*wheel+.16*eroded+.19*seams+.23*(die.y-.42));
+    float wet=mix(hollow,runnel,apron)*damp*cobbles;
+    float moss=cobbles*seams*smoothstep(.12,.81,variation+.41*verge+grassScan.g*.75);
+    groundTex.rgb=mix(groundTex.rgb,slabs*vec3(.86,.99,1.14)*(.78+.53*variation),cobbles);
+    groundTex.rgb*=mix(vec3(1.),vec3(.57,.91,.86),lawn)* (1.-.24*damp);
+    groundTex.rgb=mix(groundTex.rgb,vec3(.083,.102,.042)*(.67+grassScan.g),.64*moss);
+    groundTex.rgb*=1.-.33*wet;
+    groundTex.rgb*=1.-.42*cover.b*apron;
+    groundTex.rgb*=1.-apron*.19*cobbles;
     groundTex.rgb=mix(groundTex.rgb,vec3(.72,.79,.87),frost*(.72+.26*grit-.42*cobbles));
     vec2 curl=vec2(sin(29.*g.x+5.*wobble.x),cos(31.*g.y+4.*wobble.y));
     float foamRim=1.-smoothstep(.0,.11,abs(cover.r-.59+.083*curl.y+.03*curl.x));
-    current*=vec3(.21,.56,.47);
+    current*=vec3(.153,.464,.415);
     current+=vec3(.035,.17,.122)*shoal + vec3(.36,.39,.39)*foamRim*(.25+.75*crest);
 
     float rapid=abs(sin(g.x*13.+clock*.97+sin(g.y*3.1-clock*.6)+eddy.r*6.));
     current+=vec3(.19,.28,.26)*smoothstep(.85,1.,rapid)*smoothstep(.18,.37,length(eddy-ripple))*shoal;
     float froth=0.;
     if(piers.z>.5 && water>.0){
-      vec2 relative=g-piers.xy;
+      vec2 relative=bridgeSpace(g);
       float bay=clamp(floor((relative.x+1.9)/.76+.5),0.,5.);
       vec2 column=vec2(relative.x+1.9-bay*.76,abs(relative.y)-1.41);
-      float radius=length(column*vec2(1.,.76));
+      float downstream=max(column.y,0.);
+      column.x+=downstream*(.095*sin(clock*1.7+bay*2.35+g.y*4.)+.037*curl.y);
+      float radius=length(column*vec2(1.,.78));
       float phase=radius*39.-clock*4.+curl.y*.94+eddy.x*15.+ripple.g*7.;
       float ring=smoothstep(.71,.99,sin(phase));
       float wash=1.-smoothstep(.07,.38+eddy.g*.39,radius);
-      froth=(.086+ring*.59+crest*.48)*wash;
+      float tail=abs(abs(column.x)-.053-.129*downstream+eddy.r*.055);
+      float wake=(1.-smoothstep(.0,.096,tail))*(1.-smoothstep(.18,1.21,downstream))*step(0.,column.y);
+      froth=(.058+ring*.38+crest*.39)*wash + wake*(.058+.33*crest+.19*lace);
       current*=1.-.44*(1.-smoothstep(1.3,1.81,abs(relative.y)))*(1.-smoothstep(1.75,2.1,abs(relative.x)));
     }
     diffuseColor*=mix(groundTex,vec4(current,1.),water);
@@ -526,8 +579,11 @@ material.onBeforeCompile = (shader, renderer) => {
         `
       #include <normal_fragment_maps>
       vec2 relief=(texture2D(meadowNormals,sod).xy-.5)*lawn+(texture2D(soilNormals,silt).xy-.5)*(verge+.65*exposed);
-      vec2 chips=vec2(texture2D(fordAtlas,atlasUV+vec2(.0018,0.)).g,texture2D(fordAtlas,atlasUV+vec2(0.,.0018)).g)-slabs.gg;
-      relief+=chips*cobbles*2.9*(1.-wet);
+
+      // Suppress the soil normal below the paving. A wet sett reflects as
+      // one slab, without pinpricks of sky in every grain of dirt.
+      relief*=1.-.82*cobbles;
+      relief+=(bevel*.77+(die-.5)*.12+(earth.rg-.16)*.36)*cobbles*(1.-wet);
       normal=normalize(normal+mat3(viewMatrix)*vec3(relief.x,0.,relief.y)*.86);
       vec3 flowNormal=normalize(vec3(.33*(eddy.x-ripple.x),1.,.51*(eddy.y-ripple.y)));
       normal=normalize(mix(normal,mat3(viewMatrix)*flowNormal,water));
@@ -537,14 +593,30 @@ material.onBeforeCompile = (shader, renderer) => {
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(clamp(roughnessFactor-.29*damp-.4*wet,.13,1.),.21+.19*shoal,water);`,
+      roughnessFactor=mix(clamp(roughnessFactor-.24*damp-.35*wet,.22,1.),.21+.19*shoal,water);`,
       )
       .replace(
         '#include <opaque_fragment>',
         `
 
  outgoingLight*=canopy(worldXZ);
- outgoingLight+=skyGleam(g,slabs.g*16.)*(wet*.44+.027*damp*cobbles);
+ outgoingLight+=skyGleam(g,die.x+.46*seams)*(wet*.48+.011*damp*cobbles);
+ // Warm, broken highlights below the windows on the south face of the inn.
+ vec2 nearInn=vec2(max(abs(g.x+5.25)-3.36,0.),max(g.y-.22,0.));
+ float windowBand=pow(.5+.5*cos(g.x*6.86+grit*.65),7.);
+ float amber=exp(-dot(nearInn,nearInn)*.67)*step(-.05,g.y);
+ outgoingLight+=vec3(.68,.27,.059)*amber*(.12+windowBand)*cobbles*damp*(wet+.13)*(.65+.37*seams);
+ if(apron>.001 && water<.5){
+    float chipped=clamp(3.*(fine-.15)+grit+.64*(die.x-.52),-.69,.69);
+    float film=clamp(.24+wet+.33*runnel-.15*seams,0.,1.);
+    vec3 gleam=lantern(g-vec2(-4.52,.38),.82,film,chipped)
+             +lantern(g-vec2(-2.87,.42),.72,film,chipped)
+             +lantern(g-vec2(-2.04,1.03),.66,film,chipped)
+             +lantern(g-vec2(-.42,1.04),.66,film,chipped);
+    outgoingLight+=apron*gleam*(1.-.58*seams)*(.45+.72*cobbles);
+    outgoingLight+=apron*wet*(1.-seams)*skylight*max(.0,.071+.22*chipped);
+    outgoingLight+=vec3(.32,.23,.093)*sunMod*apron*max(.0,bevel.x*-1.2+bevel.y*.55)*(.28+film);
+ }
  if(water>.01){
     vec3 skySpec=skylight*(.008+.035*crest);
     if(hasMirror>.5) {
@@ -555,7 +627,7 @@ material.onBeforeCompile = (shader, renderer) => {
     }
     outgoingLight+=water*skylight*vec3(.69,.85,.82)*(froth+foamRim*(.15+.29*crest));
     outgoingLight+=skySpec*water*(.72-.33*shoal);
-    outgoingLight+=water*skylight*lace*crest*crest*.35;
+    outgoingLight+=water*skylight*lace*crest*crest*.54;
  }
  vec2 distGrid=abs(fract(worldXZ+.5)-.5)/max(fwidth(worldXZ),vec2(.0001));
  float line=1.-smoothstep(.0,.85,min(distGrid.x,distGrid.y));
@@ -564,6 +636,7 @@ material.onBeforeCompile = (shader, renderer) => {
  #include <opaque_fragment>`,
       );
 };
+sightline(material,true);
 export const field = new T.Mesh(new T.PlaneGeometry(30, 30, 120, 120), material);
 field.rotation.x = -Math.PI / 2;
 field.receiveShadow = true;

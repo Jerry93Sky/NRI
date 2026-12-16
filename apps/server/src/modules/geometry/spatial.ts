@@ -1,11 +1,12 @@
+import { villageLook } from '../characters/villageLooks.js';
 import {combatUnits} from './combat.js';
 import { environmentView } from './environment.js';
 import { noticeMovement } from '../initiative/stealth.js';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import { studioSchema, type Studio, isFordScene, spatialSceneSchema } from '@nri/contracts/spatial';
 import { spatialDemoCampaignId } from '../../config/runtime.js';
 import { db } from '../../db/index.js';
-import { sceneObstacles, sceneStudios, type scenes } from '../../db/schema.js';
+import { characterLooks, characters, tokens, sceneObstacles, sceneStudios, type scenes } from '../../db/schema.js';
 import {
   lockCampaignSceneActor,
   commandSessionIsActive,
@@ -50,15 +51,7 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
     if (geometry.tacticalVisibilityEnabled) return null;
     const segments = await publicSegments(tx, scene);
     if (!segments || !(await commandSessionIsActive(tx, tokenHash))) return null;
-    const [row] = await tx.select().from(sceneStudios).where(eq(sceneStudios.sceneId, sceneId));
-    let studio = studioSchema.parse(
-      row?.document ?? {
-        revision: 0,
-        props: [],
-        dusk: false,
-        private: { kits: [], enemies: [], zone: null, note: '' },
-      },
-    );
+    let studio = await readStudio(tx, sceneId);
     if (write) {
       if (write.revision !== studio.revision) return 'conflict' as const;
       studio = { ...write, revision: studio.revision + 1 };
@@ -70,7 +63,19 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
       await noticeMovement(tx,sceneId);
     }
     const { revision, props, dusk, atmosphere } = studio;
+    // Only cosmetics of already visible placements cross the scene boundary.
+    const looks = await tx.select({id:tokens.id,look:characterLooks.appearance,marker:tokens.marker,
+      controller:tokens.ownerUserId,owner:characters.ownerUserId,kind:characters.kind}).from(tokens)
+      .innerJoin(characters,and(eq(characters.id,tokens.characterId),eq(characters.campaignId,scene.campaignId)))
+      .leftJoin(characterLooks,eq(characterLooks.characterId,characters.id))
+      .where(and(eq(tokens.sceneId,sceneId),isNull(tokens.deletedAt),isNull(characters.archivedAt),
+        manager ? undefined : and(eq(tokens.hidden,false),gt(tokens.opacity,0))));
     return spatialSceneSchema.parse({
+      looks:Object.fromEntries(looks.flatMap(row=>{
+        const fallback=row.kind==='PC'&&row.controller&&row.controller===row.owner?villageLook(row.marker):null;
+        const look=row.look??fallback;
+        return look?[[row.id,look]]:[];
+      })),
       sceneId,
       revision: geometry.revision,
       segments,
@@ -79,4 +84,16 @@ export function readSpatial(tokenHash: string, sceneId: string, write?: Studio) 
       studio: manager ? studio : { revision, props, dusk, atmosphere },
     });
   });
+}
+
+export async function readStudio(tx: Transaction, sceneId: string) {
+  const [row] = await tx.select().from(sceneStudios).where(eq(sceneStudios.sceneId, sceneId));
+  return studioSchema.parse(
+    row?.document ?? {
+      revision: 0,
+      props: [],
+      dusk: false,
+      private: { kits: [], enemies: [], zone: null, note: '' },
+    },
+  );
 }

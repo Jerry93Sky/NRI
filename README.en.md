@@ -1,5 +1,39 @@
 # NRI Platform
 
+[Alder Ford · character motion](docs/releases/ALDER_FOCUS.md). Inspect the hero at close range and orbit through tree cover on the way to the bridge. Includes gameplay footage and latency measurements.
+
+[Alder Ford · from the inn to the bridge](docs/releases/ALDER_PASSAGE.md). Follow-camera footage, a lighting comparison and movement cost preview. The street is awaiting manual review.
+
+[Moving in 3D](docs/releases/ALDER_MOVEMENT.md) · Select Move on the bottom bar and click the ground. In combat the button shows remaining movement. Esc cancels destination selection.
+
+[Alder Ford in play](docs/releases/ALDER_VISUAL_REVIEW.md) · Compare the street and heroes before and after the inn material update. Visual work continues.
+
+[Rendering and heroes](docs/releases/ALDER_BUILDINGS.md) · Select 3D Ultra and zoom in during play. Mira and Yan use the character creator rigs on first entry. Saved appearance takes precedence.
+
+[Building in Alder Ford](docs/releases/ALDER_BUILDINGS.md) · Open Build → Buildings. The GM can design a house from scratch or edit six plans. There are 49 architectural modules and 105 catalogue entries including eight furnished stalls. MANUAL_ACCEPTANCE_PENDING.
+
+[Unified R9.4 · Alder Ford](docs/releases/INN_ROOMS.md) combines the hero editor, 97 interior items and a two-storey inn. On the review server, take a seat, climb the stairs and move chest loot into a hero’s inventory. MANUAL_ACCEPTANCE_PENDING.
+
+[R9.4 · Faces and hair](docs/releases/R94_LINEAGES.md) gives each of six ancestries six faces per sex. Body proportions now vary by ancestry. Braids, curls and a guard stance are available. Open the [3D editor gallery](docs/releases/R94_GALLERY.html) in a local checkout.
+
+[December 15 materials](docs/releases/GITHUB_PUBLICATION_MANIFEST.md) include the initial audit, an inventory of 54 models, editable Blender scenes and walking previews.
+
+[R9.3 · Hero skeleton](docs/releases/R93_FIGURES.md) adds skeleton and walking previews. Both figures share the same rig design on the table. A linen outfit and two GLB models with a walk cycle are available.
+
+[R9.2 · Hero looks](docs/releases/R92_HEROES.md) expands the selection to six ancestry appearances and six outfits with face and body controls. Compare [12 class looks on the same hero](docs/releases/R92_CLASSES.html).
+
+[R9.1 · After the rain](docs/releases/R91_AFTER_RAIN.md) updates the timber bridge, banks, hero materials and light in Alder Ford. The report includes before and after frames and a video of the crossing.
+
+In the Alder Ford 3D editor, choose Build → Library → Interior (Строить → Библиотека → Интерьер) for [41 furnishings including ten lights and fireplaces](docs/releases/R9_INTEGRATION.md). The village also features an updated inn, cloaks and playable Raider mesh.
+
+Alder Ford village now includes the [Dusk inn](docs/releases/ALDER_INN.md). Open the door near a hero and enter together on the same board.
+
+On the active Alder Ford 3D map, open My heroes (Мои герои) to dress an owned character or create a freeform sheet and figure. [Checks and limits](docs/releases/HERO_FIGURES.md).
+
+[Unified build](docs/releases/UNIFIED_BUILD.md) · server-backed 3D studio and local hero appearance editor. Copies preserve scene layouts. Starting an encounter reveals enemies in a single transaction.
+
+[GitHub repository assessment for December 14](docs/releases/REPOSITORY_ASSESSMENT_2026-12-14.md) · closed alpha and 3D lab. [Design proposal for continuing play in Classic](docs/design/TABLETOP_SESSION_CONTINUITY.md).
+
 [R8 · Alder Ford after rain](docs/releases/R8_VISUALS.md) · 3D tabletop, shared lighting and weather, reflections, new materials and character footing on bridge steps.
 
 [R7.4.2 · Tabletop interface](docs/releases/R742_TABLE.md) · hero portrait, d20, turn order, ability cards and equipment in the 3D scene.
@@ -17,6 +51,7 @@
 [R7.0 · Combat HUD](docs/releases/R7_HOTBAR.md) · tabletop character actions, painted icons, tooltips and a turn order strip.
 
 [Friends session audit in Russian](docs/releases/FRIENDS_SESSION_AUDIT.md) · six local scenarios and an [interactive combat HUD concept](docs/releases/session-hud.html).
+[Player character creation concept](prototypes/player-creator/README.md) · local 3D preview with detailed faces and costumes and a level-one draft.
 
 [Alder Ford and World Studio performance](docs/releases/PERFORMANCE_ENGINEERING_PHASE_1.md) · incremental object updates, frame pacing and Low measurements on Radeon RX Vega M GL and Intel HD 630. Isolated lab, manual acceptance pending.
 

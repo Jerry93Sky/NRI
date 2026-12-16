@@ -1,3 +1,6 @@
+import { Architect, Buildings } from './Buildings';
+import { Thumbnail, FurnitureTray, furnitureLabels } from './Furniture';
+import { furnitureBounds } from '@nri/contracts/spatial';
 import { Glyph } from '../../features/tabletop/regalia/Glyph';
 import '../../features/tabletop/regalia/table.css';
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +23,7 @@ function Art({ i }: { i: number }) {
 }
 function Portrait({ marker }: { marker: string | undefined }) {
   const i = ['ford:mira', 'ford:yan', 'ford:ruta', ...beasts.map((b) => b.marker)].indexOf(marker ?? '');
-  return i < 0 ? (
+  return marker==='ford:raider' || i < 0 ? (
     <span>♟</span>
   ) : (
     <span
@@ -39,8 +42,11 @@ const steps = [0, 1, 2, 3, 4, 5];
 const home = { x: 875, y: 1214 };
 type Panel =
   | 'wheel'
+  | 'interior'
   | 'library'
   | 'objects'
+  | 'houses'
+  | 'shops'
   | 'nature'
   | 'spawn'
   | 'ground'
@@ -79,6 +85,11 @@ export default function Village(props: Props) {
   const [snap, setSnap] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, msg] = useState('');
+  useEffect(()=>{
+    const failed=()=>msg('Не удалось загрузить модули. Проверьте подключение и откройте карту снова.');
+    document.addEventListener('kit-error',failed);
+    return ()=>document.removeEventListener('kit-error',failed);
+  },[]);
   const [imported, loadKits] = useState<NonNullable<Studio['private']>['kits']>();
   const [search, query] = useState('');
   const [favorites, fav] = useState(false);
@@ -87,8 +98,12 @@ export default function Village(props: Props) {
   const [spawn, pick] = useState<number>();
   const [zone, mark] = useState(false);
   const [name, rename] = useState('');
-  const [scores, score] = useState<Record<string, number>>(secret?.scores ?? {});
-  const [note, setNote] = useState(secret?.note ?? '');
+  const [draft, setDraft] = useState<{ base: string; scores: Record<string,number>; note: string }>();
+  const scores = draft?.scores ?? secret?.scores ?? {};
+  const note = draft?.note ?? secret?.note ?? '';
+  const snapshot = JSON.stringify([secret?.note ?? '', secret?.scores ?? {}]);
+  const draftBase = draft?.base ?? snapshot;
+  const conflict = draftBase !== snapshot;
   const [preview, view] = useState(false);
   const past = useRef<Studio[]>([]),
     future = useRef<Studio[]>([]);
@@ -163,7 +178,7 @@ export default function Village(props: Props) {
     setPanel('');
     msg('');
   }
-  async function action(run: () => Promise<void>) {
+  async function action(run: () => Promise<unknown>) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -189,7 +204,7 @@ export default function Village(props: Props) {
   async function write(next: Studio, history = 'edit') {
     if (!gm || !secret) return;
     const data = studioSchema.safeParse({ ...next, revision: doc.revision });
-    if (!data.success) throw Error('Проверьте границы карты, число объектов и длину названия');
+    if (!data.success) throw Error('Проверьте границы карты, название, лимит 256 объектов и 640 деталей зданий');
     const saved = spatialSceneSchema.parse(
       await api(path, { method: 'PUT', body: JSON.stringify(data.data) }),
     ).studio!;
@@ -205,6 +220,7 @@ export default function Village(props: Props) {
     }
     setLocal(saved);
     clear();
+    return saved;
   }
   function commit(parts: Prop[]) {
     void action(async () => {
@@ -234,6 +250,7 @@ export default function Village(props: Props) {
           sceneId: board.sceneId,
           name: b.name,
           marker: b.marker,
+          studioRevision: doc.revision,
           gmNote: b.gmNote,
           x: Math.round(p.x / 32),
           y: Math.round(p.y / 32),
@@ -246,8 +263,9 @@ export default function Village(props: Props) {
       });
       ctl.sync([token]);
       pick(undefined);
-      if (token.marker !== b.marker) await patch(token, { marker: b.marker });
-      await write({ ...doc, private: { ...secret, enemies: [...secret.enemies, token.id] } });
+      past.current = [];
+      future.current = [];
+      setLocal(spatialSceneSchema.parse(await api(path)).studio);
     });
   }
   function place(p: Point, add: boolean) {
@@ -278,8 +296,13 @@ export default function Village(props: Props) {
       return;
     }
     if (!editing) return;
+    if(prop?.house&&selected.length===1){select(transform(selected,p));return}
     if (snap) p = { x: Math.round(p.x / 16) * 16, y: Math.round(p.y / 16) * 16 };
     const hit = visible.map((o) => ({ o, d: Math.hypot(o.x - p.x, o.y - p.y) })).sort((a, b) => a.d - b.d)[0];
+    if(!prop){
+      const built=visible.find(o=>o.house&&Math.hypot(o.x-p.x,o.y-p.y)<38);
+      if(built){choose([built],true);return}
+    }
     if (add && hit && hit.d < 38 && persisted) {
       const parts = ids.has(hit.o.id) ? selected.filter((s) => s.id !== hit.o.id) : [...selected, hit.o];
       choose(parts);
@@ -309,16 +332,25 @@ export default function Village(props: Props) {
     if (i === 4) {
       setMode(1);
       setPanel('spawn');
-    } else setPanel((['ground', 'objects', 'nature', 'light', 'spawn', 'wheel'] as const)[i]!);
+    } else setPanel((['ground', 'houses', 'nature', 'light', 'spawn', 'wheel'] as const)[i]!);
+  }
+  async function savePreparation() {
+    if (!secret || conflict) throw Error('CONFLICT');
+    if (!draft) return doc;
+    const saved = await write({ ...doc, private: { ...secret, scores, note } });
+    if (!saved) throw Error('CONFLICT');
+    setDraft(undefined);
+    return saved;
   }
   function start() {
     void action(async () => {
-      if (secret && (secret.note !== note || JSON.stringify(scores) !== JSON.stringify(secret.scores ?? {})))
-        await write({ ...doc, private: { ...secret, scores, note } });
-      if (!ctl.active && !(await ctl.show())) throw Error('Не удалось показать карту');
-      if (!tracker?.active) for (const t of tracked) if (t.hidden) await patch(t, { hidden: false });
+      if (!ctl.active) throw Error('Сначала покажите карту игрокам');
+      const saved = await savePreparation();
       if (!tracker?.active && targets.length)
-        await ctl.start(targets.map((t) => ({ tokenId: t.id, label: t.name, score: scores[t.id] ?? 0 })));
+        await ctl.start(targets.map(t => ({ tokenId:t.id, label:t.name, score:scores[t.id] ?? 0 })), {
+          revision:saved.revision,
+          reveal:tracked.filter(t => t.hidden).map(t => ({id:t.id, expectedVersion:t.version})),
+        });
       change(2);
     });
   }
@@ -375,12 +407,13 @@ export default function Village(props: Props) {
             : zone
               ? 'Укажите центр засады'
               : prop && editing
-                ? persisted
+                ? prop.house ? '' : persisted
                   ? 'Щелчок — перенос · Shift — выбор нескольких · Двойной — свойства'
                   : 'Щёлкните на карте, чтобы переместить'
                 : trigger && mode === 1
                   ? 'Герой вошёл в область засады'
                   : '');
+  const building=editing&&selected.length===1&&prop?.house;
   const controls = (
     <div className="ws" data-photo={photo} data-mode={mode} data-revision={doc.revision}>
       {photo&&<button className="ed-return" onClick={()=>setPhoto(false)}>Вернуть интерфейс · H</button>}
@@ -404,6 +437,7 @@ export default function Village(props: Props) {
             ),
         )}
         <div className="ws-space" />
+        {ctl.active && <a className="ed-hero-link" href={`/hero.html?campaign=${board.spatialCampaignId}&scene=${board.sceneId}`} target="_blank" rel="noopener noreferrer" title="Выбрать героя или создать фигуру на активной карте">Облик героя ↗</a>}
         {mode===2&&<button title="Скрыть интерфейс · H. Вернуть · H или Esc" aria-label="Скрыть интерфейс" onClick={()=>setPhoto(true)}>
           <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M2 5h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="11" r="4"/>
@@ -421,7 +455,7 @@ export default function Village(props: Props) {
             onClick={()=>privateEdit({shareNpcDefence:!secret?.shareNpcDefence})}>
             {secret?.shareNpcDefence?'ОЗ и КЗ NPC видны':'Скрыты ОЗ и КЗ NPC'}
           </button>}
-          <button aria-pressed={follow} title="Переводить камеру к участникам атаки"
+          <button aria-pressed={follow} title="Следить за атакой и за своим героем на пути от трактира к мосту"
             onClick={()=>{localStorage.setItem('everdoor.camera.follow',follow?'off':'on');setFollow(!follow)}}>
             <Glyph id="focus"/> Автофокус
           </button>
@@ -462,8 +496,8 @@ export default function Village(props: Props) {
       )}
       {editing && (
         <>
-          {!single && dock(tools, tool)}
-          {!single && (
+          {!single && !building && dock(tools, tool)}
+          {!single && !building && (
             <button className="ws-library" onClick={() => setPanel(panel === 'library' ? '' : 'library')}>
               ▤　Библиотека
             </button>
@@ -474,11 +508,24 @@ export default function Village(props: Props) {
               <button onClick={() => setPanel('library')}>Наборы</button>
             </div>
           )}
+          {panel==='houses'&&<Buildings close={clear} objects={()=>setPanel('objects')} shops={()=>setPanel('shops')}
+            items={doc.props.filter(o=>o.house)} edit={o=>choose([o],true)}
+            create={house=>choose([{...pieces(6,scene.segments.length?home:{x:990,y:980})[0]!,kind:'house',house}],true)}/>}
+          {building&&prop&&<Architect key={prop.id} prop={{...prop,house:building}} persisted={persisted} set={next=>select([next])}
+            close={clear} busy={busy} save={()=>commit(selected)} remove={()=>commit([])}
+            copy={()=>choose(transform(selected,{x:Math.min(1900,prop.x+160),y:prop.y},0,true),true)}/>}
+          {(panel==='interior'||panel==='shops') && <FurnitureTray initial={panel==='shops'?'Лавки':'Все'} close={clear} place={asset=>{
+            const elevation=asset==='Wheel'?2.1:asset==='ShelfStock'?.834:asset==='Sconce'?1.5:
+              ['Rack','Links','Garlic','Herbs','Stag','Crossing','Antlers','Mirror','Chart'].includes(asset)?1.25:0;
+            choose([{...pieces(6,scene.segments.length?home:{x:990,y:980})[0]!,kind:'crates',asset,elevation}],true);
+          }}/>}
           {panel === 'library' && (
             <aside className="ws-paper">
               <h2>
                 Библиотека <button onClick={clear}>×</button>
               </h2>
+              <button className="ed-house-open" onClick={()=>setPanel('houses')}>Дома и строительство · 49 модулей</button>
+              <button className="ford-open" onClick={()=>setPanel("interior")}>Интерьер · {Object.keys(furnitureBounds).length}</button>
               <input placeholder="Поиск" value={search} onChange={(e) => query(e.target.value)} />
               <div className="ws-row">
                 <button aria-pressed={!favorites} onClick={() => fav(false)}>
@@ -542,7 +589,7 @@ export default function Village(props: Props) {
               <button onClick={() => setPanel('objects')}>Отдельные предметы →</button>
             </aside>
           )}
-          {(single || panel === 'objects') && (
+          {!building&&(single || panel === 'objects') && (
             <div className="ws-shelf">{labels.slice(6).map((_, i) => artButton(i + 6))}</div>
           )}
           {panel === 'nature' && (
@@ -576,7 +623,7 @@ export default function Village(props: Props) {
               <p>Поставьте участок на землю. Соседние участки соединятся.</p>
             </aside>
           )}
-          {prop && panel !== 'save' && (
+          {prop && !building && panel !== 'save' && (
             <>
               {single && (
                 <div className="ws-rail">
@@ -603,7 +650,7 @@ export default function Village(props: Props) {
               {single && (
                 <aside className="ws-right">
                   <h2>
-                    {singles.includes(prop.kind)
+                    {prop.asset?furnitureLabels[prop.asset]:singles.includes(prop.kind)
                       ? labels[singles.indexOf(prop.kind) + 6]
                       : ((
                           { pine: 'Сосна', flowers: 'Цветы', rock: 'Валун', willow: 'Ива' } as Record<
@@ -613,7 +660,14 @@ export default function Village(props: Props) {
                         )[prop.kind] ?? 'Предмет')}
                     <button onClick={clear}>×</button>
                   </h2>
-                  {singles.includes(prop.kind) && <Art i={singles.indexOf(prop.kind) + 6} />}
+                  {prop.asset?<><Thumbnail asset={prop.asset} lit={prop.lit}/>
+                    {furnitureBounds[prop.asset].light && <button aria-pressed={prop.lit??true}
+                      onClick={()=>select([{...prop,lit:!(prop.lit??true)}])}>{prop.lit===false?'Зажечь':'Погасить'}</button>}
+                    <label>Высота · {prop.elevation??0} м
+                      <input type="range" min="0" max="4" step="0.01" value={prop.elevation??0}
+                        onChange={e=>select([{...prop,elevation:+e.target.value}])}/>
+                    </label>
+                  </>:singles.includes(prop.kind) && <Art i={singles.indexOf(prop.kind) + 6} />}
                   Материал
                   <div className="ws-row">
                     {['#c9ac76', '#657c47', '#993d31', '#355573'].map((c, i) => (
@@ -841,7 +895,7 @@ export default function Village(props: Props) {
                           min="-9999"
                           max="9999"
                           value={scores[t.id] ?? 0}
-                          onChange={(e) => score({ ...scores, [t.id]: +e.target.value })}
+                          onChange={(e) => setDraft({ base:draftBase, note, scores: { ...scores, [t.id]: +e.target.value } })}
                         />
                         <button
                           title={t.hidden ? 'Показать' : 'Скрыть'}
@@ -888,9 +942,13 @@ export default function Village(props: Props) {
                     placeholder="Заметка мастера"
                     maxLength={800}
                     value={note}
-                    onChange={(e) => setNote(e.target.value)}
+                    onChange={(e) => setDraft({ base:draftBase, scores, note:e.target.value })}
                   />
-                  <button onClick={() => privateEdit({ note, scores })}>Сохранить подготовку</button>
+                  {conflict && <div role="alert">Подготовку изменил другой мастер. Ваш черновик сохранён в этом окне.
+                    <button onClick={() => setDraft(undefined)}>Загрузить с сервера</button>
+                    <button onClick={() => setDraft({base:snapshot,note,scores})}>Оставить мои значения</button>
+                  </div>}
+                  <button disabled={busy || conflict} onClick={() => void action(savePreparation)}>Сохранить подготовку</button>
                   <small>В бой входят открытые фигуры и отмеченные скрытые. Запуск откроет их игрокам.</small>
                   {!ctl.active && (
                     <button
@@ -903,7 +961,7 @@ export default function Village(props: Props) {
                       Показать карту игрокам
                     </button>
                   )}
-                  <button className="ws-gold" disabled={busy || !targets.length} onClick={start}>
+                  <button className="ws-gold" disabled={busy || conflict || !ctl.active || !targets.length} onClick={start}>
                     {tracker?.active ? 'Перейти к бою' : 'Начать встречу'}
                   </button>
                 </>
@@ -1022,6 +1080,7 @@ export default function Village(props: Props) {
         photo={photo}
         overlay={full ? controls : null}
       />
+      {!full && ctl.active && <a className="ws-hero" href={`/hero.html?campaign=${board.spatialCampaignId}&scene=${board.sceneId}`} target="_blank" rel="noopener noreferrer" title="Выбрать героя или создать фигуру на активной карте">Мои герои ↗</a>}
       {!full && (
         <button className="ws-open" onClick={() => setFull(true)}>
           {gm ? '⚒ Мастерская' : '⚔ Игра'}

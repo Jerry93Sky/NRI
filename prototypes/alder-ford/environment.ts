@@ -10,27 +10,54 @@ const sphere=new T.DodecahedronGeometry(.5),tube=new T.CylinderGeometry(.5,.5,1,
 const pebble=new T.IcosahedronGeometry(.5,2);
 const flame=new T.ConeGeometry(.5,1,6);
 const tau=Math.PI*2;
-const platform=(o:WorldObject)=>o.kind==='bridge'||o.kind==='deck';
+const platform=(o:Pick<WorldObject,"kind">)=>o.kind==='bridge'||o.kind==='deck';
+// Small iron lanterns share the existing post batches. The pane is the
+// only emissive draw. Keep the entire fixture outside the walking lane.
+function pierLantern(k:Kit,x:number,z:number){
+  const iron='#362e26', brass='#bb8041';
+  k.add(x,.47,z,.052,.15,.052,iron,tube);
+  for(const [h,r] of [[.416,.09],[.436,.071],[.506,.058],[.53,.1],[.548,.147],[.713,.149],[.725,.168]] as const)
+    k.add(x,h,z,r,.016,r,h===.436||h===.713?brass:iron,tube);
+  k.add(x,.631,z,.104,.149,.104,'#ffb74b',undefined,0,0,0,true);
+  for(const s of [-1,1]){
+    k.add(x,.63,z+s*.053,.065,.088,.004,'#fff2a1',undefined,0,0,0,true);
+    k.add(x+s*.053,.63,z,.004,.088,.065,'#fff2a1',undefined,0,0,0,true);
+    for(const t of [-1,1]){
+      k.add(x+s*.054,.628,z+t*.054,.01,.17,.01,iron);
+      k.add(x,.635,z+s*.057,.005,.176,.005,iron,undefined,0,0,.60*t);
+      k.add(x+s*.057,.635,z,.005,.176,.005,iron,undefined,.60*t);
+    }
+  }
+  k.add(x,.768,z,.177,.09,.177,'#63523e',flame);
+  k.add(x,.816,z,.029,.045,.029,brass,sphere);
+}
 // Surface heights and rendered treads use the same local coordinates.
 const tread=.2, stairCount=5, stairHalfWidth=1.485;
 const stepTop=(rise:number, index:number)=>-rise*index/stairCount;
-function make(o:WorldObject,rise=0,omitPost?:(x:number,z:number)=>boolean){
+function make(o:Pick<WorldObject,"kind"|"hp"|"burning">,rise=0,omitPost?:(x:number,z:number)=>boolean,lit=false){
   const k=new Kit(),lamp=o.kind==='chandelier',bridge=o.kind==='bridge';
   const rim='#463026',gold='#e3af54';
   if(platform(o)){
     const half=bridge?2:1,depth=bridge?3:1;
-    const boards=half*14;
+    const boards=half*20;
     const width=half*2/boards;
     for(let i=0;i<boards;i++){
       const x=-half+width*(i+.5), y=-.049+k.rand()*.006;
       const wood=k.pick(o.burning?['#8e5536','#522e1d','#a67657']:['#dbc9b0','#cbc1b4','#fbf1dd','#d6d5d3','#f8e2c6']);
-      k.add(x,y,0,width-.004,.09,depth+.045*k.rand(),wood,oakBoard,.003*(k.rand()-.5),0,.017*(k.rand()-.5));
+      k.add(x,y,0,width-.005,.09,depth+.045*k.rand(),wood,oakBoard,.003*(k.rand()-.5),0,.017*(k.rand()-.5));
       for(const side of [-1,1]){
-        for(const pin of [-1,1])k.add(x+pin*.036,y+.046,side*(depth/2-.14),.016,.009,.016,'#3f372c',tube);
+        for(const pin of [-1,1])k.add(x+pin*.026,y+.046,side*(depth/2-.14),.016,.009,.016,'#3f372c',tube);
         if(k.rand()<.52)k.add(x+.035,y+.045,side*(depth/2-.14),.003,.003,k.rand()*.32,'#332621');
       }
     }
     if(bridge)for(const side of [-1,1]){
+      // Cross braces and iron straps face the current, below the walking surface.
+      for(let i=0;i<5;i++){
+        const x=-1.52+i*.76;
+        k.add(x,-.48,side*1.386,.94,.068,.084,'#87674e',oakBoard,0,0,i%2?.732:-.732);
+        k.add(x,-.182,side*1.47,.74,.035,.038,'#574033');
+        for(const pin of [-1,1])k.add(x+pin*.31,-.183,side*1.495,.024,.024,.017,'#9b866d',sphere);
+      }
       for(let j=0;j<stairCount;j++){
         const top=stepTop(rise,j), h=rise+top+.028, x=side*(2+(j+.5)*tread);
         k.add(x,top-h/2,0,tread,h,stairHalfWidth*2,'#ac9882',oakBoard);
@@ -50,6 +77,16 @@ function make(o:WorldObject,rise=0,omitPost?:(x:number,z:number)=>boolean){
         k.add(x,-.37,z,.113,1.55,.113,'#eddabe',oakBoard);
         k.add(x,.375,z,.126,.041,.126,'#6d5940',oakBoard);
         for(let l=0;l<4;l++)k.add(x,.286+l*.018,z,.168,.021,.168,l%2?'#9e7d51':'#d7ad76',tube);
+        if(bridge){
+          if(lit&&(j===0||j===bays))pierLantern(k,x,z);
+          // A separate end-grain cap with two dark iron pegs.
+          k.add(x,.401,z,.107,.011,.107,'#9b7955');
+          for(const d of [-1,1])k.add(x+.036*d,.409,z+.029*d,.011,.005,.011,'#3b3730',tube);
+          for(let m=0;m<6;m++){
+            const dz=side*(.08+k.rand()*.029);
+            k.add(x+k.rand()*.104-.052,.012,z+dz,.023,.023,.021,k.pick(['#899143','#697236','#775732']),sphere);
+          }
+        }
         for(const h of [-.118,.039]){
           k.add(x,h,z,.129,.054,.13,'#433c35');
           k.add(x,h,z+side*.067,.022,.022,.014,'#ae966d',sphere);
@@ -58,7 +95,7 @@ function make(o:WorldObject,rise=0,omitPost?:(x:number,z:number)=>boolean){
         for(let i=0;i<24;i++){
           const u=(i+.5)/24;
           k.add(x+span*u,.31-.091*Math.sin(u*Math.PI),z,.032,span/24+.009,.032,
-            i%2?'#a88252':'#e6c691',tube,0,0,Math.PI/2-Math.atan(.091*Math.PI/span*Math.cos(Math.PI*u)));
+            i%2?'#876747':'#ae9474',tube,0,0,Math.PI/2-Math.atan(.091*Math.PI/span*Math.cos(Math.PI*u)));
         }
       }
     }
@@ -148,27 +185,40 @@ function blaze(bridge:boolean){
 export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>number,original:T.Group,blank:boolean){
   let version=-1;
   let objects:WorldObject[]=[];
+  // With no server object the authored ford is scenery. Never invent an ID or
+  // substitute scenery for a destroyed bridge that still exists on the server.
+  const fixedX=3, fixedZ=2.5;
+  if(!blank){
+    const deck=make({kind:'bridge',hp:1,burning:false},deckHeight,undefined,true);
+    deck.position.set(fixedX,deckHeight,fixedZ);
+    original.add(deck);
+  }
+  function platformHeight(u:number,v:number,bridge:boolean,top:number){
+    if(u<=(bridge?2:1)&&v<=(bridge?1.5:.5))return top;
+    if(bridge&&v<=stairHalfWidth&&u>2&&u<=2+tread*stairCount)
+      return top+stepTop(rise(),Math.min(stairCount-1,Math.floor((u-2)/tread)));
+    return -Infinity;
+  }
   const coord=(n:number)=>n/2-15;
   function base(o:WorldObject){
     return o.kind==='bridge'&&!blank?deckHeight:ground(coord(o.x),coord(o.y))+(o.kind==='deck' ? .18 : o.kind==='bridge' ? .4 : 0);
   }
   const rise=()=>blank ? .4 : deckHeight;
   function floor(x:number,z:number){
-    let support=-Infinity, hole=-Infinity;
+    let support=!blank&&original.visible
+      ?platformHeight(Math.abs(x-fixedX),Math.abs(z-fixedZ),true,deckHeight):-Infinity;
+    let hole=-Infinity;
     for(const o of objects){
       if(!platform(o))continue;
       const dx=Math.abs(x-coord(o.x)),dz=Math.abs(z-coord(o.y));
       const u=o.across?dz:dx,v=o.across?dx:dz,bridge=o.kind==='bridge';
-      if(u<=(bridge?2:1)&&v<=(bridge?1.5:.5)){
-        if(o.hp)support=Math.max(support,base(o));
-        else hole=Math.max(hole,bridge&&!blank?waterHeight:ground(x,z)-.06);
-      }else if(o.hp&&bridge&&v<=stairHalfWidth&&u>2&&u<=2+tread*stairCount){
-        support=Math.max(support,base(o)+stepTop(rise(),Math.min(stairCount-1,Math.floor((u-2)/tread))));
-      }
+      if(o.hp)support=Math.max(support,platformHeight(u,v,bridge,base(o)));
+      else if(u<=(bridge?2:1)&&v<=(bridge?1.5:.5))hole=Math.max(hole,bridge&&!blank?waterHeight:ground(x,z)-.06);
     }
     return Number.isFinite(support)?support:Number.isFinite(hole)?hole:ground(x,z);
   }
-  rainLight.piers.value.z=0;
+  rainLight.across.value=0;
+  rainLight.piers.value.set(fixedX,fixedZ,blank?0:1);
   const roots=new Map<string,T.Group>();
   const falling=new Map<string,number>();
   function clear(){
@@ -186,15 +236,17 @@ export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>numbe
     flight=version>=0?state.flight:undefined;travel=0;
     objects=state.objects;version=state.version;
     const ford=objects.find(o=>o.kind==='bridge'&&o.hp);
+    rainLight.across.value=ford?.across?1:0;
     rainLight.piers.value.set(ford?coord(ford.x):0,ford?coord(ford.y):0,ford&&!blank?1:0);
-    original.visible=!objects.some(o=>o.kind==='bridge');
+    original.visible=!blank&&!objects.some(o=>o.kind==='bridge');
+    if(original.visible)rainLight.piers.value.set(fixedX,fixedZ,1);
     for(const o of objects){
       const lamp=o.kind==='chandelier',g=new T.Group();
       const x=coord(o.x),z=coord(o.y);
       const dropping=!o.hp&&before.some(a=>a.id===o.id&&a.hp);
       if(dropping)falling.set(o.id,0);
       if(o.hp||lamp||dropping){
-        const body=make(o,rise(),(u,v)=>floor(x+(o.across?v:u),z+(o.across?-u:v))>base(o)+.005);
+        const body=make(o,rise(),(u,v)=>floor(x+(o.across?v:u),z+(o.across?-u:v))>base(o)+.005,o===ford&&!blank);
         body.name='body';g.add(body);
         if(lamp)body.scale.setScalar(.68);
         if(lamp&&!o.hp&&!dropping)body.rotation.z=.23;
@@ -231,7 +283,7 @@ export function environmentLayer(scene:T.Scene,ground:(x:number,z:number)=>numbe
       roots.set(o.id,g);scene.add(g);
     }
     if(flight){
-      const g=make({...flight.to,id:flight.id,kind:flight.kind,burning:false,hp:1,across:false});
+      const g=make({kind:flight.kind,burning:false,hp:1});
       roots.set('flight',g);scene.add(g);
     }
   }

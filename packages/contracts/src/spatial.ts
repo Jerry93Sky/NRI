@@ -1,3 +1,7 @@
+import { inInn, innFixtures, innTables, stairWell } from '#inn';
+import { furnitureBounds } from '#furniture-bounds';
+export { furnitureBounds };
+export type Furniture = keyof typeof furnitureBounds;
 import { z } from 'zod';
 import { obstacleKindSchema, type ScenePoint } from '@nri/contracts/geometry';
 
@@ -35,6 +39,41 @@ export function spatialScale(gridSize: number, unitsPerCell: number) {
   };
 }
 const position = z.strictObject({ x: z.number().min(0).max(16384), y: z.number().min(0).max(16384) });
+export const extensionModules={
+  Gallery:'Галерея',HalfRidge:'Часть конька',HalfSlope:'Полускат',HerbBox:'Цветочный ящик',Jetty:'Вынос этажа',
+  LeanEnd:'Боковой торец',LeanSlope:'Односкатная крыша',Oriel:'Эркер',OrielHood:'Козырёк эркера',OrielKnees:'Опоры эркера',
+  OutsideStair:'Наружная лестница',RidgeT:'Стык конька',Shutters:'Ставни',ValleyL:'Левая ендова',ValleyR:'Правая ендова'
+} as const;
+export const moduleLabels={
+  ...extensionModules,
+  Floor:'Основание',Brace:'Глухая стена',Window:'Окно',StoneWindow:'Каменное окно',Entry:'Проём',DoorLeaf:'Створка',Post:'Угол',
+  Deck:'Перекрытие',HalfDeck:'Половина настила',UpperBrace:'Стена мансарды',UpperWindow:'Верхнее окно',UpperEntry:'Верхний проём',
+  UpperPost:'Верхний угол',Landing:'Площадка',Guard:'Перила',Stairs:'Лестница',Balcony:'Балкон',
+  Slope:'Скат',Copings:'Конёк',Gable:'Фронтон',Verge:'Край кровли',Flue:'Дымовая труба',Dormer:'Слуховое окно',Lichen:'Мох',
+  Porch:'Крыльцо',Steps:'Ступени',Arcade:'Аркада',Counter:'Прилавок',Cloth:'Ткань',Ivy:'Плющ',Vine:'Лоза',Flowers:'Цветы',Bench:'Скамья',Cask:'Бочка'
+} as const;
+export type ModuleName=keyof typeof moduleLabels;
+const axis=z.number().min(-20).max(20);
+const factor=z.number().min(.1).max(2);
+export const housePartSchema=z.strictObject({
+  module:z.enum(Object.keys(moduleLabels) as [ModuleName,...ModuleName[]]),
+  xyz:z.tuple([axis,axis,z.number().min(0).max(10)]),
+  yaw:z.number().min(-360).max(360),
+  layer:z.enum(['Ground','Upper','Roof','Garden']),
+  scale:z.tuple([factor,factor,factor]).optional(),
+});
+export type HousePart=z.infer<typeof housePartSchema>;
+export const houseSchema=z.strictObject({
+  title:z.string().trim().min(1).max(48),
+  parts:z.array(housePartSchema).min(1).max(160),
+  view:z.enum(['full','open','ground']),
+});
+export type House=z.infer<typeof houseSchema>;
+export const buildingScale=.56;
+export function housePoint(p:{x:number;y:number;scale:number;angle:number},x:number,y:number){
+  const a=p.angle*Math.PI/180,k=buildingScale*p.scale;
+  return {x:p.x/32+k*(x*Math.cos(a)+y*Math.sin(a)),y:p.y/32+k*(x*Math.sin(a)-y*Math.cos(a))};
+}
 const prop = z.strictObject({
   id: z.uuid(),
   group: z.uuid(),
@@ -72,10 +111,16 @@ const prop = z.strictObject({
   scale: z.number().min(0.35).max(2),
   coverWidth: z.number().min(0).max(8).optional(),
   material: z.int().min(0).max(3),
-});
+  house: houseSchema.optional(),
+  asset: z.enum(Object.keys(furnitureBounds) as [Furniture,...Furniture[]]).optional(),
+  lit: z.boolean().optional(),
+  elevation: z.number().min(0).max(4).optional(),
+}).refine(p=>!p.house||(p.kind==='house'&&!p.asset)).refine(p => p.asset ? p.kind === 'crates' && (p.lit === undefined || furnitureBounds[p.asset].light)
+                       : p.lit === undefined && p.elevation === undefined);
 const props = z
   .array(prop)
   .max(256)
+  .refine(rows=>rows.reduce((n,p)=>n+(p.house?.parts.length??0),0)<=640)
   .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length);
 export const atmosphereSchema = z.strictObject({
   time: z.enum(['dawn','day','sunset','night']),
@@ -110,6 +155,11 @@ export const studioSchema = z.strictObject({
     })
     .optional(),
 });
+export const studioStartSchema = z.strictObject({
+  revision: z.int().nonnegative(),
+  reveal: z.array(z.strictObject({ id: z.uuid(), expectedVersion: z.int().positive() })).max(24),
+});
+export type StudioStart = z.infer<typeof studioStartSchema>;
 export type Studio = z.infer<typeof studioSchema>;
 export type Prop = Studio['props'][number];
 // Width is in unscaled five-foot cells. Village Studio uses 32 pixels per cell.
@@ -126,7 +176,13 @@ export const worldObjectSchema=point.extend({
   id:z.uuid(),kind:environmentKind,hp:z.int().min(0).max(6),burning:z.boolean(),across:z.boolean(),
 });
 export type WorldObject=z.infer<typeof worldObjectSchema>;
+export * from '#inn';
+const treasure=z.enum(['book','bottle']);
 export const environmentSchema=z.strictObject({
+  upstairs:z.array(z.uuid()).optional(),
+  seated:z.record(z.uuid(),z.int().min(0).max(7)).optional(),
+  loot:z.array(treasure).max(2).optional(),
+  inn:z.strictObject({hearth:z.boolean(),chest:z.boolean(),candles:z.boolean()}).optional(),
   flight:z.strictObject({id:z.uuid(),kind:environmentKind,from:point,to:point}).optional(),
   version:z.int().nonnegative(),objects:z.array(worldObjectSchema).max(96),
   held:z.array(z.strictObject({id:z.uuid(),kind:environmentKind,tokenId:z.uuid(),version:z.int()})),
@@ -136,6 +192,10 @@ export type Environment=z.infer<typeof environmentSchema>;
 const stamp={version:z.int().nonnegative()};
 const actor={...stamp,tokenId:z.uuid(),tokenVersion:z.int().positive()};
 export const environmentCommand=z.discriminatedUnion('op',[
+  z.strictObject({...actor,op:z.enum(['ascend','descend','stand'])}),
+  z.strictObject({...actor,op:z.literal('sit'),seat:z.int().min(0).max(7)}),
+  z.strictObject({...actor,op:z.literal('loot'),kind:treasure}),
+  z.strictObject({...actor,op:z.literal('inn'),fixture:z.enum(['hearth','chest','candles'])}),
   z.strictObject({...stamp,op:z.literal('place'),kind:environmentKind,point,across:z.boolean()}),
   z.strictObject({...stamp,op:z.enum(['restore','remove']),id:z.uuid()}),
   z.strictObject({...stamp,op:z.literal('tick')}),
@@ -174,7 +234,28 @@ export type CombatAim={
   source:string;selected?:string|undefined;normal:number;limit:number;bonus:number;critical:number;
   advantage:boolean;disadvantage:boolean;unseen:string[];
 };
+const choice = (max:number) => z.int().min(0).max(max);
+export const heroLookSchema = z.strictObject({
+  gender:choice(1),race:choice(5),skin:choice(4),eyes:choice(4),face:choice(5),cut:choice(6),
+  hair:choice(6),cloth:choice(6),outfit:choice(6),circlet:choice(1),
+  // Older character_looks records have no sculpt or body offsets.
+  stature:choice(10).optional(), build:choice(10).optional(),
+  cheeks:choice(10).optional(),jaw:choice(10).optional(),chin:choice(10).optional(),
+  nose:choice(10).optional(),lips:choice(10).optional(),brows:choice(10).optional(),
+  trim:choice(4).optional(),style:choice(12).optional(),custom:choice(15).optional(),
+});
+export type HeroLook = z.infer<typeof heroLookSchema>;
+export const heroCommandSchema = z.discriminatedUnion('action',[
+  z.strictObject({action:z.literal('create'),name:z.string().trim().min(1).max(48).regex(/^[^\p{Cc}\p{Cs}]+$/u),
+    notes:z.string().max(512).regex(/^[^\0\p{Cs}]*$/u),look:heroLookSchema}),
+  z.strictObject({action:z.literal('save'),characterId:z.uuid(),revision:z.int().nonnegative(),look:heroLookSchema}),
+]);
+export const heroListSchema = z.object({
+  viewer:z.uuid(),heroes:z.array(z.object({id:z.uuid(),name:z.string(),manual:z.boolean(),
+    revision:z.int().nonnegative(),look:heroLookSchema.nullable()})),
+});
 export const spatialSceneSchema = z.strictObject({
+  looks:z.record(z.uuid(),heroLookSchema).optional(),
   combat:z.array(combatUnitSchema).optional(),
   environment:environmentSchema.optional(),
   studio: studioSchema.optional(),
@@ -193,3 +274,44 @@ export const spatialSceneSchema = z.strictObject({
     .max(2048),
 });
 export type SpatialScene = z.infer<typeof spatialSceneSchema>;
+
+// Dusk's original dining set and room use a larger visual scale than the village.
+// A server cell spans half a render unit. Gameplay distances remain in scene units.
+export function furnishingScale(p: Pick<Prop,'x'|'y'>, hasInn:boolean){
+  return hasInn && inInn({x:p.x/32,y:p.y/32}) ? 1 : .56;
+}
+function footprint(x:number,y:number,w:number,h:number,angle=0){
+  const c=Math.cos(angle*Math.PI/180), s=Math.sin(angle*Math.PI/180);
+  const contains=(a:number,b:number)=>Math.abs((a-x)*c+(b-y)*s)<w && Math.abs((b-y)*c-(a-x)*s)<h;
+  const corners=([[-w,-h],[w,-h],[w,h],[-w,h]] as const).map(([u,v])=>({
+    x:32*(x+u*c-v*s),y:32*(y+u*s+v*c)
+  }));
+  return {contains,corners};
+}
+export function furnitureFootprints(props: Prop[], hasInn:boolean) {
+  const fixtures=hasInn?[...Object.values(innFixtures),...innTables,stairWell].map(f=>
+    footprint(f.x,f.y,f.halfX,f.halfY)):[];
+  for(const p of props){
+    if(p.house){
+      for(const {module:m,xyz:[x,y],yaw,layer,scale} of p.house.parts){
+        if(layer==='Roof'||layer==='Upper')continue;
+        const rad=yaw*Math.PI/180;
+        const add=(offset:number,w:number,h:number)=>{
+          const k=p.scale*buildingScale;
+          const dx=offset*(scale?.[0]??1);
+          const center=housePoint(p,x+Math.cos(rad)*dx,y+Math.sin(rad)*dx);
+          fixtures.push(footprint(center.x,center.y,k*w*(scale?.[0]??1),k*h*(scale?.[1]??1),p.angle-yaw));
+        };
+        if(m==='Entry'){add(-.82,.18,.14);add(.82,.18,.14)}
+        else if(m==='DoorLeaf')add(.64,.64,.06);
+        else if(m==='Brace'||m==='Window'||m==='StoneWindow')add(0,1,.14);
+        else if(m==='Post')add(0,.12,.12);
+      }
+      continue;
+    }
+    if(!p.asset || ['Carpet','Runner','Hide'].includes(p.asset) || (p.elevation??0)>=1.9) continue;
+    const size=furnitureBounds[p.asset], scale=p.scale*furnishingScale(p,hasInn);
+    fixtures.push(footprint(p.x/32,p.y/32,size.width*scale/2,size.depth*scale/2,p.angle));
+  }
+  return fixtures;
+}

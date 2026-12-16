@@ -1,3 +1,5 @@
+import { weightTransfer } from './player-motion';
+import { fitHead } from './player-sculpt';
 import { footTarget, angles, groundDelta } from './footing';
 import { cloth, robes } from './creature-finery';
 import type { CreatureLook } from './powers';
@@ -42,10 +44,12 @@ function travellingHood(face:Kit, dye:string) {
   geo.setIndex(indices);geo.computeVertexNormals();
   face.add(0,0,0,1,1,1,'#ffffff',geo);
 }
-export function traveller(i: number, look?: CreatureLook, player=false) {
+export function traveller(i:number,look?:CreatureLook,player=false,preview?:{male:boolean;cut:number;outfit?:number;costume:typeof import('./player-costume').tailor}){
+  const playerMale=preview?.male,cut=preview?.cut,costume=preview?.costume;
+  const male=playerMale??(i===1);
   const dyes:Record<string,string>={bell:'#185344',witch:'#543058',dew:'#286571',reed:'#575737',yan:'#344b61',ruta:'#873d2c',mira:'#503054'};
   const cloak = player ? (dyes[look??['mira','yan','ruta'][i]]??'#185344') : look ? cloth[look] : ['#69222a', '#293945', '#495636'][i],
-    figure = anatomy(i === 1),
+    figure=anatomy(male),
     linen = i === 2 ? '#f8ddaf' : '#826747';
   const root = new T.Group();
   const parts = new Map<T.Bone, Kit>();
@@ -299,7 +303,7 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
   }
   parts.set(body, dress);
   head.scale.set(0.88, 0.7, 0.779);
-  const faceKit = portraitKit(i === 1, i === 2);
+  const faceKit = portraitKit(male, playerMale === undefined && i === 2, cut);
   const sway = joint(body, 0, 0.446, 0.14);
   if (look && !player) {
     const charms = new Kit();
@@ -336,12 +340,16 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
     dress.add(.097,.345,.265,.054,.054,.022,'#408578',oval);
   }
   parts.set(head, faceKit);
-  if (i !== 2 || player) parts.set(cape, mantle(cloak, player?'#ffcd70':trim));
+  if (preview?.outfit !== 6 && (i !== 2 || player || costume)) parts.set(cape, mantle(costume?'#742338':cloak, player||costume?'#ffcd70':trim,!!costume||player));
+  // Place the knee at the sculpted patella, preserving ankle height and IK reach.
+  const hipOffset = costume ? .065 : 0;
+  const reach = .697 + hipOffset;
+  const upperLeg = costume ? hipOffset + (male ? .318 : .309) : .365;
   const limbs = [-1, 1].map((side) => {
-    const thigh = joint(pelvis, 0.107 * side, 0, 0),
-      shin = joint(thigh, 0, -0.365, 0),
-      foot = joint(shin, 0, -0.332, 0);
-    const arm = joint(body, side * (i === 1 ? 0.238 : 0.217), 0.434, 0),
+    const thigh = joint(pelvis, 0.107 * side, hipOffset, 0),
+      shin = joint(thigh, 0, -upperLeg, 0),
+      foot = joint(shin, 0, upperLeg - reach, 0);
+    const arm = joint(body, side * (male ? 0.238 : 0.217), 0.434, 0),
       fore = joint(arm, 0, -0.312, 0);
     const a = new Kit(),
       b = new Kit(),
@@ -481,10 +489,11 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
     parts.set(fore, d);
     return { thigh, shin, foot, arm, fore, side };
   });
+  const articulation=costume?.(parts, body, limbs, male, i === 2,preview?.outfit,cut===2);
   bindFigure(
     root,
     parts,
-    i === 1,
+    male,
     figure.body,
     [
       pelvis,
@@ -495,10 +504,14 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
         .reverse()
         .flatMap(({ thigh, shin, arm, fore }) => [thigh, shin, arm, fore]),
     ],
-    i === 2,
-    i + ':' + (look ?? 'base') + (player?':traveller':''),
+    playerMale === undefined && i === 2,
+    i +
+      ':' +
+      (look ?? 'base') +
+      (player?':traveller':playerMale === undefined ? '' : ':player:' + Number(!!costume) + ':' + male + ':' + cut + ':' + preview?.outfit),
   );
-  root.scale.set(i === 1 ? 0.815 : 0.721, i === 1 ? 1.134 : 1.069, 0.822);
+  root.scale.set(male ? 0.815 : 0.721, male ? 1.134 : 1.069, 0.822);
+  if (player || playerMale !== undefined) fitHead(head,root,male);
   if (!player && look === 'bell') {
     root.scale.x *= 1.13;
     root.scale.z *= 1.07;
@@ -506,11 +519,21 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
   if (look === 'reed') root.scale.y *= 0.95;
   root.rotation.y = i === 1 ? -0.65 : -0.17;
   root.add(contact(0.99, 0.74));
+  const soles=limbs.map(()=>{
+    const shade=contact(.39,.55);
+    root.add(shade);
+    return shade;
+  });
+  const balance = costume || player ? weightTransfer() : undefined;
+  let drape=0, twist=0, banking=0, lookAhead=0;
   let phase = 0,
     walk = 0,
     heading = root.rotation.y;
   return {
     root,
+    head,
+    chest: articulation?.chest ?? body,
+    limbs,
     update(time: number, dt: number, distance: number, dir: number | undefined) {
       const {
         down = 0,
@@ -528,12 +551,20 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
       } = root.userData;
       if (dir !== undefined) heading = dir;
       else if (face !== undefined) heading = face;
-      root.rotation.y +=
-        Math.atan2(Math.sin(heading - root.rotation.y), Math.cos(heading - root.rotation.y)) *
-        (1 - Math.exp(-dt * 17));
-      const cadence = look === 'bell' ? 3.69 : look === 'reed' ? 4.15 : 4.02;
+      const street=!!root.userData.strideScale&&!combat&&!down&&!root.userData.seat;
+      const yaw=Math.atan2(Math.sin(heading-root.rotation.y),Math.cos(heading-root.rotation.y));
+      root.rotation.y+=yaw*(1-Math.exp(-dt*(street?10:17)));
+      // Turn the gaze first and bank towards the new heading, then settle.
+      const turn=street&&distance>0?T.MathUtils.clamp(yaw,-1.2,1.2):0;
+      banking=T.MathUtils.damp(banking,turn,8,dt);
+      lookAhead=T.MathUtils.damp(lookAhead,turn,23,dt);
+      root.userData.lookAhead=lookAhead;
+      // Angular advance per metre. At cruising speed the enlarged rigs
+      // take just over four steps a second, with a short running flight.
+      const cadence = root.userData.strideScale ? 2.06 : look === 'bell' ? 3.69 : look === 'reed' ? 4.15 : 4.02;
       phase += distance * cadence;
-      walk = T.MathUtils.damp(walk, distance > 0 ? 1 : 0, 15, dt);
+      const pace=street?T.MathUtils.smoothstep(distance/Math.max(.001,dt),0,4.6):Number(distance>0);
+      walk=T.MathUtils.damp(walk,pace,street?(pace>walk?18:12):15,dt);
       const breath = (1 - down) * Math.sin(time * (2.35 + style * 0.45) + i * 2 + style * 4);
       const guard = combat && root.userData.signature === 'heal',
         heavy = combat && root.userData.signature === 'blast';
@@ -554,8 +585,10 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
       head.rotation.x = -0.32 + 0.022 * breath;
       head.rotation.y = (i === 1 ? 0.11 : -0.09) + 0.13 * Math.sin(time * 0.85 + i);
       cape.rotation.z = 0.049 * Math.sin(phase) * walk + 0.018 * breath;
-      cape.rotation.y = -body.rotation.y * 0.65;
-      cape.rotation.x = walk * (0.31 + 0.075 * Math.cos(2 * phase)) + 0.035 * breath;
+      twist=T.MathUtils.damp(twist,-body.rotation.y*.65+.26*swing-.17*block,11,dt);
+      cape.rotation.y = twist;
+      drape=T.MathUtils.damp(drape,walk*(.35+.09*Math.cos(2*phase))+.17*cast+.14*recoil+.08*swing,walk>.5?14:6,dt);
+      cape.rotation.x = drape + .035*breath;
       pelvis.position.y =
         T.MathUtils.lerp(
           pelvis.position.y,
@@ -604,7 +637,62 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
       body.rotation.y += 0.21 * roll * bendKnee;
       const support =
         1 - T.MathUtils.smoothstep(Math.max(down * 2, block, windup, lunge, recoil, evade), 0, 0.76);
-      const targets = limbs.map(({ side }) => footTarget(root, side, phase, walk, brace, cadence));
+      const gaze=(root.userData.glance??0)*idle*support*(combat?0:1);
+      body.rotation.y+=.36*gaze;
+      head.rotation.y+=.63*gaze;
+      head.rotation.x+=.048*Math.abs(gaze)*Math.sin(3.1*time+i);
+      if(root.userData.strideScale){
+        const air=1-down;
+        cape.rotation.z+=air*(.045*Math.sin(time*2.35+i)+.022*Math.cos(4.3*time));
+        cape.rotation.x+=air*(.055+.033*Math.sin(time*2.12+i));
+        body.rotation.x+=.087*walk*support;
+        head.rotation.x-=.06*walk*support;
+      }
+      if(street){
+        body.rotation.z-=banking*.185*walk;
+        body.rotation.y+=banking*.18;
+        head.rotation.y+=lookAhead*.39-banking*.13;
+        head.rotation.z=banking*.087;
+        // Stabilise the eyes as the pelvis rises and the chest twists.
+        head.rotation.x-=.012*walk*Math.cos(phase*2-.25);
+        pelvis.rotation.z+=.039*walk*Math.sin(phase+.18);
+        body.rotation.z-=.026*walk*Math.sin(phase+.18);
+      }
+      const motion=balance?.(dt,phase,walk,support,breath);
+      // Transfer weight over one planted foot. Fade out before locomotion,
+      // impact, sitting, casting and the combat stance take over.
+      const stance=root.userData.rest;
+      const ease=stance&&!combat?idle*support*(1-(root.userData.sitting??0))*(1-cast):0;
+      const leadSide=stance==='trail'?-1:1;
+      const hipShift=leadSide*ease*(.035+.01*Math.sin(.82*time+i));
+      if(ease){
+        body.rotation.y+=leadSide*ease*(.225+.053*breath);
+        body.rotation.z+=hipShift*.92;
+        head.rotation.y-=leadSide*ease*.17;
+        head.rotation.x-=.09*ease;
+      }
+      if(motion){
+        motion.shift+=hipShift;
+        pelvis.position.x+=motion.shift;
+        body.rotation.z+=motion.lean;
+        body.rotation.y=body.rotation.y-.097*Math.sin(phase)*walk+motion.turn;
+        body.rotation.x+=motion.tilt;
+        head.rotation.x-=.62*motion.tilt;
+        head.rotation.y-=.53*motion.turn;
+      }
+      const targets = limbs.map(({ side }) => footTarget(root, side, phase, walk, brace+.39*ease, cadence));
+      for(let j=0;j<targets.length;j++){
+        const sole=soles[j], target=targets[j];
+        const x=limbs[j].side*.107+target.lateral,z=target.depth+.044;
+        if(motion){
+          // Keep the planted ankle at its sampled world point as weight transfers.
+          target.lateral-=motion.shift;
+          target.maxY=target.y-hipOffset+Math.sqrt(Math.max(0,(reach-.003)**2-target.depth**2-target.lateral**2));
+        }
+        sole.visible=down<.5;
+        sole.position.set(x,groundDelta(root,x,z)+.011,z);
+        sole.rotation.x=-Math.PI*.5+target.pitch;
+      }
       pelvis.position.y = T.MathUtils.lerp(
         pelvis.position.y,
         Math.min(pelvis.position.y, targets[0].maxY, targets[1].maxY),
@@ -616,14 +704,36 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
         thigh.rotation.x = -0.52 * stride - bend * 0.42 + side * 0.105 * (1 - walk);
         thigh.rotation.z = side * 0.095 * (1 - walk);
         shin.rotation.x = bend;
-        arm.rotation.x = 0.48 * stride + 0.04 * breath + side * 0.105 * (1 - walk);
-        arm.rotation.z = side * (0.081 + 0.019 * breath);
-        fore.rotation.x = -0.33 - 0.22 * walk - 0.15 * side;
+        if(motion)arm.rotation.y=0;
+        arm.rotation.x = motion
+          ? side*(.41*motion.arm+.09*idle)+.04*breath+.055*walk
+          : .48*stride+.04*breath+side*.105*(1-walk);
+        arm.rotation.z = side * ((costume ? .136 : .081) + 0.019 * breath);
+        fore.rotation.x = motion ? -.27 - .14*walk -.09*side - .11*side*motion.arm : -.33-.22*walk-.15*side;
         arm.rotation.x -= ranged * (side > 0 ? 1.38 : 0.76);
         fore.rotation.x -= side < 0 ? ranged * 1.6 : 0;
         arm.rotation.x -= cast * 1.52 + block * 0.76 + swing * (side > 0 ? 1.91 : -0.45);
         arm.rotation.z += side * (cast * 0.54 + recoil * 0.35);
         fore.rotation.x -= block * 1.31 + cast * 0.42;
+        if(root.userData.strideScale&&motion){
+          fore.rotation.x-=.54*walk*support;
+          // Opposite arm leads the contacting foot. Delay the wrist slightly.
+          arm.rotation.x+=side*(.43*Math.cos(phase-.82)*walk-.22*motion.arm)*support;
+          fore.rotation.x-=.135*side*walk*Math.cos(phase-1.11)*support;
+          arm.rotation.y-=side*.18*walk*support;
+        }
+        if(ease && motion){
+          if(side===leadSide){
+            const strap=stance==='trail';
+            arm.rotation.x+=ease*(strap?.055:.12);
+            arm.rotation.z+=side*ease*(strap?.13:.21);
+            arm.rotation.y-=side*ease*(strap?.53:.54);
+            fore.rotation.x-=ease*(strap?.51:.56);
+          }else{
+            arm.rotation.x-=ease*.15;
+            fore.rotation.x-=ease*.17;
+          }
+        }
         const lead = side > 0;
         thigh.rotation.x -=
           0.62 * bendKnee + 0.34 * windup + brace * (lead ? 0.38 : 0.13) + lunge * (lead ? 0.68 : -0.35);
@@ -656,7 +766,7 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
           arm.rotation.x += side * (0.28 * idle + 0.52 * cast);
           fore.rotation.x -= lead ? 0.78 * idle : 0.12 * idle;
         }
-        const ik = angles(targets[lead ? 1 : 0], pelvis.position.y);
+        const ik = angles(targets[lead ? 1 : 0], pelvis.position.y + hipOffset, upperLeg, reach);
         thigh.rotation.x = T.MathUtils.lerp(
           thigh.rotation.x - 0.22 * down * (side === roll ? 1 : 0.13),
           ik.thigh,
@@ -671,14 +781,27 @@ export function traveller(i: number, look?: CreatureLook, player=false) {
         foot.rotation.x = T.MathUtils.lerp(0.27 * down, ik.ankle, support);
         foot.rotation.z = -ik.roll * support;
         if (down) {
-          const idealKick = Math.acos(T.MathUtils.clamp((pelvis.position.y - 0.085) / 0.697, 0, 1));
+          const idealKick = Math.acos(T.MathUtils.clamp((pelvis.position.y + hipOffset - 0.085) / reach, 0, 1));
           const bend = Math.max(0, idealKick + pelvis.rotation.x);
           thigh.rotation.x = Math.min(thigh.rotation.x, -bend - shin.rotation.x * 0.53 - 0.06 * bendKnee);
           arm.rotation.x += 0.45 * fall;
         }
+        const sit=root.userData.sitting??0;
+        if(sit>0.001){
+          thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,-1.47,sit);
+          thigh.rotation.z=T.MathUtils.lerp(thigh.rotation.z,side*.14,sit);
+          shin.rotation.x=T.MathUtils.lerp(shin.rotation.x,1.51,sit);
+          foot.rotation.x*=1-sit;
+          arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.4,sit);
+          fore.rotation.x=T.MathUtils.lerp(fore.rotation.x,-.88,sit);
+        }
         arm.rotation.x += side * 0.46 * bendKnee;
         arm.rotation.z += side * (0.54 * bendKnee + 0.31 * down * (side === roll ? 1 : 0.25));
       }
+      if(root.userData.sitting)pelvis.position.y=T.MathUtils.lerp(pelvis.position.y,.66,root.userData.sitting);
+      const effort=Math.max(block,swing,windup,ranged);
+      articulation?.fingers(time,walk,phase,effort,cast,down);
+      articulation?.pose(walk,phase,breath,Math.max(effort,cast),down,cast,block);
     },
   };
 }

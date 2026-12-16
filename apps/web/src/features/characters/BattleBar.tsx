@@ -1,5 +1,5 @@
 import { StealthPanel, type ShowZones, type StealthControls } from './Stealth';
-import { TurnEconomy, turnInfo, type TurnControls } from './TurnEconomy';
+import { TurnEconomy, turnInfo, type WalkControl, type TurnControls } from './TurnEconomy';
 import { spellArt } from './spellArt';
 import { paint, symbol } from './actionArt';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +14,8 @@ import '../tabletop/regalia/table.css';
 export type BattleControls = {
   showZones?:ShowZones; stealth?:StealthControls;
   turnVersion:number;
+  spatial?:boolean;
+  walk?:WalkControl;
   turn?:TurnControls;
   portrait?: string | null | undefined;
   maximum?: unknown;
@@ -46,7 +48,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
   const [pins,setPins] = useState(() => storage ? read(storage+'-pins') : []);
   const [page,setPage] = useState(0);
   const [tip,setTip] = useState('');
-  const [mini,setMini] = useState(false);
+  const [mini,setMini] = useState(!storage && !controls.spatial);
   const [width,setWidth] = useState(600);
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef('');
@@ -113,17 +115,34 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
       if(e.key==='Escape'){setTip('');close();return}
       if(!/^[0-9]$/.test(e.key))return;
       const slot=row[(Number(e.key)||10)-1];
-      if(slot){e.preventDefault();setTip('');choose(slot)}
+      if(slot){e.preventDefault();setTip('');selectAction(slot)}
     }
     window.addEventListener('keydown',keys);
     return ()=>window.removeEventListener('keydown',keys);
   });
+  const walk=controls.walk;
+  const budget=walk?.budget;
+  const economyState=controls.turn?.state;
+  const available=economyState?Math.max(0,economyState.speed+economyState.dash-economyState.moved):undefined;
+  useEffect(()=>{
+    budget?.(available);
+    return ()=>budget?.(undefined);
+  },[budget,available]);
+  function selectAction(slot:Slot){
+    if(walk?.active)walk.toggle();
+    choose(slot);
+  }
+  const startWalk=()=>{
+    setTip('');
+    close();
+    walk?.toggle();
+  };
   const utility = (id:number,label:string,run:()=>void,disabled=false)=>
     <button className="r7-art utility" style={paint(id)} aria-label={label} title={label} disabled={disabled} onClick={run}/>;
   return <div ref={root} className={'r7-bar'+(mini?' mini':'')} role="region" aria-label={local('Быстрые действия','Hotbar')}>
 
     {!mini&&<Seals controls={controls} name={name} hp={hp} ru={ru}/>}
-    {controls.turn&&!mini&&<TurnEconomy turn={controls.turn} ru={ru} busy={busy} filter={price}
+    {controls.turn&&!mini&&<TurnEconomy walk={walk} onWalk={startWalk} turn={controls.turn} ru={ru} busy={busy} filter={price}
       choose={key=>{setPrice(v=>v===key?'':key);setFilter(0);setPage(0);setTip('');close()}}/>}
     {hover&&!mini&&<div role="tooltip" id="r7-tip"><i className="r7-art" style={paint(hover.icon)}/>
       <strong>{hover.label}</strong>{economy(hover)&&<div className="r71-cost" data-cost={economy(hover)?.key}>{economy(hover)?.label}</div>}<p>{hover.detail}</p>{hover.cost&&<b>{hover.cost}</b>}
@@ -134,6 +153,8 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
     <div className="r7-tabs">
       <strong title={name}>{name}</strong>
       {!mini&&typeof hp==='number'&&<small className="r7-health">♥ {hp}</small>}
+      {!mini&&walk&&!combat&&<button type="button" className="r7-walk" disabled={busy||walk.locked}
+        onClick={startWalk} aria-pressed={walk.active}>{local('Идти','Move')}</button>}
       {!mini&&!!slots.length&&labels.map((label,i)=>(!i||i===5||slots.some(s=>s.group===i))&&
         <button key={i} aria-pressed={!price&&i===filter} aria-label={i===5?local('Избранное','Favorites'):label}
           onClick={()=>{setPrice('');setFilter(i);setPage(0);setTip('');close()}}>{label}</button>)}
@@ -159,7 +180,7 @@ export function BattleBar({ controls, ru, translated, actions, cards, values, st
           if(e.key.toLowerCase()==='f'){e.preventDefault();pin(s.id)}}}
         onDragStart={e=>{drag.current=s.id;e.dataTransfer.setData('application/x-everdoor-action',s.id);setTip('')}}
         onDragEnd={()=>{drag.current=''}} onDragOver={e=>{if(drag.current)e.preventDefault()}}
-        onDrop={e=>{e.preventDefault();move(drag.current,s.id)}} onClick={()=>{setTip('');choose(s)}}>
+        onDrop={e=>{e.preventDefault();move(drag.current,s.id)}} onClick={()=>{setTip('');selectAction(s)}}>
         <kbd>{(i+1)%10}</kbd>{row.some(other=>other!==s&&other.icon===s.icon)&&<span>{s.label.slice(0,5)}</span>}{pins.includes(s.id)&&<b>★</b>}
       </button>)}
       {combat&&!filter&&!price&&!slots.some(s=>s.group===1||s.group===2)&&<small className="r75-manual">{local('Атаки не заданы · бросок к20 и ручной расход','No attacks configured · roll d20 and spend manually')}</small>}

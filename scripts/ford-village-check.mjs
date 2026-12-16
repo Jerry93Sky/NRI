@@ -8,7 +8,7 @@ const { chromium, expect } = createRequire(new URL('../apps/web/package.json', i
 const home = '.data/spatial-lab/';
 const { creds, campaignId } = JSON.parse(readFileSync(home + 'demo.json', 'utf8'));
 const sceneId = JSON.parse(readFileSync(home + 'village-' + campaignId + '.json', 'utf8')).id;
-const base = 'http://127.0.0.1:35513';
+const base = (process.env.NRI_LAB_CLONE === '1' ? 'http://127.0.0.1:35613' : 'http://127.0.0.1:35513');
 const { io } = createRequire(new URL('../apps/web/package.json', import.meta.url))('socket.io-client');
 const { once } = await import('node:events');
 assert.ok(creds.every((u) => u.email.endsWith('@example.test')));
@@ -139,7 +139,12 @@ try {
     const t = await get(gm, 'Терновый вожак');
     t.resources[0].current = n;
     assert.ok((await api(gm, t.id, { expectedVersion: t.version, resources: t.resources })).ok());
-    for (const p of pages) await expect(canvas(p)).toHaveAttribute('data-ford-down', n ? '0' : '1');
+    const began = performance.now();
+    await Promise.all(pages.map(async (p,i) => {
+      await expect(token(p,'Терновый вожак')).toHaveAttribute('data-hp',String(n));
+      await expect(canvas(p)).toHaveAttribute('data-ford-down', n ? '0' : '1');
+      timing.push(['HP '+n+' peer '+i, Math.round(performance.now()-began)]);
+    }));
   };
   await hp(0);
   await mira.screenshot({ path: home + 'village-down.png' });

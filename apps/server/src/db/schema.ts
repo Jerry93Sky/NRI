@@ -434,3 +434,9 @@ export const sceneEnvironment = pgTable('scene_environment', {
   revision: integer('revision').notNull(),
   document: jsonb('document').notNull(),
 });
+
+export const characterLooks = pgTable('character_looks', {
+  characterId: uuid('character_id').primaryKey().references(() => characters.id, {onDelete:'cascade'}),
+  revision: integer('revision').notNull(),
+  appearance: jsonb('appearance').notNull(),
+});

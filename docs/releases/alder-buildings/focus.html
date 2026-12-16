@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мира у трактира · EVERDOOR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101513;color:#efe9d8;font:16px/1.45 system-ui,sans-serif}
+main{width:min(96vw,1600px,151vh);margin:2vh auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+small{font-size:.72rem;color:#dbb985;letter-spacing:.22em}h1{font:normal clamp(1.35rem,3vw,2.4rem) Georgia,serif;margin:0}
+button{color:inherit;background:transparent;padding:.6em 1em;border:1px solid #49564c;border-radius:4px;cursor:pointer;font:inherit}
+button[aria-pressed=true]{background:#e2c190;color:#14201b}button:hover{border-color:#e2c190}
+section{margin-top:1rem}video,img{width:100%;display:block;max-height:76vh;object-fit:contain}
+figure{margin:0;position:relative}figure img{max-height:none}#after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+figure:after{content:"";position:absolute;inset:0 auto 0 var(--split);width:2px;background:#ffe4ad}
+input{flex:1;accent-color:#e2c190;cursor:ew-resize}footer,p{color:#c6ccbd;margin:.7rem 0}strong{color:#f0d7b4}
+.angles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,425px),1fr));gap:8px}a:hover{outline:2px solid #e2c190}</style>
+<main>
+<header><div><small>EVERDOOR · ОЛЬХОВЫЙ БРОД</small><h1>Мира у трактира</h1></div>
+<nav aria-label="Режим просмотра">
+<button aria-pressed="true">Облёт и проход</button><button aria-pressed="false">Крыша</button><button aria-pressed="false">Ещё ракурсы</button>
+</nav></header>
+<section><video controls muted loop playsinline preload="metadata" poster="passage-ultra-budgetNear-portrait.png" src="passage-ultra-round.webm"></video>
+<p>Крупный план, поворот на 360° и проход к мосту · Chromium · Ultra · 1600 × 900 · 18 секунд</p></section>
+<section hidden>
+<figure style="--split:50%"><img alt="Крыша перекрывает Миру" src="passage-ultra-gazeBase-roof.png"><img alt="Героиня остаётся видимой" id="after" src="passage-ultra-budgetNear-roof.png"></figure>
+<footer>Было · b2508e0<input type="range" min="0" max="100" value="50" aria-label="Граница сравнения">Стало</footer><p>Одна точка у двери и один поворот камеры. В новой версии центр вращения переместился к героине.</p>
+</section>
+<section hidden><div class="angles">
+<a href="passage-ultra-budgetNear-portrait.png"><img alt="Лицо Миры" src="passage-ultra-budgetNear-portrait.png"></a>
+<a href="passage-ultra-budgetNear-face.png"><img alt="Вид через ели" src="passage-ultra-budgetNear-face.png"></a>
+<a href="passage-ultra-budgetNear-side.png"><img alt="Вид сбоку со стороны вывески" src="passage-ultra-budgetNear-side.png"></a>
+<a href="passage-ultra-budgetNear-roof.png"><img alt="Вид с обратной стороны трактира" src="passage-ultra-budgetNear-roof.png"></a>
+</div><p><a style="color:#e2c190" href="passage-ultra-yan2-second.png">Ян на улице · крупный план</a></p><p>Выберите кадр для просмотра в полном разрешении. В игре приблизьте камеру колесом мыши и вращайте её, удерживая среднюю кнопку.</p></section>
+</main>
+<script>
+const buttons=document.querySelectorAll('button'),sections=document.querySelectorAll('section');
+buttons.forEach((b,i)=>b.onclick=()=>{
+  if(i)document.querySelector('video').pause();
+  buttons.forEach((v,j)=>{v.setAttribute('aria-pressed',String(i===j));sections[j].hidden=i!==j});
+});
+document.querySelector('input').oninput=e=>document.querySelector('figure').style.setProperty('--split',e.target.value+'%');
+</script>
+</html>

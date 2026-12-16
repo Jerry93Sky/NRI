@@ -1,0 +1,4 @@
+{
+ "extends":"../alder-ford/tsconfig.json",
+ "include":["./studio.ts","../alder-ford/node_modules/vite/client.d.ts"]
+}

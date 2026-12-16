@@ -1,0 +1,55 @@
+﻿Ветка (SHA);Путь;Использование;Размер в байтах;Треугольники;Примитивы glTF;Кости;Клипы;Размер текстур в байтах;SHA-256
+4416d9f;docs/design/alder-furniture/Chair.glb;Встроено в dusk.bin;1450504;16798;5;0;0;453662;0a3fdf69ee2cfe113722340dec4222088f1f03145d0628cd565a58126a8ff700
+4416d9f;docs/design/alder-furniture/Settle.glb;Встроено в dusk.bin;1384548;13000;4;0;0;453662;90e7aa3fac2256006fbd1bca2f04f829bee1acce8eff1516b46dda712088efde
+4416d9f;docs/design/alder-furniture/Stool.glb;Встроено в dusk.bin;790280;4820;4;0;0;453662;008bf8edd14cff2cb7da6cd2fd942edf6b41d8500b950c878534ca4a7e692e2f
+4416d9f;docs/design/alder-furniture/Trestle.glb;Встроено в dusk.bin;1048960;8560;5;0;0;453662;b13cc34da94f4cb2cb3fea438fbc76c8044b68210f82b6f5942611247bc5b65b
+4416d9f;docs/design/alder-furniture/bar/Backbar.glb;Отдельный ассет;973540;7264;4;0;0;453662;49a45a3b9906245d3537db250de8aeb509978442fa5417c6b61af74fdf4d3847
+4416d9f;docs/design/alder-furniture/bar/Barstool.glb;Отдельный ассет;984484;8296;5;0;0;453662;630201140409b3088f4d5df1e3c595305683d4a26d156a273bf147128290b5cd
+4416d9f;docs/design/alder-furniture/bar/Corner.glb;Отдельный ассет;1492548;15528;5;0;0;453662;1671ea078a8d277c900ccb01b283dab00eadf12b05f08439c1ab6c60abf3ed13
+4416d9f;docs/design/alder-furniture/bar/Counter.glb;Отдельный ассет;1451080;14260;5;0;0;453662;71c4aac9c360e0ec52fc02a7667248d07c6599089b8c8b18a3e3b5d4f58a7400
+4416d9f;docs/design/alder-furniture/bar/ShelfStock.glb;Отдельный ассет;1003860;8740;8;0;0;453662;ebae5d3cbabf36a1adc339445fdd7a8e36787f7be97378efde58eb2ae4e44980
+4416d9f;docs/design/alder-furniture/lights/BrazierOff.glb;Отдельный ассет;894140;7288;4;0;0;453662;9c457987e9fb75f64ee184519f83c5074955498db0e6166211bff6280851d6fe
+4416d9f;docs/design/alder-furniture/lights/BrazierOn.glb;Отдельный ассет;990060;9996;7;0;0;453662;ae5edfabaac1c622a58b00f13e5780a929048c909177b1b138c136c8f54d4912
+4416d9f;docs/design/alder-furniture/lights/HallOff.glb;Отдельный ассет;2117720;7164;8;0;0;1607848;d864a64686c0962fec60deefe162e913ddea9df6e7e7f4c480fc2185687ed046
+4416d9f;docs/design/alder-furniture/lights/HallOn.glb;Отдельный ассет;2213652;9872;11;0;0;1607848;c5b75ccc1ae16857653052fb76600b4d0f8c5094af8b198c59cf817c4ba8611c
+4416d9f;docs/design/alder-furniture/lights/HearthOff.glb;Отдельный ассет;2038340;6056;7;0;0;1607848;8e4b7c08ff120f0d460ebfdca911550e4c928c21635877e9e2a9e5b6549f4c54
+4416d9f;docs/design/alder-furniture/lights/HearthOn.glb;Отдельный ассет;2134272;8764;10;0;0;1607848;7a6fa93888eb8ffb294d8139fef29265b34affed55045f1ecbfe822faa541f49
+4416d9f;docs/design/alder-furniture/lights/LampOff.glb;Отдельный ассет;127300;3544;2;0;0;0;49dcc2f1ea2115cc9e9d158a320495a3387a7e114d03cb98050805f58f15eb04
+4416d9f;docs/design/alder-furniture/lights/LampOn.glb;Отдельный ассет;134172;3744;4;0;0;0;11f9cffa0f92e87d1cf168fd82830bdcd76b8ccc62df266c16de986daf6abeb2
+4416d9f;docs/design/alder-furniture/lights/LanternOff.glb;Отдельный ассет;202680;5772;3;0;0;0;dbff58d134bfb4a6e9f247be8e880079dc25ae8640840e075950864d15bf8050
+4416d9f;docs/design/alder-furniture/lights/LanternOn.glb;Отдельный ассет;210288;5972;5;0;0;0;a780b5c4aa6793040579f218d2e4b470307d2ead322caed8521b90f836ebb8b7
+4416d9f;docs/design/alder-furniture/lights/SconceOff.glb;Отдельный ассет;569392;1670;4;0;0;453662;52a2e3727ce6dd453006cc204ea58971ada13a6820107d88c294b43f9a0979a5
+4416d9f;docs/design/alder-furniture/lights/SconceOn.glb;Отдельный ассет;576260;1870;6;0;0;453662;575afd2b6a07ab4e3e5a49cd672b7f0e1df4b00f8b38e5e262bfbdf42c82c47c
+4416d9f;docs/design/alder-furniture/lights/TrioOff.glb;Отдельный ассет;337004;6096;3;0;0;0;169436c289fbc15a0287ba8575d68e90e8ed6b7f7fa9f71f03a80f485dbd9171
+4416d9f;docs/design/alder-furniture/lights/TrioOn.glb;Отдельный ассет;355468;6696;5;0;0;0;a5b7f4ad71e6ae9e1444868943be545886d8aafde0c94c92852860ee220fc756
+4416d9f;docs/design/alder-furniture/lights/TwinOff.glb;Отдельный ассет;231692;3404;4;0;0;0;44acc6e2bd1fc1f9379d7623cb062eeab9ff0d745b880a67cdbe283b292ede47
+4416d9f;docs/design/alder-furniture/lights/TwinOn.glb;Отдельный ассет;243396;3804;6;0;0;0;a8061ab8dc6dbfdd62ae90af01546d90120baa6568d7ad2ce077d626605a57aa
+4416d9f;docs/design/alder-furniture/lights/VigilOff.glb;Отдельный ассет;505348;8672;4;0;0;0;adc9cdc81a8aaebca0cc8d8a99a259aa0224aba65ddbc17d2b7247247f40377c
+4416d9f;docs/design/alder-furniture/lights/VigilOn.glb;Отдельный ассет;531520;9672;6;0;0;0;4bb4c923aacf5925f59dedf54ad47171f36fae0c19a8d8b453cc67eaf761f373
+4416d9f;docs/design/alder-furniture/lights/WheelOff.glb;Отдельный ассет;1333232;24704;4;0;0;0;27d8483b5e513eef8d8b88fbe7794c96bcbc49190abd0b3e39d37fb305550250
+4416d9f;docs/design/alder-furniture/lights/WheelOn.glb;Отдельный ассет;1393184;27104;6;0;0;0;b749c8f0bde8201b6834b42edf729fecc84d75c4a0d1d166b1ab3bd42268702d
+4416d9f;docs/design/alder-furniture/rooms/Armoire.glb;Отдельный ассет;1143500;10020;4;0;0;453662;3f5b490e617c8560de0c9ec3ff8ff244595055e2d8009bd653675170339b7b92
+4416d9f;docs/design/alder-furniture/rooms/Canopy.glb;Отдельный ассет;3305008;44368;7;0;0;1678073;2c684b14a23d9c17a9cf330632616699b67cee37c47b6d25c707eb4d4607cfed
+4416d9f;docs/design/alder-furniture/rooms/Coffer.glb;Отдельный ассет;778316;4496;4;0;0;453662;c7e78b2f0f613aa6a656c4eb862dcc3ec13a0a7f608990b77ae1c6b89be65037
+4416d9f;docs/design/alder-furniture/rooms/Dowry.glb;Отдельный ассет;927832;6568;4;0;0;453662;8fa85fc8c0078f22593fdad6f227bca414577a0f8a85bf2f8672ee4bbca3d1e0
+4416d9f;docs/design/alder-furniture/rooms/Drawers.glb;Отдельный ассет;732636;4224;3;0;0;453662;327f4fbb8f8ce94fda746bef72d75355eb24ac2c23d5e62a2fdda8b35b8330d7
+4416d9f;docs/design/alder-furniture/rooms/InnBed.glb;Отдельный ассет;2047568;19392;5;0;0;1297013;624f4eddd4856db731b75c38bdbfcdf3b21c1181a7ac5dbb32d5b9b7282e6513
+4416d9f;docs/design/alder-furniture/rooms/Pallet.glb;Отдельный ассет;1794264;15628;4;0;0;1308720;1b9c9a3f376d5c6015ff9858639d95c5eb46736b331e40afcc469c503488d7ab
+4416d9f;docs/design/alder-furniture/rooms/Press.glb;Отдельный ассет;791376;4892;4;0;0;453662;a198d86779f5b77a3b2d21f80b225dd8ae1c942f9486a6481dac5a9331c9e077
+4416d9f;docs/design/alder-furniture/rooms/Screen.glb;Отдельный ассет;1103028;9284;3;0;0;453662;162680450d51346b237edbdc576d9bb2209c5ff11e103964b9421bb574ec1072
+4416d9f;docs/design/alder-furniture/rooms/Stand.glb;Отдельный ассет;691512;3508;3;0;0;453662;8e33ea9ea5272109a5ca91f59a58ebf92f10d5b33e0ca234a2fdbd2dc3f4a8bf
+4416d9f;docs/design/alder-furniture/stores/Cask.glb;Отдельный ассет;1122884;9956;5;0;0;453662;f71c76ed937288263b960beaa64083dbe0033c948d9ac7322e5a58894b257169
+4416d9f;docs/design/alder-furniture/stores/Freight.glb;Отдельный ассет;926312;6536;3;0;0;453662;83ac39183eb4a3ad3dd57ec50a9c93a6248055d49aa0ed5b7329aa8fc42a7c9a
+4416d9f;docs/design/alder-furniture/stores/Grain.glb;Отдельный ассет;1666868;17588;7;0;0;403834;4f3c90ea80cac9b83557a58e3f13244b347cb74954c3608adb762d323014cf51
+4416d9f;docs/design/alder-furniture/stores/Keg.glb;Отдельный ассет;923568;6968;5;0;0;453662;b6c9d894b2577a8001c99d7d3280b96fbb0293e23a7eae3505be9392893f2282
+4416d9f;docs/design/alder-furniture/stores/Market.glb;Отдельный ассет;1265272;34260;4;0;0;383940;cb6e0488f1524819d29e057b2b0b2fd69d1a318c86cc72e72282c649e004fd86
+4416d9f;docs/design/alder-furniture/stores/Open.glb;Отдельный ассет;808096;4916;2;0;0;453662;c0cf20f7b64a907e31346f3d401f35039c4e78ee675b74e11aa0e032694e09c8
+4416d9f;docs/design/alder-furniture/stores/Pail.glb;Отдельный ассет;733056;4376;3;0;0;453662;005fcc1a63e300838aad54d81b9621273bae01350c857ff628c5377d77d1c8ab
+4416d9f;docs/design/alder-furniture/stores/Produce.glb;Отдельный ассет;734280;3876;2;0;0;453662;3f507642520be7b591925a2b4cab7eaa4f3a7a6baf386d1fef0d4866f2ca9dcd
+4416d9f;docs/design/alder-furniture/stores/Sack.glb;Отдельный ассет;666004;10292;3;0;0;403834;92d0fec7e899384771fd31e33d03d2ce6e8eb179afec78fbfe9c35caff4db68a
+4416d9f;docs/design/alder-furniture/stores/Tray.glb;Отдельный ассет;1145224;29932;3;0;0;383940;31890e315277f0013907f96c298a07286ff4ee557689047a8c1bab8cd871bb31
+4416d9f;docs/design/alder-furniture/stores/Tun.glb;Отдельный ассет;1257456;11964;5;0;0;453662;4742e643e813317629e42f34494c746c68b2ed196a07a82d455b5f143cfc90ac
+4416d9f;docs/design/alder-furniture/stores/Water.glb;Отдельный ассет;816992;7780;4;0;0;453662;2ba83a3c923b49f7b8478f1776e7cea0f630e2cf7ff1994128ca8dd18f0d1cb3
+fd083ac;docs/design/goblin-raider/Raider-LOD1.glb;Исходный LOD1 V5;15927196;64866;3;16;0;10514083;5c66e2aec4ab599347bf64193901863d232ca92ed514a88b8a33e99c558597d7
+fd083ac;docs/design/goblin-raider/Raider.glb;Детальный V5;31941304;337174;3;16;0;10514083;9def79b7ba2466faf2b01675ac187e9e182a2e1f7acbe06ac5670970c090a7df
+ff24143;prototypes/alder-ford/raider.glb;Игровой V5;5655308;64866;3;16;0;242219;70af9d5dffae1f5019733a53e454ef410ea8d6549cd985bc8f741905d0142f6a

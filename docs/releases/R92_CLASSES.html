@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EVERDOOR · Образы классов</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1220px;padding:3vh 4vw;background:#0d1719;color:#f2e8d2;font:16px/1.5 system-ui}
+small{font-size:12px;letter-spacing:.18em;color:#e3ba76}
+h1{font:normal clamp(27px,3vw,46px) Georgia,serif;margin:10px 0}
+p{font-size:14px;color:#c0cbc7;margin-top:8px}
+nav,footer{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+button,select{cursor:pointer;background:#172a2c;border:1px solid #536462;padding:9px 16px;border-radius:4px;color:#f8ecd5;font:inherit}
+button:hover,select:hover{border-color:#e0bb74}
+button[aria-pressed=true]{background:#e2c48f;color:#142021}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}
+figure{margin:0;display:grid;gap:8px}
+select,img{width:100%}
+img{display:block;max-height:68vh;object-fit:contain;object-position:center;background:#111e21;border-radius:4px}
+a{color:#e8c98e;margin-right:12px}
+@media(max-width:720px){body{padding:16px}main{gap:6px}button,select{font-size:13px;padding:7px}footer{font-size:13px}}
+</style>
+<small>EVERDOOR &nbsp; / &nbsp; ГАЛЕРЕЯ ГЕРОЕВ</small>
+<h1>Один герой, двенадцать классов</h1>
+<p>Кадры 3D-редактора. Раса, пол, лицо и ракурс одинаковы. Выберите пару или укажите любой класс для каждой стороны.</p>
+<nav aria-label="Сравнить"></nav>
+<main>
+<figure><select aria-label="Класс слева"></select><img alt="Плут" src="r92/job-3.png"></figure>
+<figure><select aria-label="Класс справа"></select><img alt="Варвар" src="r92/job-8.png"></figure>
+</main>
+<footer><a href="r92/party.png">Игровой стол</a><a href="r92/species.png">Расы</a><a href="r92/sculpt.png">Черты</a><a href="r92/wardrobe.png">Одежда</a><a href="R92_COMPARE.html">Портреты</a></footer>
+<script>
+const jobs=['Волшебник','Воин','Следопыт','Плут','Бард','Жрец','Паладин','Друид','Варвар','Чародей','Монах','Колдун'];
+const spec=[[3,8],[1,0],[6,4],[2,7],[5,11],[9,10]];
+const selects=[...document.querySelectorAll('select')];
+function display(a,b){
+  const pair=[a,b];
+  selects.forEach((s,i)=>{
+    const image=s.nextElementSibling;
+    s.value=pair[i];
+    image.alt=jobs[pair[i]];
+    image.src='r92/job-'+pair[i]+'.png';
+  });
+  document.querySelectorAll('nav button').forEach((item,i)=>item.setAttribute('aria-pressed',String(spec[i][0]===a&&spec[i][1]===b)));
+}
+selects.forEach(s=>{
+  jobs.forEach((job,i)=>s.add(new Option(job,i)));
+  s.onchange=()=>display(...selects.map(el=>Number(el.value)));
+});
+for(const [a,b] of spec){
+ const item=document.createElement('button');
+ item.textContent=jobs[a]+' и '+jobs[b];
+ item.onclick=()=>display(a,b);
+ document.querySelector('nav').append(item);
+}
+display(3,8);
+</script>
+</html>

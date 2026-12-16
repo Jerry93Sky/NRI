@@ -1,3 +1,5 @@
+import { demoScene, readStudio } from '../geometry/spatial.js';
+import { sceneStudios } from '../../db/schema.js';
 import { playerSheetControl } from '../tokens/control.js';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -171,8 +173,20 @@ export function registerTokenRoutes(app: FastifyInstance, io: Server) {
         const [asset] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, input.imageAssetId), eq(assets.campaignId, context.scene.campaignId), eq(assets.category, 'TOKEN'))).for('share').limit(1);
         if (!asset) return { error: 'INVALID_ASSET' } as const;
       }
-      const [token] = await tx.insert(tokens).values(input).returning();
+      const { studioRevision, ...fields } = input;
+      const layout = studioRevision === undefined ? null : await readStudio(tx, input.sceneId);
+      if (layout && (!input.hidden || !demoScene({ ...context.scene, isActive: true }) ||
+        layout.revision !== studioRevision || !layout.private || layout.private.enemies.length >= 24))
+        return { error: 'CONFLICT' } as const;
+      const [token] = await tx.insert(tokens).values(fields).returning();
       if (!token) throw new Error('Token creation failed');
+      if (layout?.private) {
+        layout.private.enemies.push(token.id);
+        layout.revision++;
+        const data = { document: layout, revision: layout.revision };
+        await tx.insert(sceneStudios).values({ sceneId: input.sceneId, ...data })
+          .onConflictDoUpdate({ target: sceneStudios.sceneId, set: data });
+      }
       await tx.insert(auditEvents).values({ campaignId: context.scene.campaignId, actorId: context.userId, action: 'token.created', targetId: token.id });
       if (receipt?.kind === 'new') await saveOperationReceipt(tx, receipt, [token.id]);
       return { token, scene: context.scene, replayed: false } as const;

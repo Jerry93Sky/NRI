@@ -22,6 +22,10 @@ import { drawObstacles, obstacleColor, obstaclesAt, pickObstacle } from './geome
 export type TableCanvasProps = {
   stealthZones?:import('@nri/contracts/rule-http').StealthView['observers']|undefined;
   aimAt?: ((id:string)=>void)|null;
+  walkId?:string|null;
+  setWalkId?:(value:string|null)=>void;
+  walkError?:string;
+  walkFeet?:number|undefined;
   combatAim?:import('@nri/contracts/spatial').CombatPreview|null;
   combatCue?:import('@nri/contracts/spatial').CombatCue|undefined;
   combatFocus?:boolean;
@@ -32,7 +36,7 @@ export type TableCanvasProps = {
     title:string; active:boolean; sources:{id:string;title:string}[]; newMap:(title:string)=>Promise<void>; show:()=>Promise<boolean>;
     initiative:import('../features/tabletop/models').InitiativeView;
     roll:()=>void; lastRoll:string; next:()=>void; stop:()=>void;
-    start:(entries:{tokenId:string;label:string;score:number}[])=>Promise<void>;
+    start:(entries:{tokenId:string;label:string;score:number}[],studio:import("@nri/contracts/spatial").StudioStart)=>Promise<void>;
     sync:(tokens:PublicToken[])=>void;
   };
   changeLook?: (token: PublicToken, marker:string)=>void;
@@ -53,7 +57,7 @@ export type TableCanvasProps = {
   viewAsUserId?: string | undefined;
   geometry: GeometryCanvasControls | null;
   lighting?: LightingCanvasControls | undefined;
-  interactionScope: string; connected: boolean;
+  interactionScope: string; spatialCampaignId?: string; connected: boolean;
   tokens: PublicToken[]; objects: PublicSceneObject[]; canManage: boolean; activeLayerId: string; layerSortOrder: Record<string, number>; canEditObject: (object: TableCanvasProps['objects'][number]) => boolean; onEditObject: (id: string, patch: Partial<Pick<PublicSceneObject, 'x' | 'y' | 'width' | 'height' | 'points'>>) => void; gridSize: number; gridColor: string; gridOpacity: number; gridOffsetX: number; gridOffsetY: number; gridEnabled: boolean; snapToGrid: boolean;
   onObjectMenu?: (id:string)=>void;
   previewOnly?: boolean;

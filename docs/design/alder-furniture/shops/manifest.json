@@ -1,0 +1,50 @@
+{
+  "Smith": {
+    "file": "Smith.glb",
+    "sha256": "2b2c2259da9e6c2c373812d1eabbd8e5c48f88cf152afcedf550ac38ecb10779",
+    "triangles": 53550,
+    "normalMaps": 8,
+    "meshes": 6,
+    "dimensionsXYZ_m": [
+      3.2137,
+      2.5408,
+      3.5083
+    ]
+  },
+  "Apothecary": {
+    "file": "Apothecary.glb",
+    "sha256": "1c7f5e950ff6dd2f2224976189fb87129fba9e9b30485874e486b34874cbf63e",
+    "triangles": 156088,
+    "normalMaps": 25,
+    "meshes": 20,
+    "dimensionsXYZ_m": [
+      3.546,
+      2.9294,
+      3.428
+    ]
+  },
+  "Merchant": {
+    "file": "Merchant.glb",
+    "sha256": "4d84f974096a0f6ecd52880cdc2f4f0904648e8f05ff191277e106310a2c7a9b",
+    "triangles": 190404,
+    "normalMaps": 23,
+    "meshes": 20,
+    "dimensionsXYZ_m": [
+      3.4928,
+      2.5816,
+      2.827
+    ]
+  },
+  "Armourer": {
+    "file": "Armourer.glb",
+    "sha256": "4ac9d09b5843920885b92e3d34fd50c8391b2f1a1b64b8aad66283dea5dc562c",
+    "triangles": 110240,
+    "normalMaps": 9,
+    "meshes": 6,
+    "dimensionsXYZ_m": [
+      3.3275,
+      2.428,
+      3.1185
+    ]
+  }
+}

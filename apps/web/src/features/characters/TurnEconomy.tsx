@@ -86,7 +86,9 @@ export function turnInfo(s:Economy|null,ru:boolean,id:string,spell?:string,melee
   const restriction=reason==='COMBAT_SPELL'?(s.edition==='2024'?t('В этот ход уже потрачена ячейка заклинания','One spell slot per turn'):t('С бонусным заклинанием совместим только заговор за действие','Only an action cantrip may accompany a bonus spell')):combatError(reason,ru);
   return {key,label,opportunity,reason:restriction};
 }
-export function TurnEconomy({turn,ru,busy,filter,choose}:{turn:TurnControls;ru:boolean;busy:boolean;filter:string;choose:(key:string)=>void}){
+export type WalkControl={active:boolean;locked:boolean;budget:(feet:number|undefined)=>void;toggle:()=>void};
+export function TurnEconomy({turn,ru,busy,filter,choose,walk,onWalk}:{
+  walk:WalkControl|undefined;onWalk:()=>void;turn:TurnControls;ru:boolean;busy:boolean;filter:string;choose:(key:string)=>void}){
   const [menu,setMenu]=useState(false);
   const t=(r:string,en:string)=>ru?r:en;
   const {state:s,manager,edit,pending}=turn;
@@ -95,6 +97,10 @@ export function TurnEconomy({turn,ru,busy,filter,choose}:{turn:TurnControls;ru:b
   const total=s.speed+s.dash;
   const left=Math.max(0,total-s.moved);
   const fmt=(n:number)=>Number(n.toFixed(2)).toLocaleString(ru?'ru':'en');
+  const reason=!s.active?t('Дождитесь своего хода','Wait for your turn'):
+    walk?.locked?t('Фигура заблокирована','Figure locked'):
+    !left?t('Перемещение исчерпано','No movement left'):'';
+  const distance=fmt(left)+' / '+fmt(total)+' '+t('фт','ft');
   const operations:[Operation,string,boolean][]=[
     ['action',t('Основное','Action'),s.action||s.surge],
     ['bonus',t('Бонусное','Bonus'),s.bonus],
@@ -108,10 +114,14 @@ export function TurnEconomy({turn,ru,busy,filter,choose}:{turn:TurnControls;ru:b
         <i>{op==='action'?'◆':op==='bonus'?'✦':'↶'}</i> {name}{op==='action'&&s.surge&&s.action?' ×2':''}
       </button>)}
       {s.extraAttack&&s.active&&<small>{t('+1 атака','+1 attack')}</small>}
-      <span className="r71-move" title={t('Пройдено ','Moved ')+fmt(s.moved)}>
-        {fmt(left)} / {fmt(total)} {t('фт','ft')}
-        <progress value={left} max={total||1}/>
-      </span>
+      {walk?<button type="button" className="r71-move r7-walk" aria-pressed={walk.active}
+        disabled={Boolean(reason)||pending||busy} title={reason||t('Выберите точку на земле','Choose a destination')}
+        onClick={()=>{setMenu(false);onWalk()}}>
+        <span>{t('Идти','Move')} · {distance}</span>
+        <progress aria-label={t('Осталось движения','Movement remaining')} value={left} max={total||1}/>
+      </button>:<span className="r71-move" title={t('Пройдено ','Moved ')+fmt(s.moved)}>
+        {distance}<progress value={left} max={total||1}/>
+      </span>}
       <button disabled={!s.active||(!s.action&&!s.surge)||!s.speed||pending||busy}
         title={t('Потратить действие на дополнительное перемещение','Spend an action for extra movement')}
         onClick={()=>void edit('dash')}>{t('◆ Рывок','◆ Dash')}</button>

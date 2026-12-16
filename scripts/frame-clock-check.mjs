@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { frameClock } from '../prototypes/alder-ford/frame-clock.ts';
+import { frameClock, framePressure } from '../prototypes/alder-ford/frame-clock.ts';
 for (const hz of [60, 75, 120, 144, 165, 240, 0]) {
   const c = frameClock(),
     frames = [];
@@ -30,3 +30,18 @@ assert.ok(c.tick(30001, 30));
 assert.equal(c.tick(30001, 30), false);
 assert.ok(c.tick(30004, 60));
 assert.equal(c.tick(30010, 60), false);
+
+const budget=framePressure();
+for(const gap of [0,32,420,32,35,59,1600,38])assert.equal(budget.sample(gap),0);
+for(let i=0;i<4;i++)assert.equal(budget.sample(70),0);
+assert.equal(budget.sample(70),1);
+for(let i=0;i<5;i++)budget.sample(80);
+assert.equal(budget.sample(34),2);
+for(let i=0;i<120;i++)budget.sample(34);
+assert.equal(budget.sample(34),1);
+for(let i=0;i<120;i++)budget.sample(34);
+assert.equal(budget.sample(34),0);
+for(let i=0;i<5;i++)budget.sample(435);
+assert.equal(budget.sample(50),2);
+budget.reset();
+assert.equal(budget.sample(33),0);

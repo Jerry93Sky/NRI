@@ -1,5 +1,77 @@
 # Changelog
 
+## 16.12.2026 · [Видимость героя у трактира](docs/releases/ALDER_FOCUS.md)
+
+Добавлены крупный план, пластика лица и корпуса, просветы в листве и крыше по высоте героя. Ускорена подготовка материалов. При длительной перегрузке Ultra временно снижает стоимость теней, отражений и сглаживания.
+
+## 15.12.2026 · [От трактира до моста](docs/releases/ALDER_PASSAGE.md)
+
+Добавлены свет на мостовой, фонари и трава у переправы, сопровождение героя и предварительная цена шага. Изменены походка и остановка. Сервер по-прежнему проверяет движение.
+
+## Alder Ford · Move from the hotbar · 2026-12-15
+
+[Player controls](docs/releases/ALDER_MOVEMENT.md) · Pick a destination directly from the movement budget or the exploration bar. Show server refusals in fullscreen and cancel targeting on turn handoff.
+
+## Alder Ford · Materials and poses · 2026-12-15
+
+[In-game comparison](docs/releases/ALDER_VISUAL_REVIEW.md) · Preserve Blender textures and tints on the inn, refine idle poses, clothing and local lighting. Visual review remains open.
+
+## Alder Ford · Village rendering and starter figures · 2026-12-15
+
+- Resolve Ultra at up to twice the output width and height, improve shadows, lighting, foliage and the response of cobbles to weather. Lower the camera on outdoor approach.
+- Use the existing character creator rigs for two legacy village PCs with matching ownership. Derive initial cosmetics from their visible markers and preserve saved looks.
+- [Visual checks and limits](docs/releases/ALDER_BUILDINGS.md).
+
+## Alder Ford · Modular buildings · 2026-12-15
+
+- Integrate both owner house libraries, six editable recipes and eight multi-node market stalls.
+- Add a floor plan, wall and gable tools, roof cutaway, door hinges, undo and multiplayer persistence. Validate parts and resolve ground-floor collisions on the server.
+- [Evidence, limits and manual checks](docs/releases/ALDER_BUILDINGS.md) · MANUAL_ACCEPTANCE_PENDING.
+
+## Unified R9.4 · 2026-12-15
+
+- Integrate R9.4 and 56 original kitchen, decor, study and market models with the shared village. Include 97 catalogue entries and 107 model variants.
+- Add upstairs rooms, eight seats, transactional loot, floor-aware targeting and observation. Avoid loading ground-floor geometry for upstairs-only moves.
+- [Verification, limitations and rollback](docs/releases/INN_ROOMS.md) · MANUAL_ACCEPTANCE_PENDING.
+
+## R9.4 · 2026-12-15
+
+[Ancestry faces and hair](docs/releases/R94_LINEAGES.md) adds six face profiles per ancestry, sex-specific material atlases, body and ear shaping, sculpted locks, braids and curls. The editor and table share the updated looks. Added a guard preview, arm IK and pose corrections. Existing appearance indices remain valid with revised rendering.
+
+Published the morning audit, model inventory, editable Blender scenes, rig inputs, hand views and walk previews. Added capture and gallery packaging commands.
+
+## R9.3 · 2026-12-15
+
+[Articulated player figures](docs/releases/R93_FIGURES.md) share a segmented spine, wrist and finger chains, shoulder and leg controls, and a live skeleton overlay. Added fitted clothing, linen and tied hair options, gait export, and a Blender import check. Older appearance indices keep their meanings.
+
+## R9.2 · 2026-12-15
+
+[Class-specific hero looks](docs/releases/R92_HEROES.md) in the creator and on the 3D table. Six outfit choices, six ancestry looks, face sculpting and height and build controls. Stored appearance offsets and class styling are optional for earlier records.
+
+## R9.1 · 2026-12-15
+
+[Alder Ford after the rain](docs/releases/R91_AFTER_RAIN.md) brings five original Blender meshes, shared visual and walkable deck geometry, updated hero finishes, revised light and water, and reproducible visual checks.
+
+## R9 · 2026-12-15
+
+[Integrated Alder Ford catalog](docs/releases/R9_INTEGRATION.md), 51 runtime model variants, shared movement footprints, Dusk cutaway for building, Raider with V8 hands, embroidered cloaks and creature motion.
+
+## Alder Ford · 2026-12-14
+
+[Interactive Dusk inn](docs/releases/ALDER_INN.md) with shared room state, furniture collision and four owner-created dining models.
+
+## Spatial review · 2026-12-14
+
+[Server-backed hero appearances and automatic placement](docs/releases/HERO_FIGURES.md), migration 0059, optional owner-created Raider V5.
+
+## 2026-12-14 · Единая сборка
+
+[Объединены](docs/releases/UNIFIED_BUILD.md) R8 и конструктор героя. Исправлены разрешение типов Three.js, перенос плана и инициативы в копию, конфликт правок мастера, частичное раскрытие врагов и задержка при первом лечении. Временный отказ 3D больше не перезаписывает выбранное качество.
+
+## 2026-12-14 · Проектирование
+
+[Оценка опубликованных сборок](docs/releases/REPOSITORY_ASSESSMENT_2026-12-14.md) и [проект продолжения партии при отказе 3D](docs/design/TABLETOP_SESSION_CONTINUITY.md). Статус проекта PLANNED.
+
 ## 2026-12-14 · R8
 
 [Ольховый брод после дождя](docs/releases/R8_VISUALS.md). В 3D появились предпросмотр погоды мастером, публикация для игроков, режим съёмки, четыре профиля качества, отражения реки и новые материалы. Ступени моста учитываются при постановке ног, предмет в одной клетке с персонажем смещается к краю.
@@ -35,6 +107,9 @@
 ## 2026-12-14 · Аудит игровой сессии
 
 Добавлены [результаты локальной репетиции](docs/releases/FRIENDS_SESSION_AUDIT.md) и автономный макет очереди ходов и панели действий.
+## 2026-12-14 · Макет персонажа игрока
+
+Добавлен [отдельный 3D-прототип](prototypes/player-creator/README.md) с вращением модели, выбором внешности, одежды, класса и предыстории. Основной редактор сохранён. Для крупного плана добавлены объёмные пряди, анимированные веки, новые текстуры лиц и отделка костюмов. [Сравнение версий](prototypes/player-creator/comparison.png).
 
 ## 2026-12-14 · Производительность Alder Ford и World Studio
 

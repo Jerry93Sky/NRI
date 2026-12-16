@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "jsx": "react-jsx", "types": ["vite/client", "vitest/globals"] },
+  "compilerOptions": { "paths": { "three": ["./node_modules/@types/three/index.d.ts"] }, "jsx": "react-jsx", "types": ["vite/client", "vitest/globals"] },
   "include": ["src", "vite.config.ts"]
 }

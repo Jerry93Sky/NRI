@@ -1,11 +1,15 @@
-import { coverCorners } from '../../packages/contracts/src/spatial';
+import { assemble } from './kit-assembly';
+import { buildingScale, type House } from '../../packages/contracts/src/spatial';
+import { furnishing } from './ford-catalog';
+import { furnitureBounds } from '../../packages/contracts/src/furnitureBounds';
+import { coverCorners, furnishingScale } from '../../packages/contracts/src/spatial';
 import * as T from 'three';
 import { model, studioPaths } from './scenery';
 import { outdoorScale } from './dimensions';
 import { foundation, terrain, type Kind } from './world';
 import { sill } from './units';
 
-type Part = { coverWidth?:number | undefined; id: string; kind: Kind; x: number; y: number; scale: number; angle: number; material: number };
+type Part = { house?:House|undefined; asset?: keyof typeof furnitureBounds | undefined; lit?: boolean | undefined; elevation?: number | undefined; coverWidth?:number | undefined; id: string; kind: Kind; x: number; y: number; scale: number; angle: number; material: number };
 export type Layout = {
   props: Part[];
   dusk: boolean;
@@ -17,6 +21,9 @@ export function studioLayer(
   scene: T.Scene,
   floor: (x: number, z: number) => number,
   _sun: T.DirectionalLight,
+  refresh:()=>void = ()=>{},
+  hasInn=false,
+  canvas?:HTMLCanvasElement,
 ) {
   const paintPaths = studioPaths();
   let oldPath = '';
@@ -99,10 +106,23 @@ export function studioLayer(
     if (queue.length) idle = requestIdleCallback(prime);
   }
   if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(prime);
+  function report(){
+    if(!canvas)return;
+    let count=0,calls=0,stalls=0;
+    for(const node of nodes.values())if(node.userData.kit){
+      count+=node.children[0]?.userData.components??0;
+      calls+=node.children[0]?.children.length??0;
+    }
+    for(const node of nodes.values())if(node.userData.stall&&node.children.length)stalls++;
+    canvas.dataset.loadedStalls=String(stalls);
+    canvas.dataset.kitParts=String(count);
+    canvas.dataset.kitBatches=String(calls);
+  }
   function sync(doc?: Layout) {
     if (doc === previous) return;
     previous = doc;
     doc ??= { props: [], dusk: false };
+    line.material.depthTest=doc.props.some(p=>!!p.house&&!!doc?.highlight?.includes(p.id));
     const keep = new Set<string>(),
       box = new T.Box3();
     fire.intensity = 0;
@@ -125,16 +145,40 @@ export function studioLayer(
       keep.add(p.id);
       let g = nodes.get(p.id);
       const old = applied.get(p.id);
-      if (!g || old?.kind !== p.kind) {
+      const changed=!old || old.kind!==p.kind || old.asset!==p.asset || old.lit!==p.lit ||
+        (old.house!==p.house && JSON.stringify(old.house)!==JSON.stringify(p.house));
+      if (!g || changed) {
         if (g) detach(g);
-        g = template(p).clone();
+        g = p.asset||p.house ? new T.Group() : template(p).clone();
+        if(p.house){
+          const mount=g;
+          mount.userData.kit=true;
+          assemble(p.house,()=>nodes.get(p.id)===mount).then(mesh=>{
+            if(!mesh||nodes.get(p.id)!==mount)return;
+            mount.add(mesh);
+            tint(mount,applied.get(p.id)?.material??0);
+            report();refresh();
+          }).catch(()=>{
+            if(nodes.get(p.id)===mount&&canvas)canvas.dispatchEvent(new CustomEvent('kit-error',{bubbles:true}));
+          });
+        }else if(p.asset){
+          const mount=g;
+          mount.userData.stall=['Baker','Butcher','Fisher','Orchard','Smith','Apothecary','Armourer','Merchant'].includes(p.asset);
+          furnishing(p.asset,p.lit).then(mesh=>{
+            if(nodes.get(p.id)!==mount)return;
+            mount.add(mesh);
+            tint(mount,applied.get(p.id)?.material??0);
+            if(mount.userData.stall)report();
+            refresh();
+          }).catch(()=>console.warn('Missing furniture',p.asset));
+        }
         nodes.set(p.id, g);
         scene.add(g);
       }
       if (!old || old.kind !== p.kind || old.material !== p.material) tint(g, p.material);
       if (
         !old ||
-        old.kind !== p.kind ||
+        changed || p.elevation!==old.elevation ||
         p.x !== old.x ||
         p.y !== old.y ||
         p.scale !== old.scale ||
@@ -142,8 +186,9 @@ export function studioLayer(
       ) {
         const x = p.x / 64 - 15,
           z = p.y / 64 - 15;
-        g.position.set(x, floor(x, z) + 0.008, z);
-        g.scale.setScalar(p.scale);
+        const factor=p.asset?furnishingScale(p,hasInn):1;
+        g.position.set(x, floor(x, z) + 0.008 + factor*(p.elevation??0)/2, z);
+        g.scale.setScalar(p.scale*factor);
         g.rotation.y = (-p.angle * Math.PI) / 180;
       }
       applied.set(p.id, p);
@@ -152,7 +197,16 @@ export function studioLayer(
         fire.position.y += 0.33;
         fire.intensity = doc.dusk ? 2.3 : 1.75;
       }
-      if (doc.highlight?.includes(p.id)) box.expandByObject(g);
+      if (doc.highlight?.includes(p.id)) {
+        if(p.house){
+          for(const {xyz:[x,y]} of p.house.parts)
+            box.expandByPoint(g.localToWorld(new T.Vector3(x*buildingScale/2,0,-y*buildingScale/2)));
+        }else if(p.asset){
+          const b=furnitureBounds[p.asset];
+          for(const dx of [-1,1]) for(const dz of [-1,1])
+            box.expandByPoint(g.localToWorld(new T.Vector3(dx*b.width/4,0,dz*b.depth/4)));
+        }else box.expandByObject(g);
+      }
     }
     for (const [id, g] of nodes)
       if (!keep.has(id)) {
@@ -160,6 +214,7 @@ export function studioLayer(
         applied.delete(id);
         nodes.delete(id);
       }
+    report();
     const pts: T.Vector3[] = [];
     const point = (x: number, z: number) => pts.push(new T.Vector3(x, floor(x, z) + 0.03, z));
     const selected=doc.highlight?.length===1?doc.props.find(p=>p.id===doc.highlight?.[0]):undefined;

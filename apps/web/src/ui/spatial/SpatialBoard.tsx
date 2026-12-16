@@ -1,8 +1,9 @@
+import { WalkTrace, walkCell } from './WalkTrace';
 import {CombatTag} from './CombatTag';
 import { useEnvironment } from './Environment';
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useMemo,useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import {areaContains} from '@nri/contracts';
-import { type SpatialScene } from '@nri/contracts/spatial';
+import { innDoor, inInn, type SpatialScene } from '@nri/contracts/spatial';
 import type { PublicToken } from '@nri/contracts';
 import type { TableCanvasProps } from '../TableCanvas';
 import { TokenHud, type TokenPick } from '../../features/tabletop/TokenHud';
@@ -25,7 +26,7 @@ export type Props = {
   ru: boolean;
 };
 export default function SpatialBoard({
-  board,
+  board:source,
   scene,
   quality,
   photo,
@@ -37,10 +38,19 @@ export default function SpatialBoard({
   overlay,
   create = startBoard,
 }: Props) {
+  const [floorView,setFloorView]=useState<boolean>();
+  const guests=scene.environment?.upstairs??[];
+  const party=source.tokens.filter(t=>t.sceneId===source.sceneId&&t.ownerUserId===source.viewAsUserId);
+  const own=party.find(t=>t.id===source.selectedTokenIds[0])??party[0];
+  const upper=Boolean(source.village&&!editingWorld&&!placeWorld&&
+    (floorView??(own?guests.includes(own.id):source.canManage&&guests.includes(source.selectedTokenIds[0]??''))));
+  useLayoutEffect(()=>setFloorView(undefined),[source.sceneId,source.selectedTokenIds[0],scene.environment?.upstairs?.join('/')]);
+  const board=useMemo(()=>({...source,innUpper:upper,tokens:source.tokens.filter(t=>
+    t.sceneId!==source.sceneId||Boolean(scene.environment?.upstairs?.includes(t.id))===upper)}),[source,scene,upper]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof startBoard> | null>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
-  const world=useEnvironment(board,board.village&&!editingWorld&&!placeWorld?scene.environment:undefined,anchors.current,scene.segments.length>0);
+  const world=useEnvironment(board,board.village&&!editingWorld&&!placeWorld?scene.environment:undefined,anchors.current,scene.segments.length>0,upper);
   const template=board.village&&!editingWorld&&!placeWorld&&board.combatAim&&'shape' in board.combatAim?board.combatAim:null;
   const origin=board.tokens.find(t=>t.id===template?.source);
   const [cursor,setCursor]=useState<{x:number;y:number;locked:boolean}>();
@@ -71,6 +81,48 @@ export default function SpatialBoard({
     token?: PublicToken | undefined;
   } | null>(null);
   const access = (t: PublicToken) => board.connected && board.canEdit(t) && !t.locked;
+  const interactive=Boolean(board.connected&&!photo&&!editingWorld&&!placeWorld&&!board.onPlaceAt);
+  const walking=Boolean(board.walkId && selected?.id===board.walkId && selected && access(selected));
+  const setWalkId=board.setWalkId;
+  const walkSession=useRef(0);
+  useLayoutEffect(()=>{
+    if(!interactive||!setWalkId)return;
+    setWalkId('');
+    return ()=>setWalkId(null);
+  },[interactive,setWalkId,board.sceneId]);
+  useLayoutEffect(()=>{
+    walkSession.current++;
+    if(!board.walkId)return;
+    setPick(null);
+    setFailure(false);
+    if(!walking){
+      setWalkId?.('');
+      return;
+    }
+    const cancel=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){
+        setWalkId?.('');
+        board.onSelectTokens([]);
+      }
+    };
+    window.addEventListener('keydown',cancel);
+    return ()=>{
+      walkSession.current++;
+      setFailure(false);
+      window.removeEventListener('keydown',cancel);
+    };
+  },[board.walkId,walking,board.onSelectTokens,setWalkId]);
+  const entrance=!upper&&board.village&&!photo&&!editingWorld&&!placeWorld&&!board.aimAt&&!board.onPlaceAt&&
+    scene.segments.some(s=>innDoor(s)&&s.open);
+  const walker=entrance&&(selected??board.tokens.find(t=>t.sceneId===board.sceneId&&t.ownerUserId===board.viewAsUserId&&access(t)&&!t.hidden&&Math.hypot(t.x-21,t.y-30)<=2));
+  async function cross(t:PublicToken){
+    if(busy||!access(t))return;
+    setBusy(true);setPick(null);setFailure(false);
+    try{
+      const ok=await board.onMove(t,21,inInn(t)?31:29);
+      if(ok!==true)setFailure(true);
+    }catch{setFailure(true)}finally{setBusy(false)}
+  }
   useLayoutEffect(() => {
     try {
       const app = create(
@@ -136,6 +188,7 @@ export default function SpatialBoard({
   }
   function move(e: PointerEvent<HTMLElement>) {
     const d = drag.current;
+    if(walking&&failure&&e.currentTarget===canvas.current)setFailure(false);
     if(!d&&template&&!cursor?.locked&&engine.current&&canvas.current){
       const b=canvas.current.getBoundingClientRect();
       const p=engine.current.projection.world({x:e.clientX-b.left,y:e.clientY-b.top});
@@ -161,6 +214,7 @@ export default function SpatialBoard({
       setCursor({x:d.token?.x??p.x/board.gridSize,y:d.token?.y??p.y/board.gridSize,locked:!cursor?.locked});
       return;
     }
+    if (walking && d.token) return;
     if (d.token && d.distance <= 4) {
       if(world.pick({x:d.token.x*32,y:d.token.y*32}))return;
       select(d.token, d.token.id === selected?.id);
@@ -189,12 +243,20 @@ export default function SpatialBoard({
     setPick(null);
     setBusy(true);
     setFailure(false);
-    const cell = (n: number) =>
-      board.snapToGrid ? Math.round(n / board.gridSize) : Number((n / board.gridSize).toFixed(2));
+    const cell = (n: number) => walkCell(n,board);
     try {
       const x = cell(p.x),
         y = cell(p.y);
-      if ((x !== t.x || y !== t.y) && (await board.onMove(t, x, y)) !== true) setFailure(true);
+      if (x === t.x && y === t.y) return;
+      // A late acknowledgement must not clear a new turn or a different selection.
+      const session=walkSession.current;
+      const moved=await board.onMove(t,x,y);
+      if(session!==walkSession.current)return;
+      if (moved !== true) setFailure(true);
+      else if (walking) {
+        setWalkId?.('');
+        board.onSelectTokens([]);
+      }
     } catch {
       setFailure(true);
     } finally {
@@ -218,9 +280,20 @@ export default function SpatialBoard({
     >
       {overlay}
       {world.panel}
+      {source.village&&!editingWorld&&!placeWorld&&!photo&&scene.segments.some(innDoor)&&
+        (source.canManage||party.some(t=>guests.includes(t.id))&&party.some(t=>!guests.includes(t.id)))&&
+        <div className="inn-levels" aria-label="Этаж трактира">
+          <button aria-pressed={!upper} onClick={()=>setFloorView(false)}>I · Зал</button>
+          <button aria-pressed={upper} onClick={()=>setFloorView(true)}>II · Комнаты ({guests.length})</button>
+        </div>}
+      {walker&&access(walker)&&Math.hypot(walker.x-21,walker.y-30)<=2&&
+        <button className="inn-cross" disabled={busy} onClick={()=>void cross(walker)}>
+          {inInn(walker)?'Выйти на улицу':'Войти в трактир'} · {walker.name}
+        </button>}
       <canvas
         key={quality}
         data-testid="spatial-board"
+        data-walking={walking?selected?.id:undefined}
         ref={canvas}
         aria-label={ru ? 'Открытая сцена 3D' : 'Open 3D scene'}
         onPointerDown={(e) => {if(e.button===1)e.preventDefault();down(e)}}
@@ -235,6 +308,9 @@ export default function SpatialBoard({
         {...events}
         onWheel={(e) => engine.current?.camera(e.deltaY < 0 ? 'in' : 'out')}
       />
+      {board.village&&<div className="ford-preparing" role="status">
+        {ru?'Готовим свет и материалы…':'Preparing lights and materials…'}
+      </div>}
       {board.tokens
         .filter((t) => t.sceneId === board.sceneId && t.opacity > 0)
         .map((t) => {
@@ -296,7 +372,18 @@ export default function SpatialBoard({
           {ru ? 'Мгновенно' : 'Instant'}
         </button>
       </div>
-      {!pick && (!overlay || failure) && (
+      {walking&&board.village&&scene.segments.length>0&&selected&&!busy&&engine.current&&canvas.current&&
+        <WalkTrace canvas={canvas.current} projection={engine.current.projection} token={selected} board={board}
+          scale={scene.combat?.find(unit=>unit.id===selected.id)?.feetPerCell} ru={ru}/>}
+      {walking && <div className="walk-guide" role="status">
+        <span>{busy ? (ru?'Ожидаем сервер…':'Awaiting server…')
+          : failure ? (board.walkError || (ru?'Путь недоступен. Выберите другую точку.':'Path unavailable. Choose another destination.'))
+          : selected?.name+(ru?' · Щёлкните по земле':' · Click the ground')}</span>
+        <button type="button" disabled={busy} onClick={()=>{setWalkId?.('');board.onSelectTokens([]);setFailure(false)}}>
+          {ru?'Отмена':'Cancel'} · Esc
+        </button>
+      </div>}
+      {!walking && !pick && (!overlay || failure) && (
         <div className="spatial-hint" role="status">
           {failure
             ? ru

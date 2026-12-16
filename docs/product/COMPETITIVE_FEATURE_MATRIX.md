@@ -1,5 +1,21 @@
 # EVERDOOR · матрица функций и зрелости
 
+[Силуэт, пластика и задержки](../releases/ALDER_FOCUS.md) · L1 · MANUAL_ACCEPTANCE_PENDING (проход), IN_PROGRESS (перегрузка GPU)
+
+[От трактира до моста](../releases/ALDER_PASSAGE.md) · L1 · MANUAL_ACCEPTANCE_PENDING (движение), IN_PROGRESS (художественная оценка)
+
+[Перемещение героя с панели](../releases/ALDER_MOVEMENT.md) · L1 · MANUAL_ACCEPTANCE_PENDING
+
+[Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · Ultra (повышенное разрешение и освещение), [материалы и кадры](../releases/ALDER_VISUAL_REVIEW.md) IN_PROGRESS, шесть схем, сборка с нуля, серверная дверь и восемь лавок.
+
+[Комнаты, места и добыча](../releases/INN_ROOMS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · R9.4, 97 предметов интерьера и рынка, две группы проверок на копии.
+
+[Трактир Dusk](../releases/ALDER_INN.md) · L1 · MANUAL_ACCEPTANCE_PENDING
+
+[Облик и автоматическая фигура](../releases/HERO_FIGURES.md) · L1 · MANUAL_ACCEPTANCE_PENDING · личный герой → серверная карта. Начальные образы Миры и Яна [проверены на копии](../releases/ALDER_BUILDINGS.md).
+
+[Единая сборка](../releases/UNIFIED_BUILD.md) · L1 · MANUAL_ACCEPTANCE_PENDING · сборка, редактор героя, копии сцен и совместная подготовка.
+
 [World Studio](../releases/WORLD_STUDIO.md) · L1 · MANUAL_ACCEPTANCE_PENDING · набор → настройка → встреча → игра в лаборатории.
 
 R2.1, R3, R4 и R5.1 · `IN_PROGRESS`. Владелец вернул на доработку семь критериев рабочего стола и утвердил для реализации три представления листа. Уровни глубины привязаны к проверенным сценариям соответствующих сборок. [Решение владельца](../releases/REBUILD_R2_C0_OWNER_DECISION_2026-12-06.md) · [Дорожная карта](EVERDOOR_REBUILD_ROADMAP.md)
@@ -10,6 +26,7 @@ R2.1, R3, R4 и R5.1 · `IN_PROGRESS`. Владелец вернул на дор
 | Gameplay First · MANUAL_ACCEPTANCE_PENDING | L2 · [Phase 2](../playtest/GAMEPLAY_FIRST_PHASE_2.md) · общий IP и игровой стол · [GF18](../playtest/GF18.md) · [GF19](../playtest/GF19.md) | [Проверка у группы](../playtest/GAMEPLAY_FIRST_ISSUE_REGISTER.md) |
 | R2.1 · стол и камера | L3 · единая сессия, пять компоновок, кадрирование, возврат к виду сцены, материалы и прямые команды света | Оценка длительной игры владельцем. [Отчёт](../releases/REBUILD_R2_1_TABLETOP_CLOSURE_REPORT.md) |
 | Первый самостоятельный сеанс | L2 · три браузерных профиля проходят создание, приглашение, загрузку карты, показ, игру и восстановление сцены | `MANUAL_ACCEPTANCE_PENDING` · повторное прохождение владельцем и друзьями без инструктажа. [Аудит](../audits/FIRST_EXTERNAL_USER_FEEDBACK.md) · [Регрессия и снимки](../releases/TABLETOP_FIRST_SESSION_RECOVERY.md) |
+| Продолжение партии при отказе 3D · IN_PROGRESS | L1 · проверены сохранение очереди в Classic при одном отказе чтения и возврат 3D после перезагрузки | [Проект и приёмка](../design/TABLETOP_SESSION_CONTINUITY.md) · [Срез доказательств на 14 декабря](../releases/REPOSITORY_ASSESSMENT_2026-12-14.md) |
 | R3 · свет и видимость | L3 · локальный свет, разные проекции игроков, переносимый факел, предпросмотр, зрение из листа и редактирование кругов и прямоугольников мышью | `IN_PROGRESS` · отдельная ветка проверяет единый снимок сцены игрока, совместное построение одинакового растра и P95 до Pixi. [Сетевой срез](https://github.com/Jerry93Sky/NRI/blob/codex/r3-network-architecture/docs/releases/REBUILD_R3_PLAYER_SNAPSHOT_REPORT.md) |
 | R4 · создание и лист героя | L3 · черновик, изображения, три игровых листа с редактором, избранное, кампания и токен. Замер C0 с рабочим и синтетическим героями, русские подписи действий | `IN_PROGRESS` · кадрирование портрета, первые действия A и синтетического B требуют доработки. [Сравнение C0](../releases/REBUILD_R4_C0_VISUAL_COMPARISON.md) |
 | R5.1 · две редакции уровня 1 | L3 · отдельно закреплённые пакеты, 24 игровых случая классов на сервере, связанный урон, концентрация и вдохновение | `IN_PROGRESS` · каталоги, автоматизация части эффектов и проверка самостоятельной игры владельцем. [Игровой контур](../releases/REBUILD_R4_R51_GAMEPLAY_CLOSURE.md) · [Матрица правил](../testing/DND_RULES_CONFORMANCE_MATRIX.md) |

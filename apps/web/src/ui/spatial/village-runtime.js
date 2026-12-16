@@ -14,3 +14,5 @@ export const beasts = collection((form) => preset(form, { x: 0, z: 0 })).map((m)
     ...m.profile.powers.map((p) => p.name + ' · ' + describe(p)),
   ].join('\n'),
 }));
+
+beasts.push({name:'Гоблин-разбойник',marker:'ford:raider',hp:9,ability:'Засада',uses:1,gmNote:'КД 13 · Скорость 30 фт · Засада один раз за встречу'});

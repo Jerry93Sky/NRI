@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 
 // Only share the same synthetic participant's session within one sequential run.
 // No storageState files, login retries or changes to the server's IP limiter.
+export const labOrigin = process.env.NRI_LAB_CLONE !== '1' ? 'http://127.0.0.1:35513'
+  : process.argv[2] === '--portraits' ? 'http://127.0.0.1:35623' : 'http://127.0.0.1:35613';
 const sessions = new Map();
 export async function signIn(page, origin, { email, password }) {
-  assert.equal(origin, 'http://127.0.0.1:35513');
+  assert.equal(origin, labOrigin);
   assert.ok(email.endsWith('@example.test'));
   const session = sessions.get(email);
   if (session) {
