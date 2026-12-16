@@ -144,7 +144,7 @@ impl Gpu {
                 mapped_at_creation: false,
             })
         };
-        let uniform = make(2528, BufferUsages::UNIFORM);
+        let uniform = make(2544, BufferUsages::UNIFORM);
         let inst = make(32 * 512, BufferUsages::VERTEX);
         let mut params = [vec4(0., 0.77, 0., 0.); 128];
         for (id, val) in atlas.params {
@@ -278,7 +278,7 @@ impl Gpu {
             1,
         ));
         let mirror_depth = depth(&d, 1152, 768);
-        let road_uniform = make(2528, BufferUsages::UNIFORM);
+        let road_uniform = make(2544, BufferUsages::UNIFORM);
         let group = |p: &RenderPipeline, uniform: &Buffer| {
             d.create_bind_group(&BindGroupDescriptor {
                 label: None,
@@ -298,6 +298,7 @@ impl Gpu {
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             mipmap_filter: FilterMode::Linear,
+            anisotropy_clamp: 4,
             ..Default::default()
         });
         let compare = d.create_sampler(&SamplerDescriptor {
@@ -474,7 +475,7 @@ impl Gpu {
         let (vp, eye) = world.camera();
         let sun = Mat4::orthographic_rh(-22., 22., -22., 22., 0.1, 100.)
             * Mat4::look_at_rh(world.save.sky.direction() * 41., Vec3::ZERO, Vec3::Y);
-        let mut data = [Vec4::ZERO; 158];
+        let mut data = [Vec4::ZERO; 159];
         data[22..150].copy_from_slice(&self.params);
         let weather = world.save.climate;
         let sky = world.save.sky;
@@ -484,6 +485,7 @@ impl Gpu {
             weather.cloud,
             0.,
         );
+        data[158] = vec4(if world.save.stone { 1. } else { 0. }, 0., 0., 0.);
         data[155] = sky.weights;
         data[156] = sky.direction().extend(sky.elevation());
         data[157] = vec4(
@@ -648,6 +650,26 @@ impl Gpu {
             }
             pass.set_vertex_buffer(1, self.inst.slice(..));
             for (i, item) in list.iter().enumerate() {
+                if matches!(item.id, 10 | 20) && j != 0 {
+                    let mut center = item.p + Vec3::Y * 2.15 * item.scale;
+                    if j == 1 || j == 3 {
+                        center.y = if j == 1 {
+                            -2.142 - center.y
+                        } else {
+                            0.022 - center.y
+                        };
+                    }
+                    let clip = vp * center.extend(1.);
+                    let radius = if item.id == 20 { 4.6 } else { 3.65 } * item.scale;
+                    let a = vp.row(3);
+                    let outside = |axis: usize| {
+                        let plane = vp.row(axis) * clip[axis].signum() - a;
+                        clip[axis].abs() - clip.w > radius * plane.truncate().length()
+                    };
+                    if outside(0) || outside(1) {
+                        continue;
+                    }
+                }
                 if j == 3 && (item.id == 22 || item.id == 0) {
                     continue;
                 }

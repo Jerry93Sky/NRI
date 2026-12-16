@@ -43,8 +43,12 @@ impl Sky {
         self.season = (self.season + 1) % 4;
         if self.season == 3 {
             self.storm = false;
+            self.snow = self.snow.max(0.74);
             c.mode = Weather::Rain;
+            c.rain = c.rain.max(0.68);
+            c.water = 0.;
         } else if self.season == 0 {
+            self.storm = false;
             c.mode = Weather::Clearing;
         }
     }
@@ -71,6 +75,8 @@ impl Sky {
     pub fn cold(self) -> f32 {
         if self.storm {
             0.
+        } else if self.season == 3 {
+            1.
         } else {
             self.weights.w
         }

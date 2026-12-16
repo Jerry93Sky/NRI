@@ -2,6 +2,7 @@
 mod actor;
 mod assets;
 mod gpu;
+mod indirect;
 mod land;
 mod sky;
 mod ui;
@@ -24,7 +25,7 @@ fn main() {
     let event_loop = EventLoop::new().unwrap();
     let win = Arc::new(
         WindowBuilder::new()
-            .with_title("Everdoor Engine 0.5   /   Ольховый брод")
+            .with_title("Everdoor Engine 0.6   /   Ольховый брод")
             .with_visible(false)
             .with_inner_size(winit::dpi::PhysicalSize::new(1728, 1000))
             .with_min_inner_size(winit::dpi::PhysicalSize::new(920, 580))
@@ -33,7 +34,7 @@ fn main() {
     );
     std::panic::set_hook(Box::new(|info| {
         if let Some(home) = std::env::var_os("LOCALAPPDATA") {
-            let p = PathBuf::from(home).join("EverdoorEngine/Prototype05");
+            let p = PathBuf::from(home).join("EverdoorEngine/Prototype06");
             let _ = std::fs::create_dir_all(&p);
             let _ = std::fs::write(p.join("error.log"), info.to_string());
         }
@@ -103,8 +104,9 @@ fn main() {
         fontdue::FontSettings::default(),
     )
     .unwrap();
-    let mut gpu = pollster::block_on(gpu::Gpu::new(win.clone(), atlas, meshes, actors));
     let mut world = world::World::new();
+    atlas.maps.push(indirect::bake(&meshes, &world));
+    let mut gpu = pollster::block_on(gpu::Gpu::new(win.clone(), atlas, meshes, actors));
     let mut size = win.inner_size();
     world.aspect = size.width as f32 / size.height as f32;
     if let Some(dir) = shots {
@@ -228,6 +230,13 @@ fn main() {
             "Storm",
             "Moon",
             "WinterInn",
+            "Canopy",
+            "Reedbed",
+            "Flowers",
+            "Roots",
+            "WinterBank",
+            "Ridge",
+            "Timber",
             "Walk",
             "Build",
         ] {
@@ -255,7 +264,7 @@ fn main() {
             let season = match name {
                 "Spring" | "Blossom" => 0,
                 "Summer" | "Storm" => 1,
-                "Snow" | "Winter" | "WinterInn" => 3,
+                "Snow" | "Winter" | "WinterInn" | "WinterBank" => 3,
                 _ => 2,
             };
             let sky = &mut world.save.sky;
@@ -302,7 +311,7 @@ fn main() {
                     | "Snow"
             );
             world.save.night = matches!(name, "Night" | "Moon");
-            world.save.day = matches!(name, "Day" | "Spring" | "Summer");
+            world.save.day = matches!(name, "Day" | "Spring" | "Summer" | "Flowers");
             sky.hour = if world.save.day {
                 14.
             } else if world.save.night {
@@ -322,6 +331,13 @@ fn main() {
                 "Night" => (vec3(0., 0.8, 1.2), 20., 0.707, 0.56),
                 "Market" => (vec3(13.38, 0.8, 0.414), 9.44, -0.68, 0.431),
                 "Build" => (vec3(-7.5, 0.612, 2.1), 8.42, 0.19, 0.562),
+                "Canopy" => (vec3(-2.39, 1.08, -1.47), 6.32, 1.15, 0.269),
+                "Flowers" => (vec3(-2.51, 0.249, 5.25), 1.19, 0.7, 0.354),
+                "Roots" => (vec3(-2.55, 0.37, -2.25), 1.87, 0.5, 0.145),
+                "WinterBank" => (vec3(-2.51, 0.29, 5.25), 3.29, 1.19, 0.33),
+                "Reedbed" => (vec3(-1.3, -0.24, 6.6), 3.66, 1.78, 0.52),
+                "Timber" => (vec3(3., 0.29, 2.52), 3.25, 1.19, 0.4),
+                "Ridge" => (vec3(-1., 2.15, 1.2), 9.38, 0.83, -0.164),
                 "Blossom" => (vec3(-7., 1.58, -1.47), 10.7, 0.58, 0.23),
                 "Sky" | "Storm" | "Moon" => (vec3(3., 1.95, 1.3), 7.3, 0.62, -0.084),
                 "WinterInn" => (vec3(-7.3, 1.49, -0.91), 8.65, 0.18, 0.185),
@@ -373,6 +389,7 @@ fn main() {
     let mut keys = HashSet::new();
     let mut drag = false;
     let mut cursor = Vec2::ZERO;
+    let mut snapshot = false;
     let mut dirty = true;
     let mut message = false;
     event_loop
@@ -422,6 +439,7 @@ fn main() {
                                             world.save.sky.storm = false;
                                             world.save.climate.cycle()
                                         }
+                                        F12 => snapshot = true,
                                         KeyK => world.save.sky.next(&mut world.save.climate),
                                         KeyG => world.save.sky.thunder(&mut world.save.climate),
                                         KeyY => {
@@ -618,6 +636,21 @@ fn main() {
                             ui::paint(&font, size.width as i32, size.height as i32, &world, fps)
                         });
                         dirty = false;
+                        if snapshot {
+                            snapshot = false;
+                            if let Some(base) = std::env::var_os("LOCALAPPDATA") {
+                                let dir = PathBuf::from(base)
+                                    .join("EverdoorEngine/Prototype06/screenshots");
+                                let stamp = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .unwrap_or_default()
+                                    .as_millis();
+                                if std::fs::create_dir_all(&dir).is_ok() {
+                                    let file = dir.join(format!("Ford-{stamp}.png"));
+                                    gpu.draw(&world, px.as_deref(), file.to_str());
+                                }
+                            }
+                        }
                         gpu.draw(&world, px.as_deref(), None);
                         win.request_redraw();
                     }

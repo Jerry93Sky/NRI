@@ -132,10 +132,9 @@ fn props() -> Vec<Item> {
         out.push(item(id, x, z, s, a))
     }
     for (x, z) in [
-        (0., 0.61),
-        (-1.14, 4.57),
-        (6.7, 0.65),
-        (6.75, 4.52),
+        (-0.49, 0.53),
+        (-1.64, 4.74),
+        (9.02, -0.5),
         (-8.8, 0.33),
         (-2.1, 0.37),
         (7.98, -1.7),
@@ -185,7 +184,7 @@ fn props() -> Vec<Item> {
         t.brightness = 0.64 + (j % 4) as f32 * 0.18;
         out.push(t)
     }
-    out.push(item(20, -0.06, -2.43, 0.93, 0.34));
+    out.push(item(20, -0.02, -2.35, 0.89, 0.));
     for i in 0..84 {
         let a = i as f32 * 2.4;
         let r = 15.5 + (i % 6) as f32 * 1.16;
@@ -486,7 +485,7 @@ impl World {
     }
     pub fn slot(&mut self, load: bool) -> Result<(), Box<dyn std::error::Error>> {
         let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA")?)
-            .join("EverdoorEngine/Prototype05");
+            .join("EverdoorEngine/Prototype06");
         self.slot_in(load, &dir)
     }
     fn slot_in(

@@ -79,7 +79,7 @@ fn boulder(m: &mut Mesh, p: Vec3, r: f32, rng: &mut Rng) {
             let angle = a + i as f32 * TAU / 8. + rng.diff() * 0.12;
             let s = [0.84, 1., 0.61][row] * (1. + rng.diff() * 0.17);
             let x = angle.cos() * s;
-            let h = [-1.08, 0.12, 0.68][row] + k * x + rng.diff() * 0.135;
+            let h = [-1.08, 0.12, 0.68][row] + k * x + rng.diff() * 0.213;
             *v = p + vec3(x, h, s * angle.sin()) * scale;
         }
         for i in 0..8 {
@@ -135,17 +135,18 @@ pub fn banks() -> Mesh {
                 );
                 d = next;
             }
-            for _ in 0..8 {
+            for _ in 0..12 {
                 let t = z + rng.f() * 0.25;
-                let d = 3. + rng.f() * 1.57;
+                let d = 2.89 + rng.f() * 1.91;
                 let a = p(d, t);
-                let scale = 0.1 + 0.265 * smooth((t - 2.5).abs() - 1.14);
-                let r = 0.036 + rng.f().powi(2) * scale;
+                let scale =
+                    0.06 + (0.236 + 0.11 * (z * 2.7 + side).sin()) * smooth((t - 2.5).abs() - 1.14);
+                let r = 0.016 + rng.f().powi(2) * scale;
                 if a.y > LEVEL - r && ((t - 2.5).abs() > 1.4 || a.y < -r - 0.16) {
                     boulder(&mut m, a - Vec3::Y * r * 0.17, r, &mut rng);
                 }
             }
-            if (z - 2.5).abs() > 1.88 && rng.f() < 0.42 {
+            if (z - 2.5).abs() > 1.88 && rng.f() < 0.17 {
                 let base = p(4.17 + rng.f() * 0.24, z);
                 m.leaves(
                     base,

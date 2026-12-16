@@ -26,7 +26,7 @@ def lookup(child):
             if title.value.startswith("Everdoor Engine"):
                 handles.append(h)
         return True
-    for _ in range(400):
+    for _ in range(950):
         user.EnumWindows(collect, 0)
         if handles:
             return handles[0]
@@ -36,7 +36,7 @@ def lookup(child):
     raise RuntimeError("no viewer window")
 
 def run(folder, reopen):
-    path = Path(folder)/"EverdoorEngine"/"Prototype05"/"ford.json"
+    path = Path(folder)/"EverdoorEngine"/"Prototype06"/"ford.json"
     proc = subprocess.Popen([exe], env=dict(os.environ, LOCALAPPDATA=folder))
     try:
         hwnd = lookup(proc)
@@ -76,6 +76,23 @@ def run(folder, reopen):
             print("Undo OK")
             return
         start = save()
+        tap("K")
+        tap(0x7B)
+        for _ in range(60):
+            pngs = list((path.parent/"screenshots").glob("*.png"))
+            if pngs and pngs[0].stat().st_size>10000:
+                break
+            time.sleep(.05)
+        else:
+            raise RuntimeError("no F12 winter render")
+        assert save()["sky"]["snow"] >= .73
+        time.sleep(.4)
+        if len(sys.argv)>2:
+            with Path(sys.argv[2]).open("xb") as out:
+                out.write(pngs[0].read_bytes())
+        print("Winter via K and F12 OK")
+        for _ in range(3):
+            tap("K")
         tap("P")
         tap("P")
         tap("T")

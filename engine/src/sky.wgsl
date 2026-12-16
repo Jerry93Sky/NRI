@@ -17,6 +17,16 @@ fn clouds(p:vec2f)->f32{
  }
  return sum;
 }
+// Slice a 3D noise field and attenuate the light through the cloud layer.
+fn noise3(p:vec3f)->f32{
+ let k=floor(p.y);let f=fract(p.y);let v=p.xz+vec2f(19.,37.)*k;
+ return mix(skyNoise(v),skyNoise(v+vec2f(19.,37.)),f*f*(3.-2.*f));
+}
+fn vapour(p:vec3f)->f32{
+ let density=noise3(p)*.54+noise3(p*2.35)*.26+noise3(p*5.9)*.13+noise3(p*13.8)*.07;
+ let edge=abs(p.y-2.2);
+ return smoothstep(.412,.68,density+g.weather.z*.253-edge*edge*.41);
+}
 fn horizon(d:vec3f)->vec3f{
  let night=smoothstep(.67,1.,g.time.y);
  let dusk=smoothstep(.28,.65,g.time.y)*(1.-night);
@@ -33,14 +43,27 @@ fn horizon(d:vec3f)->vec3f{
  sky+=tint*(halo*.53+disk*2.7);
  let stars=d.xz/(height+.19)*247.;
  sky+=night*step(.997,skyHash(floor(stars)))*(1.-smoothstep(.01,.3,length(fract(stars)-.5)))*.46;
- let uv=d.xz/(height+.13)*1.25+vec2f(g.time.x*.021,g.time.x*.006);
- let density=clouds(uv);
- let alpha=smoothstep(.42,.715,density+overcast*.31);
- let rim=pow(1.-abs(alpha-.46),4.);
- let base=mix(vec3f(.77,.785,.803),vec3f(.13,.21,.33),dusk);
- var cloud=mix(base,vec3f(.064,.094,.142),overcast)*(.46+1.23*(1.-density))*(1.-.81*night);
- cloud+=tint*(rim+halo*.35)*(1.-overcast)*(.41+.35*dusk);
- sky=mix(sky,cloud,alpha);
+ var transmission=1.;var light=vec3f(0.);
+ let ray=d/max(.104,height+.081);
+ let wind=vec3f(g.time.x*.029,0.,g.time.x*.009);
+ let skyFill=mix(vec3f(.432,.542,.704),vec3f(.194,.198,.315),dusk);
+ let forward=.48+1.3*exp(-r*3.);
+ for(var j=0;j<12;j++){
+ let layer=1.58+(f32(j)+.21+.53*skyHash(floor(d.xz*2304.)))*.103;
+ let pos=vec3f(ray.x*layer,layer,ray.z*layer)+wind;
+ let thick=vapour(pos);
+ if(thick<.005){continue;}
+ let shadow=vapour(pos+sun*.21)*.76+vapour(pos+sun*.58)*.44;
+ let phase=exp(-shadow*2.54);
+ let opacity=1.-exp(-thick*.48);
+ let fill=skyFill*(.57+.42*(layer-1.6))*(1.-.72*overcast);
+ let sunlit=forward*tint*phase*(1.-.88*overcast);
+ light+=(fill+sunlit)*opacity*transmission;
+ transmission*=1.-opacity;
+ }
+ let density=1.-transmission;
+ sky=sky*transmission+light*(1.-night*.81);
+
  sky=mix(sky,vec3f(.081,.121,.189),overcast*.31);
  // A branched discharge in world space, stable when the camera orbits.
  if(g.storm.z>.001){
@@ -52,6 +75,6 @@ fn horizon(d:vec3f)->vec3f{
  let a=min(abs(line),min(fork*1.7,twig*2.35));
  sky+=vec3f(.63,.74,1.)*g.storm.z*(exp(-abs(x)*4.)*(.25+.54*density)+exp(-a*78.)*.85+exp(-a*600.)*4.);
  }
- let ridge=.012+.067*skyNoise(d.xz*9.)+.026*skyNoise(d.xz*51.);
+ let ridge=.022+.06*clouds(d.xz*12.)+.014*skyNoise(d.xz*89.);
  return mix(vec3f(.147,.177,.238)*(1.-.78*night),sky,smoothstep(ridge-.008,ridge+.001,d.y));
 }

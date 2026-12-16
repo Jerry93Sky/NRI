@@ -1,5 +1,7 @@
 # EVERDOOR · матрица функций и зрелости
 
+[Ольховый брод · Everdoor Engine 0.6](../../engine/README.md) · L1 · MANUAL_ACCEPTANCE_PENDING · Отдельный локальный рендерер. Проверены K, F12 и восстановление сцены. Перенос в кампанию вне эксперимента. Сравнение с конкурентами не проводилось.
+
 [Перемещение героя с панели](../releases/ALDER_MOVEMENT.md) · L1 · MANUAL_ACCEPTANCE_PENDING
 
 [Модульная архитектура](../releases/ALDER_BUILDINGS.md) · L1 · MANUAL_ACCEPTANCE_PENDING · Ultra (повышенное разрешение и освещение), [материалы и кадры](../releases/ALDER_VISUAL_REVIEW.md) IN_PROGRESS, шесть схем, сборка с нуля, серверная дверь и восемь лавок.

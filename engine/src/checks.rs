@@ -277,3 +277,31 @@ fn saved_environment_round_trip_and_bounds() {
     s.sky.weights = Vec4::ONE;
     assert!(!s.sky.valid());
 }
+#[test]
+fn winter_arrives_on_the_first_frame() {
+    let mut w = World::new();
+    w.save.sky.next(&mut w.save.climate);
+    w.step(1. / 120., Vec2::ZERO, false);
+    assert!(w.save.sky.snow >= 0.74 && w.save.sky.cold() * w.save.climate.rain >= 0.68);
+    assert_eq!(w.save.climate.water, 0.);
+    for _ in 0..4 {
+        w.save.climate.cycle();
+    }
+    for _ in 0..600 {
+        w.step(0.02, Vec2::ZERO, false);
+    }
+    assert!(w.save.sky.snow >= 0.74);
+}
+#[test]
+fn plants_have_finite_frames_and_petals() {
+    for tree in [crate::land::tree(true), crate::land::tree(false)] {
+        assert!(tree
+            .0
+            .iter()
+            .all(|v| v.normal.is_finite() && v.uv.is_finite() && v.pos.is_finite()));
+        assert!(tree.0.iter().any(|v| v.mat == -12. && v.pos.y < 0.));
+    }
+    let meadow = crate::land::ford();
+    assert!(meadow.0.iter().filter(|v| v.mat == -19.).count() > 5000);
+    assert!(meadow.0.len() * std::mem::size_of::<crate::assets::Vertex>() <= 256 * 1024 * 1024);
+}

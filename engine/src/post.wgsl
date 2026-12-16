@@ -1,4 +1,4 @@
-struct Camera {vp:mat4x4f,sun:mat4x4f,eye:vec4f,time:vec4f,lights:array<vec4f,12>,materials:array<vec4f,128>,inv:mat4x4f,weather:vec4f,season:vec4f,solar:vec4f,storm:vec4f}
+struct Camera {vp:mat4x4f,sun:mat4x4f,eye:vec4f,time:vec4f,lights:array<vec4f,12>,materials:array<vec4f,128>,inv:mat4x4f,weather:vec4f,season:vec4f,solar:vec4f,storm:vec4f,options:vec4f}
 @group(0) @binding(3) var sunDepth:texture_depth_2d;
 @group(0) @binding(0) var frame:texture_2d<f32>;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -51,9 +51,30 @@ fn flakes(uv:vec2f,scale:f32,speed:f32)->f32{
  let d=length(fract(p)-vec2f(.25+.49*seed+drift,.2+.6*skyHash(id+5.)));
  return (1.-smoothstep(.013,.083,d))*smoothstep(.32,.68,seed);
 }
+fn pixel(p:vec2i)->vec3f{return textureLoad(frame,clamp(p,vec2i(0),vec2i(g.time.zw)-1),0).rgb;}
+fn luminance(c:vec3f)->f32{return sqrt(dot(c,vec3f(.299,.587,.114)));}
+fn filtered(p:vec2i)->vec3f{
+ let c=pixel(p);let x=vec2i(1,0);let y=vec2i(0,1);
+ let n=pixel(p-y);let s=pixel(p+y);let w=pixel(p-x);let e=pixel(p+x);
+ let center=luminance(c);
+ let l=vec4f(luminance(n),luminance(s),luminance(w),luminance(e));
+ let hi=max(max(max(l.x,l.y),max(l.z,l.w)),center);
+ let lo=min(min(min(l.x,l.y),min(l.z,l.w)),center);
+ let contrast=hi-lo;
+ if(contrast<max(.038,hi*.122)){return c;}
+ let nw=luminance(pixel(p-x-y));let se=luminance(pixel(p+x+y));
+ let ne=luminance(pixel(p+x-y));let sw=luminance(pixel(p-x+y));
+ let vertical=abs(nw+ne-2.*l.x)+abs(sw+se-2.*l.y)+2.*abs(l.z+l.w-2.*center);
+ let horizontal=abs(nw+sw-2.*l.z)+abs(ne+se-2.*l.w)+2.*abs(l.x+l.y-2.*center);
+ let edges=select(l.xy,l.zw,vertical>horizontal);
+ let adjacent=select(select(n,s,abs(l.x-center)<abs(l.y-center)),select(w,e,abs(l.z-center)<abs(l.w-center)),vertical>horizontal);
+ let imbalance=abs((edges.x+edges.y)*.5-center)/contrast;
+ let sub=abs(dot(l,vec4f(.25))-center)/contrast;
+ return mix(c,adjacent,min(.41,.44*imbalance*imbalance+.19*sub));
+}
 @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f{
  let at=vec2i(p.xy);
- var c=textureLoad(frame,at,0).rgb;
+ var c=filtered(at);
  let z=dist(at);
  var ao=0.;var glow=vec3f(0.);
  let rot=fract(dot(floor(p.xy),vec2f(.75488,.56984)))*6.283;
@@ -63,12 +84,12 @@ fn flakes(uv:vec2f,scale:f32,speed:f32)->f32{
   let delta=vec2i(round(r*u));
   let A=z-dist(at+delta);let B=z-dist(at-delta);
   ao+=min(1.,max(0.,(A+B-.021)/(.078+r*.007)))*(1.-smoothstep(.2,1.3,max(abs(A),abs(B))));
-  let v=textureLoad(frame,at+vec2i(u*r*1.7),0).rgb;
+  let v=pixel(at+vec2i(u*r*1.7));
   glow+=v*smoothstep(.72,1.,v.x)*smoothstep(.06,.43,v.y);
  }
- c*=1.-ao*.044;
+ c*=1.-ao*.049;
  c=mist(p.xy,textureLoad(depth,at,0),rot/6.283,c);
- c+=glow*vec3f(.058,.034,.014);
+ c+=glow*vec3f(.081,.046,.017);
  c=mix(c,vec3f(.26,.336,.423)*(1.-.84*g.time.y),.52*smoothstep(3.,21.,z-select(11.,35.,g.eye.w>.5)));
  let raw=textureLoad(depth,at,0);
  if(raw>.99999){

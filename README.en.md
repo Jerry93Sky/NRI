@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Everdoor Engine 0.6](engine/README.md) · Standalone Windows x64 experiment on the engine branch. Lighting, seasonal snow, vegetation and river currents.
+
 [Moving in 3D](docs/releases/ALDER_MOVEMENT.md) · Select Move on the bottom bar and click the ground. In combat the button shows remaining movement. Esc cancels destination selection.
 
 [Alder Ford in play](docs/releases/ALDER_VISUAL_REVIEW.md) · Compare the street and heroes before and after the inn material update. Visual work continues.

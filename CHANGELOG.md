@@ -1,5 +1,9 @@
 # Changelog
 
+## Everdoor Engine 0.6 · 2026-12-16
+
+[Native prototype](engine/README.md) · Indirect lighting, edge filtering, volumetric clouds, botanical geometry, river shading, immediate winter cover and F12 captures. Separate local save slot.
+
 ## Alder Ford · Move from the hotbar · 2026-12-15
 
 [Player controls](docs/releases/ALDER_MOVEMENT.md) · Pick a destination directly from the movement budget or the exploration bar. Show server refusals in fullscreen and cancel targeting on turn handoff.

@@ -1,4 +1,6 @@
 use crate::assets::*;
+#[path = "botany.rs"]
+mod botany;
 #[path = "shore.rs"]
 pub mod shore;
 use glam::*;
@@ -209,20 +211,10 @@ pub fn tree(willow: bool) -> Mesh {
     let mut m = Mesh::default();
     let mut rng = Rng(75816);
     let bark = 0x493728;
-    for j in 0..10 {
-        let a = j as f32 * 2.4;
-        let root = vec3(a.cos(), 0., a.sin());
-        m.tube(
-            root * (0.64 + rng.f() * 0.47) - Vec3::Y * 0.085,
-            Vec3::Y * 0.32,
-            0.032,
-            0.162,
-            bark,
-            -12.,
-        );
+    if willow {
+        return botany::willow();
     }
-    let knot = vec3(0.214, 1.31, -0.128);
-    m.tube(Vec3::Y * -0.19, knot, 0.298, 0.205, bark, -12.);
+    let knot = botany::trunk(&mut m, false);
     for j in 0..13 {
         let a = j as f32 * 2.4;
         let dir = vec3(a.sin(), 0., a.cos());
@@ -234,13 +226,9 @@ pub fn tree(willow: bool) -> Mesh {
         for k in 0..4 {
             let p = b + vec3(rng.diff() * 0.52, rng.f() * 0.452, rng.diff() * 0.59);
             m.tube(b, p, 0.038, 0.009, bark, -12.);
-            let col = if willow {
-                [0x697337, 0x697333, 0x889343, 0x989d47][k]
-            } else {
-                [0xa04d19, 0xa36b1e, 0x7d6624, 0xb47c2d][(j + k) % 4]
-            };
-            m.leaves(p, 0.63, col, &mut rng, if willow { 52 } else { 58 });
-            if !willow {
+            let col = [0xad4f1b, 0x844220, 0x977829, 0xb87a2d][(j + k) % 4];
+            m.leaves(p, 0.49, col, &mut rng, 33);
+            {
                 for _ in 0..4 {
                     let root = p + vec3(
                         rng.diff() * 0.37,
@@ -253,38 +241,6 @@ pub fn tree(willow: bool) -> Mesh {
                     for v in &mut m.0[first..] {
                         v.mat = -16.;
                         v.tint *= vec3(2.46, 0.65, 0.33);
-                    }
-                }
-            }
-            if willow {
-                for _ in 0..8 {
-                    let q = p
-                        + dir * (0.27 + rng.f() * 0.283)
-                        + vec3(rng.diff() * 0.32, 0., rng.diff() * 0.32);
-                    let h = (0.57 + rng.f() * 0.425) * q.y;
-                    let strand = |s: f32| {
-                        q + dir * (0.38 * (s * 2.39).sin() + 0.037 * (s * 23.).sin())
-                            - Vec3::Y * s * h
-                    };
-                    m.tube(p, q, 0.021, 0.009, bark, -12.);
-                    for l in 0..12 {
-                        m.tube(
-                            strand(l as f32 / 12.),
-                            strand((l + 1) as f32 / 12.),
-                            0.009,
-                            0.006,
-                            0x636536,
-                            -4.,
-                        );
-                    }
-                    for l in 0..60 {
-                        let f = l as f32 / 60.;
-                        let base = strand(f);
-                        let a = rng.f() * TAU;
-                        let side = vec3(a.cos(), 0., a.sin());
-                        let tip = base + side * (0.038 + rng.f() * 0.083) - Vec3::Y * 0.161;
-                        let w = side.cross(Vec3::Y) * (0.009 + rng.f() * 0.009);
-                        m.tri(base - w, tip, base + w, rgb(col) * (0.49 + rng.f()), -4.);
                     }
                 }
             }
@@ -412,9 +368,16 @@ pub fn ford() -> Mesh {
             }
         }
     }
-    for _ in 0..65600 {
-        let x = rng.diff() * 19.;
-        let z = rng.diff() * 17.;
+    for j in 0..61700 {
+        let (x, z) = if j < 41500 {
+            (rng.diff() * 19., rng.diff() * 17.)
+        } else {
+            let z = rng.diff() * 9.;
+            (
+                3. + bank(z) + (if j % 2 == 0 { 1. } else { -1. }) * (4.54 + 2.35 * rng.f()),
+                z,
+            )
+        };
         let d = x - bank(z) - 3.;
         if d.abs() < 4.41
             || (z - 2.5).abs() < 1.32
@@ -430,9 +393,9 @@ pub fn ford() -> Mesh {
         for _ in 0..5 {
             let angle = rng.f() * TAU;
             let d = vec3(angle.cos(), 0., angle.sin());
-            let stem = p + d * 0.014;
-            let width = d.cross(Vec3::Y) * (0.005 + rng.f() * 0.009);
-            let h = (0.072 + rng.f() * 0.115) * (1. + patch * 0.42);
+            let stem = p + d * 0.023;
+            let width = d.cross(Vec3::Y) * (0.002 + rng.f() * 0.005);
+            let h = (0.037 + rng.f() * 0.093) * (1. + patch * 0.42);
             let tip = stem + Vec3::Y * h + d * h * 0.57;
             let middle = stem + Vec3::Y * h * 0.65 + d * h * 0.16;
             let start = m.0.len();
@@ -450,19 +413,11 @@ pub fn ford() -> Mesh {
                 v.tint *= 0.36 + v.uv.y * 0.97;
             }
         }
-        if rng.f() < 0.068 {
-            m.oval(
-                p + Vec3::Y * 0.143,
-                Vec3::splat(0.032),
-                if rng.f() < 0.5 { 0xd5923b } else { 0x9d88b9 },
-                0.,
-                4,
-            )
-        }
     }
+    botany::drifts(&mut m);
     // Banks grow in irregular drifts, with reeds nearest the water.
     for side in [-1f32, 1.] {
-        for _ in 0..230 {
+        for _ in 0..105 {
             let z = rng.diff() * 12.;
             if (z - 2.5).abs() < 1.65 {
                 continue;
@@ -472,7 +427,7 @@ pub fn ford() -> Mesh {
             for _ in 0..(2 + (rng.f() * 6.) as i32) {
                 let mut base = vec3(x + rng.diff() * 0.24, -0.014, z + rng.diff() * 0.27);
                 base.y += shore::surface(base.x, base.z);
-                let scale = 0.13 + rng.f().powi(2) * 0.49;
+                let scale = 0.073 + rng.f().powi(2) * 0.26;
                 m.spray(base, scale, tile, &mut rng);
             }
         }
@@ -480,6 +435,9 @@ pub fn ford() -> Mesh {
     for x in [-1.97f32, 7.97] {
         for z in [1.32, 3.68] {
             for k in 0..5 {
+                if x > 0. {
+                    continue;
+                }
                 let p = vec3(x + (k as f32 * 0.56 + 0.32) * (x - 3.).signum(), 0.012, z);
                 let top = p + vec3(
                     rng.diff() * 0.016,
@@ -530,11 +488,11 @@ pub fn ford() -> Mesh {
         }
         let p = vec3(x, h + if h > 0. { 0.012 } else { 0.016 }, z);
         let a = rng.f() * TAU;
-        let dir = vec3(a.cos(), 0., a.sin()) * (0.024 + rng.f() * 0.039);
+        let dir = vec3(a.cos(), 0., a.sin()) * (0.012 + rng.f() * 0.033);
         let perp = dir.cross(Vec3::Y);
         let tint = rgb([0xa7632a, 0x743c1a, 0xb88938, 0x78542e][(rng.f() * 4.) as usize]);
         for s in [-1., 1.] {
-            let side = p + perp * s * 0.56;
+            let side = p + perp * s * 0.37;
             m.tri(
                 p - dir * 0.82,
                 side,

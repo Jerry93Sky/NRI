@@ -5,7 +5,7 @@ use std::{
     io::{Read, Write},
     path::Path,
 };
-pub const TEX: u32 = 512;
+pub const TEX: u32 = 1024;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Vertex {
@@ -57,7 +57,17 @@ impl Atlas {
             }
         }
         self.maps.push(sprays);
-        assert_eq!(self.maps.len(), 7);
+        for file in [
+            "grass-Diffuse.jpg",
+            "grass_ground-nor_gl.jpg",
+            "fine_grained_wood-Diffuse.jpg",
+            "../inn/slate.png",
+            "../inn/mossy-masonry.png",
+            "../inn/flagstone.png",
+        ] {
+            self.texture(&std::fs::read(dir.join(file)).unwrap());
+        }
+        assert_eq!(self.maps.len(), 13);
     }
     pub fn texture(&mut self, data: &[u8]) -> f32 {
         use std::hash::{Hash, Hasher};
