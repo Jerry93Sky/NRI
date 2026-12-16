@@ -144,7 +144,7 @@ impl Gpu {
                 mapped_at_creation: false,
             })
         };
-        let uniform = make(2480, BufferUsages::UNIFORM);
+        let uniform = make(2528, BufferUsages::UNIFORM);
         let inst = make(32 * 512, BufferUsages::VERTEX);
         let mut params = [vec4(0., 0.77, 0., 0.); 128];
         for (id, val) in atlas.params {
@@ -198,7 +198,9 @@ impl Gpu {
         let shadowmap = depth(&d, 4096, 4096);
         let module = d.create_shader_module(ShaderModuleDescriptor {
             label: Some("Ford"),
-            source: ShaderSource::Wgsl(include_str!("ford.wgsl").into()),
+            source: ShaderSource::Wgsl(
+                concat!(include_str!("ford.wgsl"), "\n", include_str!("sky.wgsl")).into(),
+            ),
         });
         let create = |name: &str, shadow: bool| {
             let bufs = [
@@ -276,7 +278,7 @@ impl Gpu {
             1,
         ));
         let mirror_depth = depth(&d, 1152, 768);
-        let road_uniform = make(2480, BufferUsages::UNIFORM);
+        let road_uniform = make(2528, BufferUsages::UNIFORM);
         let group = |p: &RenderPipeline, uniform: &Buffer| {
             d.create_bind_group(&BindGroupDescriptor {
                 label: None,
@@ -365,7 +367,9 @@ impl Gpu {
         });
         let module = d.create_shader_module(ShaderModuleDescriptor {
             label: None,
-            source: ShaderSource::Wgsl(include_str!("post.wgsl").into()),
+            source: ShaderSource::Wgsl(
+                concat!(include_str!("post.wgsl"), "\n", include_str!("sky.wgsl")).into(),
+            ),
         });
         let post = d.create_render_pipeline(&RenderPipelineDescriptor {
             label: None,
@@ -469,11 +473,25 @@ impl Gpu {
         }
         let (vp, eye) = world.camera();
         let sun = Mat4::orthographic_rh(-22., 22., -22., 22., 0.1, 100.)
-            * Mat4::look_at_rh(vec3(-0.63, 0.69, -0.46) * 41., Vec3::ZERO, Vec3::Y);
-        let mut data = [Vec4::ZERO; 155];
+            * Mat4::look_at_rh(world.save.sky.direction() * 41., Vec3::ZERO, Vec3::Y);
+        let mut data = [Vec4::ZERO; 158];
         data[22..150].copy_from_slice(&self.params);
         let weather = world.save.climate;
-        data[154] = vec4(weather.rain, weather.water, weather.cloud, 0.);
+        let sky = world.save.sky;
+        data[154] = vec4(
+            weather.rain * (1. - sky.cold()),
+            weather.water,
+            weather.cloud,
+            0.,
+        );
+        data[155] = sky.weights;
+        data[156] = sky.direction().extend(sky.elevation());
+        data[157] = vec4(
+            sky.snow,
+            weather.rain * sky.cold(),
+            sky.flash(),
+            if sky.storm { 1. } else { 0. },
+        );
         data[150..154].copy_from_slice(&vp.inverse().to_cols_array_2d().map(Vec4::from));
         data[..4].copy_from_slice(&vp.to_cols_array_2d().map(Vec4::from));
         data[4..8].copy_from_slice(&sun.to_cols_array_2d().map(Vec4::from));
@@ -574,7 +592,7 @@ impl Gpu {
                         r: 0.186,
                         g: 0.25,
                         b: 0.389,
-                        a: 1.,
+                        a: if j == 2 { 1. } else { 0. },
                     }),
                     store: StoreOp::Store,
                 },

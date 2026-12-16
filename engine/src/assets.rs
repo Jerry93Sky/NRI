@@ -114,7 +114,12 @@ impl Atlas {
                     v.pos = vec3(a(0), a(2), a(4)) / 3000.;
                     v.uv = vec2(a(6), -a(8)) / 512.;
                     v.tint = (vec3(c[10] as f32, c[11] as f32, c[12] as f32) / 255.).powf(2.2);
-                    v.mat = mat;
+                    // Distinguish the inn's roof tiles from walls sharing their source image.
+                    v.mat = if part == "roof" && mat < -17. {
+                        mat - 200.
+                    } else {
+                        mat
+                    };
                 }
                 let normal = (tri[1].pos - tri[0].pos)
                     .cross(tri[2].pos - tri[0].pos)
@@ -195,7 +200,7 @@ impl Atlas {
                 if base > 0. {
                     self.params.insert(
                         base as i32,
-                        vec4(mat, pbr.roughness_factor(), pbr.metallic_factor(), 1.),
+                        vec4(mat, pbr.roughness_factor(), pbr.metallic_factor(), 0.),
                     );
                 }
                 mat = base;

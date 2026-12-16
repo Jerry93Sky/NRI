@@ -86,11 +86,14 @@ pub struct Save {
     pub stone: bool,
     #[serde(default)]
     pub climate: Climate,
+    #[serde(default)]
+    pub sky: crate::sky::Sky,
     pub props: Vec<Item>,
 }
 pub struct World {
     pub save: Save,
     pub time: f32,
+    pub cue: bool,
     pub dark: f32,
     pub yaw: f32,
     pub pitch: f32,
@@ -273,8 +276,10 @@ impl World {
                 day: false,
                 stone: false,
                 climate: Climate::default(),
+                sky: Default::default(),
             },
             time: 0.,
+            cue: false,
             dark: 0.665,
             yaw: 0.636,
             pitch: 0.523,
@@ -417,8 +422,10 @@ impl World {
     pub fn step(&mut self, dt: f32, input: Vec2, pan: bool) {
         self.walking = false;
         self.time += dt;
-        self.save.climate.step(dt);
-        self.dark += ((if self.save.night {
+        self.cue = self.save.sky.tick(dt, &mut self.save.climate);
+        self.dark += ((if self.save.sky.clock {
+            self.save.sky.darkness()
+        } else if self.save.night {
             1.
         } else if self.save.day {
             0.
@@ -479,7 +486,7 @@ impl World {
     }
     pub fn slot(&mut self, load: bool) -> Result<(), Box<dyn std::error::Error>> {
         let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA")?)
-            .join("EverdoorEngine/Prototype04");
+            .join("EverdoorEngine/Prototype05");
         self.slot_in(load, &dir)
     }
     fn slot_in(
@@ -490,7 +497,8 @@ impl World {
         let path = dir.join("ford.json");
         if load {
             let mut s: Save = serde_json::from_slice(&std::fs::read(path)?)?;
-            if !s.climate.valid()
+            if !s.sky.valid()
+                || !s.climate.valid()
                 || (s.day && s.night)
                 || s.active > 1
                 || s.heroes[0].distance(s.heroes[1]) < 0.42

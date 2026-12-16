@@ -1,4 +1,4 @@
-struct Camera {vp:mat4x4f,sun:mat4x4f,eye:vec4f,time:vec4f,lights:array<vec4f,12>,materials:array<vec4f,128>,inv:mat4x4f,weather:vec4f}
+struct Camera {vp:mat4x4f,sun:mat4x4f,eye:vec4f,time:vec4f,lights:array<vec4f,12>,materials:array<vec4f,128>,inv:mat4x4f,weather:vec4f,season:vec4f,solar:vec4f,storm:vec4f}
 @group(0) @binding(3) var sunDepth:texture_depth_2d;
 @group(0) @binding(0) var frame:texture_2d<f32>;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -44,6 +44,13 @@ fn sheet(uv:vec2f,scale:f32,speed:f32)->f32{
  let d=abs(fract(p)-vec2f(.18+seed*.64,.49));
  return (1.-smoothstep(.017,.085,d.x))*(1.-smoothstep(.027,.144,d.y))*smoothstep(.64,.86,seed);
 }
+fn flakes(uv:vec2f,scale:f32,speed:f32)->f32{
+ let p=uv*scale+vec2f(g.time.x*speed*.27,-g.time.x*speed);
+ let id=floor(p);let seed=skyHash(id);
+ let drift=sin(g.time.x*1.7+seed*75.)*.16;
+ let d=length(fract(p)-vec2f(.25+.49*seed+drift,.2+.6*skyHash(id+5.)));
+ return (1.-smoothstep(.013,.083,d))*smoothstep(.32,.68,seed);
+}
 @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f{
  let at=vec2i(p.xy);
  var c=textureLoad(frame,at,0).rgb;
@@ -63,6 +70,18 @@ fn sheet(uv:vec2f,scale:f32,speed:f32)->f32{
  c=mist(p.xy,textureLoad(depth,at,0),rot/6.283,c);
  c+=glow*vec3f(.058,.034,.014);
  c=mix(c,vec3f(.26,.336,.423)*(1.-.84*g.time.y),.52*smoothstep(3.,21.,z-select(11.,35.,g.eye.w>.5)));
+ let raw=textureLoad(depth,at,0);
+ if(raw>.99999){
+ let ndc=p.xy/g.time.zw*vec2f(2.,-2.)+vec2f(-1.,1.);
+ let far=g.inv*vec4f(ndc,1.,1.);
+ c=horizon(normalize(far.xyz/far.w-g.eye.xyz));
+ }
+ if(g.storm.y>.001){
+ let uv=p.xy/g.time.w;
+ let flakesNear=flakes(uv,18.,3.7)+.77*flakes(uv,34.,4.8)+.53*flakes(uv,67.,6.2);
+ c=mix(c,vec3f(.64,.73,.85)*(1.-g.time.y*.56),.23*g.storm.y*smoothstep(1.,16.,z-select(0.,29.,g.eye.w>.5)));
+ c=mix(c,vec3f(.91,.934,1.),min(.89,flakesNear*g.storm.y*.86));
+ }
  if(g.weather.x>.001){
  let uv=p.xy/g.time.zw;
  let rain=sheet(uv,1.,1.37)+.68*sheet(uv,1.87,1.01)+.4*sheet(uv,2.67,.76);

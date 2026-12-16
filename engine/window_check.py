@@ -36,7 +36,7 @@ def lookup(child):
     raise RuntimeError("no viewer window")
 
 def run(folder, reopen):
-    path = Path(folder)/"EverdoorEngine"/"Prototype04"/"ford.json"
+    path = Path(folder)/"EverdoorEngine"/"Prototype05"/"ford.json"
     proc = subprocess.Popen([exe], env=dict(os.environ, LOCALAPPDATA=folder))
     try:
         hwnd = lookup(proc)
@@ -48,6 +48,8 @@ def run(folder, reopen):
             if isinstance(key, str):
                 key = ord(key)
             bits = 1 | (user.MapVirtualKeyW(key, 0) << 16)
+            if key == 0x24:
+                bits |= 1 << 24  # Extended Home, distinct from numpad 7.
             post(0x100, key, bits)
             time.sleep(duration)
             post(0x101, key, bits | 0xc0000000)
@@ -64,8 +66,9 @@ def run(folder, reopen):
             tap(0x78)
             data = save()
             assert data["active"] == 1 and data["night"] and data["stone"], data
-            assert data["climate"]["mode"] == "Rain" and data["climate"]["water"] > 0, data
+            assert data["climate"]["mode"] == "Rain" and data["sky"]["snow"] > 0, data
             assert len(data["props"]) == 1, data
+            assert data["sky"]["season"] == 3 and data["sky"]["snow"] > 0 and data["sky"]["clock"], data
             print("Restart and F9 OK")
             tap("B")
             tap("Z")
@@ -78,11 +81,16 @@ def run(folder, reopen):
         tap("T")
         tap("N")
         tap(9)
+        tap("K")
+        tap("L")
+        tap("Y")
+        tap("Y")
         tap("W", .19)
         wet = save()
         assert wet["heroes"][1] != start["heroes"][1], wet
         assert wet["climate"]["mode"] == "Rain" and wet["stone"] and wet["night"], wet
-        print("W, P, Tab, N, T OK")
+        assert wet["sky"]["season"] == 3 and not wet["sky"]["running"], wet
+        print("W, P, Tab, N, T, K, Y OK")
         tap("V")
         tap("H")
         tap("H")

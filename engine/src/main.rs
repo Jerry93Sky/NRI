@@ -3,6 +3,7 @@ mod actor;
 mod assets;
 mod gpu;
 mod land;
+mod sky;
 mod ui;
 mod world;
 use assets::*;
@@ -23,7 +24,7 @@ fn main() {
     let event_loop = EventLoop::new().unwrap();
     let win = Arc::new(
         WindowBuilder::new()
-            .with_title("Everdoor Engine 0.4   /   Ольховый брод")
+            .with_title("Everdoor Engine 0.5   /   Ольховый брод")
             .with_visible(false)
             .with_inner_size(winit::dpi::PhysicalSize::new(1728, 1000))
             .with_min_inner_size(winit::dpi::PhysicalSize::new(920, 580))
@@ -32,7 +33,7 @@ fn main() {
     );
     std::panic::set_hook(Box::new(|info| {
         if let Some(home) = std::env::var_os("LOCALAPPDATA") {
-            let p = PathBuf::from(home).join("EverdoorEngine/Prototype04");
+            let p = PathBuf::from(home).join("EverdoorEngine/Prototype05");
             let _ = std::fs::create_dir_all(&p);
             let _ = std::fs::write(p.join("error.log"), info.to_string());
         }
@@ -108,6 +109,55 @@ fn main() {
     world.aspect = size.width as f32 / size.height as f32;
     if let Some(dir) = shots {
         std::fs::create_dir_all(&dir).unwrap();
+        if args.iter().any(|a| a == "--storm") {
+            world.show = false;
+            world.ortho = false;
+            world.zoom = 7.3;
+            world.pitch = -0.084;
+            world.yaw = 0.62;
+            world.focus = vec3(3., 1.95, 1.3);
+            world.save.sky.thunder(&mut world.save.climate);
+            world.save.climate.water = 0.83;
+            std::fs::write(dir.join("Thunder.wav"), sky::rumble()).unwrap();
+            for frame in 0..192 {
+                gpu.draw(
+                    &world,
+                    None,
+                    dir.join(format!("Storm{frame:03}.png")).to_str(),
+                );
+                world.step(1. / 24., Vec2::ZERO, false);
+            }
+            return;
+        }
+        if args.iter().any(|a| a == "--year") {
+            world.show = false;
+            world.focus = vec3(2.14, 0.47, 2.83);
+            world.zoom = 16.45;
+            world.yaw = 0.592;
+            world.pitch = 0.51;
+            for frame in 0..384 {
+                if [24, 168, 264, 324].contains(&frame) {
+                    world.save.sky.next(&mut world.save.climate);
+                }
+                world.step(
+                    if (168..264).contains(&frame) {
+                        0.143
+                    } else if (24..168).contains(&frame) {
+                        0.094
+                    } else {
+                        1. / 24.
+                    },
+                    Vec2::ZERO,
+                    false,
+                );
+                gpu.draw(
+                    &world,
+                    None,
+                    dir.join(format!("Year{frame:03}.png")).to_str(),
+                );
+            }
+            return;
+        }
         if args.iter().any(|a| a == "--weather") {
             world.show = false;
             world.ortho = false;
@@ -150,9 +200,36 @@ fn main() {
             return;
         }
         for name in [
-            "Ford", "Stone", "Day", "Inn", "Night", "Market", "Plan", "Dusk", "Rapids", "Shallows",
-            "Bank", "Street", "Oak", "Dry", "Cloud", "Rain", "After", "RainFord", "Foliage",
-            "Walk", "Build",
+            "Ford",
+            "Stone",
+            "Day",
+            "Inn",
+            "Night",
+            "Market",
+            "Plan",
+            "Dusk",
+            "Rapids",
+            "Shallows",
+            "Bank",
+            "Street",
+            "Oak",
+            "Dry",
+            "Cloud",
+            "Rain",
+            "After",
+            "RainFord",
+            "Foliage",
+            "Spring",
+            "Summer",
+            "Blossom",
+            "Winter",
+            "Snow",
+            "Sky",
+            "Storm",
+            "Moon",
+            "WinterInn",
+            "Walk",
+            "Build",
         ] {
             use world::{Climate, Weather};
             world.save.climate = match name {
@@ -175,16 +252,67 @@ fn main() {
                 },
                 _ => Climate::default(),
             };
+            let season = match name {
+                "Spring" | "Blossom" => 0,
+                "Summer" | "Storm" => 1,
+                "Snow" | "Winter" | "WinterInn" => 3,
+                _ => 2,
+            };
+            let sky = &mut world.save.sky;
+            *sky = sky::Sky {
+                season,
+                weights: Vec4::AXES[season],
+                ..Default::default()
+            };
+            if season == 3 {
+                sky.snow = 0.94;
+                if name != "Winter" {
+                    world.save.climate = Climate {
+                        cloud: 0.76,
+                        rain: 0.91,
+                        mode: Weather::Rain,
+                        water: 0.,
+                    };
+                }
+            }
+            if name == "Storm" {
+                sky.storm = true;
+                sky.phase = 2.026;
+                world.save.climate = Climate {
+                    cloud: 1.,
+                    rain: 1.,
+                    water: 1.,
+                    mode: Weather::Rain,
+                };
+            }
             world.show = name == "Build";
             world.save.stone = name == "Stone";
             world.ortho = matches!(
                 name,
-                "Ford" | "Stone" | "Day" | "Night" | "Plan" | "Dusk" | "RainFord"
+                "Ford"
+                    | "Stone"
+                    | "Day"
+                    | "Night"
+                    | "Plan"
+                    | "Dusk"
+                    | "RainFord"
+                    | "Spring"
+                    | "Summer"
+                    | "Winter"
+                    | "Snow"
             );
-            world.save.night = name == "Night";
-            world.dark = if name == "Day" {
+            world.save.night = matches!(name, "Night" | "Moon");
+            world.save.day = matches!(name, "Day" | "Spring" | "Summer");
+            sky.hour = if world.save.day {
+                14.
+            } else if world.save.night {
+                22.
+            } else {
+                17.65
+            };
+            world.dark = if world.save.day {
                 0.
-            } else if name == "Night" {
+            } else if world.save.night {
                 1.
             } else {
                 0.665
@@ -194,7 +322,12 @@ fn main() {
                 "Night" => (vec3(0., 0.8, 1.2), 20., 0.707, 0.56),
                 "Market" => (vec3(13.38, 0.8, 0.414), 9.44, -0.68, 0.431),
                 "Build" => (vec3(-7.5, 0.612, 2.1), 8.42, 0.19, 0.562),
-                "Dusk" => (vec3(2.14, 0.47, 2.83), 16.45, 0.592, 0.51),
+                "Blossom" => (vec3(-7., 1.58, -1.47), 10.7, 0.58, 0.23),
+                "Sky" | "Storm" | "Moon" => (vec3(3., 1.95, 1.3), 7.3, 0.62, -0.084),
+                "WinterInn" => (vec3(-7.3, 1.49, -0.91), 8.65, 0.18, 0.185),
+                "Dusk" | "Spring" | "Summer" | "Winter" | "Snow" => {
+                    (vec3(2.14, 0.47, 2.83), 16.45, 0.592, 0.51)
+                }
                 "Rapids" => (vec3(3., -0.63, 3.78), 5.81, 0.31, 0.511),
                 "Shallows" => (vec3(-0.35, -0.64, 6.6), 4.3, 1.82, 0.51),
                 "RainFord" => (vec3(2.14, 0.47, 2.83), 16.45, 0.592, 0.51),
@@ -271,14 +404,44 @@ fn main() {
                                             world.goal = None
                                         }
                                         KeyN => {
+                                            world.save.sky.running = false;
+                                            world.save.sky.clock = false;
                                             (world.save.night, world.save.day) = (
                                                 !world.save.night && !world.save.day,
                                                 world.save.night,
-                                            )
+                                            );
+                                            world.save.sky.hour = if world.save.night {
+                                                22.
+                                            } else if world.save.day {
+                                                13.
+                                            } else {
+                                                17.65
+                                            };
                                         }
-                                        KeyP => world.save.climate.cycle(),
+                                        KeyP => {
+                                            world.save.sky.storm = false;
+                                            world.save.climate.cycle()
+                                        }
+                                        KeyK => world.save.sky.next(&mut world.save.climate),
+                                        KeyG => world.save.sky.thunder(&mut world.save.climate),
+                                        KeyY => {
+                                            world.save.sky.clock = true;
+                                            world.save.sky.running = !world.save.sky.running;
+                                        }
+                                        KeyL => {
+                                            world.ortho = false;
+                                            world.zoom = 7.3;
+                                            world.pitch = -0.084;
+                                            world.yaw = 0.62;
+                                            world.focus = vec3(3., 1.95, 1.3);
+                                        }
                                         KeyT => world.save.stone = !world.save.stone,
-                                        KeyV => world.ortho = !world.ortho,
+                                        KeyV => {
+                                            world.ortho = !world.ortho;
+                                            if world.ortho {
+                                                world.pitch = world.pitch.max(0.24);
+                                            }
+                                        }
                                         Tab => {
                                             world.save.active = 1 - world.save.active;
                                             world.goal = None
@@ -333,7 +496,8 @@ fn main() {
                         cursor = pos;
                         if drag {
                             world.yaw -= if world.ortho { -1. } else { 1. } * delta.x * 0.006;
-                            world.pitch = (world.pitch + delta.y * 0.006).clamp(0.24, 1.52)
+                            world.pitch = (world.pitch + delta.y * 0.006)
+                                .clamp(if world.ortho { 0.24 } else { -0.19 }, 1.52)
                         }
                         world.cursor = vec2(
                             pos.x * 2. / size.width.max(1) as f32 - 1.,
@@ -371,7 +535,7 @@ fn main() {
                         if let Some(path) = &benchmark {
                             use std::fmt::Write;
                             let phase = index / 150;
-                            if phase == 3 {
+                            if phase == 5 {
                                 std::fs::write(path, &samples).unwrap();
                                 target.exit();
                                 return;
@@ -385,8 +549,26 @@ fn main() {
                                         cloud: 1.,
                                     };
                                 }
+                                if phase == 3 {
+                                    world.follow = false;
+                                    world.focus = vec3(2.62, 0.33, 2.88);
+                                    world.save.night = false;
+                                    world.save.sky.hour = 17.65;
+                                    world.save.sky.season = 3;
+                                    world.save.sky.weights = Vec4::W;
+                                    world.save.sky.snow = 1.;
+                                    world.save.climate.water = 0.;
+                                }
+                                if phase == 4 {
+                                    world.save.sky = sky::Sky {
+                                        storm: true,
+                                        ..Default::default()
+                                    };
+                                    world.save.climate.water = 1.;
+                                }
                                 if phase == 2 {
                                     world.save.night = true;
+                                    world.save.sky.hour = 22.;
                                     world.save.heroes[0] = vec2(-1.92, 2.4);
                                     world.goal = Some(vec2(9., 2.4));
                                     world.follow = true;
@@ -397,7 +579,7 @@ fn main() {
                                 writeln!(
                                     samples,
                                     "{},{},{},{:0.4}",
-                                    ["dry", "rain", "night_walk"][phase],
+                                    ["dry", "rain", "night_walk", "snow", "storm"][phase],
                                     size.width,
                                     size.height,
                                     elapsed * 1000.
@@ -411,6 +593,9 @@ fn main() {
                         let key = |k| keys.contains(&k) as i32 as f32;
                         let pan = keys.contains(&ShiftLeft) || keys.contains(&ShiftRight);
                         world.step(dt, vec2(key(KeyD) - key(KeyA), key(KeyS) - key(KeyW)), pan);
+                        if world.cue {
+                            sky::play();
+                        }
                         if !pan
                             && (key(KeyA) + key(KeyD) + key(KeyW) + key(KeyS) > 0.)
                             && (world.save.heroes[world.save.active] - world.focus.xz()).length()

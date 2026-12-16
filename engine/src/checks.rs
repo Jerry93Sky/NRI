@@ -184,3 +184,96 @@ fn meshes_are_finite_and_bank_joins_meadow() {
         }
     }
 }
+#[test]
+fn season_cycle_snow_and_thaw() {
+    use crate::sky::Sky;
+    let mut s = Sky::default();
+    let mut c = Climate::default();
+    s.next(&mut c);
+    for _ in 0..960 {
+        s.tick(1. / 60., &mut c);
+    }
+    assert_eq!(s.season, 3);
+    assert!(s.snow > 0.99 && c.water < 0.01);
+    s.next(&mut c);
+    for _ in 0..300 {
+        s.tick(1. / 60., &mut c);
+    }
+    assert!(
+        s.snow > 0. && s.snow < 0.95 && c.water > 0.01,
+        "snow {} water {}",
+        s.snow,
+        c.water
+    );
+    for _ in 0..1300 {
+        s.tick(1. / 60., &mut c);
+    }
+    assert_eq!(s.snow, 0.);
+    for expected in [1, 2] {
+        s.next(&mut c);
+        assert_eq!(s.season, expected);
+    }
+}
+#[test]
+fn daylight_loop_and_pause() {
+    let mut w = World::new();
+    w.save.sky.clock = true;
+    w.save.sky.running = true;
+    let mut min = 1f32;
+    let mut max = 0f32;
+    for _ in 0..8640 {
+        w.step(1. / 60., Vec2::ZERO, false);
+        let s = w.save.sky;
+        assert!(s.valid() && s.direction().is_normalized());
+        min = min.min(w.dark);
+        max = max.max(w.dark);
+    }
+    assert!(min < 0.02 && max > 0.98);
+    let hour = w.save.sky.hour;
+    assert!((hour - 17.65).abs() < 0.012);
+    w.save.sky.running = false;
+    w.step(0.03, Vec2::ZERO, false);
+    assert_eq!(hour, w.save.sky.hour);
+}
+#[test]
+fn lightning_then_single_delayed_thunder() {
+    let mut s = crate::sky::Sky::default();
+    let mut c = Climate::default();
+    s.thunder(&mut c);
+    let mut cues = vec![];
+    let mut first = None;
+    for frame in 1..590 {
+        if s.tick(1. / 60., &mut c) {
+            cues.push(frame);
+        }
+        if s.flash() > 0.5 && first.is_none() {
+            first = Some(frame);
+        }
+    }
+    assert_eq!(cues.len(), 1);
+    assert!((79..=83).contains(&(cues[0] - first.unwrap())));
+    s.thunder(&mut c);
+    assert_eq!(s.flash(), 0.);
+    let wav = crate::sky::rumble();
+    assert_eq!(&wav[..4], b"RIFF");
+    assert_eq!(wav.len(), 44 + 22050 * 8);
+}
+#[test]
+fn saved_environment_round_trip_and_bounds() {
+    let mut w = World::new();
+    w.save.sky.next(&mut w.save.climate);
+    for _ in 0..360 {
+        w.step(1. / 60., Vec2::ZERO, false);
+    }
+    let mut s: Save = serde_json::from_slice(&serde_json::to_vec(&w.save).unwrap()).unwrap();
+    assert!(s.sky.valid());
+    assert_eq!(s.sky.snow, w.save.sky.snow);
+    s.sky.season = 4;
+    assert!(!s.sky.valid());
+    s.sky.season = 0;
+    s.sky.hour = 24.;
+    assert!(!s.sky.valid());
+    s.sky.hour = 12.;
+    s.sky.weights = Vec4::ONE;
+    assert!(!s.sky.valid());
+}

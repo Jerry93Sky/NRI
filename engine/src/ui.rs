@@ -49,15 +49,17 @@ pub fn paint(font: &Font, w: i32, h: i32, g: &World, fps: u32) -> Vec<u8> {
     let fg = [248, 242, 219, 255];
     a.rect(22, 22, 244, 104, ink);
     a.rect(22, 22, 3, 104, gold);
-    a.text(43, 48, 13., "E V E R D O O R    /    0.4", gold);
+    a.text(43, 48, 13., "E V E R D O O R    /    0.5", gold);
     a.text(42, 80, 24., "Ольховый брод", fg);
     a.text(43, 110, 14., "T   Мост      V   Проекция", gold);
-    a.rect(w - 215, 22, 193, 81, ink);
+    a.rect(w - 215, 22, 193, 166, ink);
     a.text(
         w - 198,
         50,
         16.,
-        if g.save.night {
+        if g.save.sky.clock {
+            "N   Время"
+        } else if g.save.night {
             "N   Ночь"
         } else if g.save.day {
             "N   День"
@@ -79,21 +81,52 @@ pub fn paint(font: &Font, w: i32, h: i32, g: &World, fps: u32) -> Vec<u8> {
     );
     let climate = g.save.climate;
     use crate::world::Weather::*;
-    let label = match climate.mode {
-        Clear => "Ясно",
-        Cloud => "Облачно",
-        Rain => "Дождь",
-        Clearing => "После дождя",
+    let sky = g.save.sky;
+    let label = if sky.storm {
+        "Гроза"
+    } else if climate.mode == Rain && sky.cold() > 0.5 {
+        "Снег"
+    } else {
+        match climate.mode {
+            Clear => "Ясно",
+            Cloud => "Облачно",
+            Rain => "Дождь",
+            Clearing => "Прояснение",
+        }
     };
     a.text(w - 198, 81, 15., &format!("P   {label}"), fg);
     a.rect(w - 198, 91, 157, 3, [75, 81, 80, 255]);
     a.rect(
         w - 198,
         91,
-        (157. * climate.water) as i32,
+        (157. * climate.water.max(sky.snow)) as i32,
         3,
         [117, 196, 233, 255],
     );
+    a.text(
+        w - 198,
+        118,
+        15.,
+        &format!("K   {}     G   Гроза", crate::sky::Sky::NAMES[sky.season]),
+        gold,
+    );
+    a.text(
+        w - 198,
+        145,
+        15.,
+        &format!(
+            "Y   {:02}:{:02}   {}",
+            sky.hour as u32,
+            ((sky.hour.fract() * 60.) as u32).min(59),
+            if sky.running {
+                "Ход суток"
+            } else {
+                "Пауза"
+            }
+        ),
+        fg,
+    );
+    a.text(w - 198, 170, 14., "L   Небо     Home   Брод", gold);
     let x = (w - 868) / 2;
     a.rect(x, h - 78, 868, 56, ink);
     a.text(
