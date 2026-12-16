@@ -10,7 +10,7 @@ import { heroRig } from './player-appearance';
 import { buildingScale,housePoint } from '../../packages/contracts/src/spatial';
 import type { Environment,HeroLook } from '../../packages/contracts/src/spatial';
 import { visionMesh, type SightZones } from './vision-mesh';
-import { frameClock } from './frame-clock';
+import { frameClock, framePressure } from './frame-clock';
 import * as T from 'three';
 import { fordPlan } from './ford-plan';
 import { studioLayer, type Layout } from './studio-layer';
@@ -31,6 +31,7 @@ import { traveller } from './actors';
 import { wolfRig } from './wolf-rig';
 import { looks, lookKeys } from './powers';
 import { groundDelta, setFootSurface } from './footing';
+import { prepareView } from './prepare-view';
 import { clearView } from './sight';
 import {magic} from './magic';
 import type { CombatCue, CombatUnit } from '../../packages/contracts/src/spatial';
@@ -284,6 +285,13 @@ export function startVillage(
   });
   const recent=new Set<string>();
   let tracking:string|undefined;
+  // Initial composition includes the road. Orbit close-ups around the actor
+  // instead of the point in front of their boots. A manual pan releases it.
+  let portrait:string|undefined;
+  const opticalCentre=new T.Vector3();
+  function portraitBlend(){
+    return !playing||studioMode||atInn||blank?0:1-T.MathUtils.smoothstep(span,2.1,5.6);
+  }
   const frameTarget=new T.Vector3();
   let follow:T.Vector3|undefined,innFocus:T.Vector3|undefined,atInn=false;
   const sight=visionMesh(scene,toWorld,land.floor);
@@ -343,12 +351,20 @@ export function startVillage(
   // distance fixed. Projection, picking and drag use the same elevation.
   function elevation(){
     if(!playing||studioMode||atInn)return .688;
-    return T.MathUtils.lerp(.425,.688,T.MathUtils.smoothstep(span,4.2,13.5));
+    return T.MathUtils.lerp(.425,.688,T.MathUtils.smoothstep(span,4.2,13.5))-.209*portraitBlend();
   }
   function positionLens(){
     const pitch=elevation(),distance=Math.hypot(28,23),radius=distance*Math.cos(pitch);
-    camera.position.set(radius*Math.sin(angle),distance*Math.sin(pitch),radius*Math.cos(angle)).add(focus);
-    camera.lookAt(focus);
+    const zoom=portraitBlend();
+    opticalCentre.copy(focus);
+    const pivot=portrait&&figures.get(portrait);
+    if(pivot&&zoom>0){
+      const p=pivot.root.position;
+      opticalCentre.lerp(p,zoom);
+    }
+    opticalCentre.y+=zoom*(.365+.196*(1-T.MathUtils.smoothstep(span,1.08,1.82)));
+    camera.position.set(radius*Math.sin(angle),distance*Math.sin(pitch),radius*Math.cos(angle)).add(opticalCentre);
+    camera.lookAt(opticalCentre);
   }
   function view() {
     const w = canvas.clientWidth,
@@ -378,6 +394,7 @@ export function startVillage(
       studioMode = !!board.studioMode;
       focus.set(studioMode && !blank ? -3.45 : 0.5, 0, studioMode && !blank ? 2 : 0.4);
       const hero=playing&&(board.tokens.find(t=>t.id===board.selectedTokenIds[0])??board.tokens.find(t=>t.ownerUserId&&t.ownerUserId===board.viewAsUserId)??board.tokens.find(t=>t.ownerUserId));
+      portrait=hero&&onCrossing(hero.x/2-15,hero.y/2-15)?hero.id:undefined;
       if(hero)focus.set(hero.x/2-15,0,hero.y/2-15);
       span = studioMode ? 13.5 : playing ? (blank ? 8.2 : 13) : 18;
       angle = studioMode ? -0.45 : playing ? -0.38 : 0.46;
@@ -488,6 +505,10 @@ export function startVillage(
       const at=a.root.position;
       if(a.dest.x!==x||a.dest.z!==z){
         a.stride.walking=!blank&&!seat&&onCrossing(at.x,at.z)&&onCrossing(x,z);
+        if(portrait===t.id&&!instant){
+          focus.lerp(at,portraitBlend());
+          portrait=undefined;
+        }
         const mine=t.ownerUserId&&t.ownerUserId===board.viewAsUserId;
         if(a.stride.walking&&mine&&playing&&board.combatFocus&&!instant&&!reduced
           &&(span<9.5||Math.hypot(x-focus.x,z-focus.z)>span*.32))tracking=t.id;
@@ -538,26 +559,39 @@ export function startVillage(
     }
     schedule();
   }
-  const clock = frameClock();
+  const clock = frameClock(),pressure=framePressure();
+  let shadowAge=0;
   function visibility() {
     cancelAnimationFrame(raf);
     raf = 0;
     previous = 0;
     clock.reset();
+    pressure.reset();
     if (!document.hidden) schedule();
   }
   document.addEventListener('visibilitychange', visibility);
   function schedule() {
     if (!raf && !stop && !document.hidden) raf = requestAnimationFrame(draw);
   }
+  const preparing=prepareView(renderer,scene,camera,finish.target);
   function draw(now: number) {
     raf = 0;
     if (stop) return;
+    if(!preparing.ready(now)){
+      schedule();
+      return;
+    }
     if (!clock.tick(now, Math.min(30, settings.fps))) {
       schedule();
       return;
     }
-    const dt = previous ? Math.min(0.09, (now - previous) / 1000) : 0;
+    const gap=previous?now-previous:0;
+    const load=q==='ultra'&&!reduced?pressure.sample(gap):0;
+    if(canvas.dataset.fordPressure!==String(load))canvas.dataset.fordPressure=String(load);
+    const dt=Math.min(.09,gap/1000);
+    // Keep progress along an accepted segment when the GPU misses several
+    // refreshes. Bound animation integration independently of the wall clock.
+    const travelTime=reduced?dt:Math.min(.24,gap/1000);
     previous = now;
     elapsed += dt;
     fx.frame(dt);
@@ -573,8 +607,9 @@ export function startVillage(
       const moving=figures.get(tracking)!;
       const at=moving.root.position;
       frameTarget.copy(at).lerp(moving.dest,.14);
-      frameTarget.y=at.y*.52;
-      frameTarget.z+=.28;
+      const zoom=portraitBlend();
+      frameTarget.y=at.y*(.52+.48*zoom);
+      frameTarget.z+=.28*(1-zoom);
       focus.lerp(frameTarget,1-Math.exp(-dt*4.8));
       positionLens();camera.updateMatrixWorld();
       if(focus.distanceTo(frameTarget)<.012&&Math.hypot(at.x-moving.dest.x,at.z-moving.dest.z)<.001)tracking=undefined;
@@ -590,6 +625,7 @@ export function startVillage(
     }
     const points = new Map<string, Point>(),
       visible: T.Group[] = [];
+    let coverCount=0;
     ring.visible = false;
     const activeRoot=selected?figures.get(selected)?.root:undefined;
     for (const [id, a] of figures) {
@@ -602,7 +638,7 @@ export function startVillage(
       const stride=a.stride;
       const speed=stride.walking?Math.min(stride.human?1.87:2.15,stride.speed+dt*10.4,Math.sqrt(19*d)):2.15;
       stride.speed=d>.00001?speed:0;
-      const distance = Math.min(d, dt * speed);
+      const distance=Math.min(d,(stride.walking?travelTime:dt)*speed);
       if (d > 0.00001) {
         p.x += (dx * distance) / d;
         p.z += (dz * distance) / d;
@@ -658,6 +694,7 @@ export function startVillage(
       root.userData.glance=T.MathUtils.damp(root.userData.glance??0,glance,5.6,dt);
       a.update(elapsed, dt, distance / metre, root.userData.seat?.angle??root.userData.face??a.heading);
       points.set(id, screen({ x: toPixel(p.x), y: toPixel(p.z) }));
+      if(a.player||id===selected)coverCount++;
       if(id===selected)visible.unshift(root);
       else if(a.player)visible.splice(visible[0]===activeRoot&&activeRoot?1:0,0,root);
       else visible.push(root);
@@ -676,7 +713,9 @@ export function startVillage(
       points.set(o.id,{x:(1+v.x)*canvas.clientWidth/2,y:(1-v.y)*canvas.clientHeight/2});
     }
     project(points);
-    clearView(camera, visible, visible.length > 0);
+    // NPCs in the background must not punch extra holes in the roof.
+    if(!blank&&playing&&coverCount)visible.length=coverCount;
+    clearView(camera,visible,visible.length>0,!blank&&playing);
     land.air.update(
       reduced?0:elapsed,
       reduced ? 0 : dt,
@@ -689,8 +728,23 @@ export function startVillage(
       focus,
       settings.range,
     );
-    reflect.paint(renderer,scene,camera,field,elapsed,reduced);
-    finish.paint(camera,()=>drawSpatial(renderer,scene,camera));
+    reflect.paint(renderer,scene,camera,field,elapsed,reduced,load);
+    // Keep cached shadows while sharing a saturated GPU. Do not change the
+    // light count, the texture quality or the user's saved display profile.
+    if(q==='ultra'){
+      const resolution=Math.min(load===2?1024:load?2048:4096,renderer.capabilities.maxTextureSize);
+      if(sun.shadow.mapSize.x!==resolution){
+        sun.shadow.mapSize.setScalar(resolution);
+        sun.shadow.map?.dispose();
+        sun.shadow.map=null;
+        shadowAge=1;
+      }
+    }
+    shadowAge+=dt;
+    renderer.shadowMap.autoUpdate=!load||shadowAge>=(load===2?.24:.08);
+    if(renderer.shadowMap.autoUpdate)shadowAge=0;
+    finish.paint(camera,()=>drawSpatial(renderer,scene,camera),load);
+    if(canvas.dataset.preparing)delete canvas.dataset.preparing;
     canvas.dataset.spatialReady = 'true';
     canvas.dataset.fordFigures = String(figures.size);
     canvas.dataset.fordDown = String(
@@ -714,6 +768,11 @@ export function startVillage(
     projection,
     update,
     pan(dx: number, dy: number) {
+      if(portrait){
+        const p=figures.get(portrait)?.root.position;
+        if(p)focus.lerp(p,portraitBlend());
+        portrait=undefined;
+      }
       tracking=undefined;innFocus=follow=undefined;
       const f = span / canvas.clientWidth;
       focus.x = T.MathUtils.clamp(
@@ -738,16 +797,20 @@ export function startVillage(
     camera(action: string) {
       tracking=undefined;innFocus=undefined;
       if (action === 'fit') {
+        portrait=undefined;
         desiredSpan = 18;
         desiredAngle = 0.46;
         focus.set(0.5, 0, 0.4);
       } else if (action === 'rotate') desiredAngle += Math.PI / 2;
-      else desiredSpan = T.MathUtils.clamp(desiredSpan * (action === 'in' ? 0.75 : 4 / 3), 3, 52);
+      else desiredSpan = T.MathUtils.clamp(desiredSpan * (action === 'in' ? 0.75 : 4 / 3), playing&&!blank&&!atInn?1.08:3, 52);
       view();
       schedule();
     },
     dispose() {
       stop = true;
+      delete canvas.dataset.preparing;
+      delete canvas.dataset.spatialReady;
+      delete canvas.dataset.fordPressure;
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', visibility);
       observer.disconnect();

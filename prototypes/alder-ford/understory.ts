@@ -5,7 +5,7 @@ import { graphics } from './graphics';
 import { cell, type Kind } from './world';
 import { clock, gust, soft } from './weather';
 import { rainLight } from './rainlight';
-import { attachSight } from './sight';
+import { attachSight, sightline } from './sight';
 
 // A folded lanceolate leaf, shared by fern fronds, rushes and the ivy on walls.
 const leaf=new T.BufferGeometry();
@@ -57,6 +57,11 @@ frond.onBeforeCompile=(shader,renderer)=>{
     'diffuseColor.rgb*=mix(max(vec3(.002),sprig.rgb-.82*paper),vec3(.62,.67,.71),frost*.71);',
   ].join('\n'));
 };
+sightline(canopy);
+sightline(frond);
+const timber=new T.MeshStandardMaterial({roughness:.89,flatShading:true});
+attachSight(timber);
+sightline(timber);
 const rock=new T.IcosahedronGeometry(.5,2);
 const petal=new T.IcosahedronGeometry(.5);
 // Curled leaves and split twigs gather against the outside edges of the street.
@@ -195,6 +200,7 @@ export function understory(ground:Map<number,Kind>, height:(x:number,z:number)=>
     if(sprays.some(g=>g===n.geometry))n.material=frond;
     if(n.geometry===leaf)n.material=canopy;
     if(n.geometry===shade)n.material=shadow;
+    if(n.geometry===petal||n.geometry instanceof T.BoxGeometry)n.material=timber;
     n.castShadow=!low&&n.geometry===leaf;
   }
   return group;

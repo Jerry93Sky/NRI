@@ -111,6 +111,7 @@ const masonry = new T.MeshStandardMaterial({
   color: '#c4bcb0',
 });
 attachSight(masonry);
+sightline(masonry);
 const stoneFacade = stonework(masonry);
 const fieldstone = stonework(masonry);
 fieldstone.color.setRGB(1.34, 1.31, 1.23);
@@ -317,6 +318,7 @@ const bankRock = new T.MeshStandardMaterial({
   roughness: 0.72,
 });
 attachSight(bankRock);
+sightline(bankRock);
 const outcrop = new T.MeshStandardMaterial({
   map: mineralMap,
   bumpMap: mineralMap,
@@ -352,6 +354,7 @@ tuft.setAttribute('position', new T.Float32BufferAttribute(blades, 3));
 tuft.computeVertexNormals();
 const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.96 });
 attachSight(grassMat);
+sightline(grassMat,true);
 const unit = 64,
   ctx = surface(30 * unit);
 const map = new T.CanvasTexture(ctx.canvas);
@@ -633,6 +636,7 @@ material.onBeforeCompile = (shader, renderer) => {
  #include <opaque_fragment>`,
       );
 };
+sightline(material,true);
 export const field = new T.Mesh(new T.PlaneGeometry(30, 30, 120, 120), material);
 field.rotation.x = -Math.PI / 2;
 field.receiveShadow = true;

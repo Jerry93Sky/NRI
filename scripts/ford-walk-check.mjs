@@ -19,7 +19,7 @@ try {
   const open=async a=>{
     await a.goto(base+'/#campaigns/'+campaignId+'/table');
     await a.getByTestId('spatial-profile').selectOption('low');
-    await a.locator('canvas[data-inn-model=dusk]').waitFor();
+    await a.locator('canvas[data-inn-model=dusk][data-spatial-ready=true]').waitFor();
     await a.locator('.ws-open').click();
     await a.locator('.ws[data-mode="2"]').waitFor();
   };
@@ -69,9 +69,17 @@ try {
     const x=pos.x+pos.width/2, y=pos.y+pos.height;
     console.log('origin',x,y);
     const trace=p.locator('.walk-trace');
-    await p.mouse.move(x-485,y+135);
+    // The test may start at the inn or mid-bridge. Hover actual ground,
+    // never a token's button, then click the same over-budget destination.
+    const far=await p.evaluate(({x,y})=>{
+      const canvas=document.querySelector('canvas[data-inn-model=dusk]');
+      return [135,95,160,52].map(dy=>({x:x-485,y:y+dy})).find(pt=>document.elementFromPoint(pt.x,pt.y)===canvas);
+    },{x,y});
+    assert.ok(far);
+    console.log('over-budget ground offset',far.x-x,far.y-y);
+    await p.mouse.move(far.x,far.y);
     await expect(trace).toHaveAttribute('data-over','true');
-    await p.mouse.click(x-485,y+135);
+    await p.mouse.click(far.x,far.y);
     await expect(status).toContainText(/не хватает|путь|препятств|пройти|недоступ|перемещен/i,{timeout:8000});
     console.log('denied',await status.innerText());
     assert.deepEqual(await current(),before);

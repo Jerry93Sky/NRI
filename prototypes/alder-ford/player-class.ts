@@ -165,9 +165,18 @@ export function insignia(style: number) {
   if (style === 3 || style === 4) {
     const stealth = style === 4;
     if (!stealth) {
-      k.add(0, 0.466, -0.218, 0.441, 0.104, 0.097, '#81724b', bead);
-      for (const s of [-1, 1])
-        k.add(s * 0.294, 0.467, -0.219, 0.102, 0.102, 0.102, hide, ring, 0, Math.PI / 2);
+      // Bound bedroll with rounded ends, stitched selvedge and two straps.
+      // Keep it below the neckline when the head turns.
+      const canvas='#574934',axis=new T.CylinderGeometry(1,1,1,28);
+      k.add(0,.334,-.233,.087,.58,.087,canvas,axis,0,0,Math.PI/2);
+      for(const side of [-1,1]){
+        k.add(side*.286,.334,-.233,.024,.085,.085,canvas,bead);
+        k.add(side*.207,.334,-.233,.093,.042,.093,hide,axis,0,0,Math.PI/2);
+        for(const x of [.186,.228,.273])
+          k.add(side*x,.334,-.233,.091,.091,.091,x>.25?'#847652':'#674027',ring,0,Math.PI/2);
+        for(const r of [.026,.053,.077])
+          k.add(side*(.313-.165*r),.334,-.233,r,r,r,'#352219',ring,0,Math.PI/2);
+      }
     }
     const path: P[] = [
       [-0.17, 0.1, 0.132],

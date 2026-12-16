@@ -1,5 +1,7 @@
 # EVERDOOR · матрица функций и зрелости
 
+[Силуэт, пластика и задержки](../releases/ALDER_FOCUS.md) · L1 · MANUAL_ACCEPTANCE_PENDING (проход), IN_PROGRESS (перегрузка GPU)
+
 [От трактира до моста](../releases/ALDER_PASSAGE.md) · L1 · MANUAL_ACCEPTANCE_PENDING (движение), IN_PROGRESS (художественная оценка)
 
 [Перемещение героя с панели](../releases/ALDER_MOVEMENT.md) · L1 · MANUAL_ACCEPTANCE_PENDING

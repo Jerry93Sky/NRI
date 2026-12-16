@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { Kit } from './art';
 import { graphics } from './graphics';
-import { attachSight } from './sight';
+import { attachSight, sightline } from './sight';
 import { clock, gust } from './weather';
 import { rainLight } from './rainlight';
 import { soil } from './surfaces';
@@ -41,6 +41,7 @@ function pigment(stone:boolean){
       `);
   };
   mat.customProgramCacheKey=()=>stone?'bank-rock-v1':'bank-sprig-v1';
+  sightline(mat,stone);
   return mat;
 }
 const foliage=pigment(false), stone=pigment(true);

@@ -308,6 +308,9 @@ export default function SpatialBoard({
         {...events}
         onWheel={(e) => engine.current?.camera(e.deltaY < 0 ? 'in' : 'out')}
       />
+      {board.village&&<div className="ford-preparing" role="status">
+        {ru?'Готовим свет и материалы…':'Preparing lights and materials…'}
+      </div>}
       {board.tokens
         .filter((t) => t.sceneId === board.sceneId && t.opacity > 0)
         .map((t) => {

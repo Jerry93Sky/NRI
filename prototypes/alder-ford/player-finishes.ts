@@ -126,7 +126,7 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
   }
   selectFace(face);
   const mat = base.clone();
-  const streetKey=new T.Vector4();
+  const streetKey=new T.Vector4(),expression=new T.Vector4();
   const flexion = new T.Vector4(0, 0, 0, 0),
     hipBend = new T.Vector2();
   const hairRoot = new T.Color();
@@ -137,12 +137,28 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
   mat.onBeforeCompile = (shader, webgl) => {
     base.onBeforeCompile(shader, webgl);
     shader.vertexShader =
-      'varying vec3 sculptPoint;uniform vec4 flexion;uniform vec2 hipBend;attribute vec3 portraitRest;\n' +
+      'uniform vec4 expression;varying vec3 sculptPoint;uniform vec4 flexion;uniform vec2 hipBend;attribute vec3 portraitRest;\n' +
       shader.vertexShader.replace(
         'restPoint=position;',
-        'restPoint=portraitRest;sculptPoint=position;' + muscleDeformation,
+        'restPoint=portraitRest;sculptPoint=position;' + muscleDeformation + `
+        // Soft tissue moves in bind space. Exclude the eyes, throat, hair
+        // and equipment. Keep the lip seam attached to the head texture.
+        if(complexion==1. && portraitRest.y>1.316 && portraitRest.z>.046){
+          vec3 q=(portraitRest-vec3(0.,1.438,.009))/vec3(.88,.7,.779);
+          float ax=abs(q.x);
+          float side=sign(q.x);
+          float cheek=1.-smoothstep(.0,.049,distance(vec2(ax,q.y),vec2(.064,-.016)));
+          float mouth=1.-smoothstep(.012,.036,distance(vec2(ax,q.y),vec2(.034,-.061)));
+          float jaw=(1.-smoothstep(-.076,-.049,q.y))*(1.-smoothstep(.06,.096,ax));
+          float arch=1.-smoothstep(.0,1.,length((vec2(ax,q.y)-vec2(.044,.075))/vec2(.047,.023)));
+          float mask=smoothstep(.04,.087,q.z);
+          transformed.y+=mask*(.0037*arch*(side*expression.y-expression.z)
+            +(.0029*mouth+.0016*cheek)*abs(expression.w)*(.91+.24*side)-.0039*jaw*expression.x);
+          transformed.z+=mask*(.0015*cheek*abs(expression.w)-.0018*jaw*expression.x);
+        }`,
       );
     Object.assign(shader.uniforms, {
+      expression:{value:expression},
       streetKey: {value:streetKey},
       flexion: { value: flexion },
       hipBend: { value: hipBend },
@@ -239,6 +255,20 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
     albedo=mix(albedo,mix(socketTone,detailFace,socketEdge)*occlusion,coverageFace);
     albedo*=1.+(pores-.5)*.052*coverageFace*crisp;
     albedo=mix(albedo,vec3(.091,.022,.018),.51*(1.-smoothstep(.73,1.,length(vec2(ax/.04,(h-mouthY)/.0027))))*coverageFace);
+    // Accent the lip planes and the transition from tear trough to cheek.
+    float softFace=coverageFace*smoothstep(.026,.11,headPos.z);
+    float bridge=1.-smoothstep(.003,.017,ax);
+    float tear=1.-smoothstep(.002,.012,abs(h-eY+.018+.09*(ax-.044)));
+    float lipBand=1.-smoothstep(.024,.043,ax);
+    float mouthFold=(h-mouthY)+.003*cos(104.*ax);
+    float upperLip=1.-smoothstep(.001,.006,abs(mouthFold-.003));
+    float lowerLip=1.-smoothstep(.0,.007,abs(mouthFold+.006));
+    albedo*=1.+softFace*(.13*bridge*smoothstep(-.02,.04,h)-.12*tear*cheekMask);
+    albedo*=mix(vec3(1.),vec3(1.09,.97,.93),softFace*cheekMask);
+    albedo*=1.+softFace*lipBand*(.18*lowerLip-.22*upperLip);
+    float jawPlane=smoothstep(-.145,-.113,h)*(1.-smoothstep(-.10,-.071,h));
+    float jawFront=smoothstep(.058,.136,headPos.z);
+    albedo*=1.+beard*jawPlane*jawFront*.26;
     float hairEdge=.143-.061*pow(min(1.,ax/.103),3.)+.004*sin(114.*headPos.x);
     float undercoat=smoothstep(hairEdge-.013,hairEdge+.019,h+.005*(pores-.5));
     undercoat*=smoothstep(.018,.081,headPos.z)*(1.-smoothstep(.098,.115,ax));
@@ -253,12 +283,13 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
      float phase=atan(focus.y,focus.x);
      float fibres=.13*sin(47.*phase)+.1*cos(81.*phase+500.*radius);
      float visibleDetail=1.-smoothstep(.00045,.0018,length(fwidth(headPos)));
-     vec3 irisTint=irisTone*(.64+visibleDetail*fibres);
+     vec3 naturalIris=mix(irisTone,dot(irisTone,vec3(.21,.72,.07))*vec3(.91,.97,.99),.24);
+     vec3 irisTint=naturalIris*(.50+visibleDetail*fibres);
      irisTint*=.52+.6*smoothstep(.002,.007,radius);
      irisTint=mix(irisTint,vec3(.012,.009,.006),smoothstep(.0069,.0091,radius));
      irisTint=mix(vec3(.003),irisTint,smoothstep(.0038,.0046,radius));
      irisTint*=.99+.13*visibleDetail*sin(phase*31.+radius*700.);
-     float shade=.85-.52*smoothstep(-.002,.005,ball.y);
+     float shade=.79-.56*smoothstep(-.002,.005,ball.y);
      float corners=smoothstep(.008,.021,abs(ball.x));
      vec3 white=mix(vec3(.31,.263,.235),vec3(.13,.057,.044),corners);
      diffuseColor.rgb=shade*mix(irisTint,white,smoothstep(.009,.0102,radius));
@@ -317,6 +348,13 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
           'outgoingLight+=skin*edgeGlow',
           `outgoingLight+=skin*(.068*diffuseColor.rgb+.009*vec3(1.,.62,.49));
           if(streetKey.w>.0){
+            // Broad sky bounce into the sockets and a small corneal catchlight.
+            float cheekLight=softFace*skin*streetKey.w;
+            float skyFill=smoothstep(-.66,.68,dot(normal,normalize(vec3(.32,.54,.91))));
+            outgoingLight+=cheekLight*(diffuseColor.rgb*vec3(.28,.29,.32)*skyFill
+              +vec3(.009,.004,.003)*cheekMask);
+            outgoingLight+=eye*streetKey.w*(vec3(.005,.006,.007)+.09*diffuseColor.rgb);
+            outgoingLight+=beard*skin*jawPlane*jawFront*vec3(.035,.021,.015)*streetKey.w;
             vec3 wn=inverseTransformDirection(normal,viewMatrix);
             float wrap=max(0.,dot(wn,normalize(streetKey.xyz))*.72+.28);
             float top=smoothstep(.15,1.34,restPoint.y);
@@ -329,6 +367,6 @@ export function playerMaterial(base: T.MeshStandardMaterial, race = 1, face = 0,
         )
         .replace('.86-.33*skin-.41*hair-.68*eye', '.8-.46*plate-.27*skin-.43*hair-.42*eye');
   };
-  mat.customProgramCacheKey = () => 'player-atelier-v7';
-  return { mat, streetKey, selectFace, iris, gaze, trim, pigment, hairRoot, flexion, hipBend };
+  mat.customProgramCacheKey = () => 'player-atelier-v8';
+  return { mat, streetKey, expression, selectFace, iris, gaze, trim, pigment, hairRoot, flexion, hipBend };
 }

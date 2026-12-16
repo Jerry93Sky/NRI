@@ -524,8 +524,8 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
     root.add(shade);
     return shade;
   });
-  const balance = costume ? weightTransfer() : undefined;
-  let drape=0, twist=0;
+  const balance = costume || player ? weightTransfer() : undefined;
+  let drape=0, twist=0, banking=0, lookAhead=0;
   let phase = 0,
     walk = 0,
     heading = root.rotation.y;
@@ -551,14 +551,20 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
       } = root.userData;
       if (dir !== undefined) heading = dir;
       else if (face !== undefined) heading = face;
-      root.rotation.y +=
-        Math.atan2(Math.sin(heading - root.rotation.y), Math.cos(heading - root.rotation.y)) *
-        (1 - Math.exp(-dt * 17));
+      const street=!!root.userData.strideScale&&!combat&&!down&&!root.userData.seat;
+      const yaw=Math.atan2(Math.sin(heading-root.rotation.y),Math.cos(heading-root.rotation.y));
+      root.rotation.y+=yaw*(1-Math.exp(-dt*(street?10:17)));
+      // Turn the gaze first and bank towards the new heading, then settle.
+      const turn=street&&distance>0?T.MathUtils.clamp(yaw,-1.2,1.2):0;
+      banking=T.MathUtils.damp(banking,turn,8,dt);
+      lookAhead=T.MathUtils.damp(lookAhead,turn,23,dt);
+      root.userData.lookAhead=lookAhead;
       // Angular advance per metre. At cruising speed the enlarged rigs
       // take just over four steps a second, with a short running flight.
       const cadence = root.userData.strideScale ? 2.06 : look === 'bell' ? 3.69 : look === 'reed' ? 4.15 : 4.02;
       phase += distance * cadence;
-      walk = T.MathUtils.damp(walk, distance > 0 ? 1 : 0, 15, dt);
+      const pace=street?T.MathUtils.smoothstep(distance/Math.max(.001,dt),0,4.6):Number(distance>0);
+      walk=T.MathUtils.damp(walk,pace,street?(pace>walk?18:12):15,dt);
       const breath = (1 - down) * Math.sin(time * (2.35 + style * 0.45) + i * 2 + style * 4);
       const guard = combat && root.userData.signature === 'heal',
         heavy = combat && root.userData.signature === 'blast';
@@ -642,6 +648,16 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         body.rotation.x+=.087*walk*support;
         head.rotation.x-=.06*walk*support;
       }
+      if(street){
+        body.rotation.z-=banking*.185*walk;
+        body.rotation.y+=banking*.18;
+        head.rotation.y+=lookAhead*.39-banking*.13;
+        head.rotation.z=banking*.087;
+        // Stabilise the eyes as the pelvis rises and the chest twists.
+        head.rotation.x-=.012*walk*Math.cos(phase*2-.25);
+        pelvis.rotation.z+=.039*walk*Math.sin(phase+.18);
+        body.rotation.z-=.026*walk*Math.sin(phase+.18);
+      }
       const motion=balance?.(dt,phase,walk,support,breath);
       // Transfer weight over one planted foot. Fade out before locomotion,
       // impact, sitting, casting and the combat stance take over.
@@ -701,7 +717,10 @@ export function traveller(i:number,look?:CreatureLook,player=false,preview?:{mal
         fore.rotation.x -= block * 1.31 + cast * 0.42;
         if(root.userData.strideScale&&motion){
           fore.rotation.x-=.54*walk*support;
-          arm.rotation.x+=.12*side*motion.arm*support;
+          // Opposite arm leads the contacting foot. Delay the wrist slightly.
+          arm.rotation.x+=side*(.43*Math.cos(phase-.82)*walk-.22*motion.arm)*support;
+          fore.rotation.x-=.135*side*walk*Math.cos(phase-1.11)*support;
+          arm.rotation.y-=side*.18*walk*support;
         }
         if(ease && motion){
           if(side===leadSide){

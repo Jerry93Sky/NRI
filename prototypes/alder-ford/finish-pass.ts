@@ -3,7 +3,7 @@ import * as T from 'three';
 // Orthographic camera: one depth unit always covers the same world distance.
 // Opposite samples remove the constant slope of a flat road or bridge.
 export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'high'|'ultra'){
-  if(profile==='low'||profile==='balanced')return {paint:(_camera:T.OrthographicCamera,draw:()=>void)=>draw(),dispose(){}};
+  if(profile==='low'||profile==='balanced')return {target:null,paint:(_camera:T.OrthographicCamera,draw:()=>void,_pressure?:number)=>draw(),dispose(){}};
   // Shade subpixels, including leaf cutouts, specular highlights and normal maps.
   // Limit the additional working set for high-DPI monitors and large windows.
   const ultra=profile==='ultra';
@@ -17,7 +17,7 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
   const scene=new T.Scene(), lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
   const inverse=new T.Vector2(), view=new T.Vector2();
   const material=new T.ShaderMaterial({
-    uniforms:{resolveStep:{value:new T.Vector2()},frame:{value:target.texture},depthMap:{value:target.depthTexture},inverseSize:{value:inverse},
+    uniforms:{pressure:{value:0},resolveStep:{value:new T.Vector2()},frame:{value:target.texture},depthMap:{value:target.depthTexture},inverseSize:{value:inverse},
       worldUV:{value:view},rangeZ:{value:120}},
     depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 coord;
@@ -26,7 +26,7 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
     varying vec2 coord;
     uniform sampler2D frame,depthMap;
     uniform vec2 inverseSize,worldUV,resolveStep;
-    uniform float rangeZ;
+    uniform float rangeZ,pressure;
     void main(){
       // Resolve in scene-linear space. Zero offset at native scale.
       vec2 slant=vec2(resolveStep.x,-resolveStep.y);
@@ -37,7 +37,8 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
       vec3 bloom=vec3(0.);
       const int count=${profile==='ultra'?12:8};
       for(int i=0;i<count;i++){
-        float f=(float(i)+.5)/float(count);
+        if(pressure>1.5 && i>=4)break;
+        float f=(float(i)+.5)/(pressure>1.5?4.:float(count));
         float angle=float(i)*2.399963;
         vec2 axis=vec2(cos(angle),sin(angle));
         float r=.017+f*f*.27;
@@ -56,8 +57,9 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
       // Keep local contrast in midtones without ringing at silhouettes.
       vec3 detail=center-neighbors;
       vec3 c=center+clamp(.32*detail/(1.+12.*abs(detail)),-.12*center,.15*center);
-      c*=1.-.92*occlusion/float(count);
-      c+=.15*bloom/float(count);
+      float samples=pressure>1.5?4.:float(count);
+      c*=1.-.92*occlusion/samples;
+      c+=.15*bloom/samples;
       float luminance=dot(c,vec3(.2126,.7152,.0722));
       c=mix(vec3(luminance),c,.92);
       c*=mix(vec3(.83,.99,1.14),vec3(1.065,1.018,.967),smoothstep(.036,.5,luminance));
@@ -77,16 +79,18 @@ export function finishPass(renderer:T.WebGLRenderer, profile:'low'|'balanced'|'h
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);
   quad.frustumCulled=false;scene.add(quad);
   return {
-    paint(camera:T.OrthographicCamera,draw:()=>void){
+    target,
+    paint(camera:T.OrthographicCamera,draw:()=>void,pressure=0){
       renderer.getDrawingBufferSize(inverse);
       const w=inverse.x,h=inverse.y;
       if(!w||!h)return;
-      const scale=ultra?Math.max(1,Math.min(2,limit/Math.max(w,h),Math.sqrt(8400000/(w*h)))):1;
+      const scale=ultra?Math.max(1,Math.min(pressure===0?2:pressure===1?1.4:1,limit/Math.max(w,h),Math.sqrt(8400000/(w*h)))):1;
       const width=Math.floor(w*scale),height=Math.floor(h*scale);
       if(width!==target.width||height!==target.height){
         target.setSize(width,height);
         renderer.domElement.dataset.fordRender=width+'x'+height;
       }
+      material.uniforms.pressure.value=pressure;
       material.uniforms.resolveStep.value.set(.5*(1/w-1/width),.5*(1/h-1/height));
       inverse.set(1/w,1/h);
       view.set(1/(camera.right-camera.left),1/(camera.top-camera.bottom));

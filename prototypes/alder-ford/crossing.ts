@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { sightline } from './sight';
 import { Kit } from './art';
 import { clock, gust, soft } from './weather';
 import { rainLight } from './rainlight';
@@ -28,6 +29,7 @@ export function crossing(scene:T.Scene, height:(x:number,z:number)=>number){
         #include <project_vertex>
       `);
   };
+  sightline(mat,true);
   const full=graphics.settings.grass>2;
   for(let bank=0;bank<2;bank++){
     const n=full?230:90;

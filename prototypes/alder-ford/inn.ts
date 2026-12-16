@@ -1,3 +1,4 @@
+import { sightline } from './sight';
 import { furnishing } from './ford-catalog';
 import * as T from 'three';
 import {buildRooms} from './inn-rooms';
@@ -71,6 +72,7 @@ async function decode(){
        `);
      };
    }
+   if(!['Trestle','Chair','Stool','Settle'].includes(part))sightline(material);
    const mesh=new T.Mesh(geo,material);
    mesh.name=part;mesh.userData.surface=mat;mesh.receiveShadow=mesh.castShadow=true;
    template.add(mesh);

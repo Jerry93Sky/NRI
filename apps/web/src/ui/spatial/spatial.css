@@ -158,3 +158,14 @@
   border:1px solid currentColor;background:#0a1a20ed;border-radius:8px 3px;
   padding:4px 9px;font:600 13px/1.35 system-ui;
 }
+
+.ford-preparing {display:none}
+canvas[data-preparing] + .ford-preparing {
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  position:absolute;inset:0;z-index:3;background:radial-gradient(ellipse,#223833,#0c161b);
+  font:17px Georgia,serif;letter-spacing:.025em;color:#e4cc9d;
+}
+.ford-preparing::before {content:'';border:2px solid #735f41;border-top-color:#ffdf98;
+  border-radius:50%;width:18px;height:18px;animation:ford-warming 1.15s linear infinite}
+@keyframes ford-warming {to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.ford-preparing::before{animation:none}}

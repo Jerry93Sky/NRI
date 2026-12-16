@@ -287,7 +287,7 @@ export function heroRig(s: HeroLook) {
   rig.head.add(lids.mesh);
   const update = rig.update;
   let movingHair: T.MeshStandardMaterial | undefined;
-  let lastBlink = 0;
+  let lastBlink = 0, effort=0, attention=0, eyeLead=0;
   const phase = s.race * 0.93 + s.eyes * 0.38 + s.face * 1.14;
   rig.update = (time, dt, distance, dir) => {
     update(time, dt, distance, dir);
@@ -301,13 +301,29 @@ export function heroRig(s: HeroLook) {
     if (movingHair) swayHair(movingHair, time, dt, distance > 0.001);
     const alive = 1 - (rig.root.userData.down ?? 0);
     const t = time + phase;
-    const blink = expression(finish.gaze, t, 0, alive);
+    // A fixation starts before the turn of the head. Let the eyes recenter
+    // while the head catches up, instead of holding a permanent side stare.
+    const street=!!rig.root.userData.strideScale&&!rig.root.userData.combat&&!rig.root.userData.seat;
+    const goal=street?rig.root.userData.glance??0:0;
+    attention=T.MathUtils.damp(attention,goal,4.2,dt);
+    eyeLead=T.MathUtils.damp(eyeLead,street?rig.root.userData.lookAhead??0:0,26,dt);
+    effort=T.MathUtils.damp(effort,street&&distance>.001?1:0,street&&distance>.001?4:1.55,dt);
+    const looking=T.MathUtils.clamp((goal-attention)*1.45+eyeLead*.7,-1,1);
+    const blink=expression(finish.gaze,t,-looking,alive);
+    const breath=.5+.5*Math.sin(t*3.1+effort*1.6);
+    const focus=street?alive:0;
+    finish.expression.set(focus*(.18+.58*effort)*breath,
+      focus*(.41*attention+.34*looking+.14*Math.sin(t*1.4)),
+      focus*(.72*blink+.28*effort),focus*attention);
+    finish.gaze.y-=focus*(.00035+.00047*effort);
     if (blink !== lastBlink) {
       lids.blink(blink);
       lastBlink = blink;
     }
     rig.head.rotation.x += 0.285 * alive;
-    rig.head.rotation.z = 0;
+    rig.head.rotation.z=focus*(eyeLead*.076-.032*attention);
+    rig.head.rotation.x-=focus*(.036+.023*attention+.044*effort);
+    rig.head.rotation.y+=focus*(.115*looking-.076*Math.sin(time*.85+(robeCut(s.outfit)?2:s.gender)));
     if (!rig.root.userData.combat && distance < 0.001) {
       rig.head.rotation.y += alive * 0.073 * Math.sin(t * 0.92);
       rig.head.rotation.z += alive * 0.017 * Math.sin(t * 1.3);

@@ -35,11 +35,19 @@ function sculpt(s: HeroLook) {
     p[key] = range * Math.tanh(p[key] / range);
   }
   const points = new T.Float32BufferAttribute(body.pos, 3);
-  const selected: number[] = [];
+  const selected=new Set<number>();
   for (let i = 0; i < points.count; i++) {
     const baseY = points.getY(i);
+    if(male&&baseY>1.27&&baseY<1.375){
+      const throat=bell((baseY-1.323)/.032,0)*(1-T.MathUtils.smoothstep(points.getZ(i),.053,.093));
+      points.setX(i,points.getX(i)*(1-.099*throat));
+      points.setZ(i,points.getZ(i)-.012*throat*T.MathUtils.smoothstep(points.getZ(i),-.01,.047));
+      if(throat>0)selected.add(i);
+    }
+    // The lower lip sits only a few centimetres above the chin. Leave
+    // room for the mandibular plane instead of folding it up into the lip.
     const jawLift = male
-      ? 0.016 *
+      ? 0.006 *
         T.MathUtils.smoothstep(points.getZ(i), 0.043, 0.081) *
         (1 - T.MathUtils.smoothstep(baseY, 1.35, 1.395)) *
         T.MathUtils.smoothstep(baseY, 1.318, 1.335)
@@ -55,7 +63,7 @@ function sculpt(s: HeroLook) {
         baseY - 0.043 * t + jawLift + 0.54 * shape.chin * chin,
         points.getZ(i) * (1 + (0.15 + shape.throat) * t) - 0.008 * t + shape.lip * chin,
       );
-      selected.push(i);
+      selected.add(i);
       continue;
     }
     if (body.slots[4 * i] !== 2 || !body.visible[i]) continue;
@@ -118,7 +126,7 @@ function sculpt(s: HeroLook) {
       points.getY(i) + jawLift + shape.ear[1] * ear + 0.7 * mask * dy,
       points.getZ(i) * (1 - 0.32 * nape) + shape.ear[2] * ear + 0.779 * mask * dz,
     );
-    selected.push(i);
+    selected.add(i);
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', points);
@@ -127,13 +135,14 @@ function sculpt(s: HeroLook) {
   // Weld normals across the UV cuts without merging texture coordinates.
   const sums = new Map<string, T.Vector3>(),
     n = new T.Vector3();
-  const normals = selected.map((i) => {
+  const changed=Array.from(selected);
+  const normals = changed.map((i) => {
     const key = body.pos.slice(i * 3, i * 3 + 3).join('/');
     const sum = sums.get(key) ?? new T.Vector3();
     sums.set(key, sum);
     return sum.add(n.fromBufferAttribute(geo.attributes.normal, i));
   });
-  const result = selected.map((i, k) => ({
+  const result = changed.map((i, k) => ({
     i,
     position: new T.Vector3().fromBufferAttribute(points, i),
     normal: normals[k].normalize(),

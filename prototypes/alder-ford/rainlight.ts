@@ -60,14 +60,14 @@ vec3 skyGleam(vec2 p,float grain) {
 export function riverReflection(size:number) {
   const target=size ? new T.WebGLRenderTarget(size,Math.round(size*.65),{depthBuffer:true}):undefined;
   const mirror=new T.OrthographicCamera();
-  const clip=[new T.Plane(new T.Vector3(0,1,0),-waterHeight-.01)];
+  const waterLine=waterHeight+.01;
   const gaze=new T.Vector3();
   let stamp=-1;
   return {
-    paint(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.OrthographicCamera, ground:T.Mesh, time:number, force:boolean) {
+    paint(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.OrthographicCamera, ground:T.Mesh, time:number, force:boolean, pressure=0) {
       rainLight.hasMirror.value=0;
-      if(!target) return;
-      if(stamp<0 || force || time-stamp>1/12){
+      if(!target||pressure===2){stamp=-1;return;}
+      if(stamp<0 || force || time-stamp>(pressure===1?.17:1/12)){
         stamp=time;
         mirror.copy(camera);
         mirror.position.y=waterHeight*2-camera.position.y;
@@ -75,18 +75,23 @@ export function riverReflection(size:number) {
         gaze.y*=-1;
         mirror.lookAt(gaze.add(mirror.position));
         mirror.updateMatrixWorld();
+        // For this orthographic mirror every ray travels upwards. Encode world
+        // height as clip depth, so the water is the near plane and the ordering
+        // along each ray is unchanged. The mirror now shares the main programs.
+        const m=mirror.matrixWorld.elements,proj=mirror.projectionMatrix.elements;
+        for(let i=0;i<4;i++)proj[4*i+2]=m[4*i+1]/16;
+        proj[14]-=1+waterLine/16;
+        mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
         rainLight.reflectionVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-        const saved=renderer.getRenderTarget(), planes=renderer.clippingPlanes, shadow=renderer.shadowMap.autoUpdate;
+        const saved=renderer.getRenderTarget(), shadow=renderer.shadowMap.autoUpdate;
         const show=ground.visible;
         try {
           ground.visible=false;
           renderer.shadowMap.autoUpdate=false;
-          renderer.clippingPlanes=clip;
           renderer.setRenderTarget(target);
           renderer.render(scene,mirror);
         } finally {
           renderer.setRenderTarget(saved);
-          renderer.clippingPlanes=planes;
           ground.visible=show;
           renderer.shadowMap.autoUpdate=shadow;
         }

@@ -1,5 +1,7 @@
 # NRI Platform
 
+[Alder Ford · character motion](docs/releases/ALDER_FOCUS.md). Inspect the hero at close range and orbit through tree cover on the way to the bridge. Includes gameplay footage and latency measurements.
+
 [Alder Ford · from the inn to the bridge](docs/releases/ALDER_PASSAGE.md). Follow-camera footage, a lighting comparison and movement cost preview. The street is awaiting manual review.
 
 [Moving in 3D](docs/releases/ALDER_MOVEMENT.md) · Select Move on the bottom bar and click the ground. In combat the button shows remaining movement. Esc cancels destination selection.
